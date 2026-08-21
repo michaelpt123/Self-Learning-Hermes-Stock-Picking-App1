@@ -2,7 +2,7 @@
 
 ## Status
 
-This document is a concise conceptual overview. The canonical governing specification is [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md), which supersedes every provisional MRIE architecture draft and Architecture Blueprint v1.0, including its prior phase numbering. Neither document authorizes implementation. Phase 0 — Governance Foundation remains the only authorized phase; Phase 1 has not begun.
+This document is a concise conceptual overview. The canonical governing specification is [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md), which supersedes every provisional MRIE architecture draft and Architecture Blueprint v1.0, including its prior phase numbering. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). The canonical phase is Phase 1 — Reproducible Engineering Foundation, but only Checkpoint 1A is authorized.
 
 ## Architectural principles
 
@@ -140,7 +140,7 @@ Directory presence does not authorize its population or the corresponding capabi
 
 ## Approved Phase 1 technology architecture
 
-The following decisions are approved for Phase 1 implementation only after Phase 1 is explicitly authorized:
+The following decisions are approved for Phase 1 implementation, but each may be implemented only when permitted by [`CURRENT_PHASE.md`](CURRENT_PHASE.md):
 
 - Python 3.12 and the dedicated `C:\Projects\Market Rotation Intelligence Engine\.venv`;
 - `pyproject.toml` and an exact pinned dependency lockfile;
@@ -152,7 +152,7 @@ The following decisions are approved for Phase 1 implementation only after Phase
 - pytest, pytest-cov, selected Hypothesis property tests, Ruff, and mypy; and
 - structured logging and versioned database migrations.
 
-No item in this approved stack has been implemented or is authorized for implementation during Phase 0.
+Checkpoint 1A authorizes the repository, Python 3.12 environment, package metadata, pip-tools hash lock, dependency installation, minimal package and CLI, tests, and local quality scripts. It does not authorize DuckDB database creation, migrations, Parquet data creation, source adapters, or market functionality.
 
 ## Permanent data-policy boundary
 
@@ -169,4 +169,4 @@ Congressional trading, person-specific political trading, any “Trump trade” 
 
 ## Decisions intentionally deferred
 
-The following remain deferred: data vendors and licensing; exact source subscriptions; exact lockfile tooling; production orchestration; dashboard framework implementation; deployment model; final scoring formula; final leadership thresholds; transaction and rebalance assumptions; machine-learning packages beyond approved future candidates; and LLM provider and extraction-model selection.
+The following remain deferred: data vendors and licensing; exact source subscriptions; production orchestration; dashboard framework implementation; deployment model; final scoring formula; final leadership thresholds; transaction and rebalance assumptions; machine-learning packages beyond approved future candidates; and LLM provider and extraction-model selection. Checkpoint 1A selects pip-tools as the Phase 1 locking mechanism in ADR 0001.

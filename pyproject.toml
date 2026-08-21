@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=75,<85"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "market-rotation-intelligence-engine"
+version = "0.1.0a0"
+description = "Independent, explainable market rotation research and decision-support foundation."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "duckdb>=1.4,<2",
+    "numpy>=2.2,<3",
+    "pandas>=2.2,<3",
+    "pyarrow>=18,<23",
+    "pydantic>=2.10,<3",
+    "pydantic-settings>=2.7,<3",
+    "PyYAML>=6.0.2,<7",
+    "rich>=13.9,<15",
+    "typer>=0.15,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "hypothesis>=6.120,<7",
+    "mypy>=1.14,<2",
+    "pip-tools>=7.4,<8",
+    "pytest>=8.3,<10",
+    "pytest-cov>=6,<8",
+    "ruff>=0.9,<1",
+]
+
+[project.scripts]
+mrie = "mrie.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["mrie*"]
+
+[tool.pytest.ini_options]
+addopts = ["--strict-config", "--strict-markers", "-ra"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["mrie"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = false
+exclude_also = [
+    "if TYPE_CHECKING:",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF", "ANN"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+show_error_codes = true
+pretty = true
+exclude = ["^\\.venv/"]

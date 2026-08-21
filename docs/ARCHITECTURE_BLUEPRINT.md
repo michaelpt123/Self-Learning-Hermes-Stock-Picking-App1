@@ -5,7 +5,7 @@
 **Date:** August 20, 2026  
 **Status:** Approved governing architecture; implementation remains approval-gated.
 
-Architecture Blueprint v1.1 supersedes all provisional MRIE architecture drafts and Architecture Blueprint v1.0, including its prior phase numbering. This document governs architecture and research controls; it does not claim that any described technical capability has been implemented.
+Architecture Blueprint v1.1 supersedes all provisional MRIE architecture drafts and Architecture Blueprint v1.0, including its prior phase numbering. This document governs architecture and research controls; it does not claim that every described technical capability has been implemented. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
 
 ## 1. Project mission
 
@@ -127,7 +127,7 @@ Scalers, encoders, feature selection, thresholds, and models are fit only on the
 
 ## 7. Selected technology architecture
 
-The following decisions are approved for implementation in Phase 1 only after Phase 1 is explicitly authorized:
+The following decisions are approved for Phase 1 implementation, subject to the active checkpoint recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md):
 
 | Area | Approved decision |
 | --- | --- |
@@ -155,7 +155,7 @@ The following decisions are approved for implementation in Phase 1 only after Ph
 
 The following remain deferred: data vendors and licensing; exact source subscriptions; production orchestration; dashboard framework implementation; deployment model; final scoring formula; final leadership thresholds; transaction and rebalance assumptions; machine-learning packages beyond approved future candidates; and LLM provider and extraction-model selection.
 
-Documentation of a choice is not implementation authorization. During Phase 0, no Git repository, `.venv`, package, DuckDB file, Parquet dataset, migration, source module, or data acquisition may be created.
+Documentation of a choice is not implementation authorization. On August 20, 2026, Phase 0 allowed no Git repository, `.venv`, package, DuckDB file, Parquet dataset, migration, source module, or data acquisition. That sentence reflected the authorization state on that date. Current authorization is maintained in `CURRENT_PHASE.md`; Architecture Blueprint v1.1 continues to govern the architecture.
 
 ## 8. Raw, silver, gold, and warehouse layers
 
@@ -420,7 +420,7 @@ The canonical project phases are:
 
 Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering.
 
-Phase 0 is the only currently authorized phase. This Blueprint v1.1 alignment is the final Phase 0 task. Phase 1 has not begun. Approval of a phase or a candidate capability does not automatically authorize later phases or other capabilities in the same phase when the roadmap requires separate approval.
+On August 20, 2026, Phase 0 was the only authorized phase and Blueprint v1.1 alignment was its final task. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Approval of a phase or checkpoint does not automatically authorize later phases or other checkpoints.
 
 ## 30. Governing principle
 

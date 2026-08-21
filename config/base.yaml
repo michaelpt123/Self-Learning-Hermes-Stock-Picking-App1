@@ -1,0 +1,3 @@
+# Checkpoint 1A repository template only. Runtime configuration loading begins in 1B.
+project_name: market-rotation-intelligence-engine
+environment: development

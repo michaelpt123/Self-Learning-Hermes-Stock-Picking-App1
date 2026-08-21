@@ -1,0 +1,72 @@
+# Dedicated project environment and local environment values
+.venv/
+.env
+.env.*
+!.env.example
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Coverage and build output
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Analytical database and columnar data artifacts
+*.duckdb
+*.duckdb.wal
+*.wal
+*.parquet
+*.arrow
+*.feather
+
+# Generated data layers
+data/raw/**
+!data/raw/.gitkeep
+data/silver/**
+!data/silver/.gitkeep
+data/gold/**
+!data/gold/.gitkeep
+data/warehouse/**
+!data/warehouse/.gitkeep
+data/quarantine/**
+!data/quarantine/.gitkeep
+
+# Generated operational and research output
+logs/**
+!logs/.gitkeep
+reports/**
+!reports/.gitkeep
+models/artifacts/**
+!models/artifacts/.gitkeep
+models/registry/**
+!models/registry/.gitkeep
+
+# Credentials, private keys, and local backups
+credentials/
+secrets/
+*.pem
+*.key
+*.pfx
+*.p12
+backups/
+*.bak
+*.backup
+
+# Editor and operating-system files
+.idea/
+.vscode/
+*.swp
+*.swo
+Thumbs.db
+.DS_Store

@@ -4,7 +4,7 @@
 
 This roadmap describes a sequence, not current authorization. Each phase begins only after explicit user approval, has its own acceptance criteria, and ends with a documented handoff. A later phase must not be pulled forward implicitly.
 
-Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Phase 0 is the only currently authorized phase, and this Blueprint v1.1 alignment is its final task. Phase 1 has not begun.
+Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md): Phase 1 is active only through Checkpoint 1A.
 
 ## Phase 0 — Governance Foundation
 
@@ -18,11 +18,13 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 - empty top-level directories for future project-local resources; and
 - explicit confirmation that no external project dependency was created.
 
-**Gate:** Stop after the Blueprint v1.1 alignment deliverables and await explicit Phase 1 approval.
+**Gate:** Completed and accepted before the Phase 1 baseline commit. Historical Phase 0 decisions remain governed by Blueprint v1.1 and the append-only timeline.
 
 ## Phase 1 — Reproducible Engineering Foundation
 
 **Goal:** Establish the smallest independent development and verification environment.
+
+**Current authorization:** Only Checkpoint 1A is authorized. The internal checkpoint plan is defined in [`PHASE_1_EXECUTION_PLAN.md`](PHASE_1_EXECUTION_PLAN.md). Checkpoints 1B–1D remain approval-gated.
 
 **Candidate work, subject to approval:**
 

@@ -8,11 +8,44 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE is at **Phase 0 governance foundation and Blueprint v1.1 alignment**. Architecture Blueprint v1.1 is the approved governing architecture and supersedes all provisional MRIE architecture drafts and Blueprint v1.0, including its prior phase numbering.
+MRIE is in **Phase 1 — Reproducible Engineering Foundation**, authorized only through **Checkpoint 1A — Repository, Python Environment, Dependency Lock, and Package Skeleton** as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
-Git, `.venv`, packages, DuckDB, and data acquisition have not yet been authorized for implementation or created. No market model, API connection, dashboard, scheduler, source module, task, alert, or other market functionality has been created.
+Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
-Phase 0 remains the only authorized phase. Phase 1 has not begun and requires explicit user approval.
+Checkpoint 1A establishes the isolated Git repository, Python 3.12 environment, exact dependency lock, minimal typed `mrie` package, CLI, tests, and local checks. Checkpoints 1B–1D are not authorized. No database, data source, market model, dashboard, scheduler, alert, or API exists yet.
+
+## Checkpoint 1A setup
+
+From PowerShell, create or reproduce the local environment using the locked dependency set:
+
+```powershell
+.\scripts\bootstrap.ps1
+```
+
+Activate the dedicated environment when an interactive shell is needed:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+The locked installation contract is `requirements.lock`. Dependencies are installed with cryptographic hash verification; the MRIE package is then installed editable with dependency resolution disabled.
+
+Run the complete local quality gate:
+
+```powershell
+.\scripts\check.ps1
+```
+
+Implemented commands are limited to:
+
+```powershell
+python -m mrie --help
+python -m mrie version
+mrie --help
+mrie version
+```
+
+The version command reports `0.1.0a0`.
 
 ## Initial coverage
 
@@ -39,6 +72,8 @@ MRIE permanently distinguishes **Observed Flow**, **Estimated Flow**, and **Dema
 - [`docs/ARCHITECTURE_BLUEPRINT.md`](docs/ARCHITECTURE_BLUEPRINT.md) — approved governing Architecture Blueprint v1.1
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — concise conceptual overview and data boundaries
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — phased, approval-gated development plan
+- [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md) — current operational phase and checkpoint authorization
+- [`docs/PHASE_1_EXECUTION_PLAN.md`](docs/PHASE_1_EXECUTION_PLAN.md) — internal Phase 1 checkpoint plan
 - [`docs/timeline/PROJECT_TIMELINE.md`](docs/timeline/PROJECT_TIMELINE.md) — append-only record of verified project decisions
 
 ## Project structure

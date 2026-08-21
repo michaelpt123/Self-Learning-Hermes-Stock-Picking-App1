@@ -8,6 +8,8 @@ It has no technical or organizational dependency on Scout, Acquisition Intellige
 
 Architecture Blueprint v1.1 is the approved governing architecture. It supersedes all provisional MRIE architecture drafts and Architecture Blueprint v1.0, including its prior phase numbering.
 
+Current operational authorization is maintained separately in [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
+
 ## Mission
 
 Develop an explainable and reproducible research platform that detects where capital may be migrating before new sector leadership is broadly obvious, while preserving strict point-in-time integrity and making every conclusion traceable to evidence.
@@ -147,4 +149,4 @@ An MRIE capability is successful only when it is:
 
 ## Current authorization
 
-Phase 0 — Governance Foundation is the only currently authorized phase. Blueprint v1.1 alignment is the final Phase 0 task. Phase 1 has not begun. No data acquisition, API integration, database, market model, dashboard, scheduling, package installation, virtual environment, or Git initialization is authorized in this phase.
+The canonical phase is Phase 1 — Reproducible Engineering Foundation, authorized only through Checkpoint 1A as recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Checkpoints 1B–1D and all data acquisition, API integration, database creation, migrations, schemas, market models, dashboards, alerts, scheduling, brokerage connections, and trading capabilities remain unauthorized.

@@ -8,6 +8,7 @@
 - **Purpose:** Build an independent, explainable market-research and investment-intelligence system for detecting sector rotation, capital migration, emerging and weakening leadership, market regimes, cross-asset confirmation, and research candidates within emerging sectors.
 - **Product boundary:** MRIE is a research and decision-support platform. It must not connect to a brokerage, execute trades, or contain autonomous trading functionality.
 - **Governing architecture:** [`docs/ARCHITECTURE_BLUEPRINT.md`](docs/ARCHITECTURE_BLUEPRINT.md), Architecture Blueprint v1.1, is the approved governing architecture. It supersedes every provisional MRIE architecture draft and Architecture Blueprint v1.0, including v1.0's prior phase numbering.
+- **Current operational authorization:** [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md) governs the active phase and checkpoint without changing the canonical architecture.
 
 ## 2. Hard isolation boundary
 
@@ -173,9 +174,9 @@ Combined conclusions must preserve the component scores, evidence, and disagreem
 
 ## 11. Approved Phase 1 technology decisions
 
-Architecture Blueprint v1.1 approves the following choices for implementation only after Phase 1 is explicitly authorized: Python 3.12; the dedicated `C:\Projects\Market Rotation Intelligence Engine\.venv`; `pyproject.toml`; an exact pinned dependency lockfile; DuckDB at `data\warehouse\mrie.duckdb`; immutable partitioned Parquet raw/bronze, silver/normalized, and gold/feature layers; pandas and NumPy initially; PyArrow; Pydantic Settings with `MRIE_`-prefixed environment variables; PyYAML; Typer; Rich; pytest; pytest-cov; selected Hypothesis property tests; Ruff; mypy; structured logging; and versioned database migrations.
+Architecture Blueprint v1.1 approves the following choices for Phase 1 implementation, subject to the checkpoint authorization in `docs/CURRENT_PHASE.md`: Python 3.12; the dedicated `C:\Projects\Market Rotation Intelligence Engine\.venv`; `pyproject.toml`; an exact pinned dependency lockfile; DuckDB at `data\warehouse\mrie.duckdb`; immutable partitioned Parquet raw/bronze, silver/normalized, and gold/feature layers; pandas and NumPy initially; PyArrow; Pydantic Settings with `MRIE_`-prefixed environment variables; PyYAML; Typer; Rich; pytest; pytest-cov; selected Hypothesis property tests; Ruff; mypy; structured logging; and versioned database migrations.
 
-These are documented architecture decisions, not authorization to implement them during Phase 0.
+Only the subset named in the currently authorized checkpoint may be implemented. Architecture approval alone never authorizes a later checkpoint.
 
 ## 12. Engineering workflow
 
@@ -197,6 +198,6 @@ These are documented architecture decisions, not authorization to implement them
 
 The approved phase sequence is Phase 0 through Phase 11 as defined in Architecture Blueprint v1.1 and `docs/ROADMAP.md`. Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering.
 
-**Phase 0 — Governance Foundation is the only currently authorized phase. Phase 1 has not begun.** This Blueprint v1.1 governance alignment patch is the final alignment task inside Phase 0.
+Operational authorization is maintained in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md). The canonical phase is **Phase 1 — Reproducible Engineering Foundation**, and only **Checkpoint 1A — Repository, Python Environment, Dependency Lock, and Package Skeleton** is authorized as of August 21, 2026.
 
-After completing the authorized Blueprint v1.1 alignment documents, stop. Await explicit user approval before beginning Phase 1 or any implementation.
+Checkpoints 1B, 1C, and 1D are not authorized. Stop after Checkpoint 1A and await explicit user approval. In particular, do not create market-data acquisition, source selection, APIs, source adapters, a DuckDB database, migrations, schemas, market features, rotation calculations, models, dashboards, alerts, scheduled tasks, brokerage connections, or trade execution.
