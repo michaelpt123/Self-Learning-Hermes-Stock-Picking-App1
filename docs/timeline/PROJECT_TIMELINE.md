@@ -1,0 +1,19 @@
+# MRIE Project Timeline
+
+This file is append-only after its initial creation. Future entries may add verified decisions or events under their actual dates; existing entries must not be rewritten, reordered, or silently removed. Corrections require a new dated entry that identifies the earlier statement being corrected.
+
+## August 20, 2026
+
+- MRIE was established as a completely independent project.
+- The permanent authorized root was established as `C:\Projects\Market Rotation Intelligence Engine`.
+- The authorized root was established as local storage outside the cloud-synced Desktop.
+- The governance foundation was created.
+- Four legacy-market-system reviews were used only for conceptual architectural learning.
+- No legacy code, database, environment, model, or runtime dependency was adopted.
+- Architecture Blueprint v1.1 was approved and superseded all provisional MRIE architecture drafts and Blueprint v1.0, including its prior phase numbering.
+- Congressional stock trading and person-specific political trading were excluded.
+- Lobbying was excluded from production unless a future pre-registered experiment demonstrates stable incremental out-of-sample value under the governing standard.
+- SEC-reported corporate insider transactions were retained only as an optional later Company Engine input, governed through point-in-time Forms 3, 4, and 5 with particular attention to discretionary Form 4 open-market purchases.
+- Official federal contract awards were retained only as an optional later company-level input.
+- Python 3.12, DuckDB, immutable partitioned Parquet layers, and the dedicated `C:\Projects\Market Rotation Intelligence Engine\.venv` were approved for Phase 1 but were not implemented during Phase 0.
+- Phase 0 remained governance-only, and no market functionality was authorized.

@@ -1,0 +1,194 @@
+# MRIE Approval-Gated Roadmap
+
+## How to use this roadmap
+
+This roadmap describes a sequence, not current authorization. Each phase begins only after explicit user approval, has its own acceptance criteria, and ends with a documented handoff. A later phase must not be pulled forward implicitly.
+
+Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Phase 0 is the only currently authorized phase, and this Blueprint v1.1 alignment is its final task. Phase 1 has not begun.
+
+## Phase 0 — Governance Foundation
+
+**Goal:** Establish MRIE's permanent identity, isolation boundary, research governance, conceptual architecture, and project skeleton.
+
+**Deliverables:**
+
+- root `AGENTS.md`;
+- root `README.md`;
+- project charter, concise architecture overview, canonical Architecture Blueprint v1.1, roadmap, and append-only project timeline;
+- empty top-level directories for future project-local resources; and
+- explicit confirmation that no external project dependency was created.
+
+**Gate:** Stop after the Blueprint v1.1 alignment deliverables and await explicit Phase 1 approval.
+
+## Phase 1 — Reproducible Engineering Foundation
+
+**Goal:** Establish the smallest independent development and verification environment.
+
+**Candidate work, subject to approval:**
+
+- initialize MRIE's own Git repository if explicitly authorized;
+- implement the approved Python 3.12 runtime and dedicated `C:\Projects\Market Rotation Intelligence Engine\.venv`;
+- add `pyproject.toml` and an exact pinned dependency lockfile;
+- establish DuckDB at the intended `data\warehouse\mrie.duckdb` path and versioned database migrations;
+- establish immutable partitioned Parquet raw/bronze, silver/normalized, and gold/feature layers;
+- add the approved pandas, NumPy, PyArrow, Pydantic Settings, PyYAML, Typer, Rich, pytest, pytest-cov, selected Hypothesis, Ruff, and mypy foundation;
+- require `MRIE_`-prefixed environment variables and structured logging;
+- define a minimal package layout and dependency policy;
+- add secret-safe configuration templates and ignore rules;
+- configure testing, linting, typing, and basic continuous checks; and
+- add project-boundary and path-containment tests.
+
+**Exit criteria:** A clean setup can be reproduced using only MRIE-local files and approved package sources, with tests proving the project does not resolve local dependencies outside its root.
+
+## Phase 2 — Data Requirements and Source Evaluation
+
+**Goal:** Define data contracts before downloading data or selecting providers.
+
+**Candidate work, subject to approval:**
+
+- create field-level requirements for prices, distributions, volume, flows or assets, breadth, options or derivatives activity, institutional positioning, macro releases, rates and the yield curve, inflation, the dollar, oil and commodities, gold and gold miners, credit, volatility, fundamentals, estimates, events, and text;
+- define event-time, availability-time, retrieval-time, revision, instrument, calendar, and adjustment semantics;
+- assess provider coverage, historical depth, point-in-time quality, licensing, cost, and reproducibility;
+- specify canonical schemas, quality checks, retention, and provenance manifests; and
+- identify which desired measures are direct observations versus defensible proxies.
+- codify the separation of Observed Flow, Estimated Flow, and Demand Proxy in every source and schema contract; and
+- exclude political-trading feeds and lobbying sources from the production source plan.
+
+**Exit criteria:** Approved source plan and versioned data contracts with no data acquisition yet unless separately authorized.
+
+## Phase 3 — Minimal Market-Data Pipeline
+
+**Goal:** Acquire and validate the smallest approved dataset needed for transparent baseline research.
+
+**Candidate work, subject to approval:**
+
+- implement one or more approved source adapters;
+- preserve immutable raw payloads and acquisition manifests;
+- normalize the initial sector and cross-asset universe;
+- handle calendars, time zones, distributions, corporate actions, missing records, and quality flags; and
+- create reproducible snapshots suitable for as-of queries.
+
+**Exit criteria:** A documented, tested, point-in-time-aware dataset with lineage from source through canonical records.
+
+## Phase 4 — Deterministic Rotation Baseline
+
+**Goal:** Define sector leadership transparently before introducing machine learning.
+
+**Candidate work, subject to approval:**
+
+- implement price trend, relative strength versus SPY, volume, breadth, and reliably sourced flow measures;
+- preserve Observed Flow, Estimated Flow, and Demand Proxy as distinct evidence categories;
+- define explicit lookbacks, lags, thresholds, and tie-breaking rules;
+- add cross-asset and market-regime context without allowing it to obscure the underlying evidence;
+- produce component-level diagnostics and baseline scorecards; and
+- test timestamp alignment, lagging, missing-data behavior, and leakage defenses.
+
+**Exit criteria:** Every leadership signal is reproducible, decomposable, and supported by unit and temporal-integrity tests.
+
+## Phase 5 — Six-Month Rotation Reconstruction
+
+**Goal:** Produce the first complete historical leadership and transition study.
+
+**Candidate work, subject to approval:**
+
+- identify entry and exit dates and leadership duration;
+- measure price and relative performance, volume, breadth, and available capital-flow evidence;
+- map prior and subsequent leaders;
+- analyze behavior before, during, and after transitions;
+- document ambiguous or overlapping transitions and sensitivity to definitions; and
+- publish a traceable report with data cutoff and methodology version.
+
+**Exit criteria:** A reviewed transition ledger and research report that can be regenerated from frozen inputs and configuration.
+
+## Phase 6 — Rotation Score v1
+
+**Goal:** Combine validated deterministic components into an explainable 0–100 sector Rotation Score.
+
+**Candidate work, subject to approval:**
+
+- normalize components without using future data;
+- define economically motivated weights and contribution limits;
+- expose each component's contribution and confidence;
+- perform threshold and sensitivity analysis; and
+- compare score behavior with simpler individual indicators.
+
+**Exit criteria:** A versioned scoring specification with complete attribution, stable calculation tests, and documented limitations.
+
+## Phase 7 — Walk-Forward Probability Baselines
+
+**Goal:** Estimate and evaluate sector relative-outperformance probabilities without compromising temporal integrity.
+
+**Candidate work, subject to approval:**
+
+- formalize 5-, 10-, 20-, and 60-trading-day labels;
+- define chronological training, validation, and holdout windows;
+- establish naive, deterministic, and logistic-regression baselines;
+- assess calibration, discrimination, stability, turnover, and regime sensitivity; and
+- include realistic timing and cost assumptions where relevant to research interpretation.
+
+**Exit criteria:** Reproducible walk-forward results that beat clearly stated baselines for defensible reasons, or a documented conclusion that they do not.
+
+## Phase 8 — Governed Narrative Features
+
+**Goal:** Test whether financial text adds stable, point-in-time information.
+
+**Candidate work, subject to approval:**
+
+- approve document sources and timestamp rules;
+- define structured extraction schemas and abstention behavior;
+- retain document, prompt, model, schema, and extraction provenance;
+- validate extraction accuracy with human-reviewed samples;
+- evaluate narrative features only through chronological out-of-sample tests; and
+- require human review before any language-derived information is treated as a consequential research conclusion.
+
+**Exit criteria:** Traceable, validated text-derived variables with quantified incremental value and known failure modes, plus a documented human-review gate for consequential conclusions.
+
+## Phase 9 — Company and Management Engines
+
+**Goal:** Independently evaluate companies and management teams within emerging sectors.
+
+**Candidate work, subject to approval:**
+
+- define point-in-time universes and company identifiers;
+- add governed fundamentals, estimates, valuation, execution, and narrative features;
+- optionally research SEC-reported corporate insider transactions using point-in-time Forms 3, 4, and 5, with particular attention to discretionary Form 4 open-market purchases and explicit transaction-type distinctions;
+- optionally research official federal contract awards while distinguishing obligations from ceilings, awards from modifications or extensions, entity relationships, materiality, and public-availability time;
+- build separate evidence and score outputs for Company and Management engines; and
+- design a transparent agreement layer that preserves dissent among engines.
+
+**Exit criteria:** Each engine demonstrates independent validity and full evidence traceability before any combined research ranking is presented.
+
+**Policy gate:** Political trading, Congressional trading, political-family tracking, any “Trump trade” or equivalent personality-centered module, and political-trade feeds remain excluded. Lobbying remains excluded unless a separate pre-registered experiment first meets the governing incremental-value standard; it is not authorized by Phase 9.
+
+## Phase 10 — Advanced Model Research
+
+**Goal:** Evaluate additional modeling complexity only where established baselines justify it.
+
+**Candidate work, subject to approval:**
+
+- test gradient boosting, XGBoost or an equivalent, regime classification, and transition-probability models;
+- enforce nested or otherwise uncontaminated chronological selection and evaluation;
+- compare added complexity with deterministic and simpler statistical baselines; and
+- document model stability, calibration, explanations, failure modes, and retirement criteria.
+
+**Exit criteria:** Added complexity demonstrates stable out-of-sample value and retains explainability, reproducibility, and strict temporal integrity. Approval of this phase does not authorize deployment, a dashboard, scheduling, or other operationalization.
+
+## Phase 11 — Operational Research Product
+
+**Goal:** Make individually approved research workflows reliable for routine decision support.
+
+**Candidate work, each requiring explicit approval:**
+
+- add monitoring for data quality, drift, calibration, and stale outputs;
+- build an explainable dashboard;
+- generate scheduled reports;
+- create any required MRIE-specific operating-system scheduler registration that points only to MRIE-local resources; and
+- document operating, backup, recovery, incident-response, and model-retirement procedures.
+
+Approval of one candidate capability in this phase does not authorize the others.
+
+**Exit criteria:** Each approved capability is independently tested, auditable, recoverable, and entirely within MRIE's security and independence boundaries. No task may connect to a brokerage or execute a trade.
+
+## Standing non-goals
+
+No roadmap phase includes brokerage connectivity, automatic order generation, trade execution, or autonomous trading. No phase permits dependence on another local project. No phase authorizes person-specific political-trading systems. Lobbying remains outside production unless the separately governed experimental gate is passed through a future versioned decision.
