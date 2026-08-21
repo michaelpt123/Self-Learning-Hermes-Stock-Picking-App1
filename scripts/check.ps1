@@ -5,6 +5,7 @@ $expectedRoot = "C:\Projects\Market Rotation Intelligence Engine"
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $venvRuff = Join-Path $projectRoot ".venv\Scripts\ruff.exe"
+$venvMrie = Join-Path $projectRoot ".venv\Scripts\mrie.exe"
 
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
@@ -16,6 +17,10 @@ if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
 
 if (-not (Test-Path -LiteralPath $venvRuff -PathType Leaf)) {
     throw "MRIE Ruff executable not found at '$venvRuff'."
+}
+
+if (-not (Test-Path -LiteralPath $venvMrie -PathType Leaf)) {
+    throw "MRIE console executable not found at '$venvMrie'."
 }
 
 $env:PYTHONUTF8 = "1"
@@ -41,6 +46,34 @@ try {
 
     & $venvPython -m mrie --help
     if ($LASTEXITCODE -ne 0) { throw "Module help command failed." }
+
+    & $venvPython -m mrie doctor
+    if ($LASTEXITCODE -ne 0) { throw "Module doctor command failed." }
+
+    $moduleDoctorJson = & $venvPython -m mrie doctor --json
+    if ($LASTEXITCODE -ne 0) { throw "Module doctor JSON command failed." }
+    $moduleDoctor = $moduleDoctorJson | ConvertFrom-Json
+    if ($moduleDoctor.counts.FAIL -ne 0) { throw "Module doctor JSON reported a failed check." }
+    if ($moduleDoctor.current_checkpoint -notlike "Checkpoint 1B*") {
+        throw "Module doctor JSON reported the wrong checkpoint."
+    }
+    if ($moduleDoctor.tool_version -cne "0.1.0a0") {
+        throw "Module doctor JSON reported the wrong tool version."
+    }
+
+    & $venvMrie version
+    if ($LASTEXITCODE -ne 0) { throw "Console version command failed." }
+
+    & $venvMrie --help
+    if ($LASTEXITCODE -ne 0) { throw "Console help command failed." }
+
+    & $venvMrie doctor
+    if ($LASTEXITCODE -ne 0) { throw "Console doctor command failed." }
+
+    $consoleDoctorJson = & $venvMrie doctor --json
+    if ($LASTEXITCODE -ne 0) { throw "Console doctor JSON command failed." }
+    $consoleDoctor = $consoleDoctorJson | ConvertFrom-Json
+    if ($consoleDoctor.counts.FAIL -ne 0) { throw "Console doctor JSON reported a failed check." }
 }
 finally {
     Pop-Location

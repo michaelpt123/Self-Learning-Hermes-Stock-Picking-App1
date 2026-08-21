@@ -1,3 +1,32 @@
-# Checkpoint 1A repository template only. Runtime configuration loading begins in 1B.
-project_name: market-rotation-intelligence-engine
-environment: development
+# Committed, non-secret Checkpoint 1B base configuration.
+project:
+  name: Market Rotation Intelligence Engine
+  abbreviation: MRIE
+  authorized_root: 'C:\Projects\Market Rotation Intelligence Engine'
+
+environment:
+  name: development
+  timezone: America/New_York
+
+paths:
+  config: config
+  data: data
+  raw: data/raw
+  silver: data/silver
+  gold: data/gold
+  warehouse: data/warehouse
+  quarantine: data/quarantine
+  logs: logs
+  models: models
+  reports: reports
+  tasks: tasks
+  # Reserved path only. Checkpoint 1B does not create or open this database.
+  future_database: data/warehouse/mrie.duckdb
+
+logging:
+  level: INFO
+  console_enabled: true
+  file_enabled: false
+  jsonl_path: logs/mrie.jsonl
+  max_bytes: 5000000
+  backup_count: 3

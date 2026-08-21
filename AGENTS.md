@@ -198,6 +198,6 @@ Only the subset named in the currently authorized checkpoint may be implemented.
 
 The approved phase sequence is Phase 0 through Phase 11 as defined in Architecture Blueprint v1.1 and `docs/ROADMAP.md`. Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering.
 
-Operational authorization is maintained in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md). The canonical phase is **Phase 1 — Reproducible Engineering Foundation**, and only **Checkpoint 1A — Repository, Python Environment, Dependency Lock, and Package Skeleton** is authorized as of August 21, 2026.
+Operational authorization is maintained in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md). The canonical phase is **Phase 1 — Reproducible Engineering Foundation**. **Checkpoint 1A — Repository, Python Environment, Dependency Lock, and Package Skeleton** is complete, and only **Checkpoint 1B — Configuration, Containment, Logging, and Doctor** is authorized as of August 21, 2026.
 
-Checkpoints 1B, 1C, and 1D are not authorized. Stop after Checkpoint 1A and await explicit user approval. In particular, do not create market-data acquisition, source selection, APIs, source adapters, a DuckDB database, migrations, schemas, market features, rotation calculations, models, dashboards, alerts, scheduled tasks, brokerage connections, or trade execution.
+Checkpoints 1C and 1D are not authorized. Stop after Checkpoint 1B and await explicit user approval. In particular, do not create market-data acquisition, source selection, APIs, source adapters, a DuckDB database, migrations, schemas, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, or trade execution.

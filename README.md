@@ -8,13 +8,13 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE is in **Phase 1 — Reproducible Engineering Foundation**, authorized only through **Checkpoint 1A — Repository, Python Environment, Dependency Lock, and Package Skeleton** as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoint 1A is complete and accepted, and only **Checkpoint 1B — Configuration, Containment, Logging, and Doctor** is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
-Checkpoint 1A establishes the isolated Git repository, Python 3.12 environment, exact dependency lock, minimal typed `mrie` package, CLI, tests, and local checks. Checkpoints 1B–1D are not authorized. No database, data source, market model, dashboard, scheduler, alert, or API exists yet.
+Checkpoint 1B adds validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoints 1C and 1D are not authorized. No database, data source, API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
-## Checkpoint 1A setup
+## Engineering setup and checks
 
 From PowerShell, create or reproduce the local environment using the locked dependency set:
 
@@ -41,11 +41,27 @@ Implemented commands are limited to:
 ```powershell
 python -m mrie --help
 python -m mrie version
+python -m mrie doctor
+python -m mrie doctor --json
 mrie --help
 mrie version
+mrie doctor
+mrie doctor --json
 ```
 
-The version command reports `0.1.0a0`.
+The version command reports `0.1.0a0`. Doctor performs 26 read-only checks of the authorized root, Python environment, Git topology, dependency lock, configuration containment, ignore rules, current checkpoint, and absence of premature database or columnar-data artifacts. It never repairs state, initializes a database, queries data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+
+## Configuration and logging
+
+Committed non-secret defaults live in `config/base.yaml`. Optional local overrides may be placed only in the ignored root `.env`; MRIE never searches upward or outside the project. Precedence is:
+
+```text
+explicit/CLI > MRIE_ process environment > root .env > config/base.yaml > code defaults
+```
+
+Safe variable names are documented in `.env.example`. Credentials are not accepted settings. All configured paths must remain inside `C:\Projects\Market Rotation Intelligence Engine`, and parent traversal, external drives, UNC paths, symlinks, junctions, and other reparse escapes fail closed.
+
+Console logging is human-readable. Optional file logging is disabled by default and, when explicitly enabled, writes rotating, recursively redacted JSON Lines only beneath the configured project-local `logs` directory.
 
 ## Initial coverage
 

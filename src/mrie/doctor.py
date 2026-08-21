@@ -1,0 +1,495 @@
+"""Read-only MRIE engineering-foundation diagnostics."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+from collections import Counter
+from dataclasses import asdict, dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Final
+
+from mrie import __version__
+from mrie.errors import DoctorError, MrieError
+from mrie.paths import (
+    AUTHORIZED_ROOT,
+    GOVERNED_MARKERS,
+    inspect_existing_components,
+    resolve_project_path,
+)
+from mrie.settings import load_settings
+
+CURRENT_CHECKPOINT: Final[str] = "Checkpoint 1B — Configuration, Containment, Logging, and Doctor"
+DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
+SKIPPED_DIRECTORIES: Final[set[str]] = {
+    ".git",
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".hypothesis",
+}
+
+
+class CheckStatus(StrEnum):
+    """Stable doctor-check statuses."""
+
+    PASS = "PASS"
+    WARN = "WARN"
+    FAIL = "FAIL"
+    INFO = "INFO"
+
+
+@dataclass(frozen=True, slots=True)
+class DoctorCheck:
+    """One stable diagnostic result."""
+
+    identifier: str
+    status: CheckStatus
+    explanation: str
+
+
+@dataclass(frozen=True, slots=True)
+class DoctorReport:
+    """Complete diagnostic report."""
+
+    tool_version: str
+    current_checkpoint: str
+    overall_status: str
+    counts: dict[str, int]
+    checks: tuple[DoctorCheck, ...]
+
+    @property
+    def exit_code(self) -> int:
+        """Return one only when at least one check failed."""
+        return 1 if self.counts[CheckStatus.FAIL] else 0
+
+    def as_dict(self) -> dict[str, object]:
+        """Return stable JSON-compatible report fields."""
+        return {
+            "tool_version": self.tool_version,
+            "current_checkpoint": self.current_checkpoint,
+            "overall_status": self.overall_status,
+            "counts": self.counts,
+            "checks": [asdict(check) for check in self.checks],
+        }
+
+    def to_json(self) -> str:
+        """Serialize the report deterministically."""
+        return json.dumps(self.as_dict(), indent=2, ensure_ascii=False)
+
+
+def _result(identifier: str, condition: bool, passed: str, failed: str) -> DoctorCheck:
+    return DoctorCheck(
+        identifier,
+        CheckStatus.PASS if condition else CheckStatus.FAIL,
+        passed if condition else failed,
+    )
+
+
+def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            cwd=root,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        raise DoctorError("Git could not be invoked for a read-only doctor check.") from exc
+
+
+def _git_output(root: Path, *arguments: str) -> tuple[bool, str]:
+    completed = _git(root, *arguments)
+    return completed.returncode == 0, completed.stdout.strip()
+
+
+def _is_root_reparse(root: Path) -> bool:
+    root_stat = os.lstat(root)
+    attributes = getattr(root_stat, "st_file_attributes", 0)
+    flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return stat.S_ISLNK(root_stat.st_mode) or bool(attributes & flag)
+
+
+def _manifest_lock_hash(root: Path) -> str | None:
+    manifest = root / "docs/manifests/phase1a_environment.md"
+    if not manifest.is_file():
+        return None
+    match = re.search(
+        r"Lockfile SHA-256:\*\*\s*`([A-Fa-f0-9]{64})`",
+        manifest.read_text(encoding="utf-8"),
+    )
+    return None if match is None else match.group(1).upper()
+
+
+def _data_artifacts(root: Path) -> list[Path]:
+    artifacts: list[Path] = []
+    for current, directories, files in os.walk(root, followlinks=False):
+        directories[:] = [name for name in directories if name not in SKIPPED_DIRECTORIES]
+        current_path = Path(current)
+        for name in files:
+            path = current_path / name
+            suffix = path.suffix.casefold()
+            if suffix in DATA_SUFFIXES or name.casefold().endswith((".duckdb.wal", ".wal")):
+                artifacts.append(path)
+    return artifacts
+
+
+def _ignored(root: Path, probe: str) -> bool:
+    completed = _git(root, "check-ignore", "--quiet", "--no-index", "--", probe)
+    return completed.returncode == 0
+
+
+def _contains_obvious_secret(root: Path) -> bool:
+    secret_value = re.compile(
+        r"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-[a-z0-9]{16,}|"
+        r"(?:password|secret|token|api_?key|credential|authorization)\s*[:=]\s*[^\s#]+)"
+    )
+    return any(
+        secret_value.search((root / relative).read_text(encoding="utf-8")) is not None
+        for relative in (".env.example", "config/base.yaml")
+    )
+
+
+def _configuration_has_external_path(root: Path) -> bool:
+    approved = os.path.normcase(os.path.abspath(root))
+    path_pattern = re.compile(r"(?i)(?:[A-Z]:\\[^\r\n'\"]+|\\\\[^\r\n'\"]+)")
+    for relative in ("config/base.yaml", ".env.example"):
+        text = (root / relative).read_text(encoding="utf-8")
+        for match in path_pattern.findall(text):
+            value = match.strip()
+            if value.startswith("\\\\"):
+                return True
+            if not os.path.normcase(os.path.abspath(value)).startswith(approved):
+                return True
+    return False
+
+
+def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
+    """Collect the 26 governed read-only checks in their stable order."""
+    checks: list[DoctorCheck] = []
+    resolved_root = root.resolve(strict=True)
+    exact_root = os.path.normcase(os.path.abspath(resolved_root)) == os.path.normcase(
+        os.path.abspath(AUTHORIZED_ROOT)
+    )
+    checks.append(
+        _result("root.exact", exact_root, "Root is the authorized MRIE root.", "Root mismatch.")
+    )
+
+    missing_markers = [marker for marker in GOVERNED_MARKERS if not (root / marker).is_file()]
+    checks.append(
+        _result(
+            "root.markers",
+            not missing_markers,
+            "All governed root markers exist.",
+            f"Missing root markers: {', '.join(missing_markers)}",
+        )
+    )
+    checks.append(
+        _result(
+            "root.reparse",
+            not _is_root_reparse(root),
+            "Root is not a reparse point.",
+            "Root is a symlink, junction, or reparse point.",
+        )
+    )
+
+    expected_venv = root / ".venv"
+    python_inside = os.path.commonpath(
+        (
+            os.path.normcase(os.path.abspath(sys.executable)),
+            os.path.normcase(os.path.abspath(expected_venv)),
+        )
+    ) == os.path.normcase(os.path.abspath(expected_venv))
+    checks.append(
+        _result(
+            "python.executable",
+            python_inside,
+            "Active Python is inside the dedicated MRIE .venv.",
+            f"Active Python is outside the dedicated MRIE .venv: {sys.executable}",
+        )
+    )
+    checks.append(
+        _result(
+            "python.version",
+            sys.version_info[:2] == (3, 12),
+            f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro} is approved.",
+            "Python is not version 3.12.x.",
+        )
+    )
+
+    git_root_ok, git_root = _git_output(root, "rev-parse", "--show-toplevel")
+    checks.append(
+        _result(
+            "git.root",
+            git_root_ok
+            and os.path.normcase(git_root.replace("/", "\\")) == os.path.normcase(str(root)),
+            "Git root is exactly the MRIE root.",
+            "Git root does not match the MRIE root.",
+        )
+    )
+    branch_ok, branch = _git_output(root, "branch", "--show-current")
+    checks.append(
+        _result(
+            "git.branch",
+            branch_ok and branch == "main",
+            "Branch is main.",
+            f"Branch is {branch!r}.",
+        )
+    )
+    remote_ok, remotes = _git_output(root, "remote")
+    checks.append(
+        _result(
+            "git.remote", remote_ok and not remotes, "No Git remote exists.", "A Git remote exists."
+        )
+    )
+
+    stage_ok, staged = _git_output(root, "ls-files", "--stage")
+    no_gitlink = stage_ok and not any(line.startswith("160000 ") for line in staged.splitlines())
+    no_gitlink = no_gitlink and not (root / ".gitmodules").exists()
+    checks.append(
+        _result(
+            "git.gitlink",
+            no_gitlink,
+            "No gitlink or submodule exists.",
+            "A gitlink or submodule exists.",
+        )
+    )
+
+    worktree_ok, worktrees = _git_output(root, "worktree", "list", "--porcelain")
+    worktree_paths = [line[9:] for line in worktrees.splitlines() if line.startswith("worktree ")]
+    one_worktree = (
+        worktree_ok
+        and len(worktree_paths) == 1
+        and os.path.normcase(worktree_paths[0].replace("/", "\\")) == os.path.normcase(str(root))
+    )
+    checks.append(
+        _result(
+            "git.worktree",
+            one_worktree,
+            "One MRIE-root worktree exists.",
+            "Worktree layout is not governed.",
+        )
+    )
+
+    status_ok, status = _git_output(root, "status", "--porcelain=v1")
+    status_message = (
+        "Working tree is clean." if not status else "Working tree has development changes."
+    )
+    checks.append(
+        DoctorCheck(
+            "git.status",
+            CheckStatus.INFO if status_ok else CheckStatus.FAIL,
+            status_message if status_ok else "Git status could not be read.",
+        )
+    )
+
+    checks.append(
+        _result(
+            "file.pyproject",
+            (root / "pyproject.toml").is_file(),
+            "pyproject.toml exists.",
+            "pyproject.toml is missing.",
+        )
+    )
+    lock_path = root / "requirements.lock"
+    checks.append(
+        _result(
+            "file.lock",
+            lock_path.is_file(),
+            "requirements.lock exists.",
+            "requirements.lock is missing.",
+        )
+    )
+    recorded_hash = _manifest_lock_hash(root)
+    actual_hash = (
+        hashlib.sha256(lock_path.read_bytes()).hexdigest().upper() if lock_path.is_file() else None
+    )
+    checks.append(
+        _result(
+            "lock.sha256",
+            recorded_hash is not None and recorded_hash == actual_hash,
+            "Lock hash matches the Phase 1A environment manifest.",
+            "Lock hash does not match the Phase 1A environment manifest.",
+        )
+    )
+
+    try:
+        settings = load_settings(root=root)
+    except MrieError as exc:
+        settings = None
+        checks.append(DoctorCheck("config.valid", CheckStatus.FAIL, str(exc)))
+    else:
+        checks.append(
+            DoctorCheck("config.valid", CheckStatus.PASS, "Configuration loads and validates.")
+        )
+
+    configured_paths = (
+        []
+        if settings is None
+        else [*settings.paths.model_dump().values(), settings.logging.jsonl_path]
+    )
+    paths_inside = settings is not None
+    paths_reparse_safe = settings is not None
+    for configured_path in configured_paths:
+        try:
+            resolve_project_path(configured_path, root)
+            inspect_existing_components(configured_path, root)
+        except MrieError:
+            paths_inside = False
+            paths_reparse_safe = False
+    checks.append(
+        _result(
+            "config.paths",
+            paths_inside,
+            "All configured paths are inside MRIE.",
+            "A configured path escapes MRIE.",
+        )
+    )
+    checks.append(
+        _result(
+            "config.reparse",
+            paths_reparse_safe,
+            "Governed paths contain no reparse escape.",
+            "A governed path contains a reparse escape.",
+        )
+    )
+
+    checks.append(
+        _result(
+            "ignore.env",
+            _ignored(root, ".env"),
+            ".env is ignored by Git.",
+            ".env is not ignored by Git.",
+        )
+    )
+    checks.append(
+        _result(
+            "ignore.venv",
+            _ignored(root, ".venv/probe"),
+            ".venv is ignored by Git.",
+            ".venv is not ignored by Git.",
+        )
+    )
+    artifact_ignores = all(
+        _ignored(root, probe)
+        for probe in (
+            "data/warehouse/probe.duckdb",
+            "data/warehouse/probe.duckdb.wal",
+            "data/raw/probe.parquet",
+            "data/raw/probe.arrow",
+            "data/raw/probe.feather",
+        )
+    )
+    checks.append(
+        _result(
+            "ignore.data",
+            artifact_ignores,
+            "Database and columnar artifacts are ignored.",
+            "A governed data artifact is not ignored.",
+        )
+    )
+
+    artifacts = _data_artifacts(root)
+    checks.append(
+        _result(
+            "data.absent",
+            not artifacts,
+            "No database or columnar data artifact exists.",
+            f"Found {len(artifacts)} data artifact(s).",
+        )
+    )
+    required_directories = (
+        "config",
+        "data",
+        "docs",
+        "logs",
+        "models",
+        "reports",
+        "scripts",
+        "src",
+        "tasks",
+        "tests",
+    )
+    missing_directories = [name for name in required_directories if not (root / name).is_dir()]
+    checks.append(
+        _result(
+            "directories.required",
+            not missing_directories,
+            "Required directories exist.",
+            f"Missing directories: {', '.join(missing_directories)}",
+        )
+    )
+    checks.append(
+        _result(
+            "secrets.examples",
+            not _contains_obvious_secret(root),
+            "Examples contain no obvious secret value.",
+            "An obvious secret value appears in approved configuration.",
+        )
+    )
+
+    phase_text = (root / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
+    checks.append(
+        _result(
+            "phase.current",
+            "Checkpoint 1B" in phase_text,
+            "CURRENT_PHASE.md identifies Checkpoint 1B.",
+            "CURRENT_PHASE.md does not identify Checkpoint 1B.",
+        )
+    )
+    remote_recheck_ok, remote_recheck = _git_output(root, "remote")
+    checks.append(
+        _result(
+            "git.remote_confirmed",
+            remote_recheck_ok and not remote_recheck,
+            "No MRIE Git remote exists.",
+            "An MRIE Git remote exists.",
+        )
+    )
+    checks.append(
+        _result(
+            "config.runtime_paths",
+            not _configuration_has_external_path(root),
+            "Approved configuration contains no prohibited runtime path.",
+            "Approved configuration contains a prohibited runtime path.",
+        )
+    )
+    return tuple(checks)
+
+
+def build_report(checks: tuple[DoctorCheck, ...]) -> DoctorReport:
+    """Summarize checks without changing their evidence."""
+    counted = Counter(check.status.value for check in checks)
+    counts = {status.value: counted[status.value] for status in CheckStatus}
+    overall = "FAIL" if counts[CheckStatus.FAIL] else "PASS"
+    return DoctorReport(__version__, CURRENT_CHECKPOINT, overall, counts, checks)
+
+
+def run_doctor(root: Path = AUTHORIZED_ROOT) -> DoctorReport:
+    """Run the read-only diagnostics and return a report."""
+    return build_report(collect_checks(root))
+
+
+def render_human(report: DoctorReport) -> str:
+    """Render concise human-readable diagnostics."""
+    lines = [
+        f"MRIE doctor {report.tool_version}",
+        f"Current checkpoint: {report.current_checkpoint}",
+        "",
+    ]
+    lines.extend(
+        f"[{check.status.value}] {check.identifier}: {check.explanation}" for check in report.checks
+    )
+    counts = " ".join(f"{name}={count}" for name, count in report.counts.items())
+    lines.extend(("", f"Counts: {counts}", f"Overall: {report.overall_status}"))
+    return "\n".join(lines)

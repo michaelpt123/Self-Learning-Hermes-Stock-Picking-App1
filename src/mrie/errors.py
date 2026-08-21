@@ -1,0 +1,29 @@
+"""Narrow exception hierarchy for the MRIE engineering foundation."""
+
+
+class MrieError(Exception):
+    """Base class for expected MRIE failures."""
+
+
+class ProjectRootError(MrieError):
+    """Raised when the governed project root cannot be established safely."""
+
+
+class PathContainmentError(MrieError):
+    """Raised when a path is outside the governed project root."""
+
+
+class ReparsePointError(PathContainmentError):
+    """Raised when a symlink, junction, or other reparse point is encountered."""
+
+
+class SettingsError(MrieError):
+    """Raised when governed configuration cannot be loaded or validated."""
+
+
+class LoggingConfigurationError(MrieError):
+    """Raised when project-local logging cannot be configured safely."""
+
+
+class DoctorError(MrieError):
+    """Raised when the diagnostic runner cannot produce a report."""

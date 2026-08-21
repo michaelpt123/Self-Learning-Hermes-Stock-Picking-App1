@@ -11,6 +11,13 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Added the Phase 1A Python 3.12 environment and exact hash-locked dependency workflow.
 - Added the minimal typed `mrie` package, version CLI, focused tests, and local quality scripts.
 - Added dynamic current-phase governance, the Phase 1 execution plan, and ADR 0001.
+- Accepted and froze the Checkpoint 1A engineering baseline at commit `64eec6bf3894ca86237b2e0cdcc41f6eaf337e5d`.
+- Advanced operational authorization only to Checkpoint 1B.
+- Added Pydantic-validated project-local configuration with explicit source precedence.
+- Added fail-closed root discovery, path containment, and reparse-point protection.
+- Added optional human console and rotating redacted JSONL logging.
+- Added the 26-check read-only `mrie doctor` command in human and JSON modes.
+- Added ADR 0002, focused containment/configuration/logging/doctor tests, and expanded local checks.
 
 ## Phase 0 — August 20, 2026
 

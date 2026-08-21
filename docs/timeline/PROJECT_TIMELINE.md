@@ -26,3 +26,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - Phase 1 — Reproducible Engineering Foundation was authorized only through Checkpoint 1A.
 - Checkpoints 1B, 1C, and 1D remained unauthorized.
 - No market data, API, database, model, dashboard, scheduled task, brokerage connection, or trading capability was authorized.
+
+## August 21, 2026 — Checkpoint 1B authorization
+
+- Checkpoint 1A was verified, accepted, and recorded at commit `64eec6bf3894ca86237b2e0cdcc41f6eaf337e5d`.
+- Operational authorization advanced only to Checkpoint 1B — Configuration, Containment, Logging, and Doctor.
+- Checkpoints 1C and 1D remained unauthorized.
+- No database, migration, schema, market data, source selection, source adapter, API, feature, rotation calculation, score, model, dashboard, alert, scheduled task, brokerage connection, or trading capability was authorized.

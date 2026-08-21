@@ -6,6 +6,8 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Checkpoint 1A — Repository, Python Environment, Dependency Lock, and Package Skeleton
 
+**Status:** Complete and accepted at commit `64eec6bf3894ca86237b2e0cdcc41f6eaf337e5d`.
+
 - Git repository;
 - Python 3.12 `.venv`;
 - `pyproject.toml`;
@@ -15,6 +17,8 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 - local quality-check scripts.
 
 ## Checkpoint 1B — Configuration, Containment, Logging, and Doctor
+
+**Status:** Active and solely authorized as of August 21, 2026.
 
 - configuration;
 - project-root discovery;
@@ -40,4 +44,4 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Current gate
 
-**Only Checkpoint 1A is authorized.** Checkpoints 1B, 1C, and 1D must not begin without explicit user approval.
+**Only Checkpoint 1B is active and authorized.** Checkpoint 1A is complete. Checkpoints 1C and 1D must not begin without explicit user approval. In particular, Checkpoint 1B does not authorize a DuckDB database, migrations, schemas, market data, source selection, adapters, APIs, features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, or trading functionality.

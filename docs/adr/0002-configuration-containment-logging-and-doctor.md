@@ -1,0 +1,59 @@
+# ADR 0002: Configuration, Containment, Logging, and Doctor
+
+**Status:** Accepted for Checkpoint 1B
+**Date:** August 21, 2026
+
+## Context
+
+MRIE needs a deterministic runtime foundation that preserves its permanent local boundary before any database, data acquisition, or research functionality is allowed. Configuration, paths, logs, and diagnostics must therefore fail closed and remain independently testable.
+
+## Decision
+
+### Configuration
+
+- `config/base.yaml` is the committed, non-secret base configuration.
+- Pydantic Settings validates the composed configuration.
+- Only `MRIE_`-prefixed environment variables may override governed fields.
+- An optional `.env` may be loaded only from the project root; upward search and external `.env` files are prohibited.
+- Precedence is explicit or CLI values, then `MRIE_` process environment values, then the root `.env`, then `config/base.yaml`, then code defaults.
+- Credentials and secrets are not configuration fields. Diagnostic output and settings representations are recursively redacted.
+
+### Project root and paths
+
+- The production root is exactly `C:\Projects\Market Rotation Intelligence Engine`.
+- Production discovery requires `AGENTS.md`, `pyproject.toml`, and `docs/ARCHITECTURE_BLUEPRINT.md` and fails closed if identity is missing or ambiguous.
+- Runtime paths may not escape the root. Existing components are inspected without following a suspected reparse point.
+- Comparisons are Windows case-insensitive and drive-aware.
+- Relative paths are preferred. Absolute paths are accepted only inside the root.
+- Parent-directory traversal, another drive, UNC paths, resolved escapes, symlinks, junctions, and other reparse points are rejected.
+- Generic bounded validation remains separate so tests can use isolated temporary roots without weakening the production-root rule.
+
+### Logging
+
+- MRIE uses the Python standard-library logging framework.
+- Human-readable Rich-compatible console output is optional.
+- Optional project-local file logs use rotating JSON Lines with aware UTC ISO-8601 timestamps.
+- Structured records contain `timestamp`, `level`, `logger`, `event`, and `message`, with `run_id` when available.
+- Nested keys resembling secret, token, password, API key, credential, private key, or authorization fields and obvious bearer values are redacted recursively.
+- `.env` contents must never be logged. Logging configuration failures are explicit, not silent.
+- Generated logs remain ignored by Git.
+
+### Doctor
+
+- `mrie doctor` is a read-only engineering diagnostic with human and JSON output.
+- Doctor does not repair, install, migrate, delete, download, create a database, or populate data.
+- A failed check produces a nonzero exit. Results use `PASS`, `WARN`, `FAIL`, and `INFO` statuses.
+- Doctor inspects only explicit project-local paths and Git state in the MRIE root; it does not inspect parent or sibling directories.
+
+## Alternatives considered and rejected
+
+- **Implicit Pydantic upward `.env` discovery:** rejected because it could cross the project boundary.
+- **Unrestricted absolute paths:** rejected because they could introduce runtime dependencies on other projects or drives.
+- **Following links before validation:** rejected because the target might already be outside the governed root.
+- **Third-party structured-logging framework:** rejected because the standard library is sufficient at this checkpoint.
+- **A self-healing doctor command:** rejected because diagnostics must not silently mutate the engineering foundation.
+- **Database-backed configuration or health checks:** rejected because database creation belongs to a later, unauthorized checkpoint.
+
+## Consequences
+
+Invalid identity, external paths, reparse components, unsafe configuration sources, and malformed settings stop execution clearly. File logging creates only its configured local log directory and only when explicitly enabled. The doctor can be used in local verification without changing project state.

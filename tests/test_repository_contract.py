@@ -19,8 +19,11 @@ REQUIRED_FILES = {
     "docs/CURRENT_PHASE.md",
     "docs/PHASE_1_EXECUTION_PLAN.md",
     "docs/adr/0001-python-packaging-and-locking.md",
+    "docs/adr/0002-configuration-containment-logging-and-doctor.md",
     "docs/manifests/phase0_governance_v1.1.sha256",
+    "docs/manifests/phase1a_baseline.sha256",
     "docs/manifests/phase1a_environment.md",
+    "docs/manifests/phase1b_verification.md",
     "pyproject.toml",
     "requirements.lock",
     "scripts/bootstrap.ps1",
@@ -28,6 +31,11 @@ REQUIRED_FILES = {
     "src/mrie/__init__.py",
     "src/mrie/__main__.py",
     "src/mrie/cli.py",
+    "src/mrie/doctor.py",
+    "src/mrie/errors.py",
+    "src/mrie/logging_config.py",
+    "src/mrie/paths.py",
+    "src/mrie/settings.py",
 }
 
 PROHIBITED_DIRECT_DEPENDENCIES = {
@@ -106,3 +114,10 @@ def test_no_git_remote_is_configured() -> None:
         encoding="utf-8",
     )
     assert result.stdout.strip() == ""
+
+
+def test_dependency_contract_remains_at_the_accepted_phase_1a_hash() -> None:
+    import hashlib
+
+    lock_hash = hashlib.sha256((ROOT / "requirements.lock").read_bytes()).hexdigest().upper()
+    assert lock_hash == "3667DF4E10C3FB62EEF89AEBF0D9293C6F2AB601B8879EAE00F424D92D0DA5F6"
