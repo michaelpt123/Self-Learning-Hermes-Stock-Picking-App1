@@ -33,3 +33,11 @@ This file is append-only after its initial creation. Future entries may add veri
 - Operational authorization advanced only to Checkpoint 1B — Configuration, Containment, Logging, and Doctor.
 - Checkpoints 1C and 1D remained unauthorized.
 - No database, migration, schema, market data, source selection, source adapter, API, feature, rotation calculation, score, model, dashboard, alert, scheduled task, brokerage connection, or trading capability was authorized.
+
+## August 21, 2026 — Checkpoint 1B hardening
+
+- Independent review identified a root-local `.env` link escape in the completed Checkpoint 1B settings loader.
+- The defect was reproduced only with isolated synthetic temporary test paths; no external project or user-data file was accessed.
+- The `.env` link escape was remediated by non-following regular-file validation before existence or content is checked.
+- Governed marker-file identity and recursive doctor-scan link, junction, reparse, and inspection-error safety were hardened.
+- Checkpoint 1C remained unauthorized.

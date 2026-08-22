@@ -6,6 +6,8 @@ import tomllib
 from pathlib import Path
 from typing import Any, cast
 
+from mrie.doctor import scan_project_tree
+
 ROOT = Path(__file__).resolve().parents[1]
 
 REQUIRED_FILES = {
@@ -24,6 +26,7 @@ REQUIRED_FILES = {
     "docs/manifests/phase1a_baseline.sha256",
     "docs/manifests/phase1a_environment.md",
     "docs/manifests/phase1b_verification.md",
+    "docs/manifests/phase1b_hardening_verification.md",
     "pyproject.toml",
     "requirements.lock",
     "scripts/bootstrap.ps1",
@@ -93,15 +96,9 @@ def test_env_example_contains_no_obvious_secret_or_sensitive_field() -> None:
 
 
 def test_no_duckdb_parquet_or_arrow_artifact_exists() -> None:
-    prohibited_suffixes = {".arrow", ".duckdb", ".feather", ".parquet"}
-    artifacts = [
-        path
-        for path in ROOT.rglob("*")
-        if path.is_file()
-        and not {".git", ".venv"}.intersection(path.relative_to(ROOT).parts)
-        and path.suffix.casefold() in prohibited_suffixes
-    ]
-    assert artifacts == []
+    scan = scan_project_tree(ROOT)
+    assert scan.artifacts == ()
+    assert scan.errors == ()
 
 
 def test_no_git_remote_is_configured() -> None:

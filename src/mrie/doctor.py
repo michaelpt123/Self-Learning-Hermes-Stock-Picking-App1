@@ -12,16 +12,19 @@ import sys
 from collections import Counter
 from dataclasses import asdict, dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Final
 
 from mrie import __version__
-from mrie.errors import DoctorError, MrieError
+from mrie.errors import DoctorError, MrieError, ProjectRootError
 from mrie.paths import (
     AUTHORIZED_ROOT,
     GOVERNED_MARKERS,
     inspect_existing_components,
+    is_path_within,
+    is_reparse_stat,
     resolve_project_path,
+    validate_project_root,
 )
 from mrie.settings import load_settings
 
@@ -54,6 +57,15 @@ class DoctorCheck:
     identifier: str
     status: CheckStatus
     explanation: str
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectScan:
+    """Evidence from a recursive scan that never follows reparse entries."""
+
+    artifacts: tuple[Path, ...]
+    reparse_entries: tuple[Path, ...]
+    errors: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,10 +126,7 @@ def _git_output(root: Path, *arguments: str) -> tuple[bool, str]:
 
 
 def _is_root_reparse(root: Path) -> bool:
-    root_stat = os.lstat(root)
-    attributes = getattr(root_stat, "st_file_attributes", 0)
-    flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    return stat.S_ISLNK(root_stat.st_mode) or bool(attributes & flag)
+    return is_reparse_stat(os.lstat(root))
 
 
 def _manifest_lock_hash(root: Path) -> str | None:
@@ -131,17 +140,52 @@ def _manifest_lock_hash(root: Path) -> str | None:
     return None if match is None else match.group(1).upper()
 
 
-def _data_artifacts(root: Path) -> list[Path]:
+def scan_project_tree(root: Path) -> ProjectScan:
+    """Scan project files without descending through links, reparses, or unsafe paths."""
     artifacts: list[Path] = []
-    for current, directories, files in os.walk(root, followlinks=False):
-        directories[:] = [name for name in directories if name not in SKIPPED_DIRECTORIES]
-        current_path = Path(current)
-        for name in files:
-            path = current_path / name
+    reparse_entries: list[Path] = []
+    errors: list[str] = []
+    try:
+        root_stat = os.lstat(root)
+    except OSError as exc:
+        return ProjectScan((), (), (f"Cannot inspect scan root ({type(exc).__name__}).",))
+    if is_reparse_stat(root_stat):
+        return ProjectScan((), (root,), ())
+    if not stat.S_ISDIR(root_stat.st_mode):
+        return ProjectScan((), (), ("Scan root is not a directory.",))
+
+    pending = [root]
+    while pending:
+        current = pending.pop()
+        try:
+            names = sorted(os.listdir(current))
+        except OSError as exc:
+            errors.append(f"Cannot scan {current} ({type(exc).__name__}).")
+            continue
+        for name in names:
+            path = current / name
+            try:
+                entry_stat = os.lstat(path)
+            except OSError as exc:
+                errors.append(f"Cannot inspect {path} ({type(exc).__name__}).")
+                continue
+            if is_reparse_stat(entry_stat):
+                reparse_entries.append(path)
+                continue
+            if stat.S_ISDIR(entry_stat.st_mode):
+                if name not in SKIPPED_DIRECTORIES:
+                    pending.append(path)
+                continue
+            if not stat.S_ISREG(entry_stat.st_mode):
+                continue
             suffix = path.suffix.casefold()
             if suffix in DATA_SUFFIXES or name.casefold().endswith((".duckdb.wal", ".wal")):
                 artifacts.append(path)
-    return artifacts
+    return ProjectScan(
+        tuple(sorted(artifacts)),
+        tuple(sorted(reparse_entries)),
+        tuple(sorted(errors)),
+    )
 
 
 def _ignored(root: Path, probe: str) -> bool:
@@ -161,37 +205,49 @@ def _contains_obvious_secret(root: Path) -> bool:
 
 
 def _configuration_has_external_path(root: Path) -> bool:
-    approved = os.path.normcase(os.path.abspath(root))
-    path_pattern = re.compile(r"(?i)(?:[A-Z]:\\[^\r\n'\"]+|\\\\[^\r\n'\"]+)")
+    path_pattern = re.compile(r"(?i)(?:[A-Z]:\\[^\r\n'\"#]+|\\\\[^\r\n'\"#]+)")
     for relative in ("config/base.yaml", ".env.example"):
         text = (root / relative).read_text(encoding="utf-8")
         for match in path_pattern.findall(text):
             value = match.strip()
-            if value.startswith("\\\\"):
+            if PureWindowsPath(value).anchor.startswith("\\\\"):
                 return True
-            if not os.path.normcase(os.path.abspath(value)).startswith(approved):
+            if not is_path_within(Path(value), root):
                 return True
     return False
 
 
 def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
-    """Collect the 26 governed read-only checks in their stable order."""
+    """Collect the governed read-only checks in their stable order."""
     checks: list[DoctorCheck] = []
-    resolved_root = root.resolve(strict=True)
-    exact_root = os.path.normcase(os.path.abspath(resolved_root)) == os.path.normcase(
+    try:
+        root_stat = os.lstat(root)
+        root_safe = not is_reparse_stat(root_stat) and stat.S_ISDIR(root_stat.st_mode)
+        resolved_root = root.resolve(strict=True) if root_safe else root
+    except OSError:
+        root_safe = False
+        resolved_root = root
+    exact_root = root_safe and os.path.normcase(os.path.abspath(resolved_root)) == os.path.normcase(
         os.path.abspath(AUTHORIZED_ROOT)
     )
     checks.append(
         _result("root.exact", exact_root, "Root is the authorized MRIE root.", "Root mismatch.")
     )
 
-    missing_markers = [marker for marker in GOVERNED_MARKERS if not (root / marker).is_file()]
+    try:
+        validate_project_root(root, markers=GOVERNED_MARKERS)
+    except ProjectRootError as exc:
+        markers_safe = False
+        marker_explanation = str(exc)
+    else:
+        markers_safe = True
+        marker_explanation = "All governed root markers are real in-root files."
     checks.append(
         _result(
             "root.markers",
-            not missing_markers,
-            "All governed root markers exist.",
-            f"Missing root markers: {', '.join(missing_markers)}",
+            markers_safe,
+            marker_explanation,
+            marker_explanation,
         )
     )
     checks.append(
@@ -399,13 +455,38 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         )
     )
 
-    artifacts = _data_artifacts(root)
+    project_scan = scan_project_tree(root)
+    checks.append(
+        _result(
+            "root.runtime_reparse",
+            not project_scan.reparse_entries,
+            "No runtime reparse entry exists in the scanned project tree.",
+            f"Found {len(project_scan.reparse_entries)} runtime reparse entry or entries.",
+        )
+    )
+    checks.append(
+        _result(
+            "root.scan",
+            not project_scan.errors,
+            "Project scan completed without an inspection error.",
+            f"Project scan failed closed with {len(project_scan.errors)} error or errors.",
+        )
+    )
+    data_absent = (
+        not project_scan.artifacts and not project_scan.errors and not project_scan.reparse_entries
+    )
+    if project_scan.artifacts:
+        data_failure = f"Found {len(project_scan.artifacts)} data artifact(s)."
+    elif project_scan.errors:
+        data_failure = "Data absence cannot be verified because the project scan failed."
+    else:
+        data_failure = "Data absence cannot be verified across a runtime reparse entry."
     checks.append(
         _result(
             "data.absent",
-            not artifacts,
+            data_absent,
             "No database or columnar data artifact exists.",
-            f"Found {len(artifacts)} data artifact(s).",
+            data_failure,
         )
     )
     required_directories = (

@@ -14,14 +14,14 @@ MRIE needs a deterministic runtime foundation that preserves its permanent local
 - `config/base.yaml` is the committed, non-secret base configuration.
 - Pydantic Settings validates the composed configuration.
 - Only `MRIE_`-prefixed environment variables may override governed fields.
-- An optional `.env` may be loaded only from the project root; upward search and external `.env` files are prohibited.
+- An optional `.env` may be loaded only from the project root; upward search and external `.env` files are prohibited. The entry and every existing component are inspected without following before existence or content is checked. A link, junction, reparse point, non-regular file, external resolution, or unverifiable entry fails closed as a settings error.
 - Precedence is explicit or CLI values, then `MRIE_` process environment values, then the root `.env`, then `config/base.yaml`, then code defaults.
 - Credentials and secrets are not configuration fields. Diagnostic output and settings representations are recursively redacted.
 
 ### Project root and paths
 
 - The production root is exactly `C:\Projects\Market Rotation Intelligence Engine`.
-- Production discovery requires `AGENTS.md`, `pyproject.toml`, and `docs/ARCHITECTURE_BLUEPRINT.md` and fails closed if identity is missing or ambiguous.
+- Production discovery requires `AGENTS.md`, `pyproject.toml`, and `docs/ARCHITECTURE_BLUEPRINT.md`. Each marker must be a real, regular, safely inspected in-root file; a missing, linked, reparse-backed, external, non-regular, inaccessible, or ambiguous marker fails closed without reading a target.
 - Runtime paths may not escape the root. Existing components are inspected without following a suspected reparse point.
 - Comparisons are Windows case-insensitive and drive-aware.
 - Relative paths are preferred. Absolute paths are accepted only inside the root.
@@ -44,6 +44,8 @@ MRIE needs a deterministic runtime foundation that preserves its permanent local
 - Doctor does not repair, install, migrate, delete, download, create a database, or populate data.
 - A failed check produces a nonzero exit. Results use `PASS`, `WARN`, `FAIL`, and `INFO` statuses.
 - Doctor inspects only explicit project-local paths and Git state in the MRIE root; it does not inspect parent or sibling directories.
+- Doctor's recursive scan uses non-following metadata inspection before descent, excludes `.git`, `.venv`, and known generated caches, reports runtime reparse entries through `root.runtime_reparse`, and reports permission or inspection failures through `root.scan` rather than claiming an empty scan.
+- Configuration-text path checks use drive-aware, case-insensitive path-component containment; a sibling path that merely shares the root's text prefix is external.
 
 ## Alternatives considered and rejected
 
@@ -56,4 +58,4 @@ MRIE needs a deterministic runtime foundation that preserves its permanent local
 
 ## Consequences
 
-Invalid identity, external paths, reparse components, unsafe configuration sources, and malformed settings stop execution clearly. File logging creates only its configured local log directory and only when explicitly enabled. The doctor can be used in local verification without changing project state.
+Invalid identity, linked or unsafe markers, external paths, reparse components, unsafe configuration sources, scan failures, and malformed settings stop execution clearly. File logging creates only its configured local log directory and only when explicitly enabled. The doctor can be used in local verification without changing project state.

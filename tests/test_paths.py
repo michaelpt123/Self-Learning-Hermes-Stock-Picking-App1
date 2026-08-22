@@ -17,6 +17,7 @@ from mrie.paths import (
     discover_project_root,
     find_project_root,
     inspect_existing_components,
+    inspect_regular_file,
     resolve_project_path,
     validate_project_root,
 )
@@ -52,9 +53,198 @@ def test_production_expected_root_validation(tmp_path: Path) -> None:
         validate_project_root(root, expected_root=AUTHORIZED_ROOT)
 
 
+def test_normal_governed_markers_are_real_files(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    assert validate_project_root(root) == root
+
+
+def test_simulated_marker_reparse_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    marker = root / "AGENTS.md"
+    original_lstat = os.lstat
+
+    def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(marker)):
+            return SimpleNamespace(
+                st_mode=stat.S_IFREG,
+                st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
+            )
+        return original_lstat(path)
+
+    monkeypatch.setattr(os, "lstat", fake_lstat)
+    with pytest.raises(ProjectRootError, match=r"Unsafe governed marker AGENTS\.md"):
+        validate_project_root(root)
+
+
+def test_real_linked_marker_fails_when_supported(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    external_marker = tmp_path / "external-marker.md"
+    external_marker.write_text("external content must not be accepted\n", encoding="utf-8")
+    marker = root / "AGENTS.md"
+    marker.unlink()
+    try:
+        marker.symlink_to(external_marker)
+    except OSError as exc:
+        pytest.skip(f"Windows file-symlink creation unavailable: {exc}")
+    with pytest.raises(ProjectRootError, match=r"Unsafe governed marker AGENTS\.md"):
+        validate_project_root(root)
+
+
+def test_marker_resolution_outside_root_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    marker = root / "AGENTS.md"
+    outside = tmp_path / "outside-marker.md"
+    outside.write_text("external\n", encoding="utf-8")
+    original_resolve = Path.resolve
+
+    def fake_resolve(path: Path, strict: bool = False) -> Path:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(marker)):
+            return outside
+        return original_resolve(path, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", fake_resolve)
+    with pytest.raises(ProjectRootError, match="Resolved file escapes"):
+        validate_project_root(root)
+
+
+def test_marker_inspection_error_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    marker = root / "pyproject.toml"
+    original_lstat = os.lstat
+
+    def fail_marker_lstat(path: os.PathLike[str] | str) -> os.stat_result:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(marker)):
+            raise PermissionError("synthetic marker denial")
+        return original_lstat(path)
+
+    monkeypatch.setattr(os, "lstat", fail_marker_lstat)
+    with pytest.raises(ProjectRootError, match=r"Unsafe governed marker pyproject\.toml"):
+        validate_project_root(root)
+
+
 def test_production_discovery_rejects_external_start(tmp_path: Path) -> None:
     with pytest.raises(ProjectRootError, match="outside"):
         discover_project_root(tmp_path)
+
+
+def test_regular_file_inspection_fails_closed_for_missing_directory_and_external(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    missing = root / "missing.txt"
+    assert inspect_regular_file(missing, root, required=False) is None
+    with pytest.raises(PathContainmentError, match="does not exist"):
+        inspect_regular_file(missing, root)
+    directory = root / "not-a-file"
+    directory.mkdir()
+    with pytest.raises(PathContainmentError, match="not a regular file"):
+        inspect_regular_file(directory, root)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("outside\n", encoding="utf-8")
+    with pytest.raises(PathContainmentError, match="escapes"):
+        inspect_regular_file(outside, root)
+
+
+def test_regular_file_resolution_error_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    governed_file = root / "safe.txt"
+    governed_file.write_text("safe\n", encoding="utf-8")
+    original_resolve = Path.resolve
+
+    def fail_file_resolve(path: Path, strict: bool = False) -> Path:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(
+            os.path.abspath(governed_file)
+        ):
+            raise OSError("synthetic resolution failure")
+        return original_resolve(path, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", fail_file_resolve)
+    with pytest.raises(PathContainmentError, match="Cannot resolve project file safely"):
+        inspect_regular_file(governed_file, root)
+
+
+def test_required_project_path_must_exist(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    with pytest.raises(PathContainmentError, match="Required project path does not exist"):
+        resolve_project_path("missing", root, require_exists=True)
+
+
+def test_project_root_must_be_real_directory(tmp_path: Path) -> None:
+    candidate = tmp_path / "not-a-directory"
+    candidate.write_text("file\n", encoding="utf-8")
+    with pytest.raises(ProjectRootError, match="not a real directory"):
+        validate_project_root(candidate, markers=())
+
+
+def test_project_root_inspection_and_resolution_errors_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    original_lstat = os.lstat
+
+    def fail_root_lstat(path: os.PathLike[str] | str) -> os.stat_result:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(root)):
+            raise PermissionError("synthetic root denial")
+        return original_lstat(path)
+
+    monkeypatch.setattr(os, "lstat", fail_root_lstat)
+    with pytest.raises(ProjectRootError, match="Cannot inspect project root safely"):
+        validate_project_root(root)
+    monkeypatch.setattr(os, "lstat", original_lstat)
+
+    original_resolve = Path.resolve
+
+    def fail_root_resolve(path: Path, strict: bool = False) -> Path:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(root)):
+            raise OSError("synthetic root resolution failure")
+        return original_resolve(path, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", fail_root_resolve)
+    with pytest.raises(ProjectRootError, match="Cannot resolve project root safely"):
+        validate_project_root(root)
+
+
+def test_discovery_accepts_regular_file_start(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    assert find_project_root(root / "AGENTS.md", boundary=root) == root
+
+
+def test_discovery_reparse_and_inspection_errors_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    start = root / "nested"
+    start.mkdir()
+    original_lstat = os.lstat
+
+    def reparse_start(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(start)):
+            return SimpleNamespace(
+                st_mode=stat.S_IFDIR,
+                st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
+            )
+        return original_lstat(path)
+
+    monkeypatch.setattr(os, "lstat", reparse_start)
+    with pytest.raises(ProjectRootError, match="Discovery start cannot be a reparse point"):
+        find_project_root(start, boundary=root)
+
+    def inaccessible_start(path: os.PathLike[str] | str) -> os.stat_result:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(start)):
+            raise PermissionError("synthetic discovery denial")
+        return original_lstat(path)
+
+    monkeypatch.setattr(os, "lstat", inaccessible_start)
+    with pytest.raises(ProjectRootError, match="Discovery start cannot be inspected safely"):
+        find_project_root(start, boundary=root)
 
 
 def test_valid_in_root_relative_and_absolute_paths(tmp_path: Path) -> None:
@@ -134,7 +324,7 @@ def test_real_symlink_escape_is_rejected_when_supported(tmp_path: Path) -> None:
     link = root / "link"
     try:
         link.symlink_to(outside, target_is_directory=True)
-    except OSError:
-        pytest.skip("Creating a Windows symlink is not available to this user.")
+    except OSError as exc:
+        pytest.skip(f"Windows directory-symlink creation unavailable: {exc}")
     with pytest.raises(ReparsePointError):
         resolve_project_path(link / "file.txt", root)

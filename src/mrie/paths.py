@@ -30,7 +30,13 @@ def _is_within(path: Path, root: Path) -> bool:
         return False
 
 
-def _is_reparse(stat_result: os.stat_result) -> bool:
+def is_path_within(path: Path, root: Path) -> bool:
+    """Return whether a lexical path is contained by a root by path components."""
+    return _is_within(path, root)
+
+
+def is_reparse_stat(stat_result: os.stat_result) -> bool:
+    """Return whether an ``lstat`` result represents a link or reparse point."""
     attributes = getattr(stat_result, "st_file_attributes", 0)
     reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
     return stat.S_ISLNK(stat_result.st_mode) or bool(attributes & reparse_flag)
@@ -58,8 +64,57 @@ def inspect_existing_components(path: Path, root: Path) -> None:
             break
         except OSError as exc:
             raise PathContainmentError(f"Cannot inspect path component: {candidate}") from exc
-        if _is_reparse(candidate_stat):
+        if is_reparse_stat(candidate_stat):
             raise ReparsePointError(f"Reparse point is not permitted: {candidate}")
+
+
+def inspect_regular_file(path: Path, root: Path, *, required: bool = True) -> Path | None:
+    """Accept only a real, readable-by-metadata, in-root regular file.
+
+    Existing components and the file itself are inspected with ``lstat`` before
+    any resolving or reading operation can follow the entry.
+    """
+    lexical_path = Path(os.path.abspath(path))
+    lexical_root = Path(os.path.abspath(root))
+    if not _is_within(lexical_path, lexical_root):
+        raise PathContainmentError(f"File escapes the project root: {path}")
+    inspect_existing_components(lexical_path, lexical_root)
+
+    try:
+        file_stat = os.lstat(lexical_path)
+    except FileNotFoundError:
+        if required:
+            raise PathContainmentError(
+                f"Required project file does not exist: {lexical_path}"
+            ) from None
+        return None
+    except OSError as exc:
+        raise PathContainmentError(f"Cannot inspect project file: {lexical_path}") from exc
+    if is_reparse_stat(file_stat):
+        raise ReparsePointError(f"Project file cannot be a reparse point: {lexical_path}")
+    if not stat.S_ISREG(file_stat.st_mode):
+        raise PathContainmentError(f"Project file is not a regular file: {lexical_path}")
+
+    try:
+        resolved = lexical_path.resolve(strict=True)
+    except OSError as exc:
+        raise PathContainmentError(f"Cannot resolve project file safely: {lexical_path}") from exc
+    if not _is_within(resolved, lexical_root):
+        raise PathContainmentError(f"Resolved file escapes the project root: {lexical_path}")
+    return resolved
+
+
+def _validate_markers(root: Path, markers: Sequence[str]) -> None:
+    missing: list[str] = []
+    for marker in markers:
+        try:
+            inspected = inspect_regular_file(root / marker, root, required=False)
+        except PathContainmentError as exc:
+            raise ProjectRootError(f"Unsafe governed marker {marker}: {exc}") from exc
+        if inspected is None:
+            missing.append(marker)
+    if missing:
+        raise ProjectRootError(f"Project root is missing governed markers: {', '.join(missing)}")
 
 
 def resolve_project_path(
@@ -100,13 +155,20 @@ def validate_project_root(
 ) -> Path:
     """Validate a root using direct marker checks and no directory enumeration."""
     lexical = Path(os.path.abspath(candidate))
-    inspect_existing_components(lexical, lexical)
-    resolved = lexical.resolve(strict=True)
+    try:
+        inspect_existing_components(lexical, lexical)
+        root_stat = os.lstat(lexical)
+    except (OSError, PathContainmentError) as exc:
+        raise ProjectRootError(f"Cannot inspect project root safely: {lexical}") from exc
+    if is_reparse_stat(root_stat) or not stat.S_ISDIR(root_stat.st_mode):
+        raise ProjectRootError(f"Project root is not a real directory: {lexical}")
+    try:
+        resolved = lexical.resolve(strict=True)
+    except OSError as exc:
+        raise ProjectRootError(f"Cannot resolve project root safely: {lexical}") from exc
     if expected_root is not None and _canonical(resolved) != _canonical(expected_root):
         raise ProjectRootError(f"Project root mismatch: expected {expected_root}; found {resolved}")
-    missing = [marker for marker in markers if not (resolved / marker).is_file()]
-    if missing:
-        raise ProjectRootError(f"Project root is missing governed markers: {', '.join(missing)}")
+    _validate_markers(resolved, markers)
     return resolved
 
 
@@ -119,13 +181,30 @@ def find_project_root(
     """Generic bounded discovery helper intended for isolated test roots."""
     boundary_root = Path(os.path.abspath(boundary))
     current = Path(os.path.abspath(start))
-    if current.is_file():
-        current = current.parent
+    try:
+        start_stat = os.lstat(current)
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        raise ProjectRootError("Discovery start cannot be inspected safely.") from exc
+    else:
+        if is_reparse_stat(start_stat):
+            raise ProjectRootError("Discovery start cannot be a reparse point.")
+        if stat.S_ISREG(start_stat.st_mode):
+            current = current.parent
     if not _is_within(current, boundary_root):
         raise ProjectRootError("Discovery start is outside its explicit boundary.")
 
     while True:
-        if all((current / marker).is_file() for marker in markers):
+        marker_results: list[Path | None] = []
+        for marker in markers:
+            try:
+                marker_results.append(
+                    inspect_regular_file(current / marker, current, required=False)
+                )
+            except PathContainmentError as exc:
+                raise ProjectRootError(f"Unsafe governed marker {marker}: {exc}") from exc
+        if all(result is not None for result in marker_results):
             return validate_project_root(current, markers=markers)
         if _canonical(current) == _canonical(boundary_root):
             break

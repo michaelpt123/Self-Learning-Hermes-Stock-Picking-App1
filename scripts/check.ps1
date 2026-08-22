@@ -60,6 +60,12 @@ try {
     if ($moduleDoctor.tool_version -cne "0.1.0a0") {
         throw "Module doctor JSON reported the wrong tool version."
     }
+    if ($moduleDoctor.checks.identifier -notcontains "root.runtime_reparse") {
+        throw "Module doctor JSON omitted the runtime-reparse check."
+    }
+    if ($moduleDoctor.checks.identifier -notcontains "root.scan") {
+        throw "Module doctor JSON omitted the fail-closed scan check."
+    }
 
     & $venvMrie version
     if ($LASTEXITCODE -ne 0) { throw "Console version command failed." }
@@ -74,6 +80,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Console doctor JSON command failed." }
     $consoleDoctor = $consoleDoctorJson | ConvertFrom-Json
     if ($consoleDoctor.counts.FAIL -ne 0) { throw "Console doctor JSON reported a failed check." }
+    if ($consoleDoctor.checks.identifier -notcontains "root.runtime_reparse") {
+        throw "Console doctor JSON omitted the runtime-reparse check."
+    }
 }
 finally {
     Pop-Location

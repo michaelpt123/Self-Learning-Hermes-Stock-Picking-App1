@@ -19,6 +19,14 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Added the 26-check read-only `mrie doctor` command in human and JSON modes.
 - Added ADR 0002, focused containment/configuration/logging/doctor tests, and expanded local checks.
 
+### Hardened
+
+- Rejected a root `.env` before reading when it is a symlink, junction, reparse point, external resolution, or unverifiable entry.
+- Required governed root markers to be real, regular, safely inspected in-root files.
+- Replaced recursive artifact discovery with a fail-closed scanner that never descends into links, junctions, reparse entries, Git metadata, the virtual environment, or generated caches.
+- Added `root.runtime_reparse` and `root.scan` doctor checks, increasing the current inventory from 26 to 28.
+- Replaced configuration-path string-prefix matching with drive-aware, case-insensitive component containment.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

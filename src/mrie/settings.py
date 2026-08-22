@@ -7,6 +7,7 @@ import json
 import os
 import re
 from collections.abc import Mapping
+from io import StringIO
 from pathlib import Path
 from typing import Any, Final, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -20,6 +21,7 @@ from mrie.errors import PathContainmentError, SettingsError
 from mrie.paths import (
     AUTHORIZED_ROOT,
     discover_project_root,
+    inspect_regular_file,
     resolve_project_path,
     validate_project_root,
 )
@@ -199,8 +201,19 @@ def load_settings(
         os.path.abspath(governed_env_file)
     ):
         raise SettingsError("Only the project-root .env file may be loaded.")
-    if selected_env_file.is_file():
-        merged = _deep_merge(merged, _environment_overrides(dotenv_values(selected_env_file)))
+    try:
+        safe_env_file = inspect_regular_file(selected_env_file, project_root, required=False)
+    except PathContainmentError as exc:
+        raise SettingsError(f"Unsafe project-root .env: {exc}") from exc
+    if safe_env_file is not None:
+        try:
+            env_text = safe_env_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            raise SettingsError("Cannot read the verified project-root .env safely.") from exc
+        merged = _deep_merge(
+            merged,
+            _environment_overrides(dotenv_values(stream=StringIO(env_text))),
+        )
 
     process_environment = os.environ if environment is None else environment
     merged = _deep_merge(merged, _environment_overrides(process_environment))
