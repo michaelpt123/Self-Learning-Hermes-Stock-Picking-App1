@@ -27,6 +27,7 @@ REQUIRED_FILES = {
     "docs/manifests/phase1a_environment.md",
     "docs/manifests/phase1b_verification.md",
     "docs/manifests/phase1b_hardening_verification.md",
+    "docs/manifests/phase1b_final_hardening_verification.md",
     "pyproject.toml",
     "requirements.lock",
     "scripts/bootstrap.ps1",

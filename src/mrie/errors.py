@@ -17,6 +17,10 @@ class ReparsePointError(PathContainmentError):
     """Raised when a symlink, junction, or other reparse point is encountered."""
 
 
+class GovernedFileError(PathContainmentError):
+    """Raised when a governed project file cannot be read safely."""
+
+
 class SettingsError(MrieError):
     """Raised when governed configuration cannot be loaded or validated."""
 

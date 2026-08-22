@@ -41,3 +41,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - The `.env` link escape was remediated by non-following regular-file validation before existence or content is checked.
 - Governed marker-file identity and recursive doctor-scan link, junction, reparse, and inspection-error safety were hardened.
 - Checkpoint 1C remained unauthorized.
+
+## August 22, 2026 — Checkpoint 1B final hardening
+
+- Independent review identified dotenv interpolation from a non-MRIE host variable.
+- Independent review identified unsafe ordinary reads of governed doctor inputs.
+- Both defects were reproduced only with isolated synthetic test fixtures; no real external project or user-data file was accessed.
+- Dotenv interpolation was explicitly disabled, and interpolation expressions were rejected under the documented fail-closed policy.
+- Governed runtime and doctor reads were centralized behind the component-aware, identity-checked safe-read boundary.
+- Checkpoint 1C remained unauthorized.

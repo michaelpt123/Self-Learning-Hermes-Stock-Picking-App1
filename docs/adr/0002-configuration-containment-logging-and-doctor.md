@@ -14,7 +14,8 @@ MRIE needs a deterministic runtime foundation that preserves its permanent local
 - `config/base.yaml` is the committed, non-secret base configuration.
 - Pydantic Settings validates the composed configuration.
 - Only `MRIE_`-prefixed environment variables may override governed fields.
-- An optional `.env` may be loaded only from the project root; upward search and external `.env` files are prohibited. The entry and every existing component are inspected without following before existence or content is checked. A link, junction, reparse point, non-regular file, external resolution, or unverifiable entry fails closed as a settings error.
+- An optional `.env` may be loaded only from the project root; upward search and external `.env` files are prohibited. The entry and every existing component are inspected without following before existence or content is checked. A symbolic link, hardlink, junction, reparse point, non-regular file, external resolution, or unverifiable entry fails closed as a settings error.
+- Dotenv interpolation is explicitly disabled. Any `${...}` syntax is rejected rather than expanded, and only the documented MRIE-prefixed assignment keys are accepted. Non-MRIE and unsupported keys fail closed without echoing file values.
 - Precedence is explicit or CLI values, then `MRIE_` process environment values, then the root `.env`, then `config/base.yaml`, then code defaults.
 - Credentials and secrets are not configuration fields. Diagnostic output and settings representations are recursively redacted.
 
@@ -26,6 +27,7 @@ MRIE needs a deterministic runtime foundation that preserves its permanent local
 - Comparisons are Windows case-insensitive and drive-aware.
 - Relative paths are preferred. Absolute paths are accepted only inside the root.
 - Parent-directory traversal, another drive, UNC paths, resolved escapes, symlinks, junctions, and other reparse points are rejected.
+- Governed text and byte reads use one centralized boundary. It checks component-aware lexical containment, every existing component, unique regular-file identity, reparse state, safe resolution, descriptor identity before reading, and file identity and mutation after reading. UTF-8 text decoding is strict. Required missing files, inaccessible files, ambiguous metadata, or identity changes fail with `GovernedFileError` and no external content is returned.
 - Generic bounded validation remains separate so tests can use isolated temporary roots without weakening the production-root rule.
 
 ### Logging
@@ -46,12 +48,15 @@ MRIE needs a deterministic runtime foundation that preserves its permanent local
 - Doctor inspects only explicit project-local paths and Git state in the MRIE root; it does not inspect parent or sibling directories.
 - Doctor's recursive scan uses non-following metadata inspection before descent, excludes `.git`, `.venv`, and known generated caches, reports runtime reparse entries through `root.runtime_reparse`, and reports permission or inspection failures through `root.scan` rather than claiming an empty scan.
 - Configuration-text path checks use drive-aware, case-insensitive path-component containment; a sibling path that merely shares the root's text prefix is external.
+- Doctor validates every governed input through `files.governed_safe`. Lock bytes, the Phase 1A manifest, `.env.example`, `config/base.yaml`, and `CURRENT_PHASE.md` are never hashed, parsed, or scanned through ordinary file reads; an unsafe input produces `FAIL` and a nonzero exit.
 
 ## Alternatives considered and rejected
 
 - **Implicit Pydantic upward `.env` discovery:** rejected because it could cross the project boundary.
 - **Unrestricted absolute paths:** rejected because they could introduce runtime dependencies on other projects or drives.
 - **Following links before validation:** rejected because the target might already be outside the governed root.
+- **Dotenv interpolation:** rejected because it would allow an unprefixed host variable to influence MRIE indirectly.
+- **Per-caller file validation:** rejected because duplicated inspection could drift and permit one doctor reader to bypass the governed boundary.
 - **Third-party structured-logging framework:** rejected because the standard library is sufficient at this checkpoint.
 - **A self-healing doctor command:** rejected because diagnostics must not silently mutate the engineering foundation.
 - **Database-backed configuration or health checks:** rejected because database creation belongs to a later, unauthorized checkpoint.

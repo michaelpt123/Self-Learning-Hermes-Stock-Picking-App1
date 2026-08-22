@@ -26,6 +26,10 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Replaced recursive artifact discovery with a fail-closed scanner that never descends into links, junctions, reparse entries, Git metadata, the virtual environment, or generated caches.
 - Added `root.runtime_reparse` and `root.scan` doctor checks, increasing the current inventory from 26 to 28.
 - Replaced configuration-path string-prefix matching with drive-aware, case-insensitive component containment.
+- Disabled dotenv interpolation and rejected interpolation expressions, non-MRIE assignments, and unsupported MRIE assignments in the root `.env`.
+- Centralized governed text and byte reads behind containment, component, reparse, unique-file, open-identity, and read-time mutation checks.
+- Applied governed safe reads to settings, lock hashing, manifest parsing, example-secret scanning, configuration-path scanning, and current-phase parsing.
+- Added the stable `files.governed_safe` doctor check, increasing the current inventory from 28 to 29.
 
 ## Phase 0 — August 20, 2026
 

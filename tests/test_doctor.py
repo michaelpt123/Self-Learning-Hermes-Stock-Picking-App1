@@ -18,13 +18,14 @@ from mrie.doctor import (
     DoctorCheck,
     ProjectScan,
     _configuration_has_external_path,
+    _manifest_lock_hash,
     build_report,
     collect_checks,
     render_human,
     run_doctor,
     scan_project_tree,
 )
-from mrie.errors import ReparsePointError
+from mrie.errors import GovernedFileError, ReparsePointError
 from mrie.paths import resolve_project_path
 from tests.support import create_governed_root
 
@@ -46,11 +47,31 @@ def _tracked_hashes() -> dict[str, str]:
     }
 
 
+def _create_synthetic_doctor_root(root: Path) -> Path:
+    create_governed_root(root)
+    lock_bytes = b"synthetic lock bytes\n"
+    lock_hash = hashlib.sha256(lock_bytes).hexdigest().upper()
+    (root / "requirements.lock").write_bytes(lock_bytes)
+    (root / "docs/manifests").mkdir(parents=True)
+    (root / "docs/manifests/phase1a_environment.md").write_text(
+        f"**Lockfile SHA-256:** `{lock_hash}`\n",
+        encoding="utf-8",
+    )
+    (root / "docs/CURRENT_PHASE.md").write_text(
+        "Checkpoint 1B — Configuration, Containment, Logging, and Doctor\n",
+        encoding="utf-8",
+    )
+    (root / ".env.example").write_text("MRIE_ENVIRONMENT=development\n", encoding="utf-8")
+    for name in ("data", "logs", "models", "reports", "scripts", "src", "tasks", "tests"):
+        (root / name).mkdir(exist_ok=True)
+    return root
+
+
 def test_doctor_success_and_json_schema() -> None:
     report = run_doctor()
     payload = json.loads(report.to_json())
     assert report.exit_code == 0
-    assert len(report.checks) == 28
+    assert len(report.checks) == 29
     assert payload["tool_version"] == "0.1.0a0"
     assert "Checkpoint 1B" in payload["current_checkpoint"]
     assert payload["overall_status"] == "PASS"
@@ -64,7 +85,7 @@ def test_doctor_success_and_json_schema() -> None:
     }
     assert set(payload["checks"][0]) == {"identifier", "status", "explanation"}
     identifiers = {check["identifier"] for check in payload["checks"]}
-    assert {"root.runtime_reparse", "root.scan"} <= identifiers
+    assert {"files.governed_safe", "root.runtime_reparse", "root.scan"} <= identifiers
 
 
 def test_doctor_injected_failure_and_exit_code() -> None:
@@ -91,7 +112,7 @@ def test_doctor_failure_inventory_is_stable(tmp_path: Path) -> None:
     )
     (tmp_path / "unexpected.duckdb").write_bytes(b"not a database")
     report = build_report(collect_checks(tmp_path))
-    assert len(report.checks) == 28
+    assert len(report.checks) == 29
     assert report.exit_code == 1
     assert report.counts["FAIL"] >= 20
     assert [check.identifier for check in report.checks][-1] == "config.runtime_paths"
@@ -262,3 +283,147 @@ def test_configuration_text_path_check_rejects_prefix_sibling_drive_and_unc(
     for external in (f"{root} - Copy", r"Z:\outside", r"\\server\share\outside"):
         _write_path_probe(root, external)
         assert _configuration_has_external_path(root) is True
+
+
+@pytest.mark.parametrize(
+    ("relative", "expected_failure"),
+    [
+        ("requirements.lock", "lock.sha256"),
+        ("docs/manifests/phase1a_environment.md", "lock.sha256"),
+        (".env.example", "secrets.examples"),
+        ("config/base.yaml", "config.valid"),
+        ("docs/CURRENT_PHASE.md", "phase.current"),
+    ],
+)
+def test_doctor_rejects_simulated_reparse_governed_inputs_before_open(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    relative: str,
+    expected_failure: str,
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    governed = root / relative
+    sentinel = "EXTERNAL_SYNTHETIC_SENTINEL_51c8"
+    governed.write_text(sentinel, encoding="utf-8")
+    original_lstat = os.lstat
+    original_open = os.open
+    governed_opened = False
+
+    def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(governed)):
+            return SimpleNamespace(
+                st_mode=stat.S_IFREG,
+                st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
+            )
+        return original_lstat(path)
+
+    def guarded_open(path: os.PathLike[str] | str, flags: int, mode: int = 0o777) -> int:
+        nonlocal governed_opened
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(governed)):
+            governed_opened = True
+            raise AssertionError("unsafe governed input was opened")
+        return original_open(path, flags, mode)
+
+    monkeypatch.setattr(os, "lstat", fake_lstat)
+    monkeypatch.setattr(os, "open", guarded_open)
+    report = build_report(collect_checks(root))
+    statuses = {check.identifier: check.status for check in report.checks}
+    assert report.exit_code == 1
+    assert statuses["files.governed_safe"] == CheckStatus.FAIL
+    assert statuses[expected_failure] == CheckStatus.FAIL
+    assert governed_opened is False
+    assert sentinel not in report.to_json()
+
+
+def test_linked_lockfile_is_rejected_before_hashing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    lock_path = root / "requirements.lock"
+    original_lstat = os.lstat
+
+    def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(lock_path)):
+            return SimpleNamespace(
+                st_mode=stat.S_IFREG,
+                st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
+            )
+        return original_lstat(path)
+
+    def forbidden_hash(_payload: bytes) -> object:
+        raise AssertionError("linked lockfile reached SHA-256")
+
+    monkeypatch.setattr(os, "lstat", fake_lstat)
+    monkeypatch.setattr("mrie.doctor.hashlib.sha256", forbidden_hash)
+    report = build_report(collect_checks(root))
+    statuses = {check.identifier: check.status for check in report.checks}
+    assert statuses["lock.sha256"] == CheckStatus.FAIL
+
+
+def test_linked_manifest_is_rejected_before_parsing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    manifest = root / "docs/manifests/phase1a_environment.md"
+    original_lstat = os.lstat
+
+    def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(manifest)):
+            return SimpleNamespace(
+                st_mode=stat.S_IFREG,
+                st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
+            )
+        return original_lstat(path)
+
+    def forbidden_parse(*args: object, **kwargs: object) -> object:
+        raise AssertionError(f"linked manifest was parsed: {args!r} {kwargs!r}")
+
+    monkeypatch.setattr(os, "lstat", fake_lstat)
+    monkeypatch.setattr("mrie.doctor.re.search", forbidden_parse)
+    with pytest.raises(GovernedFileError) as exc_info:
+        _manifest_lock_hash(root)
+    assert "Unsafe governed file" in str(exc_info.value)
+
+
+def test_manifest_hash_missing_or_malformed_fails_clearly(tmp_path: Path) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    manifest = root / "docs/manifests/phase1a_environment.md"
+    manifest.unlink()
+    with pytest.raises(GovernedFileError, match="Unsafe governed file"):
+        _manifest_lock_hash(root)
+    manifest.write_text("**Lockfile SHA-256:** `not-a-hash`\n", encoding="utf-8")
+    with pytest.raises(GovernedFileError, match="no valid lockfile"):
+        _manifest_lock_hash(root)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only governed-file junction test")
+def test_doctor_rejects_base_yaml_through_real_windows_junction(tmp_path: Path) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    config = root / "config"
+    base_text = (config / "base.yaml").read_text(encoding="utf-8")
+    (config / "base.yaml").unlink()
+    config.rmdir()
+    external_target = tmp_path / "synthetic-external-config"
+    external_target.mkdir()
+    sentinel = "EXTERNAL_JUNCTION_SENTINEL_0db9"
+    (external_target / "base.yaml").write_text(
+        f"{base_text}\n# {sentinel}\n",
+        encoding="utf-8",
+    )
+    completed = subprocess.run(
+        ["cmd.exe", "/c", "mklink", "/J", str(config), str(external_target)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if completed.returncode != 0:
+        pytest.fail(
+            "Windows junction creation failed: "
+            f"stdout={completed.stdout.strip()!r}; stderr={completed.stderr.strip()!r}"
+        )
+    report = build_report(collect_checks(root))
+    statuses = {check.identifier: check.status for check in report.checks}
+    assert report.exit_code == 1
+    assert statuses["files.governed_safe"] == CheckStatus.FAIL
+    assert statuses["config.valid"] == CheckStatus.FAIL
+    assert sentinel not in report.to_json()

@@ -6,9 +6,14 @@ import os
 import stat
 from collections.abc import Sequence
 from pathlib import Path, PurePath, PureWindowsPath
-from typing import Final
+from typing import Final, Literal, overload
 
-from mrie.errors import PathContainmentError, ProjectRootError, ReparsePointError
+from mrie.errors import (
+    GovernedFileError,
+    PathContainmentError,
+    ProjectRootError,
+    ReparsePointError,
+)
 
 AUTHORIZED_ROOT: Final[Path] = Path(r"C:\Projects\Market Rotation Intelligence Engine")
 GOVERNED_MARKERS: Final[tuple[str, ...]] = (
@@ -102,6 +107,142 @@ def inspect_regular_file(path: Path, root: Path, *, required: bool = True) -> Pa
     if not _is_within(resolved, lexical_root):
         raise PathContainmentError(f"Resolved file escapes the project root: {lexical_path}")
     return resolved
+
+
+def _governed_lexical_path(path: str | Path, root: Path) -> Path:
+    """Return a contained lexical file path without resolving or reading it."""
+    raw = str(path)
+    windows_path = PureWindowsPath(raw)
+    if windows_path.anchor.startswith("\\\\"):
+        raise GovernedFileError("UNC governed-file paths are not permitted.")
+    if ".." in PurePath(raw.replace("\\", "/")).parts:
+        raise GovernedFileError("Parent traversal is not permitted in a governed-file path.")
+
+    lexical_root = Path(os.path.abspath(root))
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = lexical_root / candidate
+    lexical_path = Path(os.path.abspath(candidate))
+    if not _is_within(lexical_path, lexical_root):
+        raise GovernedFileError("Governed-file path escapes the project root.")
+    return lexical_path
+
+
+def _file_identity(stat_result: os.stat_result) -> tuple[int, int, int]:
+    """Return the stable filesystem identity fields available to Python."""
+    return (stat_result.st_dev, stat_result.st_ino, stat.S_IFMT(stat_result.st_mode))
+
+
+def _content_identity(stat_result: os.stat_result) -> tuple[int, int, int]:
+    """Return metadata used to detect mutation while a file is read."""
+    return (stat_result.st_size, stat_result.st_mtime_ns, stat_result.st_ctime_ns)
+
+
+def _validate_open_file(
+    path: Path,
+    expected: os.stat_result,
+    opened: os.stat_result,
+) -> None:
+    """Reject a file whose identity changed between inspection and opening."""
+    if is_reparse_stat(opened) or not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1:
+        raise GovernedFileError(f"Governed file is not a unique regular file: {path}")
+    if _file_identity(expected) != _file_identity(opened):
+        raise GovernedFileError(f"Governed file identity changed during safe read: {path}")
+
+
+@overload
+def safe_read_bytes(path: str | Path, root: Path, *, required: Literal[True] = True) -> bytes: ...
+
+
+@overload
+def safe_read_bytes(path: str | Path, root: Path, *, required: Literal[False]) -> bytes | None: ...
+
+
+def safe_read_bytes(path: str | Path, root: Path, *, required: bool = True) -> bytes | None:
+    """Read a governed file only after containment, reparse, and identity checks."""
+    lexical_path = _governed_lexical_path(path, root)
+    try:
+        inspected = inspect_regular_file(lexical_path, root, required=required)
+    except PathContainmentError as exc:
+        raise GovernedFileError(f"Unsafe governed file: {lexical_path}") from exc
+    if inspected is None:
+        return None
+
+    descriptor: int | None = None
+    try:
+        before = os.lstat(lexical_path)
+        if is_reparse_stat(before) or not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+            raise GovernedFileError(f"Governed file is not a unique regular file: {lexical_path}")
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        descriptor = os.open(lexical_path, flags)
+        opened = os.fstat(descriptor)
+        _validate_open_file(lexical_path, before, opened)
+
+        path_after_open = os.lstat(lexical_path)
+        if is_reparse_stat(path_after_open):
+            raise GovernedFileError(f"Governed file became a reparse point: {lexical_path}")
+        _validate_open_file(lexical_path, opened, path_after_open)
+
+        chunks: list[bytes] = []
+        while chunk := os.read(descriptor, 1024 * 1024):
+            chunks.append(chunk)
+
+        opened_after_read = os.fstat(descriptor)
+        path_after_read = os.lstat(lexical_path)
+        _validate_open_file(lexical_path, opened, opened_after_read)
+        if _content_identity(opened) != _content_identity(opened_after_read):
+            raise GovernedFileError(f"Governed file changed while being read: {lexical_path}")
+        if is_reparse_stat(path_after_read):
+            raise GovernedFileError(f"Governed file became a reparse point: {lexical_path}")
+        _validate_open_file(lexical_path, opened, path_after_read)
+        return b"".join(chunks)
+    except GovernedFileError:
+        raise
+    except OSError as exc:
+        raise GovernedFileError(f"Cannot read governed file safely: {lexical_path}") from exc
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
+@overload
+def safe_read_text(
+    path: str | Path,
+    root: Path,
+    *,
+    required: Literal[True] = True,
+    encoding: str = "utf-8",
+) -> str: ...
+
+
+@overload
+def safe_read_text(
+    path: str | Path,
+    root: Path,
+    *,
+    required: Literal[False],
+    encoding: str = "utf-8",
+) -> str | None: ...
+
+
+def safe_read_text(
+    path: str | Path,
+    root: Path,
+    *,
+    required: bool = True,
+    encoding: str = "utf-8",
+) -> str | None:
+    """Read and strictly decode a governed text file without content leakage."""
+    payload = (
+        safe_read_bytes(path, root) if required else safe_read_bytes(path, root, required=False)
+    )
+    if payload is None:
+        return None
+    try:
+        return payload.decode(encoding)
+    except (LookupError, UnicodeError) as exc:
+        lexical_path = _governed_lexical_path(path, root)
+        raise GovernedFileError(f"Cannot decode governed text file: {lexical_path}") from exc
 
 
 def _validate_markers(root: Path, markers: Sequence[str]) -> None:

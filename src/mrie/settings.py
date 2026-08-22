@@ -21,8 +21,8 @@ from mrie.errors import PathContainmentError, SettingsError
 from mrie.paths import (
     AUTHORIZED_ROOT,
     discover_project_root,
-    inspect_regular_file,
     resolve_project_path,
+    safe_read_text,
     validate_project_root,
 )
 
@@ -70,7 +70,7 @@ class EnvironmentSettings(BaseModel):
         try:
             ZoneInfo(value)
         except ZoneInfoNotFoundError as exc:
-            raise ValueError(f"unknown IANA timezone: {value}") from exc
+            raise ValueError("unknown IANA timezone") from exc
         return value
 
 
@@ -108,7 +108,7 @@ class LoggingSettings(BaseModel):
     def validate_level(cls, value: str) -> str:
         normalized = value.upper()
         if normalized not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
-            raise ValueError(f"unsupported log level: {value}")
+            raise ValueError("unsupported log level")
         return normalized
 
 
@@ -168,14 +168,47 @@ def _environment_overrides(values: Mapping[str, str | None]) -> dict[str, Any]:
     return result
 
 
-def _read_yaml(path: Path) -> dict[str, Any]:
+def _read_yaml(path: Path, root: Path) -> dict[str, Any]:
     try:
-        parsed = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        parsed = yaml.safe_load(safe_read_text(path, root))
+    except (OSError, UnicodeError, yaml.YAMLError, PathContainmentError) as exc:
         raise SettingsError(f"Cannot read governed base configuration: {path}") from exc
     if not isinstance(parsed, dict):
         raise SettingsError("Governed base configuration must be a mapping.")
     return parsed
+
+
+def _read_governed_env(path: Path, root: Path) -> Mapping[str, str | None]:
+    """Read a root-local dotenv without interpolation or ungoverned keys."""
+    try:
+        env_text = safe_read_text(path, root, required=False)
+    except PathContainmentError as exc:
+        raise SettingsError("Unsafe project-root .env.") from exc
+    if env_text is None:
+        return {}
+    if "${" in env_text:
+        raise SettingsError("Project-root .env interpolation syntax is prohibited.")
+    try:
+        parsed = dotenv_values(stream=StringIO(env_text), interpolate=False)
+    except Exception:
+        raise SettingsError("Cannot parse the project-root .env safely.") from None
+    for key, value in parsed.items():
+        if not key.startswith("MRIE_"):
+            raise SettingsError("Project-root .env contains a non-MRIE assignment key.")
+        if key not in ENVIRONMENT_KEYS:
+            raise SettingsError("Project-root .env contains an unsupported MRIE setting.")
+        if value is None:
+            raise SettingsError("Project-root .env contains an assignment without a value.")
+    return parsed
+
+
+def _validation_summary(exc: ValidationError) -> str:
+    """Summarize validation errors without including source values."""
+    details: list[str] = []
+    for error in exc.errors(include_url=False, include_input=False):
+        location = ".".join(str(part) for part in error["loc"])
+        details.append(f"{location}: {error['msg']} [{error['type']}]")
+    return "; ".join(details)
 
 
 def load_settings(
@@ -192,8 +225,8 @@ def load_settings(
         if root is None
         else validate_project_root(root, expected_root=expected_root)
     )
-    base_path = resolve_project_path("config/base.yaml", project_root, require_exists=True)
-    merged = _read_yaml(base_path)
+    base_path = project_root / "config/base.yaml"
+    merged = _read_yaml(base_path, project_root)
 
     governed_env_file = project_root / ".env"
     selected_env_file = governed_env_file if env_file is None else env_file
@@ -201,19 +234,10 @@ def load_settings(
         os.path.abspath(governed_env_file)
     ):
         raise SettingsError("Only the project-root .env file may be loaded.")
-    try:
-        safe_env_file = inspect_regular_file(selected_env_file, project_root, required=False)
-    except PathContainmentError as exc:
-        raise SettingsError(f"Unsafe project-root .env: {exc}") from exc
-    if safe_env_file is not None:
-        try:
-            env_text = safe_env_file.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
-            raise SettingsError("Cannot read the verified project-root .env safely.") from exc
-        merged = _deep_merge(
-            merged,
-            _environment_overrides(dotenv_values(stream=StringIO(env_text))),
-        )
+    merged = _deep_merge(
+        merged,
+        _environment_overrides(_read_governed_env(selected_env_file, project_root)),
+    )
 
     process_environment = os.environ if environment is None else environment
     merged = _deep_merge(merged, _environment_overrides(process_environment))
@@ -223,7 +247,7 @@ def load_settings(
     try:
         settings = Settings.model_validate(merged)
     except ValidationError as exc:
-        raise SettingsError(f"Invalid MRIE configuration: {exc}") from exc
+        raise SettingsError(f"Invalid MRIE configuration: {_validation_summary(exc)}") from None
 
     if (
         settings.project.name != PROJECT_NAME

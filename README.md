@@ -49,17 +49,17 @@ mrie doctor
 mrie doctor --json
 ```
 
-The version command reports `0.1.0a0`. Doctor performs 28 read-only checks of the authorized root, real-file marker identity, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, and absence of premature database or columnar-data artifacts. It never repairs state, follows a link or junction during recursive inspection, initializes a database, queries data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+The version command reports `0.1.0a0`. Doctor performs 29 read-only checks of the authorized root, governed-file safe reads, real-file marker identity, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, and absence of premature database or columnar-data artifacts. It never repairs state, follows a link or junction during recursive inspection, initializes a database, queries data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
 
 ## Configuration and logging
 
-Committed non-secret defaults live in `config/base.yaml`. Optional local overrides may be placed only in a normal, regular, non-reparse root `.env`; symlinked, junction-backed, inaccessible, ambiguous, and external `.env` paths fail closed before any content is read. MRIE never searches upward or outside the project. Precedence is:
+Committed non-secret defaults live in `config/base.yaml`. Optional local overrides may be placed only in a unique, regular, non-reparse root `.env`; symlinked, hardlinked, junction-backed, inaccessible, ambiguous, and external `.env` paths fail closed before any content is read. Dotenv interpolation is explicitly disabled, any `${...}` syntax is rejected, and the file may contain only the documented `MRIE_` settings; non-MRIE and unsupported keys fail closed. MRIE never searches upward or outside the project. Precedence is:
 
 ```text
 explicit/CLI > MRIE_ process environment > root .env > config/base.yaml > code defaults
 ```
 
-Safe variable names are documented in `.env.example`. Credentials are not accepted settings. Governed root markers must be real, regular in-root files. All configured paths must remain inside `C:\Projects\Market Rotation Intelligence Engine`, and parent traversal, sibling-prefix paths, external drives, UNC paths, symlinks, junctions, and other reparse escapes fail closed.
+Safe variable names are documented in `.env.example`. Credentials are not accepted settings. Governed runtime and doctor inputs are read only through one project-local boundary that checks lexical containment, every existing component, file type, link and reparse state, resolution, open-file identity, and read-time mutation before returning content. Governed root markers must be real, regular in-root files. All configured paths must remain inside `C:\Projects\Market Rotation Intelligence Engine`, and parent traversal, sibling-prefix paths, external drives, UNC paths, symlinks, hardlinks, junctions, and other reparse escapes fail closed.
 
 Console logging is human-readable. Optional file logging is disabled by default and, when explicitly enabled, writes rotating, recursively redacted JSON Lines only beneath the configured project-local `logs` directory.
 

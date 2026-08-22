@@ -1,5 +1,6 @@
 """Governed settings-source and validation tests."""
 
+import logging
 import os
 import stat
 from pathlib import Path
@@ -32,6 +33,27 @@ def test_environment_and_explicit_override_precedence(tmp_path: Path) -> None:
     assert settings.logging.level == "ERROR"
 
 
+def test_direct_mrie_process_override_wins_over_root_env(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    (root / ".env").write_text("MRIE_ENVIRONMENT=dotenv_value\n", encoding="utf-8")
+    settings = load_settings(
+        root=root,
+        environment={"MRIE_ENVIRONMENT": "process_value"},
+        expected_root=root,
+    )
+    assert settings.environment.name == "process_value"
+
+
+def test_non_mrie_process_variable_has_no_direct_effect(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    settings = load_settings(
+        root=root,
+        environment={"OUTSIDE_NAME": "external_value"},
+        expected_root=root,
+    )
+    assert settings.environment.name == "development"
+
+
 def test_root_local_env_is_used_without_upward_search(tmp_path: Path) -> None:
     (tmp_path / ".env").write_text("MRIE_ENVIRONMENT=forbidden\n", encoding="utf-8")
     root = create_governed_root(tmp_path / "project")
@@ -45,6 +67,77 @@ def test_absent_root_local_env_is_accepted(tmp_path: Path) -> None:
     assert not (root / ".env").exists()
     settings = load_settings(root=root, environment={}, expected_root=root)
     assert settings.environment.name == "development"
+
+
+def test_dotenv_parser_is_called_with_interpolation_disabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    (root / ".env").write_text("MRIE_ENVIRONMENT=research\n", encoding="utf-8")
+    observed: dict[str, object] = {}
+
+    def fake_dotenv_values(*args: object, **kwargs: object) -> dict[str, str]:
+        observed.update(kwargs)
+        return {"MRIE_ENVIRONMENT": "research"}
+
+    monkeypatch.setattr("mrie.settings.dotenv_values", fake_dotenv_values)
+    settings = load_settings(root=root, environment={}, expected_root=root)
+    assert settings.environment.name == "research"
+    assert observed["interpolate"] is False
+
+
+def test_dotenv_interpolation_expression_fails_without_external_value(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    external_value = "external_value_must_not_load"
+    (root / ".env").write_text("MRIE_ENVIRONMENT=${OUTSIDE_NAME}\n", encoding="utf-8")
+    with pytest.raises(SettingsError, match="interpolation syntax") as exc_info:
+        load_settings(
+            root=root,
+            environment={"OUTSIDE_NAME": external_value},
+            expected_root=root,
+        )
+    assert external_value not in str(exc_info.value)
+
+
+def test_non_mrie_dotenv_key_fails_closed(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    (root / ".env").write_text("OUTSIDE_NAME=external_value\n", encoding="utf-8")
+    with pytest.raises(SettingsError, match="non-MRIE assignment key"):
+        load_settings(root=root, environment={}, expected_root=root)
+
+
+def test_unsupported_mrie_dotenv_key_fails_closed(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    (root / ".env").write_text("MRIE_UNKNOWN=value\n", encoding="utf-8")
+    with pytest.raises(SettingsError, match="unsupported MRIE setting"):
+        load_settings(root=root, environment={}, expected_root=root)
+
+
+def test_dotenv_assignment_without_value_fails_closed(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    (root / ".env").write_text("MRIE_ENVIRONMENT\n", encoding="utf-8")
+    with pytest.raises(SettingsError, match="assignment without a value"):
+        load_settings(root=root, environment={}, expected_root=root)
+
+
+def test_dotenv_contents_are_absent_from_errors_and_logs(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    sentinel = "DOTENV_SECRET_SENTINEL_7f2d"
+    dotenv_content = f"MRIE_ENVIRONMENT={sentinel}\n"
+    (root / ".env").write_text(dotenv_content, encoding="utf-8")
+    with (
+        caplog.at_level(logging.DEBUG),
+        pytest.raises(SettingsError, match="environment name") as exc_info,
+    ):
+        load_settings(root=root, environment={}, expected_root=root)
+    assert sentinel not in str(exc_info.value)
+    assert dotenv_content.strip() not in str(exc_info.value)
+    assert sentinel not in caplog.text
 
 
 def test_external_env_file_is_refused(tmp_path: Path) -> None:

@@ -16,7 +16,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Final
 
 from mrie import __version__
-from mrie.errors import DoctorError, MrieError, ProjectRootError
+from mrie.errors import DoctorError, GovernedFileError, MrieError, ProjectRootError
 from mrie.paths import (
     AUTHORIZED_ROOT,
     GOVERNED_MARKERS,
@@ -24,6 +24,8 @@ from mrie.paths import (
     is_path_within,
     is_reparse_stat,
     resolve_project_path,
+    safe_read_bytes,
+    safe_read_text,
     validate_project_root,
 )
 from mrie.settings import load_settings
@@ -39,6 +41,16 @@ SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".ruff_cache",
     ".hypothesis",
 }
+GOVERNED_DOCTOR_FILES: Final[tuple[str, ...]] = (
+    "AGENTS.md",
+    "pyproject.toml",
+    "docs/ARCHITECTURE_BLUEPRINT.md",
+    "requirements.lock",
+    "docs/manifests/phase1a_environment.md",
+    "docs/CURRENT_PHASE.md",
+    "config/base.yaml",
+    ".env.example",
+)
 
 
 class CheckStatus(StrEnum):
@@ -129,15 +141,30 @@ def _is_root_reparse(root: Path) -> bool:
     return is_reparse_stat(os.lstat(root))
 
 
-def _manifest_lock_hash(root: Path) -> str | None:
+def _manifest_lock_hash(root: Path) -> str:
     manifest = root / "docs/manifests/phase1a_environment.md"
-    if not manifest.is_file():
-        return None
     match = re.search(
         r"Lockfile SHA-256:\*\*\s*`([A-Fa-f0-9]{64})`",
-        manifest.read_text(encoding="utf-8"),
+        safe_read_text(manifest, root),
     )
-    return None if match is None else match.group(1).upper()
+    if match is None:
+        raise GovernedFileError("Phase 1A manifest contains no valid lockfile SHA-256.")
+    return match.group(1).upper()
+
+
+def _governed_file_failures(root: Path) -> tuple[str, ...]:
+    """Return governed inputs that cannot cross the centralized safe-read boundary."""
+    failures: list[str] = []
+    for relative in GOVERNED_DOCTOR_FILES:
+        try:
+            safe_read_bytes(root / relative, root)
+        except GovernedFileError:
+            failures.append(relative)
+    try:
+        safe_read_bytes(root / ".env", root, required=False)
+    except GovernedFileError:
+        failures.append(".env")
+    return tuple(failures)
 
 
 def scan_project_tree(root: Path) -> ProjectScan:
@@ -199,7 +226,7 @@ def _contains_obvious_secret(root: Path) -> bool:
         r"(?:password|secret|token|api_?key|credential|authorization)\s*[:=]\s*[^\s#]+)"
     )
     return any(
-        secret_value.search((root / relative).read_text(encoding="utf-8")) is not None
+        secret_value.search(safe_read_text(root / relative, root)) is not None
         for relative in (".env.example", "config/base.yaml")
     )
 
@@ -207,7 +234,7 @@ def _contains_obvious_secret(root: Path) -> bool:
 def _configuration_has_external_path(root: Path) -> bool:
     path_pattern = re.compile(r"(?i)(?:[A-Z]:\\[^\r\n'\"#]+|\\\\[^\r\n'\"#]+)")
     for relative in ("config/base.yaml", ".env.example"):
-        text = (root / relative).read_text(encoding="utf-8")
+        text = safe_read_text(root / relative, root)
         for match in path_pattern.findall(text):
             value = match.strip()
             if PureWindowsPath(value).anchor.startswith("\\\\"):
@@ -248,6 +275,16 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             markers_safe,
             marker_explanation,
             marker_explanation,
+        )
+    )
+    governed_failures = _governed_file_failures(root)
+    governed_failure_text = ", ".join(governed_failures)
+    checks.append(
+        _result(
+            "files.governed_safe",
+            not governed_failures,
+            "Every governed runtime and doctor input passed safe-read inspection.",
+            f"Governed safe-read inspection failed for: {governed_failure_text}",
         )
     )
     checks.append(
@@ -352,28 +389,30 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     checks.append(
         _result(
             "file.pyproject",
-            (root / "pyproject.toml").is_file(),
+            "pyproject.toml" not in governed_failures,
             "pyproject.toml exists.",
-            "pyproject.toml is missing.",
+            "pyproject.toml is missing or unsafe.",
         )
     )
     lock_path = root / "requirements.lock"
     checks.append(
         _result(
             "file.lock",
-            lock_path.is_file(),
+            "requirements.lock" not in governed_failures,
             "requirements.lock exists.",
-            "requirements.lock is missing.",
+            "requirements.lock is missing or unsafe.",
         )
     )
-    recorded_hash = _manifest_lock_hash(root)
-    actual_hash = (
-        hashlib.sha256(lock_path.read_bytes()).hexdigest().upper() if lock_path.is_file() else None
-    )
+    try:
+        recorded_hash = _manifest_lock_hash(root)
+        actual_hash = hashlib.sha256(safe_read_bytes(lock_path, root)).hexdigest().upper()
+    except GovernedFileError:
+        recorded_hash = None
+        actual_hash = None
     checks.append(
         _result(
             "lock.sha256",
-            recorded_hash is not None and recorded_hash == actual_hash,
+            recorded_hash is not None and actual_hash is not None and recorded_hash == actual_hash,
             "Lock hash matches the Phase 1A environment manifest.",
             "Lock hash does not match the Phase 1A environment manifest.",
         )
@@ -510,22 +549,33 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             f"Missing directories: {', '.join(missing_directories)}",
         )
     )
+    try:
+        examples_safe = not _contains_obvious_secret(root)
+        examples_failure = "An obvious secret value appears in approved configuration."
+    except GovernedFileError:
+        examples_safe = False
+        examples_failure = "Approved configuration examples could not be read safely."
     checks.append(
         _result(
             "secrets.examples",
-            not _contains_obvious_secret(root),
+            examples_safe,
             "Examples contain no obvious secret value.",
-            "An obvious secret value appears in approved configuration.",
+            examples_failure,
         )
     )
 
-    phase_text = (root / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
+    try:
+        phase_current = "Checkpoint 1B" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
+        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 1B."
+    except GovernedFileError:
+        phase_current = False
+        phase_failure = "CURRENT_PHASE.md could not be read safely."
     checks.append(
         _result(
             "phase.current",
-            "Checkpoint 1B" in phase_text,
+            phase_current,
             "CURRENT_PHASE.md identifies Checkpoint 1B.",
-            "CURRENT_PHASE.md does not identify Checkpoint 1B.",
+            phase_failure,
         )
     )
     remote_recheck_ok, remote_recheck = _git_output(root, "remote")
@@ -537,12 +587,18 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             "An MRIE Git remote exists.",
         )
     )
+    try:
+        runtime_paths_safe = not _configuration_has_external_path(root)
+        runtime_paths_failure = "Approved configuration contains a prohibited runtime path."
+    except GovernedFileError:
+        runtime_paths_safe = False
+        runtime_paths_failure = "Approved configuration could not be read safely."
     checks.append(
         _result(
             "config.runtime_paths",
-            not _configuration_has_external_path(root),
+            runtime_paths_safe,
             "Approved configuration contains no prohibited runtime path.",
-            "Approved configuration contains a prohibited runtime path.",
+            runtime_paths_failure,
         )
     )
     return tuple(checks)

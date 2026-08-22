@@ -6,6 +6,7 @@ $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $venvRuff = Join-Path $projectRoot ".venv\Scripts\ruff.exe"
 $venvMrie = Join-Path $projectRoot ".venv\Scripts\mrie.exe"
+$coverageJson = Join-Path $projectRoot ".coverage.check.json"
 
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
@@ -29,8 +30,19 @@ try {
     & $venvPython -m pip check
     if ($LASTEXITCODE -ne 0) { throw "pip check failed." }
 
-    & $venvPython -m pytest --cov=mrie --cov-report=term-missing --cov-fail-under=90
+    & $venvPython -m pytest --cov=mrie --cov-branch --cov-report=term-missing `
+        --cov-report="json:$coverageJson" --cov-fail-under=90
     if ($LASTEXITCODE -ne 0) { throw "pytest or the coverage gate failed." }
+
+    $coverage = Get-Content -LiteralPath $coverageJson -Raw | ConvertFrom-Json -AsHashtable
+    $statementCoverage = 100.0 * $coverage["totals"]["covered_lines"] / `
+        $coverage["totals"]["num_statements"]
+    $branchCoverage = 100.0 * $coverage["totals"]["covered_branches"] / `
+        $coverage["totals"]["num_branches"]
+    if ($statementCoverage -lt 90.0) { throw "Statement coverage is below 90%." }
+    if ($branchCoverage -lt 90.0) { throw "Branch coverage is below 90%." }
+    Write-Host ("Statement coverage: {0:N2}%" -f $statementCoverage)
+    Write-Host ("Branch coverage: {0:N2}%" -f $branchCoverage)
 
     & $venvRuff check .
     if ($LASTEXITCODE -ne 0) { throw "Ruff check failed." }
@@ -66,6 +78,9 @@ try {
     if ($moduleDoctor.checks.identifier -notcontains "root.scan") {
         throw "Module doctor JSON omitted the fail-closed scan check."
     }
+    if ($moduleDoctor.checks.identifier -notcontains "files.governed_safe") {
+        throw "Module doctor JSON omitted the governed-safe-file check."
+    }
 
     & $venvMrie version
     if ($LASTEXITCODE -ne 0) { throw "Console version command failed." }
@@ -83,7 +98,13 @@ try {
     if ($consoleDoctor.checks.identifier -notcontains "root.runtime_reparse") {
         throw "Console doctor JSON omitted the runtime-reparse check."
     }
+    if ($consoleDoctor.checks.identifier -notcontains "files.governed_safe") {
+        throw "Console doctor JSON omitted the governed-safe-file check."
+    }
 }
 finally {
+    if (Test-Path -LiteralPath $coverageJson) {
+        Remove-Item -LiteralPath $coverageJson -Force
+    }
     Pop-Location
 }
