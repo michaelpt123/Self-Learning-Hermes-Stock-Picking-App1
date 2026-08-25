@@ -1,7 +1,9 @@
 # ADR 0002: Configuration, Containment, Logging, and Doctor
 
-**Status:** Accepted for Checkpoint 1B
-**Date:** August 21, 2026
+**Status:** Accepted; Checkpoint 1B formally accepted August 25, 2026
+**Original decision date:** August 21, 2026
+
+**Amendment record:** Hardened August 21 and August 22, 2026; corrected after independent review on August 24, 2026; independently approved and formally accepted on August 25, 2026.
 
 ## Context
 

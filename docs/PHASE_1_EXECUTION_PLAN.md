@@ -18,7 +18,7 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Checkpoint 1B — Configuration, Containment, Logging, and Doctor
 
-**Status:** Active and solely authorized as of August 21, 2026.
+**Status:** Complete and accepted on August 25, 2026 at implementation commit `467bfe841ff67b7959ae60129134b17d08640144`.
 
 - configuration;
 - project-root discovery;
@@ -44,4 +44,4 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Current gate
 
-**Only Checkpoint 1B is active and authorized.** Checkpoint 1A is complete. Checkpoints 1C and 1D must not begin without explicit user approval. In particular, Checkpoint 1B does not authorize a DuckDB database, migrations, schemas, market data, source selection, adapters, APIs, features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, or trading functionality.
+**Checkpoints 1A and 1B are complete and accepted. No implementation checkpoint is currently active or authorized.** Checkpoints 1C and 1D must not begin without separate explicit user approval. In particular, acceptance of Checkpoint 1B does not authorize a DuckDB database, migrations, schemas, market data, source selection, adapters, APIs, features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, or trading functionality.

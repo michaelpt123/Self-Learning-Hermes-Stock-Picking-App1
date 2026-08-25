@@ -34,6 +34,11 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Normalized descriptor-close failures without masking an earlier governed-read failure.
 - Restricted real symbolic-link test skips to Windows privilege error 1314; every other creation error now fails the test.
 
+### Accepted — August 25, 2026
+
+- Formally accepted Checkpoint 1B after independent approval of corrective implementation commit `467bfe841ff67b7959ae60129134b17d08640144`.
+- Closed the Checkpoint 1B operational gate without authorizing Checkpoint 1C or 1D.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

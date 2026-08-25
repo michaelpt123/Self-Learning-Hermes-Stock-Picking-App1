@@ -25,6 +25,7 @@ REQUIRED_FILES = {
     "docs/manifests/phase0_governance_v1.1.sha256",
     "docs/manifests/phase1a_baseline.sha256",
     "docs/manifests/phase1a_environment.md",
+    "docs/manifests/phase1b_acceptance.md",
     "docs/manifests/phase1b_verification.md",
     "docs/manifests/phase1b_hardening_verification.md",
     "docs/manifests/phase1b_final_hardening_verification.md",

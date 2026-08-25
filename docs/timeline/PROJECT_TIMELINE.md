@@ -59,3 +59,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - A real temporary-directory test verified that moving an inspected directory outside MRIE and replacing it with a junction fails before content is read even when the file identity remains unchanged.
 - Symbolic-link tests now skip only for Windows privilege error 1314, and descriptor-close failures use the governed exception boundary without masking a primary failure.
 - Checkpoint 1C remained unauthorized.
+
+## August 25, 2026 — Checkpoint 1B acceptance
+
+- Independent review approved the Checkpoint 1B correction bundle with no blocking findings.
+- The approved bundle SHA-256 was `57774D2102DA99A86646A2C412C747C3D8E8FE6252E3684DA8B74E1789218F95`.
+- The accepted Checkpoint 1B implementation commit was `467bfe841ff67b7959ae60129134b17d08640144`.
+- Project-local verification confirmed 118 tests passed, four tests skipped only for Windows privilege error 1314, statement coverage was 94.73%, branch coverage was 90.31%, and all 29 doctor checks contained zero failures.
+- Checkpoint 1B was formally completed and accepted.
+- No implementation checkpoint was authorized after acceptance; Checkpoints 1C and 1D remained unauthorized.

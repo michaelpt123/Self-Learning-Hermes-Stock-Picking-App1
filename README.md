@@ -8,11 +8,11 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoint 1A is complete and accepted, and only **Checkpoint 1B — Configuration, Containment, Logging, and Doctor** is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoints 1A and **1B — Configuration, Containment, Logging, and Doctor** are complete and accepted. No implementation checkpoint is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
-Checkpoint 1B adds validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoints 1C and 1D are not authorized. No database, data source, API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
+Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoints 1C and 1D are not authorized. No database, data source, API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
 ## Engineering setup and checks
 
