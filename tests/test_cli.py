@@ -1,4 +1,4 @@
-"""CLI tests for the minimal Checkpoint 1A surface."""
+"""CLI tests for the Checkpoint 1C engineering-foundation surface."""
 
 import json
 import os
@@ -12,7 +12,8 @@ from typer.testing import CliRunner
 
 from mrie.cli import app
 from mrie.doctor import CheckStatus, DoctorCheck, build_report
-from mrie.errors import DoctorError
+from mrie.errors import DoctorError, WarehouseError
+from tests.support import create_governed_root
 
 RUNNER = CliRunner()
 
@@ -23,6 +24,7 @@ def test_typer_help() -> None:
     assert "Usage" in result.stdout
     assert "version" in result.stdout
     assert "doctor" in result.stdout
+    assert "warehouse" in result.stdout
 
 
 def test_typer_version_command() -> None:
@@ -86,7 +88,7 @@ def test_cli_doctor_human_output() -> None:
     result = RUNNER.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.output
     assert "Overall: PASS" in result.stdout
-    assert "Checkpoint 1B" in result.stdout
+    assert "Checkpoint 1C" in result.stdout
 
 
 def test_cli_doctor_json_output() -> None:
@@ -123,3 +125,65 @@ def test_cli_doctor_unexpected_failure_is_clear(monkeypatch: pytest.MonkeyPatch)
     result = RUNNER.invoke(app, ["doctor"])
     assert result.exit_code == 2
     assert "unexpected internal failure (RuntimeError)" in result.output
+
+
+def test_cli_warehouse_migrate_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = create_governed_root(tmp_path / "project")
+    database = root / "data/warehouse/mrie.duckdb"
+    database.parent.mkdir(parents=True)
+    monkeypatch.setattr("mrie.cli._warehouse_location", lambda: (root, database))
+
+    migrate = RUNNER.invoke(app, ["warehouse", "migrate"])
+    assert migrate.exit_code == 0, migrate.output
+    assert "Applied migrations: 1" in migrate.stdout
+    assert "current version: 1/1" in migrate.stdout
+
+    status = RUNNER.invoke(app, ["warehouse", "status", "--json"])
+    assert status.exit_code == 0, status.output
+    payload = json.loads(status.stdout)
+    assert payload == {
+        "database_path": str(database),
+        "current_version": 1,
+        "latest_version": 1,
+        "applied_versions": [1],
+        "pending_versions": [],
+        "is_current": True,
+    }
+    human_status = RUNNER.invoke(app, ["warehouse", "status"])
+    assert human_status.exit_code == 0, human_status.output
+    assert "Warehouse migration version: 1/1; current: yes" in human_status.stdout
+
+    idempotent = RUNNER.invoke(app, ["warehouse", "migrate"])
+    assert idempotent.exit_code == 0, idempotent.output
+    assert "Applied migrations: none" in idempotent.stdout
+
+
+def test_cli_warehouse_status_missing_is_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    database = root / "data/warehouse/mrie.duckdb"
+    database.parent.mkdir(parents=True)
+    monkeypatch.setattr("mrie.cli._warehouse_location", lambda: (root, database))
+
+    result = RUNNER.invoke(app, ["warehouse", "status"])
+    assert result.exit_code == 2
+    assert "does not exist" in result.output
+    assert database.exists() is False
+
+
+def test_cli_warehouse_migration_failure_is_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    database = root / "data/warehouse/mrie.duckdb"
+    database.parent.mkdir(parents=True)
+    monkeypatch.setattr("mrie.cli._warehouse_location", lambda: (root, database))
+
+    def fail_migration(_path: Path, _root: Path) -> tuple[int, ...]:
+        raise WarehouseError("synthetic migration failure")
+
+    monkeypatch.setattr("mrie.cli.migrate_database", fail_migration)
+    result = RUNNER.invoke(app, ["warehouse", "migrate"])
+    assert result.exit_code == 2
+    assert "synthetic migration failure" in result.output

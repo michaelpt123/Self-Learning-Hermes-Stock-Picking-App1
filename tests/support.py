@@ -1,4 +1,4 @@
-"""Project-local temporary-root helpers for Checkpoint 1B tests."""
+"""Project-local temporary-root helpers for engineering-foundation tests."""
 
 import os
 from pathlib import Path
@@ -41,7 +41,7 @@ paths:
   models: models
   reports: reports
   tasks: tasks
-  future_database: data/warehouse/mrie.duckdb
+  database: data/warehouse/mrie.duckdb
 logging:
   level: {log_level}
   console_enabled: false

@@ -68,3 +68,21 @@ This file is append-only after its initial creation. Future entries may add veri
 - Project-local verification confirmed 118 tests passed, four tests skipped only for Windows privilege error 1314, statement coverage was 94.73%, branch coverage was 90.31%, and all 29 doctor checks contained zero failures.
 - Checkpoint 1B was formally completed and accepted.
 - No implementation checkpoint was authorized after acceptance; Checkpoints 1C and 1D remained unauthorized.
+
+## August 25, 2026 — Checkpoint 1C authorization
+
+- The user explicitly authorized Phase 1, Checkpoint 1C — Warehouse Migration Foundation.
+- Checkpoints 1A and 1B remained complete and accepted.
+- Checkpoint 1C authorization was limited to the project-local DuckDB warehouse, versioned migrations, the foundational point-in-time schema, transaction handling, and migration and rollback tests.
+- Checkpoint 1D remained unauthorized.
+- Market-data acquisition, source or vendor selection, source adapters, external APIs, Parquet datasets, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remained unauthorized.
+
+## August 25, 2026 — Checkpoint 1C implementation verification
+
+- The project-local DuckDB warehouse was established at `data\warehouse\mrie.duckdb` as an ignored and untracked generated artifact.
+- Migration 1, `foundational_point_in_time_schema`, established checksum-governed migration history, run and source manifests, point-in-time instrument versions, observations, enforced lineage, timestamp chronology, and the Observed Flow, Estimated Flow, and Demand Proxy taxonomy.
+- The migration and rollback boundary was verified for idempotency, transaction atomicity, checksum drift, invalid history, path containment, ancestor and file identity, and typed failures.
+- Full project-local verification passed with 148 tests, five skips only for Windows privilege error 1314, 94.53% statement coverage, and 91.39% branch coverage.
+- Doctor reported 31 `PASS`, 1 `INFO`, and 0 `FAIL`; warehouse migration status was current at version 1 of 1.
+- Checkpoint 1C implementation was complete and awaiting independent review and explicit acceptance; it was not yet accepted.
+- Checkpoint 1D and all data acquisition, Parquet, analytical, modeling, dashboard, scheduling, brokerage, and trading capabilities remained unauthorized.

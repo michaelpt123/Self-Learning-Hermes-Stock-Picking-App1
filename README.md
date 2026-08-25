@@ -8,11 +8,11 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoints 1A and **1B — Configuration, Containment, Logging, and Doctor** are complete and accepted. No implementation checkpoint is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoints 1A and **1B — Configuration, Containment, Logging, and Doctor** are complete and accepted. Only **Checkpoint 1C — Warehouse Migration Foundation** is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
-Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoints 1C and 1D are not authorized. No database, data source, API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
+Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoint 1C is limited to the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D is not authorized. No data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
 ## Engineering setup and checks
 
@@ -43,13 +43,27 @@ python -m mrie --help
 python -m mrie version
 python -m mrie doctor
 python -m mrie doctor --json
+python -m mrie warehouse migrate
+python -m mrie warehouse status
+python -m mrie warehouse status --json
 mrie --help
 mrie version
 mrie doctor
 mrie doctor --json
+mrie warehouse migrate
+mrie warehouse status
+mrie warehouse status --json
 ```
 
-The version command reports `0.1.0a0`. Doctor performs 29 read-only checks of the authorized root, governed-file safe reads, real-file marker identity, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, and absence of premature database or columnar-data artifacts. It never repairs state, follows a link or junction during recursive inspection, initializes a database, queries data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+The version command reports `0.1.0a0`. Doctor performs 32 read-only checks of the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, and absence of unauthorized columnar or WAL artifacts. It never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+
+## Warehouse migration foundation
+
+Checkpoint 1C establishes the ignored project-local DuckDB file at `data\warehouse\mrie.duckdb`. Apply pending migrations explicitly and idempotently with `mrie warehouse migrate`; inspect them without mutation with `mrie warehouse status --json`. Migration 1 creates only the foundational schemas and no market data.
+
+The migration catalog records an exact forward-SQL SHA-256 and fails closed if applied history is unknown, reordered, renamed, or edited. Each migration and rollback is transactional. DuckDB external access and automatic extension installation/loading are disabled, and the open boundary revalidates ancestors, file identity, and DuckDB's reported database path.
+
+The `mrie_core` foundation contains run manifests, source manifests, point-in-time instrument versions, and observations. It records event, availability, retrieval, effective, processing, revision, vintage, source, transformation, run, quality, and future immutable-partition lineage fields. Foreign keys preserve provenance, timestamp checks enforce chronology, and observations must be labeled exactly as `OBSERVED_FLOW`, `ESTIMATED_FLOW`, or `DEMAND_PROXY`.
 
 ## Configuration and logging
 

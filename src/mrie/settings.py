@@ -89,7 +89,7 @@ class PathSettings(BaseModel):
     models: Path
     reports: Path
     tasks: Path
-    future_database: Path
+    database: Path
 
 
 class LoggingSettings(BaseModel):
@@ -268,6 +268,11 @@ def load_settings(
         resolved_log_path = resolve_project_path(settings.logging.jsonl_path, project_root)
     except PathContainmentError as exc:
         raise SettingsError(str(exc)) from exc
+    intended_database = project_root / "data/warehouse/mrie.duckdb"
+    if os.path.normcase(os.path.abspath(resolved_paths["database"])) != os.path.normcase(
+        os.path.abspath(intended_database)
+    ):
+        raise SettingsError("Configured database must be the exact governed warehouse path.")
 
     return settings.model_copy(
         update={

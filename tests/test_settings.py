@@ -254,6 +254,17 @@ def test_configured_path_containment_is_enforced(tmp_path: Path) -> None:
         )
 
 
+def test_configured_database_must_be_exact_governed_path(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    with pytest.raises(SettingsError, match="exact governed warehouse path"):
+        load_settings(
+            root=root,
+            explicit={"paths": {"database": "data/warehouse/alternate.duckdb"}},
+            environment={},
+            expected_root=root,
+        )
+
+
 def test_unknown_critical_configuration_is_refused(tmp_path: Path) -> None:
     root = create_governed_root(tmp_path / "project")
     with pytest.raises(SettingsError, match="extra_forbidden"):

@@ -29,8 +29,9 @@ from mrie.paths import (
     validate_project_root,
 )
 from mrie.settings import load_settings
+from mrie.warehouse import read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = "Checkpoint 1B — Configuration, Containment, Logging, and Doctor"
+CURRENT_CHECKPOINT: Final[str] = "Checkpoint 1C — Warehouse Migration Foundation"
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
 SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".git",
@@ -458,6 +459,19 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             "A governed path contains a reparse escape.",
         )
     )
+    intended_database = root / "data/warehouse/mrie.duckdb"
+    configured_database = None if settings is None else settings.paths.database
+    database_configured_exactly = configured_database is not None and os.path.normcase(
+        os.path.abspath(configured_database)
+    ) == os.path.normcase(os.path.abspath(intended_database))
+    checks.append(
+        _result(
+            "config.database",
+            database_configured_exactly,
+            "Configured database is exactly the governed warehouse path.",
+            "Configured database is not the governed warehouse path.",
+        )
+    )
 
     checks.append(
         _result(
@@ -511,21 +525,55 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             f"Project scan failed closed with {len(project_scan.errors)} error or errors.",
         )
     )
-    data_absent = (
-        not project_scan.artifacts and not project_scan.errors and not project_scan.reparse_entries
-    )
-    if project_scan.artifacts:
-        data_failure = f"Found {len(project_scan.artifacts)} data artifact(s)."
-    elif project_scan.errors:
-        data_failure = "Data absence cannot be verified because the project scan failed."
+    try:
+        warehouse = read_database_status(intended_database, root)
+    except MrieError as exc:
+        warehouse = None
+        warehouse_failure = str(exc)
     else:
-        data_failure = "Data absence cannot be verified across a runtime reparse entry."
+        warehouse_failure = ""
     checks.append(
         _result(
-            "data.absent",
-            data_absent,
-            "No database or columnar data artifact exists.",
-            data_failure,
+            "warehouse.file",
+            warehouse is not None,
+            "The governed project-local DuckDB warehouse is a unique regular file.",
+            f"The governed warehouse could not be opened safely: {warehouse_failure}",
+        )
+    )
+    checks.append(
+        _result(
+            "warehouse.migrations",
+            warehouse is not None and warehouse.is_current,
+            "Warehouse migration history is checksum-valid and current.",
+            "Warehouse migration history is unavailable, invalid, or not current.",
+        )
+    )
+    unexpected_artifacts = tuple(
+        artifact
+        for artifact in project_scan.artifacts
+        if os.path.normcase(os.path.abspath(artifact))
+        != os.path.normcase(os.path.abspath(intended_database))
+    )
+    data_scope_valid = (
+        warehouse is not None
+        and not unexpected_artifacts
+        and not project_scan.errors
+        and not project_scan.reparse_entries
+    )
+    if unexpected_artifacts:
+        data_scope_failure = f"Found {len(unexpected_artifacts)} unauthorized data artifact(s)."
+    elif project_scan.errors:
+        data_scope_failure = "Data scope cannot be verified because the project scan failed."
+    elif project_scan.reparse_entries:
+        data_scope_failure = "Data scope cannot be verified across a runtime reparse entry."
+    else:
+        data_scope_failure = "The governed warehouse is unavailable or invalid."
+    checks.append(
+        _result(
+            "data.scope",
+            data_scope_valid,
+            "Only the governed DuckDB warehouse exists; no columnar or WAL artifact exists.",
+            data_scope_failure,
         )
     )
     required_directories = (
@@ -565,8 +613,8 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     )
 
     try:
-        phase_current = "Checkpoint 1B" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
-        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 1B."
+        phase_current = "Checkpoint 1C" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
+        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 1C."
     except GovernedFileError:
         phase_current = False
         phase_failure = "CURRENT_PHASE.md could not be read safely."
@@ -574,7 +622,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _result(
             "phase.current",
             phase_current,
-            "CURRENT_PHASE.md identifies Checkpoint 1B.",
+            "CURRENT_PHASE.md identifies Checkpoint 1C.",
             phase_failure,
         )
     )

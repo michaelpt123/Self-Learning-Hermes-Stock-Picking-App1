@@ -27,6 +27,7 @@ from mrie.doctor import (
 )
 from mrie.errors import GovernedFileError, ReparsePointError
 from mrie.paths import resolve_project_path
+from mrie.warehouse import migrate_database
 from tests.support import create_governed_root
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,12 +59,15 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "Checkpoint 1B — Configuration, Containment, Logging, and Doctor\n",
+        "Checkpoint 1C — Warehouse Migration Foundation\n",
         encoding="utf-8",
     )
     (root / ".env.example").write_text("MRIE_ENVIRONMENT=development\n", encoding="utf-8")
     for name in ("data", "logs", "models", "reports", "scripts", "src", "tasks", "tests"):
         (root / name).mkdir(exist_ok=True)
+    database = root / "data/warehouse/mrie.duckdb"
+    database.parent.mkdir()
+    migrate_database(database, root)
     return root
 
 
@@ -71,9 +75,9 @@ def test_doctor_success_and_json_schema() -> None:
     report = run_doctor()
     payload = json.loads(report.to_json())
     assert report.exit_code == 0
-    assert len(report.checks) == 29
+    assert len(report.checks) == 32
     assert payload["tool_version"] == "0.1.0a0"
-    assert "Checkpoint 1B" in payload["current_checkpoint"]
+    assert "Checkpoint 1C" in payload["current_checkpoint"]
     assert payload["overall_status"] == "PASS"
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {
@@ -85,7 +89,14 @@ def test_doctor_success_and_json_schema() -> None:
     }
     assert set(payload["checks"][0]) == {"identifier", "status", "explanation"}
     identifiers = {check["identifier"] for check in payload["checks"]}
-    assert {"files.governed_safe", "root.runtime_reparse", "root.scan"} <= identifiers
+    assert {
+        "files.governed_safe",
+        "root.runtime_reparse",
+        "root.scan",
+        "warehouse.file",
+        "warehouse.migrations",
+        "data.scope",
+    } <= identifiers
 
 
 def test_doctor_injected_failure_and_exit_code() -> None:
@@ -112,7 +123,7 @@ def test_doctor_failure_inventory_is_stable(tmp_path: Path) -> None:
     )
     (tmp_path / "unexpected.duckdb").write_bytes(b"not a database")
     report = build_report(collect_checks(tmp_path))
-    assert len(report.checks) == 29
+    assert len(report.checks) == 32
     assert report.exit_code == 1
     assert report.counts["FAIL"] >= 20
     assert [check.identifier for check in report.checks][-1] == "config.runtime_paths"
@@ -131,11 +142,11 @@ def test_doctor_is_read_only_and_does_not_use_network(monkeypatch: pytest.Monkey
     assert after == before
 
 
-def test_doctor_creates_no_database_or_columnar_artifact() -> None:
+def test_doctor_does_not_change_database_or_create_other_data_artifact() -> None:
     before = scan_project_tree(ROOT)
     run_doctor()
     after = scan_project_tree(ROOT)
-    assert before.artifacts == after.artifacts == ()
+    assert before.artifacts == after.artifacts == (ROOT / "data/warehouse/mrie.duckdb",)
     assert before.errors == after.errors == ()
 
 
@@ -212,7 +223,7 @@ def test_scan_error_fails_doctor_closed(tmp_path: Path, monkeypatch: pytest.Monk
     report = run_doctor()
     statuses = {check.identifier: check.status for check in report.checks}
     assert statuses["root.scan"] == CheckStatus.FAIL
-    assert statuses["data.absent"] == CheckStatus.FAIL
+    assert statuses["data.scope"] == CheckStatus.FAIL
 
 
 def test_runtime_reparse_produces_doctor_fail(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -221,7 +232,7 @@ def test_runtime_reparse_produces_doctor_fail(monkeypatch: pytest.MonkeyPatch) -
     report = run_doctor()
     statuses = {check.identifier: check.status for check in report.checks}
     assert statuses["root.runtime_reparse"] == CheckStatus.FAIL
-    assert statuses["data.absent"] == CheckStatus.FAIL
+    assert statuses["data.scope"] == CheckStatus.FAIL
 
 
 def test_data_artifact_in_normal_directory_is_detected(tmp_path: Path) -> None:

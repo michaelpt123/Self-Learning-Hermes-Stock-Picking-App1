@@ -29,6 +29,8 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Checkpoint 1C — Warehouse Migration Foundation
 
+**Status:** Implemented and locally verified; awaiting independent review and explicit acceptance. It remains the sole authorized checkpoint as of August 25, 2026.
+
 - DuckDB migration system;
 - foundational point-in-time schema;
 - transaction handling; and
@@ -44,4 +46,4 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Current gate
 
-**Checkpoints 1A and 1B are complete and accepted. No implementation checkpoint is currently active or authorized.** Checkpoints 1C and 1D must not begin without separate explicit user approval. In particular, acceptance of Checkpoint 1B does not authorize a DuckDB database, migrations, schemas, market data, source selection, adapters, APIs, features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, or trading functionality.
+**Checkpoints 1A and 1B are complete and accepted, and only Checkpoint 1C is authorized. Checkpoint 1C is implemented but not yet accepted.** Checkpoint 1D must not begin without separate explicit user approval. Checkpoint 1C authorizes only the DuckDB migration system, foundational point-in-time schema, transaction handling, and migration and rollback tests. It does not authorize market data, source selection, adapters, external APIs, Parquet datasets, features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, or trading functionality.

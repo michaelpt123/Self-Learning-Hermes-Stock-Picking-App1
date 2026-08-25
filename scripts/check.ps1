@@ -62,11 +62,19 @@ try {
     & $venvPython -m mrie doctor
     if ($LASTEXITCODE -ne 0) { throw "Module doctor command failed." }
 
+    $moduleWarehouseJson = & $venvPython -m mrie warehouse status --json
+    if ($LASTEXITCODE -ne 0) { throw "Module warehouse status command failed." }
+    $moduleWarehouse = $moduleWarehouseJson | ConvertFrom-Json
+    if (-not $moduleWarehouse.is_current) { throw "Module warehouse status is not current." }
+    if ($moduleWarehouse.current_version -ne 1 -or $moduleWarehouse.latest_version -ne 1) {
+        throw "Module warehouse status reported the wrong migration version."
+    }
+
     $moduleDoctorJson = & $venvPython -m mrie doctor --json
     if ($LASTEXITCODE -ne 0) { throw "Module doctor JSON command failed." }
     $moduleDoctor = $moduleDoctorJson | ConvertFrom-Json
     if ($moduleDoctor.counts.FAIL -ne 0) { throw "Module doctor JSON reported a failed check." }
-    if ($moduleDoctor.current_checkpoint -notlike "Checkpoint 1B*") {
+    if ($moduleDoctor.current_checkpoint -notlike "Checkpoint 1C*") {
         throw "Module doctor JSON reported the wrong checkpoint."
     }
     if ($moduleDoctor.tool_version -cne "0.1.0a0") {
@@ -81,6 +89,12 @@ try {
     if ($moduleDoctor.checks.identifier -notcontains "files.governed_safe") {
         throw "Module doctor JSON omitted the governed-safe-file check."
     }
+    if ($moduleDoctor.checks.identifier -notcontains "warehouse.migrations") {
+        throw "Module doctor JSON omitted the warehouse-migration check."
+    }
+    if ($moduleDoctor.checks.identifier -notcontains "data.scope") {
+        throw "Module doctor JSON omitted the data-scope check."
+    }
 
     & $venvMrie version
     if ($LASTEXITCODE -ne 0) { throw "Console version command failed." }
@@ -91,6 +105,14 @@ try {
     & $venvMrie doctor
     if ($LASTEXITCODE -ne 0) { throw "Console doctor command failed." }
 
+    $consoleWarehouseJson = & $venvMrie warehouse status --json
+    if ($LASTEXITCODE -ne 0) { throw "Console warehouse status command failed." }
+    $consoleWarehouse = $consoleWarehouseJson | ConvertFrom-Json
+    if (-not $consoleWarehouse.is_current) { throw "Console warehouse status is not current." }
+    if ($consoleWarehouse.current_version -ne 1 -or $consoleWarehouse.latest_version -ne 1) {
+        throw "Console warehouse status reported the wrong migration version."
+    }
+
     $consoleDoctorJson = & $venvMrie doctor --json
     if ($LASTEXITCODE -ne 0) { throw "Console doctor JSON command failed." }
     $consoleDoctor = $consoleDoctorJson | ConvertFrom-Json
@@ -100,6 +122,9 @@ try {
     }
     if ($consoleDoctor.checks.identifier -notcontains "files.governed_safe") {
         throw "Console doctor JSON omitted the governed-safe-file check."
+    }
+    if ($consoleDoctor.checks.identifier -notcontains "warehouse.migrations") {
+        throw "Console doctor JSON omitted the warehouse-migration check."
     }
 }
 finally {

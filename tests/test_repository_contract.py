@@ -1,4 +1,4 @@
-"""Repository-boundary tests for authorized Checkpoint 1A artifacts."""
+"""Repository-boundary tests for the authorized engineering foundation."""
 
 import re
 import subprocess
@@ -22,11 +22,13 @@ REQUIRED_FILES = {
     "docs/PHASE_1_EXECUTION_PLAN.md",
     "docs/adr/0001-python-packaging-and-locking.md",
     "docs/adr/0002-configuration-containment-logging-and-doctor.md",
+    "docs/adr/0003-warehouse-migration-foundation.md",
     "docs/manifests/phase0_governance_v1.1.sha256",
     "docs/manifests/phase1a_baseline.sha256",
     "docs/manifests/phase1a_environment.md",
     "docs/manifests/phase1b_acceptance.md",
     "docs/manifests/phase1b_verification.md",
+    "docs/manifests/phase1c_verification.md",
     "docs/manifests/phase1b_hardening_verification.md",
     "docs/manifests/phase1b_final_hardening_verification.md",
     "docs/manifests/phase1b_review_corrections_verification.md",
@@ -42,6 +44,8 @@ REQUIRED_FILES = {
     "src/mrie/logging_config.py",
     "src/mrie/paths.py",
     "src/mrie/settings.py",
+    "src/mrie/warehouse.py",
+    "tests/test_warehouse.py",
 }
 
 PROHIBITED_DIRECT_DEPENDENCIES = {
@@ -64,7 +68,7 @@ def _normalized_requirement_name(requirement: str) -> str:
     return name.casefold().replace("_", "-")
 
 
-def test_required_phase_1a_files_exist() -> None:
+def test_required_engineering_foundation_files_exist() -> None:
     missing = sorted(path for path in REQUIRED_FILES if not (ROOT / path).is_file())
     assert missing == []
 
@@ -98,10 +102,44 @@ def test_env_example_contains_no_obvious_secret_or_sensitive_field() -> None:
         assert not re.search(r"(?i)(-----BEGIN|sk-[a-z0-9]|password|secret|token)", value)
 
 
-def test_no_duckdb_parquet_or_arrow_artifact_exists() -> None:
+def test_only_governed_duckdb_artifact_exists() -> None:
     scan = scan_project_tree(ROOT)
-    assert scan.artifacts == ()
+    assert scan.artifacts == (ROOT / "data/warehouse/mrie.duckdb",)
     assert scan.errors == ()
+
+
+def test_governed_database_is_ignored_and_untracked() -> None:
+    ignored = subprocess.run(
+        ["git", "check-ignore", "--quiet", "--no-index", "--", "data/warehouse/mrie.duckdb"],
+        cwd=ROOT,
+        check=False,
+    )
+    tracked = subprocess.run(
+        ["git", "ls-files", "--", "data/warehouse/mrie.duckdb"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert ignored.returncode == 0
+    assert tracked.stdout.strip() == ""
+
+
+def test_source_surface_is_limited_to_checkpoint_1c_modules() -> None:
+    expected = {
+        "__init__.py",
+        "__main__.py",
+        "cli.py",
+        "doctor.py",
+        "errors.py",
+        "logging_config.py",
+        "paths.py",
+        "settings.py",
+        "warehouse.py",
+    }
+    actual = {path.name for path in (ROOT / "src/mrie").glob("*.py")}
+    assert actual == expected
 
 
 def test_no_git_remote_is_configured() -> None:

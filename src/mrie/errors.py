@@ -31,3 +31,19 @@ class LoggingConfigurationError(MrieError):
 
 class DoctorError(MrieError):
     """Raised when the diagnostic runner cannot produce a report."""
+
+
+class WarehouseError(MrieError):
+    """Raised when the governed DuckDB warehouse cannot be used safely."""
+
+
+class MigrationError(WarehouseError):
+    """Raised when a versioned warehouse migration cannot complete atomically."""
+
+
+class MigrationStateError(MigrationError):
+    """Raised when recorded migration history does not match the governed catalog."""
+
+
+class TransactionError(WarehouseError):
+    """Raised when a warehouse transaction cannot begin, commit, or roll back."""

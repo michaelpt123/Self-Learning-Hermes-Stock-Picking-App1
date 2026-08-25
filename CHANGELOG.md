@@ -39,6 +39,16 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Formally accepted Checkpoint 1B after independent approval of corrective implementation commit `467bfe841ff67b7959ae60129134b17d08640144`.
 - Closed the Checkpoint 1B operational gate without authorizing Checkpoint 1C or 1D.
 
+### Checkpoint 1C — August 25, 2026
+
+- Advanced operational authorization only to Checkpoint 1C — Warehouse Migration Foundation.
+- Added the ignored project-local DuckDB warehouse and checksum-governed, transactional migration catalog.
+- Added migration 1 with run/source manifests, point-in-time instrument versions and observations, enforced provenance, timestamp chronology, and the Observed Flow/Estimated Flow/Demand Proxy taxonomy.
+- Added idempotent warehouse migration and read-only status CLI commands.
+- Extended doctor to 32 checks, including the exact configured database path, safe warehouse identity, migration checksum status, and absence of unauthorized data or WAL artifacts.
+- Added migration, rollback, failure atomicity, checksum drift, lineage constraint, containment, ancestor-identity, and close-failure tests.
+- Preserved the accepted dependency lock and all Checkpoint 1C scope exclusions; Checkpoint 1D remains unauthorized.
+
 ## Phase 0 — August 20, 2026
 
 ### Added
