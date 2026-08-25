@@ -10,9 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from mrie import paths as path_module
 from mrie.errors import GovernedFileError
 from mrie.paths import safe_read_bytes, safe_read_text
-from tests.support import create_governed_root
+from tests.support import (
+    create_governed_root,
+    skip_windows_symlink_privilege_error,
+)
 
 
 def test_normal_governed_text_and_byte_reads(tmp_path: Path) -> None:
@@ -99,7 +103,7 @@ def test_real_governed_file_symlink_is_rejected_when_supported(tmp_path: Path) -
     try:
         linked.symlink_to(external)
     except OSError as exc:
-        pytest.skip(f"Windows file-symlink creation unavailable: {exc}")
+        skip_windows_symlink_privilege_error(exc, kind="file")
     with pytest.raises(GovernedFileError, match="Unsafe governed file"):
         safe_read_text(linked, root)
 
@@ -125,6 +129,100 @@ def test_real_windows_junction_governed_file_is_rejected(tmp_path: Path) -> None
         )
     with pytest.raises(GovernedFileError, match="Unsafe governed file"):
         safe_read_text(junction / "CURRENT_PHASE.md", root)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only opened-handle containment test")
+def test_ancestor_junction_swap_after_inspection_is_rejected_before_read(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    governed_directory = root / "governed"
+    governed_directory.mkdir()
+    governed_file = governed_directory / "input.txt"
+    sentinel = "external moved identity must not load"
+    governed_file.write_text(sentinel, encoding="utf-8")
+    moved_directory = tmp_path / "moved-governed"
+    original_inspection = path_module._inspect_regular_file_with_identity
+    original_read = os.read
+    swapped = False
+    read_attempted = False
+
+    def swap_after_inspection(
+        path: Path,
+        inspected_root: Path,
+        *,
+        required: bool = True,
+    ) -> tuple[Path, os.stat_result] | None:
+        nonlocal swapped
+        inspection = original_inspection(path, inspected_root, required=required)
+        if path == governed_file and not swapped:
+            governed_directory.rename(moved_directory)
+            completed = subprocess.run(
+                ["cmd.exe", "/c", "mklink", "/J", str(governed_directory), str(moved_directory)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if completed.returncode != 0:
+                pytest.fail(
+                    "Windows junction creation failed: "
+                    f"stdout={completed.stdout.strip()!r}; stderr={completed.stderr.strip()!r}"
+                )
+            swapped = True
+        return inspection
+
+    def guarded_read(descriptor: int, length: int) -> bytes:
+        nonlocal read_attempted
+        read_attempted = True
+        return original_read(descriptor, length)
+
+    monkeypatch.setattr(path_module, "_inspect_regular_file_with_identity", swap_after_inspection)
+    monkeypatch.setattr(os, "read", guarded_read)
+    with pytest.raises(GovernedFileError, match="escapes the project root") as exc_info:
+        safe_read_text(governed_file, root)
+    assert swapped is True
+    assert read_attempted is False
+    assert sentinel not in str(exc_info.value)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only handle-path normalization")
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (r"\\?\C:\project\input.txt", r"C:\project\input.txt"),
+        (r"\\?\UNC\server\share\input.txt", r"\\server\share\input.txt"),
+        (r"C:\project\input.txt", r"C:\project\input.txt"),
+    ],
+)
+def test_windows_handle_path_normalization(raw: str, expected: str) -> None:
+    assert path_module._normalize_windows_handle_path(raw) == Path(expected)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only handle-path failure behavior")
+def test_oversized_opened_handle_path_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import ctypes
+    import msvcrt
+
+    class OversizedFinalPath:
+        argtypes: object = None
+        restype: object = None
+
+        def __call__(self, *_args: object) -> int:
+            return 32_768
+
+    class FakeKernel32:
+        GetFinalPathNameByHandleW = OversizedFinalPath()
+
+    def fake_win_dll(_name: str, *, use_last_error: bool) -> FakeKernel32:
+        assert use_last_error is True
+        return FakeKernel32()
+
+    monkeypatch.setattr(ctypes, "WinDLL", fake_win_dll)
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: 122)
+    monkeypatch.setattr(msvcrt, "get_osfhandle", lambda descriptor: descriptor)
+    with pytest.raises(OSError):
+        path_module._opened_descriptor_path(42)
 
 
 def test_non_regular_governed_file_is_rejected(tmp_path: Path) -> None:
@@ -162,6 +260,55 @@ def test_inaccessible_governed_file_fails_closed(
 
     monkeypatch.setattr(os, "open", fail_governed_open)
     with pytest.raises(GovernedFileError, match="Cannot read governed file safely"):
+        safe_read_bytes(governed, root)
+
+
+def test_descriptor_close_failure_is_normalized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    governed = root / "governed.txt"
+    governed.write_text("must not be returned after close failure\n", encoding="utf-8")
+    original_close = os.close
+
+    def close_then_fail(descriptor: int) -> None:
+        original_close(descriptor)
+        raise OSError("synthetic descriptor-close failure")
+
+    monkeypatch.setattr(os, "close", close_then_fail)
+    with pytest.raises(GovernedFileError, match="Cannot close governed file safely"):
+        safe_read_bytes(governed, root)
+
+
+def test_descriptor_close_failure_does_not_mask_primary_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    governed = root / "governed.txt"
+    governed.write_text("must not load\n", encoding="utf-8")
+    original_fstat = os.fstat
+    original_close = os.close
+
+    def mismatched_fstat(descriptor: int) -> os.stat_result | SimpleNamespace:
+        actual = original_fstat(descriptor)
+        return SimpleNamespace(
+            st_dev=actual.st_dev,
+            st_ino=actual.st_ino + 1,
+            st_mode=actual.st_mode,
+            st_nlink=actual.st_nlink,
+            st_size=actual.st_size,
+            st_mtime_ns=actual.st_mtime_ns,
+            st_ctime_ns=actual.st_ctime_ns,
+            st_file_attributes=getattr(actual, "st_file_attributes", 0),
+        )
+
+    def close_then_fail(descriptor: int) -> None:
+        original_close(descriptor)
+        raise OSError("synthetic descriptor-close failure")
+
+    monkeypatch.setattr(os, "fstat", mismatched_fstat)
+    monkeypatch.setattr(os, "close", close_then_fail)
+    with pytest.raises(GovernedFileError, match="identity changed during safe read"):
         safe_read_bytes(governed, root)
 
 

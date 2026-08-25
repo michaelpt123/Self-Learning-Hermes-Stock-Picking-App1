@@ -59,7 +59,7 @@ Committed non-secret defaults live in `config/base.yaml`. Optional local overrid
 explicit/CLI > MRIE_ process environment > root .env > config/base.yaml > code defaults
 ```
 
-Safe variable names are documented in `.env.example`. Credentials are not accepted settings. Governed runtime and doctor inputs are read only through one project-local boundary that checks lexical containment, every existing component, file type, link and reparse state, resolution, open-file identity, and read-time mutation before returning content. Governed root markers must be real, regular in-root files. All configured paths must remain inside `C:\Projects\Market Rotation Intelligence Engine`, and parent traversal, sibling-prefix paths, external drives, UNC paths, symlinks, hardlinks, junctions, and other reparse escapes fail closed.
+Safe variable names are documented in `.env.example`. Credentials are not accepted settings. Governed runtime and doctor inputs are read only through one project-local boundary that preserves the identity established during component inspection, verifies descriptor identity, binds the opened Windows handle to its normalized final path inside MRIE, and rechecks identity and mutation before returning content. Governed root markers must be real, regular in-root files. All configured paths must remain inside `C:\Projects\Market Rotation Intelligence Engine`, and parent traversal, sibling-prefix paths, external drives, UNC paths, symlinks, hardlinks, junctions, ancestor replacement, and other reparse escapes fail closed.
 
 Console logging is human-readable. Optional file logging is disabled by default and, when explicitly enabled, writes rotating, recursively redacted JSON Lines only beneath the configured project-local `logs` directory.
 

@@ -21,7 +21,10 @@ from mrie.paths import (
     resolve_project_path,
     validate_project_root,
 )
-from tests.support import create_governed_root
+from tests.support import (
+    create_governed_root,
+    skip_windows_symlink_privilege_error,
+)
 
 
 def test_root_discovery_success(tmp_path: Path) -> None:
@@ -87,7 +90,7 @@ def test_real_linked_marker_fails_when_supported(tmp_path: Path) -> None:
     try:
         marker.symlink_to(external_marker)
     except OSError as exc:
-        pytest.skip(f"Windows file-symlink creation unavailable: {exc}")
+        skip_windows_symlink_privilege_error(exc, kind="file")
     with pytest.raises(ProjectRootError, match=r"Unsafe governed marker AGENTS\.md"):
         validate_project_root(root)
 
@@ -325,6 +328,13 @@ def test_real_symlink_escape_is_rejected_when_supported(tmp_path: Path) -> None:
     try:
         link.symlink_to(outside, target_is_directory=True)
     except OSError as exc:
-        pytest.skip(f"Windows directory-symlink creation unavailable: {exc}")
+        skip_windows_symlink_privilege_error(exc, kind="directory")
     with pytest.raises(ReparsePointError):
         resolve_project_path(link / "file.txt", root)
+
+
+def test_unexpected_symlink_creation_error_is_not_skipped() -> None:
+    unexpected = OSError("synthetic non-privilege failure")
+    with pytest.raises(OSError, match="synthetic non-privilege failure") as exc_info:
+        skip_windows_symlink_privilege_error(unexpected, kind="file")
+    assert exc_info.value is unexpected

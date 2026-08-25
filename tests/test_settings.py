@@ -10,7 +10,10 @@ import pytest
 
 from mrie.errors import SettingsError
 from mrie.settings import load_settings
-from tests.support import create_governed_root
+from tests.support import (
+    create_governed_root,
+    skip_windows_symlink_privilege_error,
+)
 
 
 def test_base_yaml_loads_and_resolves_paths(tmp_path: Path) -> None:
@@ -185,7 +188,7 @@ def test_real_root_env_link_to_external_file_is_rejected_when_supported(tmp_path
     try:
         env_path.symlink_to(external)
     except OSError as exc:
-        pytest.skip(f"Windows file-symlink creation unavailable: {exc}")
+        skip_windows_symlink_privilege_error(exc, kind="file")
     with pytest.raises(SettingsError, match=r"Unsafe project-root \.env"):
         load_settings(root=root, environment={}, expected_root=root)
 

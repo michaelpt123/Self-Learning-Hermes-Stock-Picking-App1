@@ -1,6 +1,17 @@
 """Project-local temporary-root helpers for Checkpoint 1B tests."""
 
+import os
 from pathlib import Path
+from typing import NoReturn
+
+import pytest
+
+
+def skip_windows_symlink_privilege_error(exc: OSError, *, kind: str) -> NoReturn:
+    """Skip only the documented Windows privilege denial; fail on every other error."""
+    if os.name == "nt" and getattr(exc, "winerror", None) == 1314:
+        pytest.skip(f"Windows {kind}-symlink creation requires an unavailable privilege: {exc}")
+    raise exc
 
 
 def create_governed_root(root: Path, *, log_level: str = "INFO") -> Path:

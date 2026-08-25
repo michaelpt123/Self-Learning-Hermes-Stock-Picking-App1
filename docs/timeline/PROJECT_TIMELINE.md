@@ -50,3 +50,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - Dotenv interpolation was explicitly disabled, and interpolation expressions were rejected under the documented fail-closed policy.
 - Governed runtime and doctor reads were centralized behind the component-aware, identity-checked safe-read boundary.
 - Checkpoint 1C remained unauthorized.
+
+## August 24, 2026 — Checkpoint 1B review corrections
+
+- Independent review rejected the final-hardening patch because the governed reader did not bind an opened file to the identity and component location established during inspection.
+- The review also identified overbroad symbolic-link test skips and unnormalized descriptor-close failures.
+- The reader was corrected to preserve the inspection identity and verify the opened Windows handle's normalized final path remains inside MRIE before reading content.
+- A real temporary-directory test verified that moving an inspected directory outside MRIE and replacing it with a junction fails before content is read even when the file identity remains unchanged.
+- Symbolic-link tests now skip only for Windows privilege error 1314, and descriptor-close failures use the governed exception boundary without masking a primary failure.
+- Checkpoint 1C remained unauthorized.

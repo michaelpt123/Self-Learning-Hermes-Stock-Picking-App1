@@ -27,7 +27,7 @@ MRIE needs a deterministic runtime foundation that preserves its permanent local
 - Comparisons are Windows case-insensitive and drive-aware.
 - Relative paths are preferred. Absolute paths are accepted only inside the root.
 - Parent-directory traversal, another drive, UNC paths, resolved escapes, symlinks, junctions, and other reparse points are rejected.
-- Governed text and byte reads use one centralized boundary. It checks component-aware lexical containment, every existing component, unique regular-file identity, reparse state, safe resolution, descriptor identity before reading, and file identity and mutation after reading. UTF-8 text decoding is strict. Required missing files, inaccessible files, ambiguous metadata, or identity changes fail with `GovernedFileError` and no external content is returned.
+- Governed text and byte reads use one centralized boundary. It preserves the identity established during component inspection, compares that snapshot with the pre-open path and opened descriptor, and on Windows obtains the normalized final path directly from the opened handle before content is read. This handle-bound containment check rejects an ancestor directory moved outside MRIE and replaced by a junction even when the file identity remains unchanged. File identity and mutation are checked again after reading. UTF-8 text decoding is strict. Required missing files, inaccessible files, ambiguous metadata, identity changes, external handle paths, and descriptor-close failures fail with `GovernedFileError` and no content is returned to the caller.
 - Generic bounded validation remains separate so tests can use isolated temporary roots without weakening the production-root rule.
 
 ### Logging

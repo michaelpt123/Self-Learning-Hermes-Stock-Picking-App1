@@ -73,8 +73,13 @@ def inspect_existing_components(path: Path, root: Path) -> None:
             raise ReparsePointError(f"Reparse point is not permitted: {candidate}")
 
 
-def inspect_regular_file(path: Path, root: Path, *, required: bool = True) -> Path | None:
-    """Accept only a real, readable-by-metadata, in-root regular file.
+def _inspect_regular_file_with_identity(
+    path: Path,
+    root: Path,
+    *,
+    required: bool = True,
+) -> tuple[Path, os.stat_result] | None:
+    """Return a safe resolved file and the identity established during inspection.
 
     Existing components and the file itself are inspected with ``lstat`` before
     any resolving or reading operation can follow the entry.
@@ -106,7 +111,13 @@ def inspect_regular_file(path: Path, root: Path, *, required: bool = True) -> Pa
         raise PathContainmentError(f"Cannot resolve project file safely: {lexical_path}") from exc
     if not _is_within(resolved, lexical_root):
         raise PathContainmentError(f"Resolved file escapes the project root: {lexical_path}")
-    return resolved
+    return resolved, file_stat
+
+
+def inspect_regular_file(path: Path, root: Path, *, required: bool = True) -> Path | None:
+    """Accept only a real, readable-by-metadata, in-root regular file."""
+    inspection = _inspect_regular_file_with_identity(path, root, required=required)
+    return None if inspection is None else inspection[0]
 
 
 def _governed_lexical_path(path: str | Path, root: Path) -> Path:
@@ -138,6 +149,49 @@ def _content_identity(stat_result: os.stat_result) -> tuple[int, int, int]:
     return (stat_result.st_size, stat_result.st_mtime_ns, stat_result.st_ctime_ns)
 
 
+def _normalize_windows_handle_path(value: str) -> Path:
+    """Convert a normalized Windows handle path to a regular DOS or UNC path."""
+    if value.startswith("\\\\?\\UNC\\"):
+        value = "\\\\" + value[8:]
+    elif value.startswith("\\\\?\\"):
+        value = value[4:]
+    return Path(value)
+
+
+def _opened_descriptor_path(descriptor: int) -> Path | None:
+    """Return the path bound to an open Windows descriptor without reopening it."""
+    if os.name != "nt":
+        return None
+
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_final_path_name = kernel32.GetFinalPathNameByHandleW
+    get_final_path_name.argtypes = (
+        wintypes.HANDLE,
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+    )
+    get_final_path_name.restype = wintypes.DWORD
+    handle = wintypes.HANDLE(msvcrt.get_osfhandle(descriptor))
+    capacity = 32_768
+    buffer = ctypes.create_unicode_buffer(capacity)
+    length = get_final_path_name(handle, buffer, capacity, 0)
+    if length == 0 or length >= capacity:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return _normalize_windows_handle_path(buffer.value)
+
+
+def _validate_open_location(descriptor: int, path: Path, root: Path) -> None:
+    """Reject an opened Windows handle whose actual target is outside the root."""
+    opened_path = _opened_descriptor_path(descriptor)
+    if opened_path is not None and not _is_within(opened_path, root):
+        raise GovernedFileError(f"Opened governed file escapes the project root: {path}")
+
+
 def _validate_open_file(
     path: Path,
     expected: os.stat_result,
@@ -162,21 +216,24 @@ def safe_read_bytes(path: str | Path, root: Path, *, required: bool = True) -> b
     """Read a governed file only after containment, reparse, and identity checks."""
     lexical_path = _governed_lexical_path(path, root)
     try:
-        inspected = inspect_regular_file(lexical_path, root, required=required)
+        inspection = _inspect_regular_file_with_identity(lexical_path, root, required=required)
     except PathContainmentError as exc:
         raise GovernedFileError(f"Unsafe governed file: {lexical_path}") from exc
-    if inspected is None:
+    if inspection is None:
         return None
+    _, inspected_stat = inspection
 
     descriptor: int | None = None
+    read_succeeded = False
+    result = b""
     try:
         before = os.lstat(lexical_path)
-        if is_reparse_stat(before) or not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
-            raise GovernedFileError(f"Governed file is not a unique regular file: {lexical_path}")
+        _validate_open_file(lexical_path, inspected_stat, before)
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
         descriptor = os.open(lexical_path, flags)
         opened = os.fstat(descriptor)
         _validate_open_file(lexical_path, before, opened)
+        _validate_open_location(descriptor, lexical_path, root)
 
         path_after_open = os.lstat(lexical_path)
         if is_reparse_stat(path_after_open):
@@ -195,14 +252,22 @@ def safe_read_bytes(path: str | Path, root: Path, *, required: bool = True) -> b
         if is_reparse_stat(path_after_read):
             raise GovernedFileError(f"Governed file became a reparse point: {lexical_path}")
         _validate_open_file(lexical_path, opened, path_after_read)
-        return b"".join(chunks)
+        result = b"".join(chunks)
+        read_succeeded = True
     except GovernedFileError:
         raise
     except OSError as exc:
         raise GovernedFileError(f"Cannot read governed file safely: {lexical_path}") from exc
     finally:
         if descriptor is not None:
-            os.close(descriptor)
+            try:
+                os.close(descriptor)
+            except OSError as exc:
+                if read_succeeded:
+                    raise GovernedFileError(
+                        f"Cannot close governed file safely: {lexical_path}"
+                    ) from exc
+    return result
 
 
 @overload

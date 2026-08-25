@@ -30,6 +30,9 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Centralized governed text and byte reads behind containment, component, reparse, unique-file, open-identity, and read-time mutation checks.
 - Applied governed safe reads to settings, lock hashing, manifest parsing, example-secret scanning, configuration-path scanning, and current-phase parsing.
 - Added the stable `files.governed_safe` doctor check, increasing the current inventory from 28 to 29.
+- Bound governed reads to the pre-open inspection identity and the opened Windows handle's normalized final path, closing the ancestor-junction replacement race identified during final review.
+- Normalized descriptor-close failures without masking an earlier governed-read failure.
+- Restricted real symbolic-link test skips to Windows privilege error 1314; every other creation error now fails the test.
 
 ## Phase 0 — August 20, 2026
 
