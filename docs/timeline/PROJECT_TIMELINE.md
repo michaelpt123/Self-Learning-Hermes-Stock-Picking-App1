@@ -103,3 +103,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Checkpoint 1D authorization was limited to clean-environment reproduction, complete security and secret checks, consolidated Phase 1 verification, documentation, and preparation for a later Phase 1 acceptance decision.
 - Checkpoint 1D authorization did not itself accept Phase 1 or authorize Phase 2.
 - Dependency-contract changes, migration 2, data acquisition, source or vendor selection, adapters, external APIs, Parquet datasets, market features, rotation calculations, scores, models, dashboards, alerts, scheduling, brokerage connections, and trading remained unauthorized.
+
+## August 25, 2026 — Checkpoint 1D clean reproduction verification
+
+- Checkpoint 1D implementation candidate `b88e21bab142f1483c02e5ba1c5b73255639cc14` was cleanly reproduced from a committed `main` worktree in the canonical project-local `.venv`.
+- The reproduction used Python 3.12.10, the unchanged accepted dependency lock, isolated pip, the explicit official PyPI index, hash enforcement, binary wheels only, and no shared package cache.
+- The clean-environment gate passed 150 tests with five skips restricted to Windows privilege error 1314, 94.53% statement coverage, 91.39% branch coverage, Ruff, formatting, strict mypy, CLI, warehouse, doctor, and security checks.
+- Doctor reported 31 `PASS`, 1 `INFO`, and 0 `FAIL`; warehouse migration status remained current at version 1 of 1; the tracked-tree and full Git-history signature scan was clear.
+- The temporary predecessor environment was removed only after success, and no DuckDB WAL, columnar, cache, or unauthorized data artifact remained.
+- Checkpoint 1D implementation and clean reproduction were complete and awaiting independent review and a separate explicit Phase 1 acceptance decision.
+- Phase 1 was not yet accepted, and Phase 2 remained unauthorized.

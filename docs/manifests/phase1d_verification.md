@@ -4,9 +4,11 @@
 
 **Checkpoint:** Phase 1 — Checkpoint 1D — Reproduction and Phase Acceptance
 
-**Status:** Implementation candidate; clean-environment reproduction pending from a clean committed tree
+**Status:** Clean-environment reproduction verified; awaiting independent review and explicit Phase 1 acceptance
 
 **Accepted starting point:** `7102d7ca422dd516e01f83029dba8d5e65afa22a`
+
+**Reproduced implementation candidate:** `b88e21bab142f1483c02e5ba1c5b73255639cc14`
 
 ## Authorization and boundary
 
@@ -36,19 +38,23 @@ The Checkpoint 1D candidate adds:
 - direct DuckDB attacks covering external CSV reads, external database attachment, extension installation/loading, Parquet export, and runtime re-enablement of external access; and
 - integration of security verification into `scripts\check.ps1`.
 
-Pre-reproduction verification passed with 149 tests, five Windows privilege-only skips, 94.53% statement coverage, 91.39% branch coverage, Ruff, formatting, strict mypy, CLI, warehouse 1/1, doctor 31 `PASS`/1 `INFO`/0 `FAIL`, and a clear security/history scan.
+Pre-reproduction verification passed with 150 tests, five Windows privilege-only skips, 94.53% statement coverage, 91.39% branch coverage, Ruff, formatting, strict mypy, CLI, warehouse 1/1, doctor 31 `PASS`/1 `INFO`/0 `FAIL`, and a clear security/history scan.
 
-## Pending evidence
+## Clean-environment reproduction evidence
 
-The following will be recorded after the implementation candidate is committed and reproduced from a clean tree:
+The implementation candidate was committed with a clean `main` worktree and reproduced through `scripts\reproduce_phase1.ps1`. The accepted predecessor environment was retained until the replacement passed the full gate, then removed. Post-reproduction verification established:
 
-- candidate commit identity;
-- clean bootstrap result;
-- clean-environment full test and coverage result;
-- post-reproduction security result;
-- final Python and locked-package evidence;
-- absence of a reproduction backup, cache, WAL, or unauthorized data artifact; and
-- final review-bundle identity.
+- the canonical `.venv` was newly bootstrapped with Python 3.12.10 from the exact accepted lock using isolated pip, the explicit official PyPI index, hash enforcement, binary wheels only, and no shared cache;
+- the clean-environment full gate passed with 150 tests, five skips restricted to Windows privilege error 1314, 94.53% statement coverage, 91.39% branch coverage, Ruff, formatting, strict mypy, CLI, warehouse, doctor, and security checks;
+- `pip check` reported no broken requirements, and the installed MRIE package version was `0.1.0a0`;
+- the dependency-lock SHA-256 remained `3667DF4E10C3FB62EEF89AEBF0D9293C6F2AB601B8879EAE00F424D92D0DA5F6`;
+- the post-reproduction security audit reported 68 tracked files and a clear full-history signature scan;
+- doctor reported 31 `PASS`, 1 `INFO`, 0 `WARN`, and 0 `FAIL`;
+- the project-local warehouse remained checksum-current at migration 1 of 1;
+- `.venv.phase1d-previous` was absent after success; and
+- no DuckDB WAL, Parquet, Arrow, Feather, package-cache, or other unauthorized project data artifact was present.
+
+The final tracked-tree review archive is generated only after the evidence commit. Its commit identity, entry count, size, and SHA-256 belong in the external review handoff rather than self-referentially inside this archived manifest.
 
 ## Acceptance state
 

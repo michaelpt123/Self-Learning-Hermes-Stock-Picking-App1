@@ -1,6 +1,6 @@
 # ADR 0004 — Phase 1 Reproduction and Security Verification
 
-**Status:** Implemented under Checkpoint 1D authorization; clean reproduction pending
+**Status:** Implemented and clean-reproduction verified; awaiting independent review and explicit Phase 1 acceptance
 
 **Date:** August 25, 2026
 

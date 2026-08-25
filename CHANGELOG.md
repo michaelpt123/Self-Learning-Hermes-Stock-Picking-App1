@@ -61,6 +61,16 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Limited Checkpoint 1D to clean-environment reproduction, security and secret checks, consolidated Phase 1 verification, and documentation for a later acceptance decision.
 - Kept Phase 1 acceptance, Phase 2, dependency-contract changes, migration 2, and every market or trading capability unauthorized.
 
+### Checkpoint 1D implementation verification — August 25, 2026
+
+- Added fail-closed, recoverable canonical-environment reproduction with exact-root and clean-commit preconditions.
+- Hardened locked bootstrap to use isolated pip, the explicit official PyPI index, hash verification, binary wheels only, and no shared cache.
+- Added tracked-tree and full-history secret scanning, repository-topology and artifact controls, runtime-import checks, and adversarial DuckDB external-access tests.
+- Cleanly reproduced the committed implementation candidate `b88e21bab142f1483c02e5ba1c5b73255639cc14` under Python 3.12.10.
+- Passed 150 tests with five Windows privilege-only skips, 94.53% statement coverage, 91.39% branch coverage, doctor 31 `PASS`/1 `INFO`/0 `FAIL`, warehouse migration 1 of 1 current, and a clear security/history scan.
+- Preserved the dependency lock, migration schema, warehouse contents, and Checkpoint 1D scope boundaries.
+- Kept Phase 1 acceptance and Phase 2 authorization pending separate explicit decisions.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

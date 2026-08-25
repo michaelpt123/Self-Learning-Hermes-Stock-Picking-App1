@@ -8,11 +8,11 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoints 1A, **1B — Configuration, Containment, Logging, and Doctor**, and **1C — Warehouse Migration Foundation** are complete and accepted. Only **Checkpoint 1D — Reproduction and Phase Acceptance** is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoints 1A, **1B — Configuration, Containment, Logging, and Doctor**, and **1C — Warehouse Migration Foundation** are complete and accepted. **Checkpoint 1D — Reproduction and Phase Acceptance** implementation and clean reproduction are complete and awaiting independent review and explicit Phase 1 acceptance, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
-Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Accepted Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D is limited to clean reproduction, security and secret checks, consolidated Phase 1 verification, and documentation for a later acceptance decision. Phase 1 is not yet accepted, and no data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
+Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Accepted Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D cleanly reproduced the canonical environment and passed the consolidated quality, security, secret, doctor, and warehouse gates. Phase 1 is not yet accepted, Phase 2 remains unauthorized, and no data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
 ## Engineering setup and checks
 
