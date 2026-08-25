@@ -2,7 +2,7 @@
 
 ## Status
 
-This document is a concise conceptual overview. The canonical governing specification is [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md), which supersedes every provisional MRIE architecture draft and Architecture Blueprint v1.0, including its prior phase numbering. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Phase 1 — Reproducible Engineering Foundation and Checkpoints 1A, 1B, 1C, and 1D are complete and accepted. No implementation checkpoint is currently authorized, and Phase 2 remains unauthorized.
+This document is a concise conceptual overview. The canonical governing specification is [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md), which supersedes every provisional MRIE architecture draft and Architecture Blueprint v1.0, including its prior phase numbering. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Phase 1 — Reproducible Engineering Foundation and Checkpoints 1A, 1B, 1C, and 1D are complete and accepted. Phase 2 — Data Requirements and Source Evaluation is authorized for documentation and source-neutral contract work; no provider connection or data acquisition is authorized.
 
 ## Architectural principles
 

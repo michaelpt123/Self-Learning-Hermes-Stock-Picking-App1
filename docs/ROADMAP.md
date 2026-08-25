@@ -4,7 +4,7 @@
 
 This roadmap describes a sequence, not current authorization. Each phase begins only after explicit user approval, has its own acceptance criteria, and ends with a documented handoff. A later phase must not be pulled forward implicitly.
 
-Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md): Phase 1 is complete and accepted, no implementation checkpoint is active, and Phase 2 remains unauthorized.
+Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md): Phase 1 is complete and accepted, Phase 2 is authorized through its checkpoint plan, and Phases 3–11 remain unauthorized.
 
 ## Phase 0 — Governance Foundation
 
@@ -24,7 +24,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Establish the smallest independent development and verification environment.
 
-**Current authorization:** Checkpoints 1A, 1B, 1C, and 1D are complete and accepted. Phase 1 is complete, accepted, and closed. No implementation checkpoint is active, and Phase 2 remains unauthorized. The completed internal checkpoint plan and current boundary are defined in [`PHASE_1_EXECUTION_PLAN.md`](PHASE_1_EXECUTION_PLAN.md) and [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
+**Current authorization:** Checkpoints 1A, 1B, 1C, and 1D are complete and accepted. Phase 1 is complete, accepted, and closed. Phase 2 is separately authorized for documentation and source-neutral contract work; Phases 3–11 remain unauthorized. The completed Phase 1 plan and current boundary are defined in [`PHASE_1_EXECUTION_PLAN.md`](PHASE_1_EXECUTION_PLAN.md) and [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
 
 **Candidate work, subject to approval:**
 
@@ -45,6 +45,8 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 ## Phase 2 — Data Requirements and Source Evaluation
 
 **Goal:** Define data contracts before downloading data or selecting providers.
+
+**Current authorization:** Phase 2 is authorized, with Checkpoint 2A active. The user selected end-of-day data and deferred provider selection, purchase, connection, credentials, add-ons, and downloads. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md).
 
 **Candidate work, subject to approval:**
 

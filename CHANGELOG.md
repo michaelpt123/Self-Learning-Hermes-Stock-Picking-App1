@@ -79,6 +79,16 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Closed Phase 1 with Checkpoints 1A, 1B, 1C, and 1D complete and accepted.
 - Left no implementation checkpoint active and kept Phase 2 and all new implementation work unauthorized.
 
+### Phase 2 authorization and requirements baseline — August 25, 2026
+
+- Recorded the user's explicit authorization to begin Phase 2 — Data Requirements and Source Evaluation.
+- Selected end-of-day data as the initial cadence and captured the requested sector outflow, inflow, transition, and monitored-ticker outputs.
+- Preserved the distinction between Observed Flow, Estimated Flow, and Demand Proxy in all future movement claims.
+- Recorded individual-company candidates as a desired later Company Engine output and confirmed that Form 4 analysis is not implemented in MRIE.
+- Deferred every provider purchase, selection, connection, credential, add-on, download, adapter, and dataset.
+- Added the Phase 2 checkpoint plan, initial requirements baseline, and estimated project completion plan.
+- Kept Phases 3–11 and every market-data, analytical, modeling, operational, brokerage, and trading capability unauthorized.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

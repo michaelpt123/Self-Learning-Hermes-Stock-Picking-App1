@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
-**Canonical phase:** Phase 1 — Reproducible Engineering Foundation
-**Currently authorized checkpoint:** None
+**Canonical phase:** Phase 2 — Data Requirements and Source Evaluation
+**Currently authorized checkpoint:** Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract
 **Status date:** August 25, 2026
-**Implementation status:** Checkpoints 1A, 1B, 1C, and 1D are complete and accepted; Phase 1 is complete, accepted, and closed
+**Implementation status:** Phase 1 is complete and accepted; Phase 2 is authorized and Checkpoint 2A is active
 
 ## Authorization boundary
 
@@ -17,8 +17,12 @@ Checkpoint 1D — Reproduction and Phase Acceptance is complete and accepted. Im
 
 The user explicitly accepted Phase 1 on August 25, 2026 after receiving the independent approval and acceptance recommendation. Phase 1 — Reproducible Engineering Foundation is complete, accepted, and closed. The acceptance evidence and non-blocking review notes are recorded in [`manifests/phase1_acceptance.md`](manifests/phase1_acceptance.md).
 
-No implementation checkpoint is currently authorized. Phase 2 — Data Requirements and Source Evaluation remains unauthorized. Dependency-contract changes, migration 2, market-data acquisition, vendor or source selection, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized.
+The user explicitly authorized Phase 2 on August 25, 2026 and selected end-of-day data as the initial cadence. The primary requested outputs are explainable evidence of sectors experiencing capital outflow or inflow, possible transitions between weakening and strengthening sectors, visibility into the monitored ticker universe, and later individual-company research candidates within emerging sectors.
+
+Checkpoint 2A authorizes only documentation of research requirements, evidence classes, instrument scope, timing semantics, user decisions, and unresolved questions. Phase 2 may later define source-neutral data contracts and compare publicly documented provider coverage, licensing, cost, history, and reproducibility. The user directed MRIE to defer any data-source purchase, connection, add-on, credential, download, or implementation.
+
+No provider or source is selected. Dependency changes, migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Phases 3–11 remain unauthorized.
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record.
 
-Beginning Phase 2 or any new implementation work requires separate explicit user authorization and an update to this file plus an append-only timeline entry.
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and the initial decisions in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md). Beginning Phase 3 or any later phase requires separate explicit user authorization and an update to this file plus an append-only timeline entry.

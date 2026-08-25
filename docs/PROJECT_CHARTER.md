@@ -149,4 +149,4 @@ An MRIE capability is successful only when it is:
 
 ## Current authorization
 
-Phase 1 — Reproducible Engineering Foundation and Checkpoints 1A, 1B, 1C, and 1D are complete and accepted, as recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). No implementation checkpoint is currently authorized. Phase 2, migration 2, dependency changes, data acquisition, external API integration, Parquet datasets, market features, rotation scores, models, dashboards, alerts, scheduling, brokerage connections, and trading capabilities remain unauthorized.
+Phase 1 — Reproducible Engineering Foundation and Checkpoints 1A, 1B, 1C, and 1D are complete and accepted, as recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Phase 2 — Data Requirements and Source Evaluation is authorized for end-of-day requirements, source-neutral contracts, quality rules, and documentation-only source evaluation. Provider selection or connection, migration 2, dependency changes, data acquisition, external API integration, Parquet datasets, market features, rotation scores, models, dashboards, alerts, scheduling, brokerage connections, and trading capabilities remain unauthorized.

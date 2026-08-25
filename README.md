@@ -8,11 +8,13 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE **Phase 1 — Reproducible Engineering Foundation** is complete, accepted, and closed. Checkpoints 1A, **1B — Configuration, Containment, Logging, and Doctor**, **1C — Warehouse Migration Foundation**, and **1D — Reproduction and Phase Acceptance** are complete and accepted. No implementation checkpoint is currently authorized, and Phase 2 remains unauthorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE **Phase 1 — Reproducible Engineering Foundation** is complete, accepted, and closed. **Phase 2 — Data Requirements and Source Evaluation** is authorized, with **Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract** active, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
 Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D cleanly reproduced the canonical environment and passed independent review of the consolidated quality, security, secret, doctor, and warehouse gates. No data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
+
+Phase 2 is documentation-only: end-of-day research requirements, evidence semantics, source-neutral data contracts, quality rules, and later source/licensing evaluation. No provider has been selected or connected, and no subscription, add-on, credential, or market data is authorized. The current requirements are recorded in [`docs/PHASE_2_REQUIREMENTS.md`](docs/PHASE_2_REQUIREMENTS.md), the checkpoint plan in [`docs/PHASE_2_EXECUTION_PLAN.md`](docs/PHASE_2_EXECUTION_PLAN.md), and the estimated remaining timeline in [`docs/PROJECT_COMPLETION_PLAN.md`](docs/PROJECT_COMPLETION_PLAN.md).
 
 ## Engineering setup and checks
 
@@ -118,6 +120,9 @@ MRIE permanently distinguishes **Observed Flow**, **Estimated Flow**, and **Dema
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — phased, approval-gated development plan
 - [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md) — current operational phase and checkpoint authorization
 - [`docs/PHASE_1_EXECUTION_PLAN.md`](docs/PHASE_1_EXECUTION_PLAN.md) — internal Phase 1 checkpoint plan
+- [`docs/PHASE_2_EXECUTION_PLAN.md`](docs/PHASE_2_EXECUTION_PLAN.md) — authorized Phase 2 checkpoints and boundaries
+- [`docs/PHASE_2_REQUIREMENTS.md`](docs/PHASE_2_REQUIREMENTS.md) — end-of-day research and output requirements
+- [`docs/PROJECT_COMPLETION_PLAN.md`](docs/PROJECT_COMPLETION_PLAN.md) — planning estimates and remaining decision gates
 - [`docs/timeline/PROJECT_TIMELINE.md`](docs/timeline/PROJECT_TIMELINE.md) — append-only record of verified project decisions
 
 ## Project structure

@@ -123,3 +123,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - The user explicitly accepted MRIE Phase 1 — Reproducible Engineering Foundation, including Checkpoint 1D.
 - Checkpoints 1A, 1B, 1C, and 1D were complete and accepted; Phase 1 was complete, accepted, and closed.
 - No implementation checkpoint was authorized after acceptance, and Phase 2 remained unauthorized.
+
+## August 25, 2026 — Phase 2 authorization and initial requirements
+
+- The user explicitly authorized Phase 2 — Data Requirements and Source Evaluation after Phase 1 acceptance.
+- The user selected end-of-day data as the initial analytical cadence.
+- The primary requested output was defined as explainable evidence of sectors experiencing capital outflow or inflow, possible transitions between weakening and strengthening sectors, and visibility into the monitored ticker universe.
+- Individual-company research candidates were retained as a desired later Company Engine output; MRIE had not implemented the previously discussed Form 4 idea, which belonged to another analysis or build.
+- The user directed MRIE to defer data-source purchases, selections, connections, credentials, add-ons, and downloads.
+- Phase 2 was limited to requirements, source-neutral data contracts, quality rules, and documentation-only source and licensing evaluation.
+- Phases 3–11 and all data acquisition, source adapters, Parquet datasets, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trading remained unauthorized.
