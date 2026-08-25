@@ -149,4 +149,4 @@ An MRIE capability is successful only when it is:
 
 ## Current authorization
 
-The canonical phase is Phase 1 — Reproducible Engineering Foundation. Checkpoints 1A, 1B, and 1C are complete and accepted, and no implementation checkpoint is currently authorized, as recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Checkpoint 1D, migration 2, dependency changes, and all data acquisition, external API integration, Parquet datasets, market features, rotation scores, models, dashboards, alerts, scheduling, brokerage connections, and trading capabilities remain unauthorized.
+The canonical phase is Phase 1 — Reproducible Engineering Foundation. Checkpoints 1A, 1B, and 1C are complete and accepted, and only Checkpoint 1D — Reproduction and Phase Acceptance is authorized, as recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Checkpoint 1D does not itself accept Phase 1 or authorize migration 2, dependency changes, Phase 2, data acquisition, external API integration, Parquet datasets, market features, rotation scores, models, dashboards, alerts, scheduling, brokerage connections, or trading capabilities.

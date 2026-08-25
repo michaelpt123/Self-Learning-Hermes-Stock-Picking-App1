@@ -24,7 +24,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Establish the smallest independent development and verification environment.
 
-**Current authorization:** Only Checkpoint 1A is authorized. The internal checkpoint plan is defined in [`PHASE_1_EXECUTION_PLAN.md`](PHASE_1_EXECUTION_PLAN.md). Checkpoints 1B–1D remain approval-gated.
+**Current authorization:** Checkpoints 1A, 1B, and 1C are complete and accepted. Only Checkpoint 1D — Reproduction and Phase Acceptance is active and authorized. The internal checkpoint plan and current boundary are defined in [`PHASE_1_EXECUTION_PLAN.md`](PHASE_1_EXECUTION_PLAN.md) and [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
 
 **Candidate work, subject to approval:**
 

@@ -55,6 +55,12 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Preserved five review observations as non-blocking and unauthorized maintenance notes.
 - Closed the Checkpoint 1C operational gate without authorizing Checkpoint 1D or any new implementation work.
 
+### Checkpoint 1D authorization — August 25, 2026
+
+- Advanced operational authorization only to Checkpoint 1D — Reproduction and Phase Acceptance.
+- Limited Checkpoint 1D to clean-environment reproduction, security and secret checks, consolidated Phase 1 verification, and documentation for a later acceptance decision.
+- Kept Phase 1 acceptance, Phase 2, dependency-contract changes, migration 2, and every market or trading capability unauthorized.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

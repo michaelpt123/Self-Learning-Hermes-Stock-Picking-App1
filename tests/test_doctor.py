@@ -59,7 +59,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "Checkpoint 1C — Warehouse Migration Foundation\n",
+        "Checkpoint 1D — Reproduction and Phase Acceptance\n",
         encoding="utf-8",
     )
     (root / ".env.example").write_text("MRIE_ENVIRONMENT=development\n", encoding="utf-8")
@@ -77,7 +77,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert report.exit_code == 0
     assert len(report.checks) == 32
     assert payload["tool_version"] == "0.1.0a0"
-    assert "Checkpoint 1C" in payload["current_checkpoint"]
+    assert "Checkpoint 1D" in payload["current_checkpoint"]
     assert payload["overall_status"] == "PASS"
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {

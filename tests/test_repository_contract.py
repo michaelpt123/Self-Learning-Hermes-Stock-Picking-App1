@@ -23,6 +23,7 @@ REQUIRED_FILES = {
     "docs/adr/0001-python-packaging-and-locking.md",
     "docs/adr/0002-configuration-containment-logging-and-doctor.md",
     "docs/adr/0003-warehouse-migration-foundation.md",
+    "docs/adr/0004-phase1-reproduction-and-security-verification.md",
     "docs/manifests/phase0_governance_v1.1.sha256",
     "docs/manifests/phase1a_baseline.sha256",
     "docs/manifests/phase1a_environment.md",
@@ -30,6 +31,7 @@ REQUIRED_FILES = {
     "docs/manifests/phase1b_verification.md",
     "docs/manifests/phase1c_acceptance.md",
     "docs/manifests/phase1c_verification.md",
+    "docs/manifests/phase1d_verification.md",
     "docs/manifests/phase1b_hardening_verification.md",
     "docs/manifests/phase1b_final_hardening_verification.md",
     "docs/manifests/phase1b_review_corrections_verification.md",
@@ -37,6 +39,8 @@ REQUIRED_FILES = {
     "requirements.lock",
     "scripts/bootstrap.ps1",
     "scripts/check.ps1",
+    "scripts/reproduce_phase1.ps1",
+    "scripts/security_check.ps1",
     "src/mrie/__init__.py",
     "src/mrie/__main__.py",
     "src/mrie/cli.py",
@@ -160,3 +164,21 @@ def test_dependency_contract_remains_at_the_accepted_phase_1a_hash() -> None:
 
     lock_hash = hashlib.sha256((ROOT / "requirements.lock").read_bytes()).hexdigest().upper()
     assert lock_hash == "3667DF4E10C3FB62EEF89AEBF0D9293C6F2AB601B8879EAE00F424D92D0DA5F6"
+
+
+def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
+    bootstrap = (ROOT / "scripts/bootstrap.ps1").read_text(encoding="utf-8")
+    reproduction = (ROOT / "scripts/reproduce_phase1.ps1").read_text(encoding="utf-8")
+    security = (ROOT / "scripts/security_check.ps1").read_text(encoding="utf-8")
+
+    assert "--require-hashes" in bootstrap
+    assert "--no-cache-dir" in bootstrap
+    assert "--isolated" in bootstrap
+    assert "https://pypi.org/simple" in bootstrap
+    assert "SupportsShouldProcess" in reproduction
+    assert "git status --porcelain=v1" in reproduction
+    assert ".venv.phase1d-previous" in reproduction
+    assert "security_check.ps1" in reproduction
+    assert "git log --all" in security
+    assert "requirements.lock" in security
+    assert "mrie doctor --json" in security

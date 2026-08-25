@@ -9,8 +9,12 @@ if ($projectRoot -cne $expectedRoot) {
 }
 
 $lockFile = Join-Path $projectRoot "requirements.lock"
+$expectedLockHash = "3667DF4E10C3FB62EEF89AEBF0D9293C6F2AB601B8879EAE00F424D92D0DA5F6"
 if (-not (Test-Path -LiteralPath $lockFile -PathType Leaf)) {
     throw "Missing dependency lock: $lockFile"
+}
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $lockFile).Hash -cne $expectedLockHash) {
+    throw "Dependency lock hash does not match the accepted Phase 1 contract."
 }
 
 $venvPath = Join-Path $projectRoot ".venv"
@@ -18,6 +22,8 @@ $venvPython = Join-Path $venvPath "Scripts\python.exe"
 
 Push-Location -LiteralPath $projectRoot
 try {
+    $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"
+    $env:PIP_NO_INPUT = "1"
     if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
         & py -3.12 -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 12) else 1)"
         if ($LASTEXITCODE -ne 0) {
@@ -35,12 +41,14 @@ try {
         throw "The MRIE virtual environment is not running Python 3.12."
     }
 
-    & $venvPython -m pip install --require-hashes --only-binary=:all: -r $lockFile
+    & $venvPython -m pip --isolated install --disable-pip-version-check --no-cache-dir `
+        --index-url https://pypi.org/simple --require-hashes --only-binary=:all: -r $lockFile
     if ($LASTEXITCODE -ne 0) {
         throw "Locked dependency installation failed."
     }
 
-    & $venvPython -m pip install --no-deps --no-build-isolation --editable $projectRoot
+    & $venvPython -m pip --isolated install --disable-pip-version-check --no-cache-dir `
+        --no-deps --no-build-isolation --editable $projectRoot
     if ($LASTEXITCODE -ne 0) {
         throw "Editable MRIE package installation failed."
     }

@@ -96,3 +96,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - Five low or informational review notes were recorded as non-blocking and did not authorize maintenance work.
 - Checkpoint 1C was formally completed and accepted.
 - No implementation checkpoint was authorized after acceptance; Checkpoint 1D remained unauthorized.
+
+## August 25, 2026 — Checkpoint 1D authorization
+
+- The user explicitly authorized Phase 1, Checkpoint 1D — Reproduction and Phase Acceptance after Checkpoints 1A, 1B, and 1C were accepted.
+- Checkpoint 1D authorization was limited to clean-environment reproduction, complete security and secret checks, consolidated Phase 1 verification, documentation, and preparation for a later Phase 1 acceptance decision.
+- Checkpoint 1D authorization did not itself accept Phase 1 or authorize Phase 2.
+- Dependency-contract changes, migration 2, data acquisition, source or vendor selection, adapters, external APIs, Parquet datasets, market features, rotation calculations, scores, models, dashboards, alerts, scheduling, brokerage connections, and trading remained unauthorized.

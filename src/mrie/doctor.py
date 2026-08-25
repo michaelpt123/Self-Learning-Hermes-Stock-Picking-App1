@@ -31,11 +31,12 @@ from mrie.paths import (
 from mrie.settings import load_settings
 from mrie.warehouse import read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = "Checkpoint 1C — Warehouse Migration Foundation"
+CURRENT_CHECKPOINT: Final[str] = "Checkpoint 1D — Reproduction and Phase Acceptance"
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
 SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".git",
     ".venv",
+    ".venv.phase1d-previous",
     "__pycache__",
     ".pytest_cache",
     ".mypy_cache",
@@ -613,8 +614,8 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     )
 
     try:
-        phase_current = "Checkpoint 1C" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
-        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 1C."
+        phase_current = "Checkpoint 1D" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
+        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 1D."
     except GovernedFileError:
         phase_current = False
         phase_failure = "CURRENT_PHASE.md could not be read safely."
@@ -622,7 +623,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _result(
             "phase.current",
             phase_current,
-            "CURRENT_PHASE.md identifies Checkpoint 1C.",
+            "CURRENT_PHASE.md identifies Checkpoint 1D.",
             phase_failure,
         )
     )

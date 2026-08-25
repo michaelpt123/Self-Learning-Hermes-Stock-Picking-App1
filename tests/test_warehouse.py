@@ -103,6 +103,40 @@ def test_foundation_migration_creates_point_in_time_schema(
     assert external_access == (False,)
 
 
+def test_external_access_lockdown_blocks_reads_attaches_extensions_and_exports(
+    warehouse_paths: tuple[Path, Path], tmp_path: Path
+) -> None:
+    root, database = warehouse_paths
+    external_csv = tmp_path / "external.csv"
+    external_csv.write_text("value\n1\n", encoding="utf-8")
+    external_database = tmp_path / "external.duckdb"
+    duckdb.connect(str(external_database)).close()
+    blocked_parquet = root / "data/raw/blocked.parquet"
+    blocked_parquet.parent.mkdir(parents=True)
+    migrate_database(database, root)
+    attached_path = str(external_database).replace("'", "''")
+    export_path = str(blocked_parquet).replace("'", "''")
+
+    with open_warehouse(database, root, read_only=False, must_exist=True) as connection:
+        blocked_operations: tuple[tuple[str, tuple[str, ...] | None], ...] = (
+            ("SELECT * FROM read_csv_auto(?)", (str(external_csv),)),
+            (f"ATTACH '{attached_path}' AS external_probe", None),
+            ("INSTALL httpfs", None),
+            ("LOAD httpfs", None),
+            (f"COPY (SELECT 1 AS value) TO '{export_path}' (FORMAT PARQUET)", None),
+        )
+        for statement, parameters in blocked_operations:
+            with pytest.raises(duckdb.PermissionException):
+                if parameters is None:
+                    connection.execute(statement)
+                else:
+                    connection.execute(statement, parameters)
+        with pytest.raises(duckdb.InvalidInputException):
+            connection.execute("SET enable_external_access = true")
+
+    assert blocked_parquet.exists() is False
+
+
 def test_migration_is_idempotent(warehouse_paths: tuple[Path, Path]) -> None:
     root, database = warehouse_paths
     assert migrate_database(database, root) == (1,)

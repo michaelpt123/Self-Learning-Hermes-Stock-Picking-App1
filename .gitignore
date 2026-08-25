@@ -1,5 +1,6 @@
 # Dedicated project environment and local environment values
 .venv/
+.venv.phase1d-previous/
 .env
 .env.*
 !.env.example

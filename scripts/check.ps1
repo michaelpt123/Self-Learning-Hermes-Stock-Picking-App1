@@ -7,6 +7,7 @@ $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $venvRuff = Join-Path $projectRoot ".venv\Scripts\ruff.exe"
 $venvMrie = Join-Path $projectRoot ".venv\Scripts\mrie.exe"
 $coverageJson = Join-Path $projectRoot ".coverage.check.json"
+$securityScript = Join-Path $projectRoot "scripts\security_check.ps1"
 
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
@@ -74,7 +75,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Module doctor JSON command failed." }
     $moduleDoctor = $moduleDoctorJson | ConvertFrom-Json
     if ($moduleDoctor.counts.FAIL -ne 0) { throw "Module doctor JSON reported a failed check." }
-    if ($moduleDoctor.current_checkpoint -notlike "Checkpoint 1C*") {
+    if ($moduleDoctor.current_checkpoint -notlike "Checkpoint 1D*") {
         throw "Module doctor JSON reported the wrong checkpoint."
     }
     if ($moduleDoctor.tool_version -cne "0.1.0a0") {
@@ -126,6 +127,10 @@ try {
     if ($consoleDoctor.checks.identifier -notcontains "warehouse.migrations") {
         throw "Console doctor JSON omitted the warehouse-migration check."
     }
+
+    $allowReproductionBackup = $env:MRIE_PHASE1D_REPRODUCTION -eq "1"
+    & $securityScript -AllowReproductionBackup:$allowReproductionBackup
+    if ($LASTEXITCODE -ne 0) { throw "Security and secret checks failed." }
 }
 finally {
     if (Test-Path -LiteralPath $coverageJson) {
