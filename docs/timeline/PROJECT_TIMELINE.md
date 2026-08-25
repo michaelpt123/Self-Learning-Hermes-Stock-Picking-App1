@@ -113,3 +113,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - The temporary predecessor environment was removed only after success, and no DuckDB WAL, columnar, cache, or unauthorized data artifact remained.
 - Checkpoint 1D implementation and clean reproduction were complete and awaiting independent review and a separate explicit Phase 1 acceptance decision.
 - Phase 1 was not yet accepted, and Phase 2 remained unauthorized.
+
+## August 25, 2026 — Checkpoint 1D and Phase 1 acceptance
+
+- Independent review approved Checkpoint 1D with zero blocking findings and separately recommended Phase 1 acceptance.
+- The independently verified review bundle contained 68 tracked files, was 176,340 bytes, and had SHA-256 `E94DBE0AE09D4B6F30E4622F72D0322FFE10E384FE941B0D07F18F8FEDE6E23E`.
+- The reviewed final evidence commit was `e2b98022d6a3d083846296266077d2834d59bb4a`; the cleanly reproduced implementation candidate was `b88e21bab142f1483c02e5ba1c5b73255639cc14`.
+- The reviewer reported zero blocking findings and four non-blocking observations concerning ref-reachable history scope, post-predecessor-deletion sequencing, the runtime-import tripwire's breadth, and case-sensitive script root guards.
+- The user explicitly accepted MRIE Phase 1 — Reproducible Engineering Foundation, including Checkpoint 1D.
+- Checkpoints 1A, 1B, 1C, and 1D were complete and accepted; Phase 1 was complete, accepted, and closed.
+- No implementation checkpoint was authorized after acceptance, and Phase 2 remained unauthorized.

@@ -71,6 +71,14 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Preserved the dependency lock, migration schema, warehouse contents, and Checkpoint 1D scope boundaries.
 - Kept Phase 1 acceptance and Phase 2 authorization pending separate explicit decisions.
 
+### Phase 1 accepted — August 25, 2026
+
+- Independently approved Checkpoint 1D with zero blocking findings through the verified 68-file final-review bundle with SHA-256 `E94DBE0AE09D4B6F30E4622F72D0322FFE10E384FE941B0D07F18F8FEDE6E23E`.
+- Recorded the user's explicit acceptance of Phase 1 — Reproducible Engineering Foundation, including Checkpoint 1D.
+- Preserved four Checkpoint 1D review observations as non-blocking, unauthorized maintenance notes.
+- Closed Phase 1 with Checkpoints 1A, 1B, 1C, and 1D complete and accepted.
+- Left no implementation checkpoint active and kept Phase 2 and all new implementation work unauthorized.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

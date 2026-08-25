@@ -38,7 +38,7 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Checkpoint 1D — Reproduction and Phase Acceptance
 
-**Status:** Implementation and clean reproduction complete as of August 25, 2026; awaiting independent review and explicit Phase 1 acceptance.
+**Status:** Complete and accepted on August 25, 2026 after independent approval of final evidence commit `e2b98022d6a3d083846296266077d2834d59bb4a`.
 
 - clean-environment reproduction;
 - complete security and secret checks;
@@ -48,4 +48,4 @@ Current operational authorization is defined in [`CURRENT_PHASE.md`](CURRENT_PHA
 
 ## Current gate
 
-**Checkpoints 1A, 1B, and 1C are complete and accepted, and only Checkpoint 1D is active and authorized. Checkpoint 1D implementation and clean reproduction are complete and awaiting independent review and explicit Phase 1 acceptance.** Checkpoint 1D permits only clean-environment reproduction, security and secret checks, consolidated Phase 1 verification, documentation, and preparation for a later Phase 1 acceptance decision. It does not itself accept Phase 1 or authorize dependency-contract changes, migration 2, Phase 2, market data, source selection, adapters, external APIs, Parquet datasets, features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, or trading functionality.
+**Checkpoints 1A, 1B, 1C, and 1D are complete and accepted. Phase 1 is complete, accepted, and closed. No implementation checkpoint is currently authorized.** Phase 2 and all dependency-contract changes, migration 2, market data, source selection, adapters, external APIs, Parquet datasets, features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trading functionality remain unauthorized.
