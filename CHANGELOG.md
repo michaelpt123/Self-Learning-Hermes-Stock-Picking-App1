@@ -49,6 +49,12 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Added migration, rollback, failure atomicity, checksum drift, lineage constraint, containment, ancestor-identity, and close-failure tests.
 - Preserved the accepted dependency lock and all Checkpoint 1C scope exclusions; Checkpoint 1D remains unauthorized.
 
+### Checkpoint 1C accepted — August 25, 2026
+
+- Formally accepted Checkpoint 1C after independent approval of implementation commit `bb0c150f002ddf84e1d2fc7d64465fb357d75d32` with zero blocking findings.
+- Preserved five review observations as non-blocking and unauthorized maintenance notes.
+- Closed the Checkpoint 1C operational gate without authorizing Checkpoint 1D or any new implementation work.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

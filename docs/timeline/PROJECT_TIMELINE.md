@@ -86,3 +86,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Doctor reported 31 `PASS`, 1 `INFO`, and 0 `FAIL`; warehouse migration status was current at version 1 of 1.
 - Checkpoint 1C implementation was complete and awaiting independent review and explicit acceptance; it was not yet accepted.
 - Checkpoint 1D and all data acquisition, Parquet, analytical, modeling, dashboard, scheduling, brokerage, and trading capabilities remained unauthorized.
+
+## August 25, 2026 — Checkpoint 1C acceptance
+
+- Independent review approved Checkpoint 1C with zero blocking findings.
+- The approved full-repository snapshot SHA-256 was `103BA5B4B2AEEEC61BA8B28A8E462C96D13F99052D600225310E2FA5BB83B75D`.
+- The accepted Checkpoint 1C implementation commit was `bb0c150f002ddf84e1d2fc7d64465fb357d75d32`.
+- The reviewer independently reproduced the bundle, dependency-lock, and migration-SQL checksums, exercised the suite on Linux, confirmed all five Windows privilege-skipped symbolic-link tests there, and performed additional DuckDB-lockdown and schema-constraint probes.
+- Five low or informational review notes were recorded as non-blocking and did not authorize maintenance work.
+- Checkpoint 1C was formally completed and accepted.
+- No implementation checkpoint was authorized after acceptance; Checkpoint 1D remained unauthorized.

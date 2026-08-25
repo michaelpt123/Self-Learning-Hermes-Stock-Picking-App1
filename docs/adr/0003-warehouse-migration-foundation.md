@@ -1,6 +1,6 @@
 # ADR 0003 — Warehouse Migration Foundation
 
-**Status:** Implemented under Checkpoint 1C authorization; awaiting independent review and acceptance
+**Status:** Accepted; Checkpoint 1C formally accepted August 25, 2026
 
 **Date:** August 25, 2026
 

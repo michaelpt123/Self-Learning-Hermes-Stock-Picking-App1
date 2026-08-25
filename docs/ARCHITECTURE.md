@@ -2,7 +2,7 @@
 
 ## Status
 
-This document is a concise conceptual overview. The canonical governing specification is [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md), which supersedes every provisional MRIE architecture draft and Architecture Blueprint v1.0, including its prior phase numbering. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). The canonical phase is Phase 1 — Reproducible Engineering Foundation; Checkpoints 1A and 1B are complete and accepted, and only Checkpoint 1C — Warehouse Migration Foundation is currently authorized.
+This document is a concise conceptual overview. The canonical governing specification is [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md), which supersedes every provisional MRIE architecture draft and Architecture Blueprint v1.0, including its prior phase numbering. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). The canonical phase is Phase 1 — Reproducible Engineering Foundation; Checkpoints 1A, 1B, and 1C are complete and accepted, and no implementation checkpoint is currently authorized.
 
 ## Architectural principles
 
@@ -152,7 +152,7 @@ The following decisions are approved for Phase 1 implementation, but each may be
 - pytest, pytest-cov, selected Hypothesis property tests, Ruff, and mypy; and
 - structured logging and versioned database migrations.
 
-Checkpoints 1A and 1B are complete and accepted. Checkpoint 1C authorizes and implements only the ignored project-local DuckDB warehouse, a checksum-governed migration catalog, foundational point-in-time lineage tables, explicit transaction handling, read-only migration diagnostics, and rollback tests. Migration 1 creates `mrie_meta.schema_migrations` plus `mrie_core.run_manifests`, `source_manifests`, `instrument_versions`, and `observations`; it inserts no research data. Checkpoint 1D, Parquet creation, source adapters, external APIs, and market functionality remain unauthorized.
+Checkpoints 1A, 1B, and 1C are complete and accepted. Checkpoint 1C implements only the ignored project-local DuckDB warehouse, a checksum-governed migration catalog, foundational point-in-time lineage tables, explicit transaction handling, read-only migration diagnostics, and rollback tests. Migration 1 creates `mrie_meta.schema_migrations` plus `mrie_core.run_manifests`, `source_manifests`, `instrument_versions`, and `observations`; it inserts no research data. Checkpoint 1D, migration 2, Parquet creation, source adapters, external APIs, and market functionality remain unauthorized.
 
 ## Permanent data-policy boundary
 

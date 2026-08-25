@@ -8,11 +8,11 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoints 1A and **1B — Configuration, Containment, Logging, and Doctor** are complete and accepted. Only **Checkpoint 1C — Warehouse Migration Foundation** is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE is in **Phase 1 — Reproducible Engineering Foundation**. Checkpoints 1A, **1B — Configuration, Containment, Logging, and Doctor**, and **1C — Warehouse Migration Foundation** are complete and accepted. No implementation checkpoint is currently authorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
-Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoint 1C is limited to the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D is not authorized. No data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
+Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Accepted Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D is not authorized. No data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
 ## Engineering setup and checks
 

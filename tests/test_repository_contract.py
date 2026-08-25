@@ -28,6 +28,7 @@ REQUIRED_FILES = {
     "docs/manifests/phase1a_environment.md",
     "docs/manifests/phase1b_acceptance.md",
     "docs/manifests/phase1b_verification.md",
+    "docs/manifests/phase1c_acceptance.md",
     "docs/manifests/phase1c_verification.md",
     "docs/manifests/phase1b_hardening_verification.md",
     "docs/manifests/phase1b_final_hardening_verification.md",
