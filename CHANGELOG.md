@@ -89,6 +89,14 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Added the Phase 2 checkpoint plan, initial requirements baseline, and estimated project completion plan.
 - Kept Phases 3–11 and every market-data, analytical, modeling, operational, brokerage, and trading capability unauthorized.
 
+### Form 4 conceptual reference import — August 25, 2026
+
+- Retrieved the exact user-supplied public Form 4 Conviction Watch shared chat and preserved a project-local normalized user/assistant transcript with provenance.
+- Classified every historical ticker claim, ranking, score, target, stop, and price reaction in the chat as `NOT_VERIFIED` rather than MRIE evidence.
+- Preserved the objective insider-transaction variables, exclusions, repeat-purchase, cluster-buying, purchase-after-appreciation, and incremental-value hypotheses as a deferred Phase 9 experiment specification.
+- Replaced improvised conviction-score weights with a requirement for raw-variable testing, authoritative SEC semantics, and point-in-time walk-forward evaluation.
+- Confirmed that the chat's claimed daily watch is not an MRIE task and created no Form 4 ingestion, adapter, dataset, score, alert, report, recommendation, or automation.
+
 ## Phase 0 — August 20, 2026
 
 ### Added

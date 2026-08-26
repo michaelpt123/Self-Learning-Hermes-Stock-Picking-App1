@@ -133,3 +133,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - The user directed MRIE to defer data-source purchases, selections, connections, credentials, add-ons, and downloads.
 - Phase 2 was limited to requirements, source-neutral data contracts, quality rules, and documentation-only source and licensing evaluation.
 - Phases 3–11 and all data acquisition, source adapters, Parquet datasets, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trading remained unauthorized.
+
+## August 25, 2026 — Form 4 Conviction Watch conceptual import
+
+- The user explicitly supplied the public ChatGPT share titled Form 4 Conviction Watch for MRIE conceptual review.
+- The public share was decoded into 31 visible user/assistant messages; after line-ending, display-marker, and trailing-whitespace normalization, the transcript body had SHA-256 `096A64C846B1DD4F4F2C34C4088EABF9C851ABA78194D4E6C3BFE61856F55006`.
+- MRIE preserved the transcript and a provenance summary under `docs/references` without creating a runtime dependency on the public link.
+- Historical ticker claims, rankings, conviction scores, entries, targets, stops, and reported reactions were classified as `NOT_VERIFIED` and were not adopted as research evidence or recommendations.
+- Objective candidate fields, transaction exclusions, repeat-purchase, cluster-buying, purchase-after-appreciation, and incremental-value hypotheses were preserved in a deferred Phase 9 SEC Insider Conviction experiment specification.
+- The imported chat's statement that a daily watch existed did not describe MRIE; no Form 4 ingestion, automated screen, task, alert, report, score, or recommendation functionality was created.
+- Phase 2 remained documentation-only, and Phases 3–11 remained unauthorized.

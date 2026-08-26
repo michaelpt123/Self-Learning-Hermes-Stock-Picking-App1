@@ -123,6 +123,8 @@ MRIE permanently distinguishes **Observed Flow**, **Estimated Flow**, and **Dema
 - [`docs/PHASE_2_EXECUTION_PLAN.md`](docs/PHASE_2_EXECUTION_PLAN.md) — authorized Phase 2 checkpoints and boundaries
 - [`docs/PHASE_2_REQUIREMENTS.md`](docs/PHASE_2_REQUIREMENTS.md) — end-of-day research and output requirements
 - [`docs/PROJECT_COMPLETION_PLAN.md`](docs/PROJECT_COMPLETION_PLAN.md) — planning estimates and remaining decision gates
+- [`docs/references/FORM4_CONVICTION_WATCH_SHARED_CHAT.md`](docs/references/FORM4_CONVICTION_WATCH_SHARED_CHAT.md) — governed provenance record for the user-supplied Form 4 chat
+- [`docs/experiments/SEC_INSIDER_CONVICTION_CANDIDATE.md`](docs/experiments/SEC_INSIDER_CONVICTION_CANDIDATE.md) — deferred, unauthorized Phase 9 experiment specification
 - [`docs/timeline/PROJECT_TIMELINE.md`](docs/timeline/PROJECT_TIMELINE.md) — append-only record of verified project decisions
 
 ## Project structure

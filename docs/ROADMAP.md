@@ -156,6 +156,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 - define point-in-time universes and company identifiers;
 - add governed fundamentals, estimates, valuation, execution, and narrative features;
 - optionally research SEC-reported corporate insider transactions using point-in-time Forms 3, 4, and 5, with particular attention to discretionary Form 4 open-market purchases and explicit transaction-type distinctions;
+- if separately authorized, evaluate the deferred [`SEC Insider Conviction`](experiments/SEC_INSIDER_CONVICTION_CANDIDATE.md) candidate through pre-registered walk-forward testing before any insider feature or score is promoted;
 - optionally research official federal contract awards while distinguishing obligations from ceilings, awards from modifications or extensions, entity relationships, materiality, and public-availability time;
 - build separate evidence and score outputs for Company and Management engines; and
 - design a transparent agreement layer that preserves dissent among engines.

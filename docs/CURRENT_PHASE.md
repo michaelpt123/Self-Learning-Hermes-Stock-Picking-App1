@@ -19,6 +19,8 @@ The user explicitly accepted Phase 1 on August 25, 2026 after receiving the inde
 
 The user explicitly authorized Phase 2 on August 25, 2026 and selected end-of-day data as the initial cadence. The primary requested outputs are explainable evidence of sectors experiencing capital outflow or inflow, possible transitions between weakening and strengthening sectors, visibility into the monitored ticker universe, and later individual-company research candidates within emerging sectors.
 
+The user later supplied a public Form 4 Conviction Watch chat for conceptual review. Phase 2 authorizes preserving its provenance, objective candidate variables, exclusions, and test hypotheses as a deferred Phase 9 experiment specification. This reference import does not authorize Form 4 acquisition, implementation, automation, scoring, alerts, reports, recommendations, or any change to the initial monitored universe.
+
 Checkpoint 2A authorizes only documentation of research requirements, evidence classes, instrument scope, timing semantics, user decisions, and unresolved questions. Phase 2 may later define source-neutral data contracts and compare publicly documented provider coverage, licensing, cost, history, and reproducibility. The user directed MRIE to defer any data-source purchase, connection, add-on, credential, download, or implementation.
 
 No provider or source is selected. Dependency changes, migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Phases 3–11 remain unauthorized.

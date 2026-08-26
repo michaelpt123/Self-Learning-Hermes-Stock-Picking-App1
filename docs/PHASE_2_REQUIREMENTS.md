@@ -97,9 +97,11 @@ Until that later capability is authorized, MRIE follows only the 19 ETF and cros
 
 ## 6. SEC Form 4 boundary
 
-MRIE has not implemented Form 4 analysis and did not generate the earlier Form 4-related idea described by the user. That idea came from another analysis or build that MRIE will not inspect or import.
+MRIE has not implemented Form 4 analysis and did not generate the earlier Form 4-related idea described by the user. On August 25, 2026, the user explicitly supplied the public Form 4 Conviction Watch shared chat for conceptual MRIE review. MRIE preserved the chat's provenance and reusable methodology in [`references/FORM4_CONVICTION_WATCH_SHARED_CHAT.md`](references/FORM4_CONVICTION_WATCH_SHARED_CHAT.md) and created a deferred experiment specification in [`experiments/SEC_INSIDER_CONVICTION_CANDIDATE.md`](experiments/SEC_INSIDER_CONVICTION_CANDIDATE.md).
 
 SEC-reported corporate insider transactions remain an optional later Phase 9 Company Engine experiment. Any future use must be point-in-time and distinguish discretionary open-market purchases from grants, awards, option exercises, gifts, tax-withholding sales, predetermined plans, indirect holdings, and administrative transactions. Form 4 evidence alone cannot create an automatic buy recommendation.
+
+The shared chat's ticker rankings, scores, entry zones, targets, stops, price reactions, and claimed daily watch are not MRIE evidence or functionality. They remain `NOT_VERIFIED` historical reference claims unless independently reconstructed later from governed point-in-time sources.
 
 ## 7. Data-source boundary
 
