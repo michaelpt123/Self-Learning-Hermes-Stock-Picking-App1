@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
 **Canonical phase:** Phase 2 — Data Requirements and Source Evaluation
-**Currently authorized checkpoint:** Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract; completion candidate awaiting acceptance
+**Currently authorized checkpoint:** Checkpoint 2B — Canonical Data Contracts and Quality Rules
 **Status date:** August 28, 2026
-**Implementation status:** Phase 1 is complete and accepted; Checkpoint 2A documentation is complete and awaiting explicit user acceptance; no subsequent checkpoint is active
+**Implementation status:** Phase 1 and Checkpoint 2A are complete and accepted; Checkpoint 2B is active and authorized
 
 ## Authorization boundary
 
@@ -23,7 +23,9 @@ On August 28, 2026, the user selected future daily end-of-day delivery plus a we
 
 The user later supplied a public Form 4 Conviction Watch chat for conceptual review. Phase 2 authorizes preserving its provenance, objective candidate variables, exclusions, and test hypotheses as a deferred Phase 9 experiment specification. This reference import does not authorize Form 4 acquisition, implementation, automation, scoring, alerts, reports, recommendations, or any change to the initial monitored universe.
 
-Checkpoint 2A authorizes only documentation of research requirements, evidence classes, instrument scope, timing semantics, user decisions, and unresolved questions. Its completion candidate is recorded in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md) and [`manifests/phase2a_completion.md`](manifests/phase2a_completion.md). Checkpoint 2A remains unaccepted until explicit user acceptance. Checkpoint 2B does not begin automatically and is not active.
+Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract is complete and accepted. The accepted completion candidate is commit `dbd00a5d38b24bd0e598d151b9969565a8925be5`; its completion and acceptance records are [`manifests/phase2a_completion.md`](manifests/phase2a_completion.md) and [`manifests/phase2a_acceptance.md`](manifests/phase2a_acceptance.md).
+
+The user explicitly authorized Checkpoint 2B — Canonical Data Contracts and Quality Rules on August 28, 2026. Checkpoint 2B is limited to source-neutral instrument, price, distribution, volume, breadth, asset/flow, macro, and cross-asset contracts; point-in-time timestamp semantics; calendar and cutoff rules; missing, duplicate, stale, conflicting, and correction policies; provenance and quality-manifest specifications; and validation and acceptance-test definitions.
 
 Phase 2 may later define source-neutral data contracts and compare publicly documented provider coverage, licensing, cost, history, and reproducibility. Checkpoint 2C source evaluation remains deferred until the user is ready. The user has not authorized any data-source purchase, connection, add-on, credential, trial, download, or implementation.
 
@@ -31,4 +33,4 @@ No provider or source is selected. Dependency changes, migration 2, market-data 
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record.
 
-Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and the Checkpoint 2A completion candidate in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md). The next decision gate is explicit Checkpoint 2A acceptance and, separately or in the same unambiguous instruction, authorization to begin Checkpoint 2B. Beginning Phase 3 or any later phase requires separate explicit user authorization and an update to this file plus an append-only timeline entry.
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md). Checkpoint 2C remains deferred until the user is ready and is not authorized by Checkpoint 2B. Beginning Checkpoint 2C, Phase 3, or any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.

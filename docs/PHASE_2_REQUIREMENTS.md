@@ -3,7 +3,7 @@
 **Decision date:** August 25, 2026
 **Completion-candidate date:** August 28, 2026
 **Version:** 0.2 — Checkpoint 2A completion candidate
-**Status:** Documentation complete; awaiting user review and explicit Checkpoint 2A acceptance
+**Status:** Accepted August 28, 2026 at completion-candidate commit `dbd00a5d38b24bd0e598d151b9969565a8925be5`
 
 ## 1. User objective
 
@@ -212,4 +212,4 @@ The Checkpoint 2A completion candidate satisfies its documentation deliverables:
 - the value-conscious source-budget policy is defined without selecting or purchasing a source; and
 - remaining business decisions are identified for later checkpoints.
 
-Checkpoint 2A remains unaccepted until the user reviews and explicitly accepts this baseline. Checkpoint 2B does not begin automatically.
+The user explicitly accepted this Checkpoint 2A baseline on August 28, 2026 and separately authorized Checkpoint 2B. That acceptance did not authorize Checkpoint 2C, source evaluation, a provider, expenditure, connection, credential, trial, download, data acquisition, or any later phase.

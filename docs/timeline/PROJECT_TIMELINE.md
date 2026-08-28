@@ -153,3 +153,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - The user adopted a flexible, value-conscious source-planning budget rather than a fixed numeric cap. No source, subscription, account, trial, credential, connection, download, or expenditure was approved.
 - The Checkpoint 2A requirements baseline mapped every requested output to its evidence class and first governing roadmap phase, preserved the 19-instrument initial universe, and recorded remaining later decisions.
 - Checkpoint 2A documentation was completed as an acceptance candidate. It remained unaccepted pending explicit user review; Checkpoint 2B did not begin, Checkpoint 2C remained deferred, and Phases 3–11 remained unauthorized.
+
+## August 28, 2026 — Checkpoint 2A acceptance and Checkpoint 2B authorization
+
+- The user explicitly accepted Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract.
+- The accepted Checkpoint 2A completion-candidate commit was `dbd00a5d38b24bd0e598d151b9969565a8925be5`.
+- The user separately authorized Checkpoint 2B — Canonical Data Contracts and Quality Rules.
+- Checkpoint 2B authorization was limited to source-neutral contracts, point-in-time and calendar semantics, data-quality and correction policies, provenance and quality-manifest specifications, and validation and acceptance-test definitions.
+- Checkpoint 2C source and licensing evaluation remained deferred and unauthorized. No provider, purchase, trial, account, credential, connection, API call, download, dependency change, migration, data acquisition, feature, score, report, alert, scheduled task, brokerage connection, or trade execution was authorized.
+- Phases 3–11 remained unauthorized.
