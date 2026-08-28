@@ -8,13 +8,13 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE **Phase 1 — Reproducible Engineering Foundation** is complete, accepted, and closed. **Phase 2 — Data Requirements and Source Evaluation** is authorized, with **Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract** active, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE **Phase 1 — Reproducible Engineering Foundation** and **Phase 2 — Data Requirements and Source Evaluation** are complete, accepted, and closed. No implementation checkpoint is active. **Phase 3 — Minimal Market-Data Pipeline** is specified but unauthorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
 Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D cleanly reproduced the canonical environment and passed independent review of the consolidated quality, security, secret, doctor, and warehouse gates. No data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
-Phase 2 is documentation-only: end-of-day research requirements, evidence semantics, source-neutral data contracts, quality rules, and later source/licensing evaluation. No provider has been selected or connected, and no subscription, add-on, credential, or market data is authorized. The current requirements are recorded in [`docs/PHASE_2_REQUIREMENTS.md`](docs/PHASE_2_REQUIREMENTS.md), the checkpoint plan in [`docs/PHASE_2_EXECUTION_PLAN.md`](docs/PHASE_2_EXECUTION_PLAN.md), and the estimated remaining timeline in [`docs/PROJECT_COMPLETION_PLAN.md`](docs/PROJECT_COMPLETION_PLAN.md).
+Phase 2 accepted the end-of-day research requirements, evidence semantics, source-neutral contracts, quality rules, conditional source plan, free-source assessment, vendor licensing questions, and Phase 3 specification. No provider has been selected or connected. Vendor inquiry delivery only is authorized; no account, trial, purchase, add-on, credential, API call, download, or Phase 3 implementation is authorized. The current continuity summary is [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md), and the governing gate is [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 ## Engineering setup and checks
 
@@ -114,6 +114,7 @@ MRIE permanently distinguishes **Observed Flow**, **Estimated Flow**, and **Dema
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — permanent project identity, isolation, integrity, modeling, and workflow rules
+- [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md) — current new-task handoff, accepted history, active authorization, pending inquiries, and next steps
 - [`docs/PROJECT_CHARTER.md`](docs/PROJECT_CHARTER.md) — mission, scope, principles, and success criteria
 - [`docs/ARCHITECTURE_BLUEPRINT.md`](docs/ARCHITECTURE_BLUEPRINT.md) — approved governing Architecture Blueprint v1.1
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — concise conceptual overview and data boundaries
