@@ -206,3 +206,14 @@ This file is append-only after its initial creation. Future entries may add veri
 - Checkpoint 2D was limited to consolidating the source plan, assessing free alternatives, preparing vendor licensing questions, mapping prospective source fields to the accepted contracts, and specifying the smallest Phase 3 scope and acceptance tests.
 - The user expressly prohibited purchases, account creation, trials, source connections, credentials, API calls, add-ons, and data downloads without separate approval.
 - No provider was selected, Phase 3 remained unauthorized, and no dependency, migration, data acquisition, adapter, dataset, feature, score, report, alert, scheduled task, brokerage connection, or trading capability was authorized.
+
+## August 28, 2026 — Checkpoint 2D completion candidate
+
+- The consolidated conditional source plan preserved Alpha Vantage as the preferred conditional core candidate while retaining EODHD as a lower-cost alternative subject to identical licensing and quality gates.
+- A free-source assessment found that free APIs, issuer pages, SEC Form N-PORT, and FRED/ALFRED provide useful pieces but not the complete licensed, point-in-time, reproducible package MRIE requires.
+- The core Phase 3 history requirement was set at a candidate minimum of 400 valid U.S. trading sessions so the six-month study retains sufficient 200-session and 52-week warm-up history.
+- Ready-to-send licensing and coverage questions were prepared for Alpha Vantage, EODHD, and Massive/ETF Global, but no vendor was contacted.
+- The Phase 3 candidate specification defined approval-gated Checkpoints 3A through 3D for the source-adapter foundation, controlled 19-ETF acquisition, point-in-time breadth inputs, and canonical normalization and reproduction.
+- Full verification passed with 150 tests, five Windows privilege-only skips, 94.53% statement coverage, 91.39% branch coverage, and doctor results of 31 `PASS`, 1 `INFO`, and 0 `FAIL`.
+- No provider, account, trial, purchase, credential, connection, API call, add-on, or data download was created or used.
+- Checkpoint 2D documentation was complete as an acceptance candidate. Phase 2 was not yet accepted, Phase 3 remained unauthorized, and every vendor, access, and implementation action remained separately approval-gated.
