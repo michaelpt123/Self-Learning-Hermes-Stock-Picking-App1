@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
 **Canonical phase:** Phase 2 — Data Requirements and Source Evaluation
-**Currently authorized checkpoint:** Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract
-**Status date:** August 25, 2026
-**Implementation status:** Phase 1 is complete and accepted; Phase 2 is authorized and Checkpoint 2A is active
+**Currently authorized checkpoint:** Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract; completion candidate awaiting acceptance
+**Status date:** August 28, 2026
+**Implementation status:** Phase 1 is complete and accepted; Checkpoint 2A documentation is complete and awaiting explicit user acceptance; no subsequent checkpoint is active
 
 ## Authorization boundary
 
@@ -19,12 +19,16 @@ The user explicitly accepted Phase 1 on August 25, 2026 after receiving the inde
 
 The user explicitly authorized Phase 2 on August 25, 2026 and selected end-of-day data as the initial cadence. The primary requested outputs are explainable evidence of sectors experiencing capital outflow or inflow, possible transitions between weakening and strengthening sectors, visibility into the monitored ticker universe, and later individual-company research candidates within emerging sectors.
 
+On August 28, 2026, the user selected future daily end-of-day delivery plus a weekly summary, selected a Demand Proxy-first baseline using clearly labeled price, relative strength, volume, and breadth, requested explainable suggestions, and directed MRIE to add actual ETF-flow evidence only after an acceptable source is approved. Suggestions are governed research leads, not buy, sell, hold, sizing, entry, exit, target, or stop instructions. The user adopted a flexible, value-conscious planning budget rather than a fixed numeric cap; no expenditure or provider commitment was authorized.
+
 The user later supplied a public Form 4 Conviction Watch chat for conceptual review. Phase 2 authorizes preserving its provenance, objective candidate variables, exclusions, and test hypotheses as a deferred Phase 9 experiment specification. This reference import does not authorize Form 4 acquisition, implementation, automation, scoring, alerts, reports, recommendations, or any change to the initial monitored universe.
 
-Checkpoint 2A authorizes only documentation of research requirements, evidence classes, instrument scope, timing semantics, user decisions, and unresolved questions. Phase 2 may later define source-neutral data contracts and compare publicly documented provider coverage, licensing, cost, history, and reproducibility. The user directed MRIE to defer any data-source purchase, connection, add-on, credential, download, or implementation.
+Checkpoint 2A authorizes only documentation of research requirements, evidence classes, instrument scope, timing semantics, user decisions, and unresolved questions. Its completion candidate is recorded in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md) and [`manifests/phase2a_completion.md`](manifests/phase2a_completion.md). Checkpoint 2A remains unaccepted until explicit user acceptance. Checkpoint 2B does not begin automatically and is not active.
+
+Phase 2 may later define source-neutral data contracts and compare publicly documented provider coverage, licensing, cost, history, and reproducibility. Checkpoint 2C source evaluation remains deferred until the user is ready. The user has not authorized any data-source purchase, connection, add-on, credential, trial, download, or implementation.
 
 No provider or source is selected. Dependency changes, migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Phases 3–11 remain unauthorized.
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record.
 
-Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and the initial decisions in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md). Beginning Phase 3 or any later phase requires separate explicit user authorization and an update to this file plus an append-only timeline entry.
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and the Checkpoint 2A completion candidate in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md). The next decision gate is explicit Checkpoint 2A acceptance and, separately or in the same unambiguous instruction, authorization to begin Checkpoint 2B. Beginning Phase 3 or any later phase requires separate explicit user authorization and an update to this file plus an append-only timeline entry.

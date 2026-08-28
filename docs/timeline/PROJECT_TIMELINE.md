@@ -143,3 +143,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Objective candidate fields, transaction exclusions, repeat-purchase, cluster-buying, purchase-after-appreciation, and incremental-value hypotheses were preserved in a deferred Phase 9 SEC Insider Conviction experiment specification.
 - The imported chat's statement that a daily watch existed did not describe MRIE; no Form 4 ingestion, automated screen, task, alert, report, score, or recommendation functionality was created.
 - Phase 2 remained documentation-only, and Phases 3–11 remained unauthorized.
+
+## August 28, 2026 — Checkpoint 2A completion candidate
+
+- The user directed MRIE to finish Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract.
+- The user selected future daily end-of-day report delivery plus a weekly summary; this decision defined a future requirement and did not authorize report generation, email, alerts, or scheduling.
+- The user selected an initial Demand Proxy baseline using clearly labeled price, relative strength, volume, and breadth, with explainable research-lead suggestions and actual ETF-flow evidence to follow only after an acceptable source is approved.
+- Suggestions were defined as governed research leads with supporting and conflicting evidence, confidence, limitations, and invalidation conditions; they were not defined as buy, sell, hold, sizing, entry, exit, target, or stop instructions.
+- The user adopted a flexible, value-conscious source-planning budget rather than a fixed numeric cap. No source, subscription, account, trial, credential, connection, download, or expenditure was approved.
+- The Checkpoint 2A requirements baseline mapped every requested output to its evidence class and first governing roadmap phase, preserved the 19-instrument initial universe, and recorded remaining later decisions.
+- Checkpoint 2A documentation was completed as an acceptance candidate. It remained unaccepted pending explicit user review; Checkpoint 2B did not begin, Checkpoint 2C remained deferred, and Phases 3–11 remained unauthorized.
