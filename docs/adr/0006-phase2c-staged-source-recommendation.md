@@ -1,6 +1,6 @@
 # ADR 0006 — Staged Source Recommendation
 
-**Status:** Proposed in the Checkpoint 2C completion candidate
+**Status:** Accepted at Checkpoint 2C
 
 **Date:** August 28, 2026
 
@@ -22,7 +22,7 @@ MRIE recommends a split-source sequence for later user decision:
 
 All commercial candidates remain conditional on written confirmation of automated private non-display use, permanent immutable raw retention, backups, derived analytics and private reports, post-cancellation rights, coverage, correction behavior, and account classification.
 
-Checkpoint 2C does not select a source. Checkpoint 2D remains the selection and consolidated source-plan gate.
+Checkpoint 2C does not select a source. Checkpoint 2D is the authorized consolidated source-plan and Phase 3 specification gate; source approval remains a later explicit user decision.
 
 ## Consequences
 
@@ -41,4 +41,3 @@ Checkpoint 2C does not select a source. Checkpoint 2D remains the selection and 
 - **Massive core individual plans:** rejected because published default market-data terms prohibit non-display use and derived works without separate permission.
 - **Free sources only:** rejected as the final plan because they do not provide defensible six-month point-in-time breadth or governed ETF flow.
 - **Institutional Lipper immediately:** rejected as premature and potentially disproportionate before a narrower ETF Global validation.
-

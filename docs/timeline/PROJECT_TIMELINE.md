@@ -196,3 +196,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Mandatory written gates were defined for automated private non-display use, permanent raw retention, backups, derived reports, post-cancellation rights, exact universe coverage, flow methodology, correction history, and account classification.
 - No source was selected and no purchase, account, trial, credential, connection, API call, download, dependency change, migration, data acquisition, source adapter, feature, score, model, report, alert, scheduled task, brokerage connection, or trade execution was authorized.
 - Checkpoint 2C documentation was complete as an acceptance candidate. Checkpoint 2D and Phases 3–11 remained unauthorized.
+
+## August 28, 2026 — Checkpoint 2C acceptance and Checkpoint 2D authorization
+
+- The user explicitly accepted Checkpoint 2C — Source and Licensing Evaluation.
+- The accepted Checkpoint 2C completion-candidate commit was `6f4d24efa073452b024574e6b6c6b9342d7a18af`.
+- The accepted record froze the provider evaluation, conditional staged recommendation, evidence classifications, mandatory licensing gates, and known data gaps without selecting or purchasing a source.
+- The user separately authorized Checkpoint 2D — Consolidated Source Plan and Phase 3 Specification.
+- Checkpoint 2D was limited to consolidating the source plan, assessing free alternatives, preparing vendor licensing questions, mapping prospective source fields to the accepted contracts, and specifying the smallest Phase 3 scope and acceptance tests.
+- The user expressly prohibited purchases, account creation, trials, source connections, credentials, API calls, add-ons, and data downloads without separate approval.
+- No provider was selected, Phase 3 remained unauthorized, and no dependency, migration, data acquisition, adapter, dataset, feature, score, report, alert, scheduled task, brokerage connection, or trading capability was authorized.

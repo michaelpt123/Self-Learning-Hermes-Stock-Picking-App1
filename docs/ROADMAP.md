@@ -46,7 +46,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Define data contracts before downloading data or selecting providers.
 
-**Current authorization:** Phase 2 is authorized. Checkpoints 2A and 2B are complete and accepted. The Checkpoint 2C — Source and Licensing Evaluation completion candidate awaits explicit user acceptance, and no subsequent checkpoint is active. It recommends a conditional split-source plan for core EOD data, point-in-time constituents, later Estimated ETF Flow, and macro vintages. No provider selection, purchase, account, trial, credential, connection, API call, add-on, download, or implementation is authorized. Checkpoint 2D and Phases 3–11 remain unauthorized. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), [`contracts/README.md`](contracts/README.md), and [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md).
+**Current authorization:** Phase 2 is authorized. Checkpoints 2A, 2B, and 2C are complete and accepted. Checkpoint 2D — Consolidated Source Plan and Phase 3 Specification is active as documentation and decision-preparation work. No provider selection, purchase, account, trial, credential, connection, API call, add-on, download, or implementation is authorized. Phase 3 and Phases 4–11 remain unauthorized. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), [`contracts/README.md`](contracts/README.md), [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md), and [`manifests/phase2c_acceptance.md`](manifests/phase2c_acceptance.md).
 
 **Candidate work, subject to approval:**
 

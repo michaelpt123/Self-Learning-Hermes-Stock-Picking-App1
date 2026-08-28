@@ -3,7 +3,7 @@
 **Evaluation date:** August 28, 2026  
 **Checkpoint:** Phase 2, Checkpoint 2C  
 **Contract baseline:** `mrie.contracts.v1` and `mrie.quality.v1`  
-**Status:** Completion candidate for user review; no source selected or authorized
+**Status:** Accepted at completion-candidate commit `6f4d24efa073452b024574e6b6c6b9342d7a18af`; no source selected or authorized
 
 ## Executive recommendation
 
@@ -163,4 +163,3 @@ A vague answer, sales assurance without license language, or requirement to dele
 The source matrix, cost tiers, evidence classifications, gaps, and recommended staged plan are complete. No account, trial, key, source selection, purchase, connection, API call, download, provider-specific adapter, dependency, migration, database content, dataset, feature, score, report, alert, scheduled task, brokerage connection, or trading functionality was created.
 
 Checkpoint 2C should be accepted only as a source-evaluation and recommendation record. Acceptance would not select or purchase a source. Checkpoint 2D would convert the preferred conditional candidates into a final source plan after the user decides whether to seek the mandatory written confirmations.
-
