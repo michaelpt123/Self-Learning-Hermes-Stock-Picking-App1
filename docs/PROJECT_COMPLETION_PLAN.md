@@ -9,7 +9,7 @@ This plan translates the canonical roadmap into visible work packages and decisi
 
 - Phase 0: complete and accepted.
 - Phase 1: complete and accepted.
-- Phase 2: Checkpoints 2A, 2B, and 2C accepted; Checkpoint 2D completion candidate awaiting acceptance.
+- Phase 2: Checkpoints 2A, 2B, 2C, and 2D complete and accepted; Phase 2 accepted and closed.
 - Phases 3–11: unauthorized.
 - Automated market tasks and scheduled research reports: not implemented.
 

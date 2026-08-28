@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
-**Canonical phase:** Phase 2 — Data Requirements and Source Evaluation
-**Currently authorized checkpoint:** Checkpoint 2D — Consolidated Source Plan and Phase 3 Specification; completion candidate awaiting acceptance
+**Canonical phase:** Phase 2 — Data Requirements and Source Evaluation; complete and accepted
+**Currently authorized checkpoint:** None; vendor licensing inquiries only are authorized as a non-implementation follow-up
 **Status date:** August 28, 2026
-**Implementation status:** Phase 1 and Checkpoints 2A, 2B, and 2C are complete and accepted; Checkpoint 2D documentation is complete and awaiting explicit user acceptance; Phase 2 is not yet accepted and Phase 3 remains unauthorized
+**Implementation status:** Phases 1 and 2 are complete, accepted, and closed; no implementation checkpoint is active; Phase 3 remains unauthorized
 
 ## Authorization boundary
 
@@ -37,8 +37,12 @@ The user separately authorized Checkpoint 2D — Consolidated Source Plan and Ph
 
 The Checkpoint 2D completion candidate is recorded in [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md), [`sources/PHASE_2D_FREE_SOURCE_ASSESSMENT.md`](sources/PHASE_2D_FREE_SOURCE_ASSESSMENT.md), [`sources/VENDOR_LICENSING_QUESTIONS.md`](sources/VENDOR_LICENSING_QUESTIONS.md), [`PHASE_3_SPECIFICATION.md`](PHASE_3_SPECIFICATION.md), ADR 0007, and [`manifests/phase2d_completion.md`](manifests/phase2d_completion.md). It is a conditional plan and does not select a source.
 
-No provider or source is selected. No purchase, account, trial, credential, connection, API call, add-on, or download is authorized. Dependency changes, migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Phase 3 and Phases 4–11 remain unauthorized.
+The user explicitly accepted Checkpoint 2D and Phase 2 on August 28, 2026. The accepted Checkpoint 2D completion candidate is commit `4819c78e0edbaaa4e80943e48f8856270d908cfc`. Checkpoints 2A, 2B, 2C, and 2D are complete and accepted; Phase 2 is complete, accepted, and closed. Acceptance records are [`manifests/phase2d_acceptance.md`](manifests/phase2d_acceptance.md) and [`manifests/phase2_acceptance.md`](manifests/phase2_acceptance.md).
+
+The user separately authorized vendor licensing inquiries only using the accepted questions for Alpha Vantage, EODHD, and Massive/ETF Global. Official public addresses and delivery state are recorded in [`sources/VENDOR_INQUIRY_STATUS.md`](sources/VENDOR_INQUIRY_STATUS.md). Inquiry authorization permits transmitting the exact questions and preserving replies; it is not source or access approval.
+
+No provider or source is selected. No purchase, account, trial, credential, connection, API call, add-on, download, or changed terms are authorized. Dependency changes, Migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Phase 3 and Phases 4–11 remain unauthorized.
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record.
 
-Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md), and the accepted Checkpoint 2C evaluation in [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md). The next gate is explicit Checkpoint 2D and Phase 2 acceptance. Sending vendor questions, selecting a source, creating an account, starting a trial, purchasing or connecting a source, supplying credentials, downloading data, beginning Phase 3, or beginning any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md), the accepted Checkpoint 2C evaluation in [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md), and the accepted conditional plan in [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md). The next decision gate follows written provider replies. Selecting a source, creating an account, starting a trial, purchasing or connecting a source, supplying credentials, downloading data, accepting changed terms, beginning Phase 3, or beginning any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.

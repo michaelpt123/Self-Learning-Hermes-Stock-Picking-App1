@@ -217,3 +217,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Full verification passed with 150 tests, five Windows privilege-only skips, 94.53% statement coverage, 91.39% branch coverage, and doctor results of 31 `PASS`, 1 `INFO`, and 0 `FAIL`.
 - No provider, account, trial, purchase, credential, connection, API call, add-on, or data download was created or used.
 - Checkpoint 2D documentation was complete as an acceptance candidate. Phase 2 was not yet accepted, Phase 3 remained unauthorized, and every vendor, access, and implementation action remained separately approval-gated.
+
+## August 28, 2026 — Checkpoint 2D and Phase 2 acceptance; inquiry-only authorization
+
+- The user explicitly accepted Checkpoint 2D — Consolidated Source Plan and Phase 3 Specification and Phase 2 — Data Requirements and Source Evaluation.
+- The accepted Checkpoint 2D completion-candidate commit was `4819c78e0edbaaa4e80943e48f8856270d908cfc`.
+- Checkpoints 2A, 2B, 2C, and 2D were complete and accepted; Phase 2 was complete, accepted, and closed.
+- The user separately authorized vendor inquiries only using the accepted Alpha Vantage, EODHD, and Massive/ETF Global questions.
+- The user expressly continued to prohibit accounts, trials, purchases, credentials, connections, API calls, add-ons, downloads, source selection, and Phase 3 implementation.
+- Official public inquiry addresses were identified, but no message was sent because no authorized sender email or outbound mail session was available; ready-to-send project-local email files were prepared instead.
+- No implementation checkpoint was active. Phase 3 and Phases 4–11 remained unauthorized.

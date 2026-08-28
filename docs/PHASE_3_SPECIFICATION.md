@@ -3,7 +3,7 @@
 **Specification version:** `mrie.phase3_spec.v1-candidate`
 **Prepared:** August 28, 2026
 **Governing contracts:** `mrie.contracts.v1` and `mrie.quality.v1`
-**Status:** Specification only; Phase 3 is not authorized
+**Status:** Accepted planning specification only; Phase 3 is not authorized
 
 ## 1. Objective
 

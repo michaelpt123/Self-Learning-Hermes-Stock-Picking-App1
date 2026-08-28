@@ -4,7 +4,7 @@
 
 This roadmap describes a sequence, not current authorization. Each phase begins only after explicit user approval, has its own acceptance criteria, and ends with a documented handoff. A later phase must not be pulled forward implicitly.
 
-Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md): Phase 1 is complete and accepted, Phase 2 is authorized through its checkpoint plan, and Phases 3–11 remain unauthorized.
+Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md): Phases 1 and 2 are complete and accepted, no implementation checkpoint is active, and Phases 3–11 remain unauthorized.
 
 ## Phase 0 — Governance Foundation
 
@@ -46,7 +46,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Define data contracts before downloading data or selecting providers.
 
-**Current authorization:** Phase 2 is authorized. Checkpoints 2A, 2B, and 2C are complete and accepted. Checkpoint 2D — Consolidated Source Plan and Phase 3 Specification is complete as an acceptance candidate. No provider selection, vendor contact, purchase, account, trial, credential, connection, API call, add-on, download, or implementation is authorized. Checkpoint 2D and Phase 2 await explicit acceptance; Phase 3 and Phases 4–11 remain unauthorized. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), [`contracts/README.md`](contracts/README.md), [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md), and [`PHASE_3_SPECIFICATION.md`](PHASE_3_SPECIFICATION.md).
+**Current authorization:** Checkpoints 2A, 2B, 2C, and 2D are complete and accepted. Phase 2 is complete, accepted, and closed. Vendor inquiry delivery using the accepted questions is separately authorized. No source selection, purchase, account, trial, credential, connection, API call, add-on, download, or implementation is authorized. Phase 3 and Phases 4–11 remain unauthorized. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`manifests/phase2_acceptance.md`](manifests/phase2_acceptance.md), [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md), [`sources/VENDOR_INQUIRY_STATUS.md`](sources/VENDOR_INQUIRY_STATUS.md), and [`PHASE_3_SPECIFICATION.md`](PHASE_3_SPECIFICATION.md).
 
 **Candidate work, subject to approval:**
 

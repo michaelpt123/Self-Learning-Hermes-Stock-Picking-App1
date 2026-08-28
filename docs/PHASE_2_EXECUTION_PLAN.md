@@ -2,7 +2,7 @@
 
 **Phase:** Phase 2 — Data Requirements and Source Evaluation
 **Authorization date:** August 25, 2026
-**Status:** Authorized; Checkpoints 2A, 2B, and 2C are accepted and the Checkpoint 2D completion candidate awaits explicit user acceptance
+**Status:** Checkpoints 2A, 2B, 2C, and 2D are complete and accepted; Phase 2 is complete, accepted, and closed
 **Accepted starting point:** Phase 1 acceptance commit `e0347ba901d958e48b9c8533e9344f12e0367a69`
 
 Phase 2 is documentation and decision work. It does not authorize purchasing or connecting a provider, downloading market data, adding a dependency, creating an adapter, creating a new database migration, producing market signals, or beginning Phase 3.
@@ -49,7 +49,7 @@ Evaluation is read-only and documentation-only. No provider connection, credenti
 
 ## Checkpoint 2D — Consolidated Source Plan and Phase 3 Specification
 
-**Status:** Documentation complete on August 28, 2026; awaiting explicit user acceptance and Phase 2 acceptance.
+**Status:** Complete and accepted on August 28, 2026 at completion-candidate commit `4819c78e0edbaaa4e80943e48f8856270d908cfc`.
 
 Checkpoint 2D remains documentation and decision-preparation work. The user expressly prohibited purchases, account creation, trials, source connections, credentials, API calls, add-ons, and data downloads without separate approval.
 

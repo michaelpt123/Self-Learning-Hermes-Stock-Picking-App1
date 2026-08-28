@@ -1,6 +1,6 @@
 # ADR 0007 — Conditional Source Plan and Phase 3 Boundary
 
-**Status:** Proposed in the Checkpoint 2D completion candidate
+**Status:** Accepted at Checkpoint 2D and Phase 2
 
 **Date:** August 28, 2026
 
@@ -41,4 +41,4 @@ Phase 3 is divided into separately authorized checkpoints for adapter foundation
 - **Purchase every proposed feed before implementation:** rejected because constituents and flow should be paid for only when their checkpoint needs them.
 - **Use current holdings for historical breadth:** rejected as look-ahead and membership leakage.
 - **Call estimated ETF flow institutional flow:** rejected because the investor class is not identified.
-- **Begin source contact or account creation in Checkpoint 2D:** rejected because the user expressly withheld authorization.
+- **Begin source contact or account creation in Checkpoint 2D:** rejected because the user expressly withheld authorization during 2D. After accepting Phase 2, the user separately authorized inquiry-only contact while continuing to prohibit account creation and every access action.

@@ -3,7 +3,7 @@
 **Plan version:** `mrie.source_plan.v1-candidate`
 **Prepared:** August 28, 2026
 **Contract baseline:** `mrie.contracts.v1` and `mrie.quality.v1`
-**Status:** Completion candidate; conditional plan only; no source selected
+**Status:** Accepted at Checkpoint 2D and Phase 2; conditional plan only; no source selected
 
 ## Decision summary
 
