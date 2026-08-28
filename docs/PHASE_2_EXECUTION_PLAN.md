@@ -2,7 +2,7 @@
 
 **Phase:** Phase 2 — Data Requirements and Source Evaluation
 **Authorization date:** August 25, 2026
-**Status:** Authorized; Checkpoints 2A and 2B are accepted and Checkpoint 2C is active
+**Status:** Authorized; Checkpoints 2A and 2B are accepted and the Checkpoint 2C completion candidate awaits explicit user acceptance
 **Accepted starting point:** Phase 1 acceptance commit `e0347ba901d958e48b9c8533e9344f12e0367a69`
 
 Phase 2 is documentation and decision work. It does not authorize purchasing or connecting a provider, downloading market data, adding a dependency, creating an adapter, creating a new database migration, producing market signals, or beginning Phase 3.
@@ -35,7 +35,7 @@ Phase 2 is documentation and decision work. It does not authorize purchasing or 
 
 ## Checkpoint 2C — Source and Licensing Evaluation
 
-**Status:** Authorized and active as read-only documentation work on August 28, 2026.
+**Status:** Documentation complete on August 28, 2026; awaiting explicit user acceptance.
 
 - compare documented provider coverage, history, point-in-time quality, licensing, cost, and reproducibility;
 - identify free, low-cost, and paid alternatives without creating an account or commitment;

@@ -184,3 +184,15 @@ This file is append-only after its initial creation. Future entries may add veri
 - Checkpoint 2C may compare publicly documented provider coverage, history, point-in-time quality, licensing, cost, reproducibility, and ETF flow or assets-under-management availability and may recommend a source plan for later user review.
 - No provider was selected, and no expenditure, account, trial, credential, connection, API call, download, dependency change, migration, data acquisition, source adapter, feature, score, model, report, alert, scheduled task, brokerage connection, or trade execution was authorized.
 - Checkpoint 2D and Phases 3–11 remained unauthorized.
+
+## August 28, 2026 — Checkpoint 2C completion candidate
+
+- The read-only source and licensing evaluation compared core EOD, point-in-time breadth, ETF flow, macro vintage, and human visual-review sources against the accepted contracts.
+- No reviewed retail source satisfied price, breadth, ETF flow, point-in-time, licensing, immutable retention, and reproducibility requirements by itself.
+- Alpha Vantage premium was identified as the preferred conditional core EOD candidate; ETF Global Constituents through Massive was identified as the preferred conditional point-in-time breadth candidate.
+- ETF Global Fund Flows through Massive was identified as a conditional later source, but its published sample demonstrated a shares-outstanding-change times prior-NAV calculation and was therefore classified as Estimated Flow, not Observed Flow or institutional flow.
+- FRED/ALFRED was recommended for later approved macro series and historical vintages, subject to series-specific rights; TradingView remained a human visual companion only.
+- The expected staged planning cost was approximately $149 per month for core EOD plus constituents and approximately $248 per month after the separate later flow add-on, subject to written licensing answers and current pricing.
+- Mandatory written gates were defined for automated private non-display use, permanent raw retention, backups, derived reports, post-cancellation rights, exact universe coverage, flow methodology, correction history, and account classification.
+- No source was selected and no purchase, account, trial, credential, connection, API call, download, dependency change, migration, data acquisition, source adapter, feature, score, model, report, alert, scheduled task, brokerage connection, or trade execution was authorized.
+- Checkpoint 2C documentation was complete as an acceptance candidate. Checkpoint 2D and Phases 3–11 remained unauthorized.

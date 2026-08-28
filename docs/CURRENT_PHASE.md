@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
 **Canonical phase:** Phase 2 — Data Requirements and Source Evaluation
-**Currently authorized checkpoint:** Checkpoint 2C — Source and Licensing Evaluation
+**Currently authorized checkpoint:** Checkpoint 2C — Source and Licensing Evaluation; completion candidate awaiting acceptance
 **Status date:** August 28, 2026
-**Implementation status:** Phase 1 and Checkpoints 2A and 2B are complete and accepted; Checkpoint 2C read-only source and licensing evaluation is active
+**Implementation status:** Phase 1 and Checkpoints 2A and 2B are complete and accepted; Checkpoint 2C documentation is complete and awaiting explicit user acceptance; no subsequent checkpoint is active
 
 ## Authorization boundary
 
@@ -31,8 +31,10 @@ The user explicitly accepted Checkpoint 2B on August 28, 2026. The accepted comp
 
 The user explicitly authorized Checkpoint 2C — Source and Licensing Evaluation on August 28, 2026. It may compare publicly documented provider coverage, historical depth, point-in-time quality, licensing, cost, and reproducibility; identify free, low-cost, and premium alternatives; determine whether direct ETF flow or assets-under-management history is available on acceptable terms; identify evidence gaps; and document TradingView's human-visual-companion boundary. Evaluation is read-only and documentation-only.
 
+The Checkpoint 2C completion candidate is recorded in [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md), ADR 0006, and [`manifests/phase2c_completion.md`](manifests/phase2c_completion.md). It recommends conditional validation of Alpha Vantage premium for core EOD data, ETF Global Constituents through Massive for point-in-time breadth, ETF Global Fund Flows through Massive as a later Estimated Flow source, and FRED/ALFRED for later macro vintages. The recommendation is not a source selection.
+
 No provider or source is selected. No purchase, account, trial, credential, connection, API call, or download is authorized. Dependency changes, migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Checkpoint 2D and Phases 3–11 remain unauthorized.
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record.
 
-Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), and the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md). The next decision gate is the Checkpoint 2C source-plan recommendation. Selecting a source, beginning Checkpoint 2D, beginning Phase 3, or beginning any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), and the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md). The next decision gate is explicit Checkpoint 2C acceptance. Accepting 2C would accept only the evaluation and conditional recommendation. Selecting a source, seeking a trial or sales confirmation, beginning Checkpoint 2D, beginning Phase 3, or beginning any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.
