@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mrie.local/schemas/v1/source_manifest.schema.json",
+  "title": "MRIE Source Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_version",
+    "source_manifest_id",
+    "source_name",
+    "source_type",
+    "retrieval_started_at",
+    "retrieval_time",
+    "content_sha256",
+    "byte_count",
+    "schema_mapping_version",
+    "licensing_status",
+    "run_id",
+    "status",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": { "const": "mrie.source_manifest.v1" },
+    "contract_version": { "const": "mrie.contracts.v1" },
+    "source_manifest_id": { "$ref": "#/$defs/identifier" },
+    "source_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "source_version": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 128 },
+        { "type": "null" }
+      ]
+    },
+    "source_type": { "enum": ["OFFICIAL", "VENDOR", "PUBLICATION", "USER_SUPPLIED", "SYNTHETIC_TEST"] },
+    "request_or_document_identity": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 2048 },
+        { "type": "null" }
+      ]
+    },
+    "retrieval_started_at": { "$ref": "#/$defs/timestamp" },
+    "retrieval_time": { "$ref": "#/$defs/timestamp" },
+    "coverage_start": { "$ref": "#/$defs/nullable_timestamp" },
+    "coverage_end": { "$ref": "#/$defs/nullable_timestamp" },
+    "publication_time": { "$ref": "#/$defs/nullable_timestamp" },
+    "content_sha256": { "$ref": "#/$defs/sha256" },
+    "byte_count": { "type": "integer", "minimum": 0 },
+    "record_count": {
+      "anyOf": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "null" }
+      ]
+    },
+    "source_schema_version": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 128 },
+        { "type": "null" }
+      ]
+    },
+    "schema_mapping_version": { "$ref": "#/$defs/identifier" },
+    "licensing_status": { "enum": ["APPROVED", "RESTRICTED", "DISPLAY_ONLY", "UNKNOWN", "SYNTHETIC_ONLY"] },
+    "licensing_notes": {
+      "anyOf": [
+        { "type": "string", "maxLength": 4096 },
+        { "type": "null" }
+      ]
+    },
+    "retention_constraints": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 255 }
+    },
+    "run_id": { "$ref": "#/$defs/identifier" },
+    "status": { "enum": ["COMPLETE", "PARTIAL", "FAILED", "INVALID"] },
+    "created_at": { "$ref": "#/$defs/timestamp" }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "nullable_timestamp": {
+      "anyOf": [
+        { "$ref": "#/$defs/timestamp" },
+        { "type": "null" }
+      ]
+    },
+    "sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" }
+  }
+}

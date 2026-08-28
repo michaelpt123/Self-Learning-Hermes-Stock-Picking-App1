@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mrie.local/schemas/v1/run_manifest.schema.json",
+  "title": "MRIE Run Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_version",
+    "quality_rule_version",
+    "run_id",
+    "started_at",
+    "code_identity",
+    "configuration_fingerprint",
+    "dependency_lock_sha256",
+    "warehouse_schema_version",
+    "command_identity",
+    "input_source_manifest_ids",
+    "status",
+    "validation_summary",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": { "const": "mrie.run_manifest.v1" },
+    "contract_version": { "const": "mrie.contracts.v1" },
+    "quality_rule_version": { "const": "mrie.quality.v1" },
+    "run_id": { "$ref": "#/$defs/identifier" },
+    "experiment_id": {
+      "anyOf": [
+        { "$ref": "#/$defs/identifier" },
+        { "type": "null" }
+      ]
+    },
+    "started_at": { "$ref": "#/$defs/timestamp" },
+    "completed_at": { "$ref": "#/$defs/nullable_timestamp" },
+    "data_cutoff_at": { "$ref": "#/$defs/nullable_timestamp" },
+    "decision_eligible_at": { "$ref": "#/$defs/nullable_timestamp" },
+    "code_identity": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "configuration_fingerprint": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "dependency_lock_sha256": { "$ref": "#/$defs/sha256" },
+    "warehouse_schema_version": { "type": "integer", "minimum": 1 },
+    "command_identity": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "deterministic_seed": {
+      "anyOf": [
+        { "type": "integer" },
+        { "type": "null" }
+      ]
+    },
+    "input_source_manifest_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/identifier" }
+    },
+    "output_snapshot_id": {
+      "anyOf": [
+        { "$ref": "#/$defs/identifier" },
+        { "type": "null" }
+      ]
+    },
+    "status": { "enum": ["STARTED", "COMPLETE", "FAILED", "INVALID"] },
+    "validation_summary": { "type": "object" },
+    "created_at": { "$ref": "#/$defs/timestamp" }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "nullable_timestamp": {
+      "anyOf": [
+        { "$ref": "#/$defs/timestamp" },
+        { "type": "null" }
+      ]
+    },
+    "sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" }
+  }
+}

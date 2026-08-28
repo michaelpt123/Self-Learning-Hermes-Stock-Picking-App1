@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mrie.local/schemas/v1/quality_manifest.schema.json",
+  "title": "MRIE Quality Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_version",
+    "quality_rule_version",
+    "quality_manifest_id",
+    "run_id",
+    "evaluated_at",
+    "scope",
+    "expected_record_count",
+    "observed_record_count",
+    "disposition_counts",
+    "flag_counts",
+    "rule_results",
+    "thresholds_fingerprint",
+    "exceptions",
+    "final_state"
+  ],
+  "properties": {
+    "schema_version": { "const": "mrie.quality_manifest.v1" },
+    "contract_version": { "const": "mrie.contracts.v1" },
+    "quality_rule_version": { "const": "mrie.quality.v1" },
+    "quality_manifest_id": { "$ref": "#/$defs/identifier" },
+    "run_id": { "$ref": "#/$defs/identifier" },
+    "snapshot_id": {
+      "anyOf": [
+        { "$ref": "#/$defs/identifier" },
+        { "type": "null" }
+      ]
+    },
+    "evaluated_at": { "$ref": "#/$defs/timestamp" },
+    "data_cutoff_at": {
+      "anyOf": [
+        { "$ref": "#/$defs/timestamp" },
+        { "type": "null" }
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset", "fields", "instruments", "session_dates"],
+      "properties": {
+        "dataset": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "fields": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "instruments": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "session_dates": { "type": "array", "uniqueItems": true, "items": { "type": "string", "format": "date" } }
+      }
+    },
+    "expected_record_count": {
+      "anyOf": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "null" }
+      ]
+    },
+    "observed_record_count": { "type": "integer", "minimum": 0 },
+    "disposition_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ACCEPT", "ACCEPT_WITH_WARNING", "QUARANTINE", "REJECT"],
+      "properties": {
+        "ACCEPT": { "type": "integer", "minimum": 0 },
+        "ACCEPT_WITH_WARNING": { "type": "integer", "minimum": 0 },
+        "QUARANTINE": { "type": "integer", "minimum": 0 },
+        "REJECT": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "flag_counts": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" },
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "rule_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_id", "status", "affected_count", "details"],
+        "properties": {
+          "rule_id": { "$ref": "#/$defs/identifier" },
+          "status": { "enum": ["PASS", "WARN", "DATA_INSUFFICIENT", "FAIL"] },
+          "affected_count": { "type": "integer", "minimum": 0 },
+          "details": { "type": "object" }
+        }
+      }
+    },
+    "thresholds_fingerprint": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["exception_id", "rule_id", "scope", "rationale", "approved_at", "expires_at"],
+        "properties": {
+          "exception_id": { "$ref": "#/$defs/identifier" },
+          "rule_id": { "$ref": "#/$defs/identifier" },
+          "scope": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "rationale": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "approved_at": { "$ref": "#/$defs/timestamp" },
+          "expires_at": { "$ref": "#/$defs/timestamp" }
+        }
+      }
+    },
+    "final_state": { "enum": ["PASS", "WARN", "DATA_INSUFFICIENT", "FAIL"] }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "timestamp": { "type": "string", "format": "date-time" }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mrie.local/schemas/v1/instrument_version.schema.json",
+  "title": "MRIE Instrument Version v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_version",
+    "instrument_version_id",
+    "instrument_id",
+    "canonical_symbol",
+    "instrument_name",
+    "asset_class",
+    "instrument_kind",
+    "currency",
+    "timezone",
+    "calendar_id",
+    "valid_from",
+    "availability_time",
+    "revision_id",
+    "source_manifest_id",
+    "created_run_id",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": { "const": "mrie.instrument_version.v1" },
+    "contract_version": { "const": "mrie.contracts.v1" },
+    "instrument_version_id": { "$ref": "#/$defs/identifier" },
+    "instrument_id": { "$ref": "#/$defs/identifier" },
+    "canonical_symbol": { "type": "string", "pattern": "^[A-Z0-9.:-]{1,32}$" },
+    "source_symbol": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 64 },
+        { "type": "null" }
+      ]
+    },
+    "instrument_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "asset_class": {
+      "enum": ["ETF", "EQUITY", "INDEX", "FUND", "RATE", "FX", "COMMODITY", "MACRO_SERIES"]
+    },
+    "instrument_kind": {
+      "enum": ["SECTOR_ETF", "BENCHMARK_ETF", "CROSS_ASSET_ETF", "COMPANY_EQUITY", "MACRO_SERIES", "OTHER"]
+    },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "exchange_mic": {
+      "anyOf": [
+        { "type": "string", "pattern": "^[A-Z0-9]{4}$" },
+        { "type": "null" }
+      ]
+    },
+    "timezone": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "calendar_id": { "$ref": "#/$defs/identifier" },
+    "sector_code": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 64 },
+        { "type": "null" }
+      ]
+    },
+    "research_role": {
+      "anyOf": [
+        { "enum": ["SECTOR", "BENCHMARK", "GROWTH_CONTEXT", "SMALL_CAP_CONTEXT", "GOLD_MINER_CONTEXT", "GOLD_CONTEXT", "DURATION_CONTEXT", "CREDIT_CONTEXT", "DOLLAR_CONTEXT"] },
+        { "type": "null" }
+      ]
+    },
+    "valid_from": { "$ref": "#/$defs/timestamp" },
+    "valid_to": { "$ref": "#/$defs/nullable_timestamp" },
+    "availability_time": { "$ref": "#/$defs/timestamp" },
+    "revision_id": { "$ref": "#/$defs/identifier" },
+    "source_manifest_id": { "$ref": "#/$defs/identifier" },
+    "created_run_id": { "$ref": "#/$defs/identifier" },
+    "created_at": { "$ref": "#/$defs/timestamp" }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "nullable_timestamp": {
+      "anyOf": [
+        { "$ref": "#/$defs/timestamp" },
+        { "type": "null" }
+      ]
+    }
+  }
+}

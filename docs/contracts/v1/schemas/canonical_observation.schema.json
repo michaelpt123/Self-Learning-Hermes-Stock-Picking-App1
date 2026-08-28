@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mrie.local/schemas/v1/canonical_observation.schema.json",
+  "title": "MRIE Canonical Observation v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_version",
+    "observation_id",
+    "instrument_version_id",
+    "field_name",
+    "unit",
+    "evidence_category",
+    "analytical_role",
+    "event_time",
+    "availability_time",
+    "retrieval_time",
+    "processing_time",
+    "revision_id",
+    "source_record_id",
+    "source_manifest_id",
+    "transformation_version",
+    "run_id",
+    "quality_flags",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": { "const": "mrie.observation.v1" },
+    "contract_version": { "const": "mrie.contracts.v1" },
+    "observation_id": { "$ref": "#/$defs/identifier" },
+    "instrument_version_id": { "$ref": "#/$defs/identifier" },
+    "field_name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+    "numeric_value": { "type": "number" },
+    "text_value": { "type": "string", "minLength": 1 },
+    "unit": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "currency": {
+      "anyOf": [
+        { "type": "string", "pattern": "^[A-Z]{3}$" },
+        { "type": "null" }
+      ]
+    },
+    "evidence_category": {
+      "enum": ["OBSERVED_FLOW", "ESTIMATED_FLOW", "DEMAND_PROXY"]
+    },
+    "analytical_role": {
+      "enum": ["MEASURE", "ESTIMATION_INPUT", "ADJUSTMENT_INPUT", "REFERENCE_CONTEXT", "QUALITY_CONTEXT"]
+    },
+    "session_date": {
+      "anyOf": [
+        { "type": "string", "format": "date" },
+        { "type": "null" }
+      ]
+    },
+    "reference_period_start": { "$ref": "#/$defs/nullable_timestamp" },
+    "reference_period_end": { "$ref": "#/$defs/nullable_timestamp" },
+    "event_time": { "$ref": "#/$defs/timestamp" },
+    "availability_time": { "$ref": "#/$defs/timestamp" },
+    "retrieval_time": { "$ref": "#/$defs/timestamp" },
+    "effective_time": { "$ref": "#/$defs/nullable_timestamp" },
+    "processing_time": { "$ref": "#/$defs/timestamp" },
+    "revision_id": { "$ref": "#/$defs/identifier" },
+    "vintage": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 128 },
+        { "type": "null" }
+      ]
+    },
+    "source_record_id": { "$ref": "#/$defs/identifier" },
+    "source_manifest_id": { "$ref": "#/$defs/identifier" },
+    "transformation_version": { "$ref": "#/$defs/identifier" },
+    "run_id": { "$ref": "#/$defs/identifier" },
+    "quality_flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/quality_flag" }
+    },
+    "price_basis": {
+      "enum": ["RAW", "SPLIT_ADJUSTED", "TOTAL_RETURN_ADJUSTED", null]
+    },
+    "immutable_partition_path": {
+      "anyOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "null" }
+      ]
+    },
+    "immutable_partition_sha256": { "$ref": "#/$defs/nullable_sha256" },
+    "created_at": { "$ref": "#/$defs/timestamp" }
+  },
+  "oneOf": [
+    {
+      "required": ["numeric_value"],
+      "not": { "required": ["text_value"] }
+    },
+    {
+      "required": ["text_value"],
+      "not": { "required": ["numeric_value"] }
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "nullable_timestamp": {
+      "anyOf": [
+        { "$ref": "#/$defs/timestamp" },
+        { "type": "null" }
+      ]
+    },
+    "nullable_sha256": {
+      "anyOf": [
+        { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+        { "type": "null" }
+      ]
+    },
+    "quality_flag": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    }
+  }
+}

@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
 **Canonical phase:** Phase 2 — Data Requirements and Source Evaluation
-**Currently authorized checkpoint:** Checkpoint 2B — Canonical Data Contracts and Quality Rules
+**Currently authorized checkpoint:** Checkpoint 2B — Canonical Data Contracts and Quality Rules; completion candidate awaiting acceptance
 **Status date:** August 28, 2026
-**Implementation status:** Phase 1 and Checkpoint 2A are complete and accepted; Checkpoint 2B is active and authorized
+**Implementation status:** Phase 1 and Checkpoint 2A are complete and accepted; Checkpoint 2B documentation is complete and awaiting explicit user acceptance; no subsequent checkpoint is active
 
 ## Authorization boundary
 
@@ -27,10 +27,12 @@ Checkpoint 2A — End-of-Day Research Requirements and Evidence Contract is comp
 
 The user explicitly authorized Checkpoint 2B — Canonical Data Contracts and Quality Rules on August 28, 2026. Checkpoint 2B is limited to source-neutral instrument, price, distribution, volume, breadth, asset/flow, macro, and cross-asset contracts; point-in-time timestamp semantics; calendar and cutoff rules; missing, duplicate, stale, conflicting, and correction policies; provenance and quality-manifest specifications; and validation and acceptance-test definitions.
 
+The Checkpoint 2B completion candidate is recorded in [`contracts/v1/CANONICAL_DATA_CONTRACTS.md`](contracts/v1/CANONICAL_DATA_CONTRACTS.md), [`contracts/v1/DATA_QUALITY_RULES.md`](contracts/v1/DATA_QUALITY_RULES.md), the machine-readable specifications under [`contracts/v1/schemas`](contracts/v1/schemas), ADR 0005, and [`manifests/phase2b_completion.md`](manifests/phase2b_completion.md). Checkpoint 2B remains unaccepted until explicit user acceptance.
+
 Phase 2 may later define source-neutral data contracts and compare publicly documented provider coverage, licensing, cost, history, and reproducibility. Checkpoint 2C source evaluation remains deferred until the user is ready. The user has not authorized any data-source purchase, connection, add-on, credential, trial, download, or implementation.
 
 No provider or source is selected. Dependency changes, migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Phases 3–11 remain unauthorized.
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record.
 
-Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md). Checkpoint 2C remains deferred until the user is ready and is not authorized by Checkpoint 2B. Beginning Checkpoint 2C, Phase 3, or any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md) and the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md). The next decision gate is explicit Checkpoint 2B acceptance. Checkpoint 2C remains deferred until the user is ready and is not authorized by Checkpoint 2B. Beginning Checkpoint 2C, Phase 3, or any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.

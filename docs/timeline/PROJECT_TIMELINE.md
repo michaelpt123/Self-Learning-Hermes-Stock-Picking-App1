@@ -162,3 +162,15 @@ This file is append-only after its initial creation. Future entries may add veri
 - Checkpoint 2B authorization was limited to source-neutral contracts, point-in-time and calendar semantics, data-quality and correction policies, provenance and quality-manifest specifications, and validation and acceptance-test definitions.
 - Checkpoint 2C source and licensing evaluation remained deferred and unauthorized. No provider, purchase, trial, account, credential, connection, API call, download, dependency change, migration, data acquisition, feature, score, report, alert, scheduled task, brokerage connection, or trade execution was authorized.
 - Phases 3–11 remained unauthorized.
+
+## August 28, 2026 — Checkpoint 2B completion candidate
+
+- The source-neutral canonical data contract `mrie.contracts.v1` and quality-rule set `mrie.quality.v1` were completed as a Checkpoint 2B acceptance candidate.
+- The contract registry defined the initial 19-instrument universe, canonical price, return, distribution, corporate-action, volume, breadth, asset/flow, macro, and cross-asset fields, and a point-in-time observation envelope.
+- Event, availability, retrieval, effective, processing, revision, vintage, UTC storage, exchange-local session date, calendar, early-close, decision-cutoff, adjustment-basis, and as-of eligibility semantics were specified.
+- Missing, duplicate, stale, partial, conflicting, late, corrected, and revised records were given explicit dispositions, quality flags, abstention behavior, and immutable lineage rules.
+- Six machine-readable JSON Schemas specified future observation, instrument-version, source-manifest, run-manifest, snapshot-manifest, and quality-manifest boundaries; a machine-readable field catalog defined 29 unique canonical fields.
+- ADR 0005 recorded the source-neutral contract, analytical-role, point-in-time, correction, and physical-implementation decisions without creating Migration 2.
+- Contract structure validation passed, and the full project suite passed 150 tests with five skips restricted to Windows privilege error 1314.
+- No runtime source, dependency, migration, database content, provider evaluation, credential, connection, download, market data, Parquet dataset, feature, score, model, report, alert, scheduled task, brokerage connection, or trading capability changed.
+- Checkpoint 2B remained unaccepted pending explicit user review. Checkpoint 2C remained deferred and unauthorized, and Phases 3–11 remained unauthorized.

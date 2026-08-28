@@ -1,0 +1,268 @@
+{
+  "schema_version": "mrie.field_catalog.v1",
+  "contract_version": "mrie.contracts.v1",
+  "status": "COMPLETION_CANDIDATE",
+  "fields": [
+    {
+      "field_name": "price.open",
+      "domain": "PRICE",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "price.high",
+      "domain": "PRICE",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "price.low",
+      "domain": "PRICE",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "price.close",
+      "domain": "PRICE",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "price.adjusted_close",
+      "domain": "PRICE",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "return.price",
+      "domain": "RETURN",
+      "value_type": "number",
+      "unit_family": "ratio",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "return.total",
+      "domain": "RETURN",
+      "value_type": "number",
+      "unit_family": "ratio",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "distribution.cash_per_share",
+      "domain": "DISTRIBUTION",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "ADJUSTMENT_INPUT",
+      "session_required": false
+    },
+    {
+      "field_name": "corporate_action.split_factor",
+      "domain": "CORPORATE_ACTION",
+      "value_type": "number",
+      "unit_family": "ratio",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "ADJUSTMENT_INPUT",
+      "session_required": false
+    },
+    {
+      "field_name": "corporate_action.return_of_capital",
+      "domain": "CORPORATE_ACTION",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "ADJUSTMENT_INPUT",
+      "session_required": false
+    },
+    {
+      "field_name": "volume.shares",
+      "domain": "VOLUME",
+      "value_type": "number",
+      "unit_family": "shares",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "volume.notional",
+      "domain": "VOLUME",
+      "value_type": "number",
+      "unit_family": "currency",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "volume.turnover_ratio",
+      "domain": "VOLUME",
+      "value_type": "number",
+      "unit_family": "ratio",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.eligible_count",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "QUALITY_CONTEXT",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.advancers",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.decliners",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.unchanged",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.above_ma_50",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.above_ma_200",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.new_high_52w",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "breadth.new_low_52w",
+      "domain": "BREADTH",
+      "value_type": "number",
+      "unit_family": "count",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "MEASURE",
+      "session_required": true
+    },
+    {
+      "field_name": "fund.net_creations_shares",
+      "domain": "FLOW",
+      "value_type": "number",
+      "unit_family": "shares",
+      "evidence_category": "OBSERVED_FLOW",
+      "analytical_role": "MEASURE",
+      "session_required": false
+    },
+    {
+      "field_name": "fund.net_creations_value",
+      "domain": "FLOW",
+      "value_type": "number",
+      "unit_family": "currency",
+      "evidence_category": "OBSERVED_FLOW",
+      "analytical_role": "MEASURE",
+      "session_required": false
+    },
+    {
+      "field_name": "fund.net_subscriptions_value",
+      "domain": "FLOW",
+      "value_type": "number",
+      "unit_family": "currency",
+      "evidence_category": "OBSERVED_FLOW",
+      "analytical_role": "MEASURE",
+      "session_required": false
+    },
+    {
+      "field_name": "fund.net_assets",
+      "domain": "FLOW_INPUT",
+      "value_type": "number",
+      "unit_family": "currency",
+      "evidence_category": "ESTIMATED_FLOW",
+      "analytical_role": "ESTIMATION_INPUT",
+      "session_required": false
+    },
+    {
+      "field_name": "fund.shares_outstanding",
+      "domain": "FLOW_INPUT",
+      "value_type": "number",
+      "unit_family": "shares",
+      "evidence_category": "ESTIMATED_FLOW",
+      "analytical_role": "ESTIMATION_INPUT",
+      "session_required": false
+    },
+    {
+      "field_name": "fund.nav_per_share",
+      "domain": "FLOW_INPUT",
+      "value_type": "number",
+      "unit_family": "currency_per_share",
+      "evidence_category": "ESTIMATED_FLOW",
+      "analytical_role": "ESTIMATION_INPUT",
+      "session_required": false
+    },
+    {
+      "field_name": "fund.estimated_net_flow",
+      "domain": "FLOW",
+      "value_type": "number",
+      "unit_family": "currency",
+      "evidence_category": "ESTIMATED_FLOW",
+      "analytical_role": "MEASURE",
+      "session_required": false
+    },
+    {
+      "field_name": "macro.series_value",
+      "domain": "MACRO",
+      "value_type": "number",
+      "unit_family": "series_defined",
+      "evidence_category": "DEMAND_PROXY",
+      "analytical_role": "REFERENCE_CONTEXT",
+      "session_required": false
+    }
+  ]
+}
