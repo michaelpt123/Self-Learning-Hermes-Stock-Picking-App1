@@ -46,7 +46,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Define data contracts before downloading data or selecting providers.
 
-**Current authorization:** Phase 2 is authorized. Checkpoint 2A is complete and accepted. The Checkpoint 2B — Canonical Data Contracts and Quality Rules completion candidate awaits explicit user acceptance, and no subsequent checkpoint is active. The user selected end-of-day analysis, future daily end-of-day plus weekly-summary delivery, a Demand Proxy-first baseline, and later governed ETF-flow evidence. Checkpoint 2C and provider selection, purchase, connection, credentials, add-ons, and downloads remain unauthorized. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), and [`contracts/README.md`](contracts/README.md).
+**Current authorization:** Phase 2 is authorized. Checkpoints 2A and 2B are complete and accepted. Checkpoint 2C — Source and Licensing Evaluation is active as read-only documentation work. The user selected end-of-day analysis, future daily end-of-day plus weekly-summary delivery, a Demand Proxy-first baseline, and later governed ETF-flow evidence. No provider selection, purchase, account, trial, credential, connection, API call, add-on, download, or implementation is authorized. Checkpoint 2D and Phases 3–11 remain unauthorized. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), and [`contracts/README.md`](contracts/README.md).
 
 **Candidate work, subject to approval:**
 

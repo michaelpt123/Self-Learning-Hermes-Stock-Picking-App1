@@ -174,3 +174,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Contract structure validation passed, and the full project suite passed 150 tests with five skips restricted to Windows privilege error 1314.
 - No runtime source, dependency, migration, database content, provider evaluation, credential, connection, download, market data, Parquet dataset, feature, score, model, report, alert, scheduled task, brokerage connection, or trading capability changed.
 - Checkpoint 2B remained unaccepted pending explicit user review. Checkpoint 2C remained deferred and unauthorized, and Phases 3–11 remained unauthorized.
+
+## August 28, 2026 — Checkpoint 2B acceptance and Checkpoint 2C authorization
+
+- The user explicitly accepted Checkpoint 2B — Canonical Data Contracts and Quality Rules.
+- The accepted Checkpoint 2B completion-candidate commit was `6b4e6596af154c5453805e9b748c366d4c9589df`.
+- Contract version `mrie.contracts.v1` and quality-rule version `mrie.quality.v1` became immutable accepted specifications.
+- The user separately authorized Checkpoint 2C — Source and Licensing Evaluation as read-only documentation work.
+- Checkpoint 2C may compare publicly documented provider coverage, history, point-in-time quality, licensing, cost, reproducibility, and ETF flow or assets-under-management availability and may recommend a source plan for later user review.
+- No provider was selected, and no expenditure, account, trial, credential, connection, API call, download, dependency change, migration, data acquisition, source adapter, feature, score, model, report, alert, scheduled task, brokerage connection, or trade execution was authorized.
+- Checkpoint 2D and Phases 3–11 remained unauthorized.

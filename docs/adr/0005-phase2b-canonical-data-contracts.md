@@ -1,6 +1,6 @@
 # ADR 0005 — Source-Neutral Canonical Data Contracts and Quality Rules
 
-**Status:** Proposed in the Checkpoint 2B completion candidate
+**Status:** Accepted on August 28, 2026
 
 **Date:** August 28, 2026
 

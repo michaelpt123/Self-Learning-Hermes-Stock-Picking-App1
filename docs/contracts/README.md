@@ -8,7 +8,7 @@ This directory contains source-neutral, versioned data-contract specifications c
 - [`v1/DATA_QUALITY_RULES.md`](v1/DATA_QUALITY_RULES.md) — validation, missing-data, duplicate, stale, conflict, correction, quarantine, provenance, and acceptance rules; and
 - [`v1/schemas`](v1/schemas) — machine-readable JSON Schema specifications for future validation implementations.
 
-Version `v1` is the Checkpoint 2B completion candidate. It remains a specification until the checkpoint is explicitly accepted and later implementation work is separately authorized.
+Version `v1` was accepted on August 28, 2026 at Checkpoint 2B completion-candidate commit `6b4e6596af154c5453805e9b748c366d4c9589df`. It is an immutable specification; later implementation work remains separately approval-gated.
 
 ## Versioning policy
 
