@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -187,6 +188,12 @@ def test_mapping_rejects_duplicate_or_incomplete_fields() -> None:
     with pytest.raises(ValidationError, match="source mapping fields"):
         YFinanceMapping.model_validate(candidate)
 
+    candidate = mapping.model_dump(mode="python")
+    open_field = next(field for field in candidate["fields"] if field["provider_field"] == "Open")
+    open_field["disposition"] = "SESSION_DATE"
+    with pytest.raises(ValidationError, match="source mapping fields"):
+        YFinanceMapping.model_validate(candidate)
+
 
 def test_history_request_is_frozen_to_universe_and_date_order() -> None:
     assert (
@@ -245,6 +252,22 @@ def test_parser_rejects_malformed_json_duplicate_and_unsorted_dates() -> None:
         parse_yfinance_payload(_payload(rows=[]))
 
 
+def test_parser_rejects_duplicate_json_keys_at_every_object_depth() -> None:
+    root_duplicate = _payload().replace(
+        b'"symbol":"SPY"',
+        b'"symbol":"SPY","symbol":"XLK"',
+        1,
+    )
+    nested_duplicate = _payload().replace(
+        b'"Open":651.12',
+        b'"Open":651.12,"Open":652.00',
+        1,
+    )
+    for payload in (root_duplicate, nested_duplicate):
+        with pytest.raises(SourceSchemaError, match="malformed or drifted"):
+            parse_yfinance_payload(payload)
+
+
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
@@ -289,6 +312,7 @@ def test_provider_page_requires_aware_ordered_timestamps() -> None:
 def test_request_identity_allowlist_strips_query_and_fragment() -> None:
     safe = safe_request_identity(
         "https://query2.finance.yahoo.com/v8/finance/chart/SPY?crumb=secret#token",
+        expected_symbol="SPY",
         allowed_hosts=("query1.finance.yahoo.com", "query2.finance.yahoo.com"),
         allowed_path_prefixes=("/v8/finance/chart/",),
     )
@@ -303,7 +327,16 @@ def test_request_identity_allowlist_strips_query_and_fragment() -> None:
         "https://evil.example/v8/finance/chart/SPY",
         "https://user:password@query1.finance.yahoo.com/v8/finance/chart/SPY",
         "https://query1.finance.yahoo.com:444/v8/finance/chart/SPY",
+        "https://query1.finance.yahoo.com:notaport/v8/finance/chart/SPY",
         "https://query1.finance.yahoo.com/other/SPY",
+        "https://query1.finance.yahoo.com/v8/finance/chart/AAPL",
+        "https://query1.finance.yahoo.com/v8/finance/chart/SPY/secret-token",
+        "https://query1.finance.yahoo.com/v8/finance/chart/%53PY",
+        "https://query1.finance.yahoo.com/v8/finance/chart/../SPY",
+        "https://query1.finance.yahoo.com/v8/finance/chart/SPY%5Csecret",
+        "https://query1.finance.yahoo.com/v8/finance/chart/SPY%0Asecret",
+        "https://query1.finance.yahoo.com/v8/finance/chart/SPY\\secret",
+        "https://query1.finance.yahoo.com/v8/finance/chart/SPY\n",
         "not-a-url",
     ],
 )
@@ -311,6 +344,7 @@ def test_request_identity_rejects_unapproved_endpoint(url: str) -> None:
     with pytest.raises(SourceResponseError, match=r"boundary|invalid") as exc_info:
         safe_request_identity(
             url,
+            expected_symbol="SPY",
             allowed_hosts=("query1.finance.yahoo.com",),
             allowed_path_prefixes=("/v8/finance/chart/",),
         )
@@ -477,7 +511,16 @@ def test_partial_repeated_and_excess_pagination_fail_closed() -> None:
 def test_adapter_success_builds_secret_free_complete_manifest(
     adapter: YFinanceAdapter,
     history_request: HistoryRequest,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    governed_version_roots: list[Path] = []
+
+    def governed_version(root: Path | None = None) -> str:
+        assert root is not None
+        governed_version_roots.append(root)
+        return "1.7.0"
+
+    monkeypatch.setattr(adapter_module, "installed_yfinance_version", governed_version)
     result = adapter.retrieve(history_request, StubClient([_page()]))
     manifest = adapter.build_synthetic_manifest(result, run_id="run-20260829")
     payload = manifest.model_dump(mode="json")
@@ -491,6 +534,7 @@ def test_adapter_success_builds_secret_free_complete_manifest(
     assert manifest.request_or_document_identity == (
         "https://query1.finance.yahoo.com/v8/finance/chart/SPY"
     )
+    assert governed_version_roots == [ROOT]
     assert "secret" not in json.dumps(payload).casefold()
 
 
@@ -503,10 +547,26 @@ def test_manifest_rejects_invalid_state_time_and_identity(
 
     invalid_cases: list[tuple[dict[str, object], str]] = [
         ({"record_count": None}, "requires record count"),
+        ({"record_count": 0}, "requires records"),
+        ({"byte_count": 0}, "requires content bytes"),
+        ({"source_name": ""}, "at least 1 character"),
+        ({"source_version": ""}, "at least 1 character"),
+        ({"request_or_document_identity": ""}, "at least 1 character"),
+        ({"retention_constraints": ("same", "same")}, "must be unique"),
+        ({"retention_constraints": ("",)}, "bounded nonempty strings"),
         ({"run_id": "bad id"}, "identifier is invalid"),
         ({"created_at": datetime(2026, 8, 29, 21, 5)}, "timezone-aware"),
+        ({"created_at": NOW.replace(hour=20)}, "creation time precedes"),
         ({"retrieval_started_at": NOW.replace(hour=22)}, "precedes retrieval start"),
         ({"coverage_start": NOW, "coverage_end": NOW.replace(hour=20)}, "precedes start"),
+        ({"licensing_status": "UNKNOWN"}, "synthetic-only licensing"),
+        (
+            {"source_type": "VENDOR", "licensing_status": "SYNTHETIC_ONLY"},
+            "requires a synthetic source",
+        ),
+        ({"request_or_document_identity": None}, "requires request identity"),
+        ({"coverage_start": None}, "requires coverage"),
+        ({"source_version": None}, "requires source versions"),
     ]
     for changes, message in invalid_cases:
         with pytest.raises(ValidationError, match=message):
@@ -516,6 +576,57 @@ def test_manifest_rejects_invalid_state_time_and_identity(
         {**values, "status": SourceManifestStatus.PARTIAL, "record_count": None}
     )
     assert partial.record_count is None
+
+
+def test_manifest_boundaries_revalidate_forged_partial_result_before_write(
+    tmp_path: Path,
+    adapter: YFinanceAdapter,
+    history_request: HistoryRequest,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = adapter.retrieve(history_request, StubClient([_page()]))
+    partial_page = result.page.model_copy(update={"complete": False})
+    forged = result.model_copy(update={"page": partial_page})
+
+    with pytest.raises(SourceResponseError, match="complete-publication validation"):
+        adapter.build_synthetic_manifest(forged, run_id="run-forged-partial")
+
+    root = create_governed_root(tmp_path / "project")
+    store = ImmutablePayloadStore(root, root / "data/raw/yahoo")
+    write_called = False
+
+    def forbidden_write(_payload_bytes: bytes, *, suffix: str = ".json") -> StoredPayload:
+        del suffix
+        nonlocal write_called
+        write_called = True
+        raise AssertionError("partial result reached immutable storage")
+
+    monkeypatch.setattr(store, "write", forbidden_write)
+    with pytest.raises(SourceResponseError, match="complete-publication validation"):
+        adapter.publish_synthetic(forged, store, run_id="run-forged-partial")
+    assert write_called is False
+
+
+def test_manifest_boundary_rejects_every_adapter_result_cross_field_forgery(
+    adapter: YFinanceAdapter,
+    history_request: HistoryRequest,
+) -> None:
+    result = adapter.retrieve(history_request, StubClient([_page()]))
+    wrong_symbol = result.parsed.model_copy(update={"symbol": "XLK"})
+    out_of_range_record = result.parsed.records[0].model_copy(
+        update={"session_date": history_request.end}
+    )
+    out_of_range = result.parsed.model_copy(
+        update={"records": (out_of_range_record, *result.parsed.records[1:])}
+    )
+    for forged in (
+        result.model_copy(update={"content_sha256": "0" * 64}),
+        result.model_copy(update={"parsed": wrong_symbol}),
+        result.model_copy(update={"parsed": out_of_range}),
+        result.model_copy(update={"safe_request_identity": ""}),
+    ):
+        with pytest.raises(SourceResponseError, match="complete-publication validation"):
+            adapter.build_synthetic_manifest(forged, run_id="run-forged-cross-field")
 
 
 @pytest.mark.parametrize(
@@ -606,6 +717,70 @@ def test_installed_version_failures_are_typed(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(adapter_module, "version", lambda _name: "2.0.0")
     with pytest.raises(SourceConfigurationError, match="outside the mapping range"):
         installed_yfinance_version()
+
+
+def test_governed_installed_version_reads_unique_project_metadata(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    metadata = root / ".venv/Lib/site-packages/yfinance-1.7.0.dist-info/METADATA"
+    metadata.parent.mkdir(parents=True)
+    metadata.write_text("Name: yfinance\nVersion: 1.7.0\n\n", encoding="utf-8")
+    assert installed_yfinance_version(root) == "1.7.0"
+
+    metadata.write_text("Name: yfinance\n\n", encoding="utf-8")
+    with pytest.raises(SourceConfigurationError, match="malformed"):
+        installed_yfinance_version(root)
+
+
+def test_governed_installed_version_rejects_missing_ambiguous_and_unsafe_metadata(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    site_packages = root / ".venv/Lib/site-packages"
+    site_packages.mkdir(parents=True)
+    with pytest.raises(SourceConfigurationError, match="missing or ambiguous"):
+        installed_yfinance_version(root)
+
+    unsafe_distribution = site_packages / "yfinance-1.7.0.dist-info"
+    unsafe_distribution.write_text("not a directory\n", encoding="utf-8")
+    with pytest.raises(SourceConfigurationError, match="metadata path is unsafe"):
+        installed_yfinance_version(root)
+
+
+def test_governed_installed_version_rejects_incompatible_and_duplicate_version(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    metadata = root / ".venv/Lib/site-packages/yfinance-2.0.0.dist-info/METADATA"
+    metadata.parent.mkdir(parents=True)
+    metadata.write_text("Name: yfinance\nVersion: 2.0.0\n\n", encoding="utf-8")
+    with pytest.raises(SourceConfigurationError, match="outside the mapping range"):
+        installed_yfinance_version(root)
+
+    metadata.write_text(
+        "Name: yfinance\nVersion: 1.7.0\nVersion: 1.7.1\n\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SourceConfigurationError, match="malformed"):
+        installed_yfinance_version(root)
+
+
+def test_governed_installed_version_rejects_hardlinked_metadata_without_leak(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    metadata = root / ".venv/Lib/site-packages/yfinance-1.7.0.dist-info/METADATA"
+    metadata.parent.mkdir(parents=True)
+    sentinel = "EXTERNAL_METADATA_SENTINEL_b7e2"
+    external = tmp_path / "external-METADATA"
+    external.write_text(
+        f"Name: yfinance\nVersion: 1.7.0\nX-Sentinel: {sentinel}\n\n",
+        encoding="utf-8",
+    )
+    os.link(external, metadata)
+
+    with pytest.raises(SourceConfigurationError) as raised:
+        installed_yfinance_version(root)
+    assert sentinel not in str(raised.value)
 
 
 def test_adapter_retries_synthetic_throttle_without_leaking(

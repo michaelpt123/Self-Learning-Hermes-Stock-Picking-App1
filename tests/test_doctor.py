@@ -8,6 +8,7 @@ import os
 import socket
 import stat
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,7 +26,7 @@ from mrie.doctor import (
     run_doctor,
     scan_project_tree,
 )
-from mrie.errors import GovernedFileError, ReparsePointError
+from mrie.errors import GovernedFileError, ReparsePointError, SourceConfigurationError
 from mrie.paths import resolve_project_path
 from mrie.warehouse import migrate_database
 from tests.support import create_governed_root
@@ -62,6 +63,9 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         "Checkpoint 3A — Approved-source Adapter Foundation\n",
         encoding="utf-8",
     )
+    mapping_path = root / "config/sources/yfinance.v1.yaml"
+    mapping_path.parent.mkdir(parents=True)
+    mapping_path.write_bytes((ROOT / "config/sources/yfinance.v1.yaml").read_bytes())
     (root / ".env.example").write_text("MRIE_ENVIRONMENT=development\n", encoding="utf-8")
     for name in ("data", "logs", "models", "reports", "scripts", "src", "tasks", "tests"):
         (root / name).mkdir(exist_ok=True)
@@ -75,7 +79,7 @@ def test_doctor_success_and_json_schema() -> None:
     report = run_doctor()
     payload = json.loads(report.to_json())
     assert report.exit_code == 0
-    assert len(report.checks) == 32
+    assert len(report.checks) == 34
     assert payload["tool_version"] == "0.1.0a0"
     assert "Checkpoint 3A" in payload["current_checkpoint"]
     assert payload["overall_status"] == "PASS"
@@ -96,6 +100,8 @@ def test_doctor_success_and_json_schema() -> None:
         "warehouse.file",
         "warehouse.migrations",
         "data.scope",
+        "source.mapping",
+        "source.client_version",
     } <= identifiers
 
 
@@ -123,7 +129,7 @@ def test_doctor_failure_inventory_is_stable(tmp_path: Path) -> None:
     )
     (tmp_path / "unexpected.duckdb").write_bytes(b"not a database")
     report = build_report(collect_checks(tmp_path))
-    assert len(report.checks) == 32
+    assert len(report.checks) == 34
     assert report.exit_code == 1
     assert report.counts["FAIL"] >= 20
     assert [check.identifier for check in report.checks][-1] == "config.runtime_paths"
@@ -274,6 +280,108 @@ def test_real_windows_junction_is_detected_and_not_traversed(tmp_path: Path) -> 
         resolve_project_path(junction / "outside.duckdb", root)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only directory-lock race test")
+def test_project_scan_holds_ancestor_against_replacement_during_listing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    ancestor = root / "data"
+    current = ancestor / "nested"
+    current.mkdir(parents=True)
+    (current / "inside.txt").write_text("inside\n", encoding="utf-8")
+    displaced = root / "data-displaced"
+    original_listdir = os.listdir
+    attempted = False
+    replacement_error: OSError | None = None
+
+    def racing_listdir(path: os.PathLike[str] | str) -> list[str]:
+        nonlocal attempted, replacement_error
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(current)):
+            attempted = True
+            try:
+                os.rename(ancestor, displaced)
+            except OSError as exc:
+                replacement_error = exc
+            else:
+                pytest.fail("scanner ancestor was replaceable while its chain was held")
+        return original_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", racing_listdir)
+    scan = scan_project_tree(root)
+    assert attempted is True
+    assert replacement_error is not None
+    assert getattr(replacement_error, "winerror", None) in {5, 32, 33}
+    assert scan.errors == ()
+    assert ancestor.is_dir()
+    assert not displaced.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only scan-root lock test")
+def test_project_scan_holds_scan_root_against_replacement_during_listing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    (root / "data").mkdir()
+    displaced = tmp_path / "project-displaced"
+    original_listdir = os.listdir
+    attempted = False
+    replacement_error: OSError | None = None
+
+    def racing_listdir(path: os.PathLike[str] | str) -> list[str]:
+        nonlocal attempted, replacement_error
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(root)):
+            attempted = True
+            try:
+                os.rename(root, displaced)
+            except OSError as exc:
+                replacement_error = exc
+            else:
+                pytest.fail("scan root was replaceable while its handle was held")
+        return original_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", racing_listdir)
+    scan = scan_project_tree(root)
+    assert attempted is True
+    assert replacement_error is not None
+    assert getattr(replacement_error, "winerror", None) in {5, 32, 33}
+    assert scan.errors == ()
+    assert root.is_dir()
+    assert not displaced.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only nested-reparse test")
+def test_doctor_rejects_nested_project_venv_reparse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    interpreter = root / ".venv/Scripts/python.exe"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.write_bytes(b"synthetic interpreter")
+    library = root / ".venv/Lib"
+    library.mkdir()
+    site_packages = library / "site-packages"
+    site_packages.mkdir()
+    external = tmp_path / "external-site-packages"
+    external.mkdir()
+    linked_distribution = site_packages / "yfinance-1.7.0.dist-info"
+    try:
+        os.symlink(external, linked_distribution, target_is_directory=True)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symbolic-link privilege is unavailable (WinError 1314).")
+        raise
+
+    monkeypatch.setattr(sys, "executable", str(interpreter))
+    monkeypatch.setattr(sys, "path", [str(site_packages)])
+    monkeypatch.setattr(
+        "mrie.doctor.installed_yfinance_version",
+        lambda _root=None: pytest.fail("unsafe package metadata probe was called"),
+    )
+    report = build_report(collect_checks(root))
+    statuses = {check.identifier: check.status for check in report.checks}
+    assert statuses["python.executable"] == CheckStatus.FAIL
+
+
 def _write_path_probe(root: Path, value: str) -> None:
     (root / "config/base.yaml").write_text(f"path: '{value}'\n", encoding="utf-8")
     (root / ".env.example").write_text("# empty safe example\n", encoding="utf-8")
@@ -303,6 +411,7 @@ def test_configuration_text_path_check_rejects_prefix_sibling_drive_and_unc(
         ("docs/manifests/phase3a_dependency_lock.md", "lock.sha256"),
         (".env.example", "secrets.examples"),
         ("config/base.yaml", "config.valid"),
+        ("config/sources/yfinance.v1.yaml", "source.mapping"),
         ("docs/CURRENT_PHASE.md", "phase.current"),
     ],
 )
@@ -403,8 +512,42 @@ def test_manifest_hash_missing_or_malformed_fails_clearly(tmp_path: Path) -> Non
     with pytest.raises(GovernedFileError, match="Unsafe governed file"):
         _manifest_lock_hash(root)
     manifest.write_text("**Lockfile SHA-256:** `not-a-hash`\n", encoding="utf-8")
-    with pytest.raises(GovernedFileError, match="no valid lockfile"):
+    with pytest.raises(GovernedFileError, match="no valid lockfile") as exc_info:
         _manifest_lock_hash(root)
+    assert "Checkpoint 3A dependency manifest" in str(exc_info.value)
+    assert "Phase 1A" not in str(exc_info.value)
+
+
+def test_doctor_rejects_invalid_source_mapping_without_value_leak(tmp_path: Path) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    sentinel = "SOURCE_MAPPING_SENTINEL_31f6"
+    (root / "config/sources/yfinance.v1.yaml").write_text(
+        f"provider_id: wrong\nunexpected: {sentinel}\n",
+        encoding="utf-8",
+    )
+
+    report = build_report(collect_checks(root))
+    statuses = {check.identifier: check.status for check in report.checks}
+    assert statuses["files.governed_safe"] == CheckStatus.PASS
+    assert statuses["source.mapping"] == CheckStatus.FAIL
+    assert statuses["source.client_version"] == CheckStatus.FAIL
+    assert sentinel not in report.to_json()
+
+
+def test_doctor_rejects_incompatible_installed_yfinance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+
+    def incompatible_client() -> str:
+        raise SourceConfigurationError("synthetic incompatible client")
+
+    monkeypatch.setattr("mrie.doctor.installed_yfinance_version", incompatible_client)
+    report = build_report(collect_checks(root))
+    checks = {check.identifier: check for check in report.checks}
+    assert checks["source.mapping"].status == CheckStatus.PASS
+    assert checks["source.client_version"].status == CheckStatus.FAIL
+    assert "synthetic incompatible client" not in report.to_json()
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only governed-file junction test")
@@ -412,10 +555,15 @@ def test_doctor_rejects_base_yaml_through_real_windows_junction(tmp_path: Path) 
     root = _create_synthetic_doctor_root(tmp_path / "project")
     config = root / "config"
     base_text = (config / "base.yaml").read_text(encoding="utf-8")
+    mapping_text = (config / "sources/yfinance.v1.yaml").read_text(encoding="utf-8")
     (config / "base.yaml").unlink()
+    (config / "sources/yfinance.v1.yaml").unlink()
+    (config / "sources").rmdir()
     config.rmdir()
     external_target = tmp_path / "synthetic-external-config"
     external_target.mkdir()
+    (external_target / "sources").mkdir()
+    (external_target / "sources/yfinance.v1.yaml").write_text(mapping_text, encoding="utf-8")
     sentinel = "EXTERNAL_JUNCTION_SENTINEL_0db9"
     (external_target / "base.yaml").write_text(
         f"{base_text}\n# {sentinel}\n",

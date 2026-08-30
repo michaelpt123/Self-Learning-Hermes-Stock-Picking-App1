@@ -1,10 +1,16 @@
 """Repository-boundary tests for the authorized engineering foundation."""
 
+import functools
+import json
 import re
 import subprocess
+import sys
+import textwrap
 import tomllib
 from pathlib import Path
 from typing import Any, cast
+
+import pytest
 
 from mrie.doctor import scan_project_tree
 
@@ -81,6 +87,89 @@ PROHIBITED_DIRECT_DEPENDENCIES = {
 def _normalized_requirement_name(requirement: str) -> str:
     name = re.split(r"[<>=!~;\[ ]", requirement, maxsplit=1)[0]
     return name.casefold().replace("_", "-")
+
+
+def _powershell_literal_block(security: str, variable_name: str) -> str:
+    start_marker = f"${variable_name} = @'\n"
+    end_marker = "\n'@"
+    _, separator, remainder = security.partition(start_marker)
+    assert separator, f"security check contains no {variable_name} block"
+    block, separator, _ = remainder.partition(end_marker)
+    assert separator, f"security check {variable_name} block is unterminated"
+    return block
+
+
+@functools.cache
+def _project_import_inventory_json() -> str:
+    result = subprocess.run(
+        ["git", "ls-files", "--", "src/mrie"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    inventory = [line for line in result.stdout.splitlines() if line.endswith(".py")]
+    assert inventory
+    site_root = ROOT / ".venv/Lib/site-packages"
+    site_entries = [
+        {
+            "path": path.relative_to(site_root).as_posix(),
+            "directory": path.is_dir(),
+        }
+        for path in site_root.rglob("*")
+    ]
+    assert site_entries
+    return json.dumps({"mrie": inventory, "site_packages": site_entries})
+
+
+def _import_inventory_json(
+    *,
+    mrie_inventory: list[str] | None = None,
+    site_package_entries: list[dict[str, object]] | None = None,
+) -> str:
+    if mrie_inventory is None and site_package_entries is None:
+        return _project_import_inventory_json()
+    return json.dumps(
+        {
+            "mrie": mrie_inventory or [],
+            "site_packages": site_package_entries or [],
+        }
+    )
+
+
+def _network_import_scanner() -> str:
+    security = (ROOT / "scripts/security_check.ps1").read_text(encoding="utf-8")
+    bootstrap = _powershell_literal_block(security, "exactMrieImportBootstrap")
+    scanner = _powershell_literal_block(security, "networkImportScannerBody")
+    return f"{bootstrap}\n{scanner}"
+
+
+def _exact_import_bootstrap() -> str:
+    security = (ROOT / "scripts/security_check.ps1").read_text(encoding="utf-8")
+    return _powershell_literal_block(security, "exactMrieImportBootstrap")
+
+
+def _run_network_import_scanner(tmp_path: Path, source: str) -> subprocess.CompletedProcess[str]:
+    probe = tmp_path / "runtime_probe.py"
+    probe.write_text(textwrap.dedent(source), encoding="utf-8")
+    return subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            _network_import_scanner(),
+            str(ROOT),
+            str(tmp_path),
+            str(probe),
+        ],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=_import_inventory_json(),
+    )
 
 
 def test_required_engineering_foundation_files_exist() -> None:
@@ -191,4 +280,277 @@ def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
     assert "security_check.ps1" in reproduction
     assert "git log --all" in security
     assert "requirements.lock" in security
-    assert "mrie doctor --json" in security
+    assert "$projectRoot doctor --json" in security
+    assert "-I -S -B" in security
+    assert "MriePathGuard" in security
+    assert "OpenReparsePoint" in security
+    assert "information.NumberOfLinks != 1" in security
+    assert "GuardTreeWithInventory($venvRoot)" in security
+    assert "class _ExactMrieFinder" in security
+    assert "class _ExactSitePackagesFinder" in security
+    assert "Unapproved MRIE module is outside the fixed inventory" in security
+    assert "Unapproved project dependency module is outside the fixed inventory" in security
+    assert "Unapproved top-level dependency is outside the fixed inventory" in security
+    assert "$importInventoryJson" in security
+    assert "safe_read_bytes" in security
+    assert "safe_read_text" in security
+    assert "Get-ChildItem" not in security
+    assert "Get-FileHash" not in security
+    assert "ReadAllText" not in security
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import yfinance\n",
+        "from yfinance import (\n    Ticker,\n)\n",
+        "import curl_cffi as curl\n",
+        "from curl_cffi import requests as curl_requests\n",
+        "import websockets\n",
+        "import socket, json\n",
+        "import socketserver\n",
+        "import smtplib\n",
+        "import ftplib\n",
+        "import imaplib\n",
+        "import poplib\n",
+        "from xmlrpc import client\n",
+        "import http.client as http_client\n",
+        "from http import client\n",
+        "import urllib.request\n",
+        "from urllib import request\n",
+        "from urllib.robotparser import RobotFileParser\n",
+        "import importlib\nimportlib.import_module('yfinance')\n",
+        "import importlib as loader\nloader.import_module('socket')\n",
+        "from importlib import import_module as load\nload('urllib.request')\n",
+        "__import__('websockets')\n",
+        "import builtins\nbuiltins.__import__('requests')\n",
+        "from builtins import __import__ as load\nload('yfinance')\n",
+        "loader = __import__\nloader('httpx')\n",
+        "import importlib\nloader = importlib.import_module\nloader('urllib3')\n",
+        "import builtins\nloader = getattr(builtins, '__import__')\nloader('socket')\n",
+        "import importlib\nmodule_name = 'json'\nimportlib.import_module(module_name)\n",
+    ],
+)
+def test_security_scanner_rejects_static_and_dynamic_network_imports(
+    tmp_path: Path, source: str
+) -> None:
+    completed = _run_network_import_scanner(tmp_path, source)
+    assert completed.returncode == 1
+    assert "Unauthorized runtime import" in completed.stderr
+
+
+def test_security_scanner_allows_nonnetwork_and_url_parsing_imports(tmp_path: Path) -> None:
+    completed = _run_network_import_scanner(
+        tmp_path,
+        """
+        import importlib
+        import json
+        from pathlib import Path
+        from urllib.parse import urlsplit
+
+        importlib.import_module("json")
+        """,
+    )
+    assert completed.returncode == 0
+    assert completed.stderr == ""
+
+
+def test_security_scanner_fails_closed_on_unparseable_runtime_source(tmp_path: Path) -> None:
+    completed = _run_network_import_scanner(tmp_path, "def broken(:\n")
+    assert completed.returncode == 1
+    assert "could not parse" in completed.stderr
+
+
+def test_exact_mrie_import_inventory_prevents_package_shadowing(tmp_path: Path) -> None:
+    package = tmp_path / "src/mrie"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "errors.py").write_text("ORIGIN = 'tracked-file'\n", encoding="utf-8")
+    injected_package = package / "errors"
+    injected_package.mkdir()
+    (injected_package / "__init__.py").write_text("ORIGIN = 'injected-package'\n", encoding="utf-8")
+    inventory = ["src/mrie/__init__.py", "src/mrie/errors.py"]
+    site_package = tmp_path / ".venv/Lib/site-packages/placeholder"
+    site_package.mkdir(parents=True)
+    import_inventory = _import_inventory_json(
+        mrie_inventory=inventory,
+        site_package_entries=[{"path": "placeholder", "directory": True}],
+    )
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            f"{_exact_import_bootstrap()}\nfrom mrie.errors import ORIGIN\nprint(ORIGIN)",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=import_inventory,
+    )
+    assert completed.returncode == 0
+    assert completed.stdout.strip() == "tracked-file"
+
+
+def test_exact_mrie_import_inventory_rejects_untracked_module(tmp_path: Path) -> None:
+    package = tmp_path / "src/mrie"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    injected_package = package / "untracked"
+    injected_package.mkdir()
+    (injected_package / "__init__.py").write_text("", encoding="utf-8")
+    inventory = ["src/mrie/__init__.py"]
+    site_package = tmp_path / ".venv/Lib/site-packages/placeholder"
+    site_package.mkdir(parents=True)
+    import_inventory = _import_inventory_json(
+        mrie_inventory=inventory,
+        site_package_entries=[{"path": "placeholder", "directory": True}],
+    )
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            f"{_exact_import_bootstrap()}\nimport mrie.untracked",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=import_inventory,
+    )
+    assert completed.returncode == 1
+    assert "Unapproved MRIE module is outside the fixed inventory" in completed.stderr
+
+
+def test_exact_dependency_inventory_prevents_package_shadowing(tmp_path: Path) -> None:
+    package = tmp_path / "src/mrie"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    site_root = tmp_path / ".venv/Lib/site-packages"
+    site_root.mkdir(parents=True)
+    tracked_module = site_root / "typing_extensions.py"
+    tracked_module.write_text("ORIGIN = 'tracked-file'\n", encoding="utf-8")
+    injected_package = site_root / "typing_extensions"
+    injected_package.mkdir()
+    (injected_package / "__init__.py").write_text("ORIGIN = 'injected-package'\n", encoding="utf-8")
+    import_inventory = _import_inventory_json(
+        mrie_inventory=["src/mrie/__init__.py"],
+        site_package_entries=[{"path": "typing_extensions.py", "directory": False}],
+    )
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            f"{_exact_import_bootstrap()}\nimport typing_extensions\nprint(typing_extensions.ORIGIN)",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=import_inventory,
+    )
+    assert completed.returncode == 0
+    assert completed.stdout.strip() == "tracked-file"
+
+
+def test_exact_dependency_inventory_rejects_untracked_submodule(tmp_path: Path) -> None:
+    package = tmp_path / "src/mrie"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    dependency = tmp_path / ".venv/Lib/site-packages/dependency"
+    dependency.mkdir(parents=True)
+    (dependency / "__init__.py").write_text("", encoding="utf-8")
+    (dependency / "injected.py").write_text("", encoding="utf-8")
+    import_inventory = _import_inventory_json(
+        mrie_inventory=["src/mrie/__init__.py"],
+        site_package_entries=[
+            {"path": "dependency", "directory": True},
+            {"path": "dependency/__init__.py", "directory": False},
+        ],
+    )
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            f"{_exact_import_bootstrap()}\nimport dependency.injected",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=import_inventory,
+    )
+    assert completed.returncode == 1
+    assert "Unapproved project dependency module is outside the fixed inventory" in completed.stderr
+
+
+def test_exact_dependency_inventory_rejects_untracked_top_level(tmp_path: Path) -> None:
+    package = tmp_path / "src/mrie"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    site_root = tmp_path / ".venv/Lib/site-packages"
+    approved = site_root / "approved"
+    approved.mkdir(parents=True)
+    (approved / "__init__.py").write_text("", encoding="utf-8")
+    (site_root / "evil.py").write_text("", encoding="utf-8")
+    import_inventory = _import_inventory_json(
+        mrie_inventory=["src/mrie/__init__.py"],
+        site_package_entries=[
+            {"path": "approved", "directory": True},
+            {"path": "approved/__init__.py", "directory": False},
+        ],
+    )
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            f"{_exact_import_bootstrap()}\nimport evil",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=import_inventory,
+    )
+    assert completed.returncode == 1
+    assert "Unapproved top-level dependency is outside the fixed inventory" in completed.stderr
+
+
+def test_security_scanner_rejects_out_of_root_source_without_reading_it(
+    tmp_path: Path,
+) -> None:
+    scan_root = tmp_path / "scan-root"
+    scan_root.mkdir()
+    external = tmp_path / "external.py"
+    sentinel = "EXTERNAL_SECURITY_SENTINEL_4f9c"
+    external.write_text(f"# {sentinel}\nimport requests\n", encoding="utf-8")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            _network_import_scanner(),
+            str(ROOT),
+            str(scan_root),
+            str(external),
+        ],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=_import_inventory_json(),
+    )
+    assert completed.returncode == 1
+    assert "GovernedFileError" in completed.stderr
+    assert sentinel not in completed.stderr

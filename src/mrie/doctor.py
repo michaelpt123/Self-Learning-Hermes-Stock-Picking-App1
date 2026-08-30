@@ -16,10 +16,17 @@ from pathlib import Path, PureWindowsPath
 from typing import Final
 
 from mrie import __version__
-from mrie.errors import DoctorError, GovernedFileError, MrieError, ProjectRootError
+from mrie.errors import (
+    DoctorError,
+    GovernedFileError,
+    MrieError,
+    PathContainmentError,
+    ProjectRootError,
+)
 from mrie.paths import (
     AUTHORIZED_ROOT,
     GOVERNED_MARKERS,
+    hold_governed_directory,
     inspect_existing_components,
     is_path_within,
     is_reparse_stat,
@@ -29,6 +36,8 @@ from mrie.paths import (
     validate_project_root,
 )
 from mrie.settings import load_settings
+from mrie.sources.adapter import installed_yfinance_version
+from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
 from mrie.warehouse import read_database_status
 
 CURRENT_CHECKPOINT: Final[str] = "Checkpoint 3A — Approved-source Adapter Foundation"
@@ -51,6 +60,7 @@ GOVERNED_DOCTOR_FILES: Final[tuple[str, ...]] = (
     "docs/manifests/phase3a_dependency_lock.md",
     "docs/CURRENT_PHASE.md",
     "config/base.yaml",
+    "config/sources/yfinance.v1.yaml",
     ".env.example",
 )
 
@@ -150,7 +160,9 @@ def _manifest_lock_hash(root: Path) -> str:
         safe_read_text(manifest, root),
     )
     if match is None:
-        raise GovernedFileError("Phase 1A manifest contains no valid lockfile SHA-256.")
+        raise GovernedFileError(
+            "Checkpoint 3A dependency manifest contains no valid lockfile SHA-256."
+        )
     return match.group(1).upper()
 
 
@@ -187,34 +199,61 @@ def scan_project_tree(root: Path) -> ProjectScan:
     while pending:
         current = pending.pop()
         try:
-            names = sorted(os.listdir(current))
-        except OSError as exc:
+            with hold_governed_directory(current, root):
+                names = sorted(os.listdir(current))
+                for name in names:
+                    path = current / name
+                    try:
+                        entry_stat = os.lstat(path)
+                    except OSError as exc:
+                        errors.append(f"Cannot inspect {path} ({type(exc).__name__}).")
+                        continue
+                    if is_reparse_stat(entry_stat):
+                        reparse_entries.append(path)
+                        continue
+                    if stat.S_ISDIR(entry_stat.st_mode):
+                        if name not in SKIPPED_DIRECTORIES:
+                            pending.append(path)
+                        continue
+                    if not stat.S_ISREG(entry_stat.st_mode):
+                        continue
+                    suffix = path.suffix.casefold()
+                    if suffix in DATA_SUFFIXES or name.casefold().endswith((".duckdb.wal", ".wal")):
+                        artifacts.append(path)
+        except (GovernedFileError, OSError) as exc:
             errors.append(f"Cannot scan {current} ({type(exc).__name__}).")
-            continue
-        for name in names:
-            path = current / name
-            try:
-                entry_stat = os.lstat(path)
-            except OSError as exc:
-                errors.append(f"Cannot inspect {path} ({type(exc).__name__}).")
-                continue
-            if is_reparse_stat(entry_stat):
-                reparse_entries.append(path)
-                continue
-            if stat.S_ISDIR(entry_stat.st_mode):
-                if name not in SKIPPED_DIRECTORIES:
-                    pending.append(path)
-                continue
-            if not stat.S_ISREG(entry_stat.st_mode):
-                continue
-            suffix = path.suffix.casefold()
-            if suffix in DATA_SUFFIXES or name.casefold().endswith((".duckdb.wal", ".wal")):
-                artifacts.append(path)
     return ProjectScan(
         tuple(sorted(artifacts)),
         tuple(sorted(reparse_entries)),
         tuple(sorted(errors)),
     )
+
+
+def _scan_import_tree_for_reparse(
+    start: Path, root: Path
+) -> tuple[tuple[Path, ...], tuple[str, ...]]:
+    """Inspect a project-local import tree without following replaceable components."""
+    reparse_entries: list[Path] = []
+    errors: list[str] = []
+    pending = [start]
+    while pending:
+        current = pending.pop()
+        try:
+            with hold_governed_directory(current, root):
+                for name in sorted(os.listdir(current)):
+                    path = current / name
+                    try:
+                        entry_stat = os.lstat(path)
+                    except OSError as exc:
+                        errors.append(f"Cannot inspect {path} ({type(exc).__name__}).")
+                        continue
+                    if is_reparse_stat(entry_stat):
+                        reparse_entries.append(path)
+                    elif stat.S_ISDIR(entry_stat.st_mode):
+                        pending.append(path)
+        except (GovernedFileError, OSError) as exc:
+            errors.append(f"Cannot scan import path {current} ({type(exc).__name__}).")
+    return tuple(sorted(reparse_entries)), tuple(sorted(errors))
 
 
 def _ignored(root: Path, probe: str) -> bool:
@@ -305,12 +344,25 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             os.path.normcase(os.path.abspath(expected_venv)),
         )
     ) == os.path.normcase(os.path.abspath(expected_venv))
+    python_paths_safe = python_inside
+    if python_paths_safe:
+        try:
+            inspect_existing_components(Path(sys.executable), root)
+            for raw_path in sys.path:
+                candidate = Path(os.path.abspath(raw_path or root))
+                if is_path_within(candidate, root):
+                    inspect_existing_components(candidate, root)
+        except (PathContainmentError, OSError):
+            python_paths_safe = False
+    if python_paths_safe:
+        venv_reparses, venv_scan_errors = _scan_import_tree_for_reparse(expected_venv, root)
+        python_paths_safe = not venv_reparses and not venv_scan_errors
     checks.append(
         _result(
             "python.executable",
-            python_inside,
-            "Active Python is inside the dedicated MRIE .venv.",
-            f"Active Python is outside the dedicated MRIE .venv: {sys.executable}",
+            python_inside and python_paths_safe,
+            "Active Python and project-local import paths are in-root without reparses.",
+            "Active Python is outside the MRIE .venv or uses an unsafe project-local path.",
         )
     )
     checks.append(
@@ -429,6 +481,44 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         checks.append(
             DoctorCheck("config.valid", CheckStatus.PASS, "Configuration loads and validates.")
         )
+
+    source_mapping: YFinanceMapping | None
+    try:
+        source_mapping = load_yfinance_mapping(root)
+    except MrieError:
+        source_mapping = None
+        checks.append(
+            DoctorCheck(
+                "source.mapping",
+                CheckStatus.FAIL,
+                "The governed yfinance source mapping is missing, unsafe, or invalid.",
+            )
+        )
+    else:
+        checks.append(
+            DoctorCheck(
+                "source.mapping",
+                CheckStatus.PASS,
+                "The governed yfinance source mapping is valid.",
+            )
+        )
+
+    if python_paths_safe:
+        try:
+            client_version = installed_yfinance_version(root)
+        except (MrieError, OSError, UnicodeError, ValueError, AttributeError, TypeError):
+            client_version = None
+    else:
+        client_version = None
+    client_compatible = source_mapping is not None and client_version is not None
+    checks.append(
+        _result(
+            "source.client_version",
+            client_compatible,
+            f"Installed yfinance {client_version} is compatible with the governed mapping.",
+            "Installed yfinance is missing or incompatible with the governed mapping.",
+        )
+    )
 
     configured_paths = (
         []

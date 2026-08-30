@@ -24,6 +24,19 @@ EXPECTED_FIELDS = {
     "Capital Gains": None,
 }
 
+EXPECTED_FIELD_MAPPINGS = {
+    "Date": (None, "SESSION_DATE"),
+    "Open": ("price.open", "MAP"),
+    "High": ("price.high", "MAP"),
+    "Low": ("price.low", "MAP"),
+    "Close": ("price.close", "MAP"),
+    "Adj Close": ("price.adjusted_close", "MAP"),
+    "Volume": ("volume.shares", "MAP"),
+    "Dividends": ("distribution.cash_per_share", "MAP_WHEN_NONZERO"),
+    "Stock Splits": ("corporate_action.split_factor", "MAP_WHEN_NONZERO"),
+    "Capital Gains": (None, "PRESERVE_RAW_DATA_INSUFFICIENT"),
+}
+
 
 class RequestParameters(BaseModel):
     """Frozen yfinance daily-history semantics."""
@@ -68,8 +81,11 @@ class YFinanceMapping(BaseModel):
 
     @model_validator(mode="after")
     def validate_complete_mapping(self) -> YFinanceMapping:
-        actual = {field.provider_field: field.canonical_field for field in self.fields}
-        if actual != EXPECTED_FIELDS or len(actual) != len(self.fields):
+        actual = {
+            field.provider_field: (field.canonical_field, field.disposition)
+            for field in self.fields
+        }
+        if actual != EXPECTED_FIELD_MAPPINGS or len(actual) != len(self.fields):
             raise ValueError("source mapping fields do not match mrie.yfinance.v1")
         return self
 

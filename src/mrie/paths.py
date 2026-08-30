@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager, suppress
 from pathlib import Path, PurePath, PureWindowsPath
 from typing import Final, Literal, overload
 
@@ -139,6 +140,11 @@ def _governed_lexical_path(path: str | Path, root: Path) -> Path:
     return lexical_path
 
 
+def governed_lexical_path(path: str | Path, root: Path) -> Path:
+    """Return a contained lexical path without following any path component."""
+    return _governed_lexical_path(path, root)
+
+
 def _file_identity(stat_result: os.stat_result) -> tuple[int, int, int]:
     """Return the stable filesystem identity fields available to Python."""
     return (stat_result.st_dev, stat_result.st_ino, stat.S_IFMT(stat_result.st_mode))
@@ -158,13 +164,12 @@ def _normalize_windows_handle_path(value: str) -> Path:
     return Path(value)
 
 
-def _opened_descriptor_path(descriptor: int) -> Path | None:
-    """Return the path bound to an open Windows descriptor without reopening it."""
+def _opened_windows_handle_path(handle: int) -> Path | None:
+    """Return the path bound to an open Windows handle without reopening it."""
     if os.name != "nt":
         return None
 
     import ctypes
-    import msvcrt
     from ctypes import wintypes
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -176,20 +181,279 @@ def _opened_descriptor_path(descriptor: int) -> Path | None:
         wintypes.DWORD,
     )
     get_final_path_name.restype = wintypes.DWORD
-    handle = wintypes.HANDLE(msvcrt.get_osfhandle(descriptor))
     capacity = 32_768
     buffer = ctypes.create_unicode_buffer(capacity)
-    length = get_final_path_name(handle, buffer, capacity, 0)
+    length = get_final_path_name(wintypes.HANDLE(handle), buffer, capacity, 0)
     if length == 0 or length >= capacity:
         raise ctypes.WinError(ctypes.get_last_error())
     return _normalize_windows_handle_path(buffer.value)
 
 
+def _opened_descriptor_path(descriptor: int) -> Path | None:
+    """Return the path bound to an open Windows descriptor without reopening it."""
+    if os.name != "nt":
+        return None
+
+    import msvcrt
+
+    return _opened_windows_handle_path(msvcrt.get_osfhandle(descriptor))
+
+
 def _validate_open_location(descriptor: int, path: Path, root: Path) -> None:
-    """Reject an opened Windows handle whose actual target is outside the root."""
+    """Require an opened Windows handle to remain at its exact governed path."""
     opened_path = _opened_descriptor_path(descriptor)
-    if opened_path is not None and not _is_within(opened_path, root):
-        raise GovernedFileError(f"Opened governed file escapes the project root: {path}")
+    if opened_path is not None and (
+        not _is_within(opened_path, root) or _canonical(opened_path) != _canonical(path)
+    ):
+        raise GovernedFileError(f"Opened governed file changed location: {path}")
+
+
+def _open_windows_directory_handle(path: Path) -> int:
+    """Open a readable directory and deny write/delete sharing while held."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    create_file.restype = wintypes.HANDLE
+    handle = create_file(
+        str(path),
+        0x80000000,  # GENERIC_READ
+        0x0001,  # FILE_SHARE_READ
+        None,
+        3,  # OPEN_EXISTING
+        0x02000000 | 0x00200000,  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
+        None,
+    )
+    invalid_handle = ctypes.c_void_p(-1).value
+    if handle is None or handle == invalid_handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return int(handle)
+
+
+def _close_windows_handle(handle: int) -> None:
+    """Close one raw Windows handle."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = (wintypes.HANDLE,)
+    close_handle.restype = wintypes.BOOL
+    if not close_handle(wintypes.HANDLE(handle)):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _windows_handle_file_attributes(handle: int) -> int:
+    """Return file attributes obtained from a bound Windows handle."""
+    import ctypes
+    from ctypes import wintypes
+
+    class ByHandleFileInformation(ctypes.Structure):
+        _fields_ = (
+            ("dwFileAttributes", wintypes.DWORD),
+            ("ftCreationTime", wintypes.FILETIME),
+            ("ftLastAccessTime", wintypes.FILETIME),
+            ("ftLastWriteTime", wintypes.FILETIME),
+            ("dwVolumeSerialNumber", wintypes.DWORD),
+            ("nFileSizeHigh", wintypes.DWORD),
+            ("nFileSizeLow", wintypes.DWORD),
+            ("nNumberOfLinks", wintypes.DWORD),
+            ("nFileIndexHigh", wintypes.DWORD),
+            ("nFileIndexLow", wintypes.DWORD),
+        )
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_information = kernel32.GetFileInformationByHandle
+    get_information.argtypes = (wintypes.HANDLE, ctypes.POINTER(ByHandleFileInformation))
+    get_information.restype = wintypes.BOOL
+    information = ByHandleFileInformation()
+    if not get_information(wintypes.HANDLE(handle), ctypes.byref(information)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return int(information.dwFileAttributes)
+
+
+def _validate_windows_directory_handle(handle: int, path: Path, root: Path) -> None:
+    """Require a handle-bound real directory at the exact governed path."""
+    attributes = _windows_handle_file_attributes(handle)
+    if not attributes & 0x0010 or attributes & 0x0400:
+        raise GovernedFileError(f"Governed directory is linked or not a directory: {path}")
+    opened_path = _opened_windows_handle_path(handle)
+    if (
+        opened_path is None
+        or _canonical(opened_path) != _canonical(path)
+        or not _is_within(opened_path, root)
+    ):
+        raise GovernedFileError(f"Governed directory handle changed location: {path}")
+
+
+def _create_new_windows_file_descriptor(path: Path) -> int:
+    """Create a delete-on-close Windows file and return its exclusive descriptor."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    create_file.restype = wintypes.HANDLE
+    handle = create_file(
+        str(path),
+        0x40000000 | 0x00010000 | 0x0080,  # GENERIC_WRITE | DELETE | READ_ATTRIBUTES
+        0,  # exclusive sharing prevents rename, replacement, or concurrent hardlink races
+        None,
+        1,  # CREATE_NEW
+        0x0080,  # FILE_ATTRIBUTE_NORMAL
+        None,
+    )
+    invalid_handle = ctypes.c_void_p(-1).value
+    if handle is None or handle == invalid_handle:
+        error = ctypes.get_last_error()
+        if error in {80, 183}:  # ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS
+            raise FileExistsError(error, "Governed output already exists", str(path))
+        raise ctypes.WinError(error)
+
+    raw_handle = int(handle)
+    try:
+        _set_windows_handle_delete_on_close(raw_handle, enabled=True)
+        return msvcrt.open_osfhandle(
+            raw_handle,
+            os.O_WRONLY | getattr(os, "O_BINARY", 0),
+        )
+    except (OSError, ValueError):
+        _close_windows_handle(raw_handle)
+        raise
+
+
+def _set_windows_handle_delete_on_close(handle: int, *, enabled: bool) -> None:
+    """Set or clear delete-on-close on an opened raw Windows handle."""
+    import ctypes
+    from ctypes import wintypes
+
+    class FileDispositionInformation(ctypes.Structure):
+        _fields_ = (("DeleteFile", wintypes.BOOL),)
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    set_information = kernel32.SetFileInformationByHandle
+    set_information.argtypes = (
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+    )
+    set_information.restype = wintypes.BOOL
+    information = FileDispositionInformation(wintypes.BOOL(enabled))
+    if not set_information(
+        wintypes.HANDLE(handle),
+        4,  # FileDispositionInfo
+        ctypes.byref(information),
+        ctypes.sizeof(information),
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _set_windows_delete_on_close(descriptor: int, *, enabled: bool) -> None:
+    """Set or clear delete-on-close on an opened Windows descriptor."""
+    import msvcrt
+
+    _set_windows_handle_delete_on_close(msvcrt.get_osfhandle(descriptor), enabled=enabled)
+
+
+@contextmanager
+def _hold_governed_directory_chain(
+    path: str | Path,
+    root: Path,
+    *,
+    create: bool,
+) -> Iterator[None]:
+    """Hold every directory component against replacement for a governed operation."""
+    if os.name != "nt":
+        raise GovernedFileError(
+            "Governed immutable publication requires the authorized Windows platform."
+        )
+
+    lexical_path = _governed_lexical_path(path, root)
+    lexical_root = Path(os.path.abspath(root))
+    try:
+        relative = lexical_path.relative_to(lexical_root)
+    except ValueError as exc:
+        raise GovernedFileError(f"Governed directory escapes the project root: {path}") from exc
+
+    primary_error: BaseException | None = None
+    handles: list[int] = []
+    body_started = False
+    try:
+        current = lexical_root
+        for part in (None, *relative.parts):
+            if part is not None:
+                current /= part
+            try:
+                handle = _open_windows_directory_handle(current)
+            except FileNotFoundError:
+                if not create or part is None:
+                    raise GovernedFileError(
+                        f"Required governed directory does not exist: {current}"
+                    ) from None
+                with suppress(FileExistsError):
+                    os.mkdir(current, 0o700)
+                handle = _open_windows_directory_handle(current)
+            handles.append(handle)
+            _validate_windows_directory_handle(handle, current, lexical_root)
+        body_started = True
+        yield None
+    except BaseException as exc:
+        primary_error = exc
+        if body_started or isinstance(exc, GovernedFileError):
+            raise
+        if isinstance(exc, OSError):
+            raise GovernedFileError(
+                f"Cannot hold governed directory chain safely: {lexical_path}"
+            ) from exc
+        raise
+    finally:
+        close_error: OSError | None = None
+        for handle in reversed(handles):
+            try:
+                _close_windows_handle(handle)
+            except OSError as exc:
+                if close_error is None:
+                    close_error = exc
+        if close_error is not None and primary_error is None:
+            raise GovernedFileError(
+                f"Cannot release governed directory chain safely: {lexical_path}"
+            ) from close_error
+
+
+def ensure_governed_directory(path: str | Path, root: Path) -> Path:
+    """Create a governed directory chain without following replaceable ancestors."""
+    lexical_path = _governed_lexical_path(path, root)
+    with _hold_governed_directory_chain(lexical_path, root, create=True):
+        pass
+    return lexical_path
+
+
+@contextmanager
+def hold_governed_directory(path: str | Path, root: Path) -> Iterator[None]:
+    """Hold an existing governed directory chain against mutation while it is inspected."""
+    with _hold_governed_directory_chain(path, root, create=False):
+        yield
 
 
 def _validate_open_file(
@@ -314,80 +578,159 @@ def safe_write_new_bytes(path: str | Path, payload: bytes, root: Path) -> Path:
     """Create one new governed file without following links or overwriting content."""
     lexical_path = _governed_lexical_path(path, root)
     parent = lexical_path.parent
-    try:
-        inspect_existing_components(parent, root)
-    except PathContainmentError as exc:
-        raise GovernedFileError(f"Unsafe governed output path: {lexical_path}") from exc
-    try:
-        parent_stat = os.lstat(parent)
-    except OSError as exc:
-        raise GovernedFileError(f"Cannot inspect governed output directory: {parent}") from exc
-    if is_reparse_stat(parent_stat) or not stat.S_ISDIR(parent_stat.st_mode):
-        raise GovernedFileError(f"Governed output directory is unsafe: {parent}")
-
-    flags = (
-        os.O_WRONLY
-        | os.O_CREAT
-        | os.O_EXCL
-        | getattr(os, "O_BINARY", 0)
-        | getattr(os, "O_NOFOLLOW", 0)
-    )
     descriptor: int | None = None
     primary_error: BaseException | None = None
     close_error: GovernedFileError | None = None
+    cleanup_error: GovernedFileError | None = None
     created = False
     opened: os.stat_result | None = None
-    try:
-        descriptor = os.open(lexical_path, flags, 0o600)
-        created = True
-        opened = os.fstat(descriptor)
-        if not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1 or is_reparse_stat(opened):
-            raise GovernedFileError(f"Governed output is not a unique regular file: {lexical_path}")
-        _validate_open_location(descriptor, lexical_path, root)
-        offset = 0
-        while offset < len(payload):
-            written = os.write(descriptor, payload[offset:])
-            if written <= 0:
-                raise GovernedFileError(f"Cannot complete governed output write: {lexical_path}")
-            offset += written
-        os.fsync(descriptor)
-    except FileExistsError:
-        raise
-    except GovernedFileError as exc:
-        primary_error = exc
-        raise
-    except OSError as exc:
-        normalized = GovernedFileError(f"Cannot create governed output file: {lexical_path}")
-        primary_error = normalized
-        raise normalized from exc
-    finally:
-        if descriptor is not None:
-            try:
-                os.close(descriptor)
-            except OSError as exc:
-                if primary_error is None:
-                    close_error = GovernedFileError(
-                        f"Cannot close governed output file: {lexical_path}"
+    with _hold_governed_directory_chain(parent, root, create=False):
+        try:
+            descriptor = _create_new_windows_file_descriptor(lexical_path)
+            created = True
+            opened = os.fstat(descriptor)
+            if (
+                not stat.S_ISREG(opened.st_mode)
+                or opened.st_nlink not in {0, 1}
+                or is_reparse_stat(opened)
+            ):
+                raise GovernedFileError(
+                    f"Governed output is not a unique regular file: {lexical_path}"
+                )
+            _validate_open_location(descriptor, lexical_path, root)
+            offset = 0
+            while offset < len(payload):
+                written = os.write(descriptor, payload[offset:])
+                if written <= 0:
+                    raise GovernedFileError(
+                        f"Cannot complete governed output write: {lexical_path}"
                     )
-                    close_error.__cause__ = exc
-        if (primary_error is not None or close_error is not None) and created:
-            try:
-                inspect_existing_components(lexical_path, root)
-                os.unlink(lexical_path)
-            except (OSError, PathContainmentError):
-                pass
+                offset += written
+            os.fsync(descriptor)
+            opened_after_write = os.fstat(descriptor)
+            if (
+                _file_identity(opened) != _file_identity(opened_after_write)
+                or not stat.S_ISREG(opened_after_write.st_mode)
+                or opened_after_write.st_nlink not in {0, 1}
+                or is_reparse_stat(opened_after_write)
+                or opened_after_write.st_size != len(payload)
+            ):
+                raise GovernedFileError(
+                    f"Governed output identity changed while being written: {lexical_path}"
+                )
+            _validate_open_location(descriptor, lexical_path, root)
+            _set_windows_delete_on_close(descriptor, enabled=False)
+            opened_after_publish = os.fstat(descriptor)
+            if (
+                _file_identity(opened) != _file_identity(opened_after_publish)
+                or not stat.S_ISREG(opened_after_publish.st_mode)
+                or opened_after_publish.st_nlink != 1
+                or is_reparse_stat(opened_after_publish)
+                or opened_after_publish.st_size != len(payload)
+            ):
+                raise GovernedFileError(
+                    f"Governed output identity changed during publication: {lexical_path}"
+                )
+            opened = opened_after_publish
+        except FileExistsError:
+            raise
+        except GovernedFileError as exc:
+            primary_error = exc
+            raise
+        except OSError as exc:
+            normalized = GovernedFileError(f"Cannot create governed output file: {lexical_path}")
+            primary_error = normalized
+            raise normalized from exc
+        except BaseException as exc:
+            primary_error = exc
+            raise
+        finally:
+            if descriptor is not None:
+                try:
+                    os.close(descriptor)
+                except OSError as exc:
+                    if primary_error is None:
+                        close_error = GovernedFileError(
+                            f"Cannot close governed output file: {lexical_path}"
+                        )
+                        close_error.__cause__ = exc
+                    else:
+                        primary_error.add_note(
+                            "The governed output descriptor also failed to close cleanly."
+                        )
+            if (primary_error is not None or close_error is not None) and created:
+                candidate: os.stat_result | None
+                try:
+                    candidate = os.lstat(lexical_path)
+                except FileNotFoundError:
+                    candidate = None
+                except OSError as exc:
+                    cleanup_error = GovernedFileError(
+                        f"Cannot verify failed governed output cleanup: {lexical_path}"
+                    )
+                    cleanup_error.__cause__ = exc
+                if candidate is not None and cleanup_error is None:
+                    if (
+                        opened is None
+                        or _file_identity(candidate) != _file_identity(opened)
+                        or not stat.S_ISREG(candidate.st_mode)
+                        or candidate.st_nlink != 1
+                        or is_reparse_stat(candidate)
+                    ):
+                        cleanup_error = GovernedFileError(
+                            f"Failed governed output residue cannot be removed safely: {lexical_path}"
+                        )
+                    else:
+                        try:
+                            os.unlink(lexical_path)
+                        except FileNotFoundError:
+                            pass
+                        except OSError as exc:
+                            cleanup_error = GovernedFileError(
+                                f"Cannot remove failed governed output safely: {lexical_path}"
+                            )
+                            cleanup_error.__cause__ = exc
+                        else:
+                            try:
+                                os.lstat(lexical_path)
+                            except FileNotFoundError:
+                                pass
+                            except OSError as exc:
+                                cleanup_error = GovernedFileError(
+                                    "Cannot verify removal of failed governed output: "
+                                    f"{lexical_path}"
+                                )
+                                cleanup_error.__cause__ = exc
+                            else:
+                                cleanup_error = GovernedFileError(
+                                    f"Failed governed output remains after cleanup: {lexical_path}"
+                                )
 
-    if close_error is not None:
-        raise close_error
+            if cleanup_error is not None and primary_error is not None:
+                primary_error.add_note(str(cleanup_error))
+            elif cleanup_error is not None and close_error is not None:
+                close_error.add_note(str(cleanup_error))
 
-    if opened is None:
-        raise GovernedFileError(f"Governed output identity is unavailable: {lexical_path}")
-    try:
-        after = os.lstat(lexical_path)
-    except OSError as exc:
-        raise GovernedFileError(f"Cannot revalidate governed output file: {lexical_path}") from exc
-    if _file_identity(opened) != _file_identity(after) or is_reparse_stat(after):
-        raise GovernedFileError(f"Governed output identity changed after write: {lexical_path}")
+        if close_error is not None:
+            raise close_error
+        if cleanup_error is not None:
+            raise cleanup_error
+
+        if opened is None:
+            raise GovernedFileError(f"Governed output identity is unavailable: {lexical_path}")
+        try:
+            after = os.lstat(lexical_path)
+        except OSError as exc:
+            raise GovernedFileError(
+                f"Cannot revalidate governed output file: {lexical_path}"
+            ) from exc
+        if (
+            _file_identity(opened) != _file_identity(after)
+            or not stat.S_ISREG(after.st_mode)
+            or after.st_nlink != 1
+            or is_reparse_stat(after)
+        ):
+            raise GovernedFileError(f"Governed output identity changed after write: {lexical_path}")
     return lexical_path
 
 

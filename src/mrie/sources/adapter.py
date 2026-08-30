@@ -4,19 +4,32 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import stat
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from email.parser import Parser
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from mrie.errors import (
+    GovernedFileError,
     SourceAccessNotAuthorizedError,
     SourceConfigurationError,
     SourceResponseError,
     SourceSchemaError,
+)
+from mrie.paths import (
+    AUTHORIZED_ROOT,
+    governed_lexical_path,
+    hold_governed_directory,
+    is_reparse_stat,
+    safe_read_text,
+    validate_project_root,
 )
 from mrie.settings import SourceSettings
 from mrie.sources.mapping import YFinanceMapping
@@ -88,6 +101,15 @@ def _reject_nonstandard_number(value: str) -> None:
     raise ValueError("nonstandard JSON number is prohibited")
 
 
+def _reject_duplicate_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    parsed: dict[str, object] = {}
+    for key, value in pairs:
+        if key in parsed:
+            raise ValueError("duplicate JSON object key is prohibited")
+        parsed[key] = value
+    return parsed
+
+
 def parse_yfinance_payload(payload: bytes) -> ParsedHistory:
     """Parse the lossless source-aligned JSON shape without leaking content."""
     try:
@@ -97,6 +119,7 @@ def parse_yfinance_payload(payload: bytes) -> ParsedHistory:
             parse_float=Decimal,
             parse_int=int,
             parse_constant=_reject_nonstandard_number,
+            object_pairs_hook=_reject_duplicate_object_pairs,
         )
         parsed = _YFinancePayload.model_validate(raw)
         return ParsedHistory(
@@ -110,8 +133,49 @@ def parse_yfinance_payload(payload: bytes) -> ParsedHistory:
         ) from None
 
 
-def installed_yfinance_version() -> str:
+def installed_yfinance_version(root: Path | None = None) -> str:
     """Return the installed client version without importing or invoking the client."""
+    if root is not None:
+        site_packages = governed_lexical_path(root / ".venv/Lib/site-packages", root)
+        try:
+            with hold_governed_directory(site_packages, root):
+                candidates: list[Path] = []
+                for name in os.listdir(site_packages):
+                    if not (
+                        name.casefold().startswith("yfinance-")
+                        and name.casefold().endswith(".dist-info")
+                    ):
+                        continue
+                    candidate = site_packages / name
+                    candidate_stat = os.lstat(candidate)
+                    if is_reparse_stat(candidate_stat) or not stat.S_ISDIR(candidate_stat.st_mode):
+                        raise SourceConfigurationError(
+                            "The installed yfinance metadata path is unsafe."
+                        )
+                    candidates.append(candidate)
+            if len(candidates) != 1:
+                raise SourceConfigurationError(
+                    "The installed yfinance metadata is missing or ambiguous."
+                )
+            metadata = safe_read_text(candidates[0] / "METADATA", root)
+            headers = Parser().parsestr(metadata, headersonly=True)
+            names = headers.get_all("Name", [])
+            versions = headers.get_all("Version", [])
+            if headers.defects or names != ["yfinance"] or len(versions) != 1:
+                raise SourceConfigurationError("The installed yfinance metadata is malformed.")
+            installed = versions[0]
+        except SourceConfigurationError:
+            raise
+        except (GovernedFileError, OSError, UnicodeError, ValueError, AttributeError, TypeError):
+            raise SourceConfigurationError(
+                "The installed yfinance metadata could not be read safely."
+            ) from None
+        if not installed.startswith("1.7."):
+            raise SourceConfigurationError(
+                "The installed yfinance client is outside the mapping range."
+            )
+        return installed
+
     try:
         installed = version("yfinance")
     except PackageNotFoundError as exc:
@@ -126,11 +190,18 @@ def installed_yfinance_version() -> str:
 class YFinanceAdapter:
     """Validate synthetic yfinance pages and construct accepted source manifests."""
 
-    def __init__(self, settings: SourceSettings, mapping: YFinanceMapping) -> None:
+    def __init__(
+        self,
+        settings: SourceSettings,
+        mapping: YFinanceMapping,
+        *,
+        root: Path = AUTHORIZED_ROOT,
+    ) -> None:
         if mapping.mapping_version != settings.mapping_version:
             raise SourceConfigurationError("Source mapping and settings versions disagree.")
         self._settings = settings
         self._mapping = mapping
+        self._root = validate_project_root(root)
 
     def retrieve(
         self,
@@ -170,11 +241,13 @@ class YFinanceAdapter:
             raise SourceResponseError("Provider response exceeded the configured size bound.")
         identity = safe_request_identity(
             page.request_identity,
+            expected_symbol=request.symbol,
             allowed_hosts=self._settings.allowed_hosts,
             allowed_path_prefixes=self._settings.allowed_path_prefixes,
         )
         safe_request_identity(
             page.final_url,
+            expected_symbol=request.symbol,
             allowed_hosts=self._settings.allowed_hosts,
             allowed_path_prefixes=self._settings.allowed_path_prefixes,
         )
@@ -195,15 +268,50 @@ class YFinanceAdapter:
             content_sha256=digest,
         )
 
-    def build_synthetic_manifest(self, result: AdapterResult, *, run_id: str) -> SourceManifest:
-        """Build a complete synthetic-only source manifest bound to exact bytes."""
+    def _validate_public_result(self, result: AdapterResult) -> AdapterResult:
+        """Re-establish every result invariant before manifesting or publication."""
+        try:
+            validated = AdapterResult.model_validate(result.model_dump(mode="python"))
+        except (AttributeError, TypeError, ValidationError, ValueError):
+            raise SourceResponseError(
+                "Adapter result failed complete-publication validation."
+            ) from None
+        page = validated.page
+        if page.content_type.partition(";")[0].strip().casefold() != "application/json":
+            raise SourceResponseError("Provider response content type is not approved.")
+        if len(page.payload) > self._settings.max_response_bytes:
+            raise SourceResponseError("Provider response exceeded the configured size bound.")
+        identity = safe_request_identity(
+            page.request_identity,
+            expected_symbol=validated.request.symbol,
+            allowed_hosts=self._settings.allowed_hosts,
+            allowed_path_prefixes=self._settings.allowed_path_prefixes,
+        )
+        safe_request_identity(
+            page.final_url,
+            expected_symbol=validated.request.symbol,
+            allowed_hosts=self._settings.allowed_hosts,
+            allowed_path_prefixes=self._settings.allowed_path_prefixes,
+        )
+        if identity != validated.safe_request_identity:
+            raise SourceResponseError("Adapter result request identity is not canonical.")
+        if parse_yfinance_payload(page.payload) != validated.parsed:
+            raise SourceResponseError("Adapter result does not match its exact provider payload.")
+        return validated
+
+    def _build_synthetic_manifest(
+        self,
+        result: AdapterResult,
+        *,
+        run_id: str,
+    ) -> SourceManifest:
         first = result.parsed.records[0].session_date
         last = result.parsed.records[-1].session_date
         digest = result.content_sha256
         return SourceManifest(
             source_manifest_id=f"source-{run_id}-{digest[:16]}",
             source_name="Yahoo Finance via yfinance",
-            source_version=installed_yfinance_version(),
+            source_version=installed_yfinance_version(self._root),
             source_type="SYNTHETIC_TEST",
             request_or_document_identity=result.safe_request_identity,
             retrieval_started_at=result.page.retrieval_started_at,
@@ -224,6 +332,11 @@ class YFinanceAdapter:
             created_at=result.page.retrieval_time,
         )
 
+    def build_synthetic_manifest(self, result: AdapterResult, *, run_id: str) -> SourceManifest:
+        """Build a complete synthetic-only source manifest bound to exact bytes."""
+        validated = self._validate_public_result(result)
+        return self._build_synthetic_manifest(validated, run_id=run_id)
+
     def publish_synthetic(
         self,
         result: AdapterResult,
@@ -232,8 +345,12 @@ class YFinanceAdapter:
         run_id: str,
     ) -> tuple[StoredPayload, SourceManifest]:
         """Persist complete synthetic bytes and return their bound manifest."""
-        stored = store.write(result.page.payload)
-        manifest = self.build_synthetic_manifest(result, run_id=run_id)
-        if stored.content_sha256 != manifest.content_sha256:
+        validated = self._validate_public_result(result)
+        manifest = self._build_synthetic_manifest(validated, run_id=run_id)
+        stored = store.write(validated.page.payload)
+        if (
+            stored.content_sha256 != manifest.content_sha256
+            or stored.byte_count != manifest.byte_count
+        ):
             raise SourceResponseError("Stored payload does not match its source manifest.")
         return stored, manifest

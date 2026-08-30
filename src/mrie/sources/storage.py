@@ -8,8 +8,9 @@ from pathlib import Path
 
 from mrie.errors import GovernedFileError, ImmutableWriteError, PathContainmentError
 from mrie.paths import (
+    ensure_governed_directory,
+    governed_lexical_path,
     inspect_existing_components,
-    resolve_project_path,
     safe_read_bytes,
     safe_write_new_bytes,
     validate_project_root,
@@ -32,7 +33,8 @@ class ImmutablePayloadStore:
     def __init__(self, root: Path, base_path: Path) -> None:
         try:
             self._root = validate_project_root(root)
-            self._base_path = resolve_project_path(base_path, self._root)
+            self._base_path = governed_lexical_path(base_path, self._root)
+            inspect_existing_components(self._base_path, self._root)
         except (GovernedFileError, OSError, PathContainmentError) as exc:
             raise ImmutableWriteError("Immutable store path is outside its governed root.") from exc
 
@@ -42,13 +44,13 @@ class ImmutablePayloadStore:
             raise ImmutableWriteError("Immutable payload suffix is not approved.")
         digest = hashlib.sha256(payload).hexdigest().upper()
         try:
-            directory = resolve_project_path(
+            directory = governed_lexical_path(
                 self._base_path / "sha256" / digest[:2],
                 self._root,
             )
-            directory.mkdir(parents=True, exist_ok=True)
+            ensure_governed_directory(directory, self._root)
             inspect_existing_components(directory, self._root)
-            target = resolve_project_path(directory / f"{digest}{suffix}", self._root)
+            target = governed_lexical_path(directory / f"{digest}{suffix}", self._root)
             existing = safe_read_bytes(target, self._root, required=False)
             if existing is not None:
                 if existing != payload:

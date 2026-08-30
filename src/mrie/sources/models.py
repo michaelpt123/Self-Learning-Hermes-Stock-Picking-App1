@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import date, datetime
 from decimal import Decimal
@@ -171,6 +172,28 @@ class AdapterResult(BaseModel):
     safe_request_identity: str
     content_sha256: str = Field(pattern=r"^[A-F0-9]{64}$")
 
+    @model_validator(mode="after")
+    def validate_complete_result(self) -> AdapterResult:
+        if (
+            not self.page.complete
+            or self.page.cursor is not None
+            or self.page.next_cursor is not None
+        ):
+            raise ValueError("adapter result requires one complete unpaginated provider page")
+        digest = hashlib.sha256(self.page.payload).hexdigest().upper()
+        if digest != self.content_sha256:
+            raise ValueError("adapter result content hash does not match its provider payload")
+        if self.parsed.symbol != self.request.symbol:
+            raise ValueError("adapter result symbol does not match its request")
+        if any(
+            record.session_date < self.request.start or record.session_date >= self.request.end
+            for record in self.parsed.records
+        ):
+            raise ValueError("adapter result contains a record outside its request range")
+        if not self.safe_request_identity or len(self.safe_request_identity) > 2_048:
+            raise ValueError("adapter result request identity is invalid")
+        return self
+
 
 class SourceManifest(BaseModel):
     """Typed implementation of the accepted mrie.source_manifest.v1 schema."""
@@ -179,10 +202,10 @@ class SourceManifest(BaseModel):
     schema_version: Literal["mrie.source_manifest.v1"] = "mrie.source_manifest.v1"
     contract_version: Literal["mrie.contracts.v1"] = "mrie.contracts.v1"
     source_manifest_id: str
-    source_name: str
-    source_version: str | None
+    source_name: str = Field(min_length=1, max_length=255)
+    source_version: str | None = Field(default=None, min_length=1, max_length=128)
     source_type: Literal["OFFICIAL", "VENDOR", "PUBLICATION", "USER_SUPPLIED", "SYNTHETIC_TEST"]
-    request_or_document_identity: str | None
+    request_or_document_identity: str | None = Field(default=None, min_length=1, max_length=2_048)
     retrieval_started_at: datetime
     retrieval_time: datetime
     coverage_start: datetime | None
@@ -191,7 +214,7 @@ class SourceManifest(BaseModel):
     content_sha256: str = Field(pattern=r"^[A-Fa-f0-9]{64}$")
     byte_count: int = Field(ge=0)
     record_count: int | None = Field(default=None, ge=0)
-    source_schema_version: str | None
+    source_schema_version: str | None = Field(default=None, min_length=1, max_length=128)
     schema_mapping_version: str
     licensing_status: Literal["APPROVED", "RESTRICTED", "DISPLAY_ONLY", "UNKNOWN", "SYNTHETIC_ONLY"]
     licensing_notes: str | None = Field(default=None, max_length=4_096)
@@ -205,6 +228,15 @@ class SourceManifest(BaseModel):
     def validate_identifier(cls, value: str) -> str:
         if len(value) > 255 or IDENTIFIER_PATTERN.fullmatch(value) is None:
             raise ValueError("manifest identifier is invalid")
+        return value
+
+    @field_validator("retention_constraints")
+    @classmethod
+    def validate_retention_constraints(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if len(set(value)) != len(value):
+            raise ValueError("retention constraints must be unique")
+        if any(not item or len(item) > 255 for item in value):
+            raise ValueError("retention constraints must contain bounded nonempty strings")
         return value
 
     @field_validator(
@@ -229,4 +261,21 @@ class SourceManifest(BaseModel):
             raise ValueError("manifest retrieval time precedes retrieval start")
         if self.coverage_start and self.coverage_end and self.coverage_end < self.coverage_start:
             raise ValueError("manifest coverage end precedes start")
+        if self.created_at < self.retrieval_time:
+            raise ValueError("manifest creation time precedes retrieval time")
+        if self.source_type == "SYNTHETIC_TEST" and self.licensing_status != "SYNTHETIC_ONLY":
+            raise ValueError("synthetic source manifest requires synthetic-only licensing status")
+        if self.licensing_status == "SYNTHETIC_ONLY" and self.source_type != "SYNTHETIC_TEST":
+            raise ValueError("synthetic-only licensing status requires a synthetic source manifest")
+        if self.status is SourceManifestStatus.COMPLETE and self.source_type == "SYNTHETIC_TEST":
+            if self.record_count is None or self.record_count < 1:
+                raise ValueError("complete synthetic source manifest requires records")
+            if self.byte_count < 1:
+                raise ValueError("complete synthetic source manifest requires content bytes")
+            if self.request_or_document_identity is None:
+                raise ValueError("complete synthetic source manifest requires request identity")
+            if self.coverage_start is None or self.coverage_end is None:
+                raise ValueError("complete synthetic source manifest requires coverage")
+            if self.source_version is None or self.source_schema_version is None:
+                raise ValueError("complete synthetic source manifest requires source versions")
         return self
