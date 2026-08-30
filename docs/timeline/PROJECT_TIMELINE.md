@@ -295,3 +295,21 @@ This file is append-only after its initial creation. Future entries may add veri
 - Full verification passed 209 tests with five Windows privilege-error-1314 skips, 94.79% statement coverage, 91.16% branch coverage, and all dependency, Ruff, formatting, strict-mypy, doctor, warehouse, security, and secret checks.
 - No Yahoo request, provider connection, market-data download, account, credential, acquired-data snapshot, Parquet dataset, Migration 2, feature, rotation calculation, score, model, report, alert, dashboard, scheduled task, brokerage connection, or trade capability was created.
 - Checkpoint 3A became a completion candidate awaiting independent review and explicit user acceptance. No implementation checkpoint remained active; Checkpoints 3B–3D and Phases 4–11 remained unauthorized.
+
+## August 30, 2026 — Initial Checkpoint 3A candidate rejected
+
+- This entry corrects any implication in the August 29, 2026 Checkpoint 3A completion-candidate entry that passing its then-current verification made the candidate ready for acceptance.
+- Independent review rejected initial candidate `3c1c37974d8c285ed158b724c4ea8d187ba9cf5e` for a governed safe-read ancestor-swap race, overly broad real-link test skips, and a descriptor-close exception leak.
+- The August 29 verification evidence remains historical evidence of what ran; it is not approval evidence and does not cure the review findings.
+- Checkpoint 3A remained unaccepted. No implementation checkpoint became active, and Checkpoints 3B–3D and all live source activity remained unauthorized.
+
+## August 30, 2026 — Checkpoint 3A review-correction candidate
+
+- Corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` closed the reported P1/P2/P3 findings and related boundary gaps found during the correction audit without expanding Checkpoint 3A scope.
+- Governed reads and writes now retain validated identities and directory chains, reject exact-path redirection, normalize close failures, clean interrupted create-once publications, and surface unverifiable residue.
+- Adapter, parser, URL, manifest, and publication boundaries now fail closed on inconsistent, partial, ambiguous, unsafe, or race-affected synthetic evidence.
+- Doctor and security verification use governed project-local metadata reads, retained validated filesystem inventories, isolated Python, exact fail-closed MRIE and dependency import origins, and expanded static and dynamic network-import detection.
+- The complete corrected gate collected 291 tests: 285 passed and six skipped only for Windows privilege error 1314. Statement coverage was 94.46%, branch coverage was 90.16%, doctor reported 33 `PASS`, 1 `INFO`, and 0 `FAIL`, and all dependency, Ruff, formatting, strict-mypy, warehouse, security, and secret checks passed.
+- The dependency lock remained byte-unchanged at SHA-256 `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`.
+- No Yahoo request, provider connection, credential, market-data download, acquired-data snapshot, Parquet dataset, Migration 2, feature, rotation calculation, score, model, report, dashboard, alert, schedule, brokerage connection, or trade capability was created.
+- The corrected candidate awaits fresh independent review and explicit user acceptance. Checkpoint 3A is not accepted, and Checkpoints 3B–3D remain unauthorized.

@@ -113,3 +113,12 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Passed 209 tests with five WinError-1314-only skips, 94.79% statement coverage, 91.16% branch coverage, Ruff, formatting, strict mypy, doctor, warehouse, dependency, security, and secret checks.
 - Made no Yahoo request, downloaded no market data, created no acquired-data snapshot, changed no migration, and introduced no feature, score, model, report, dashboard, schedule, brokerage, or execution capability.
 - Left Checkpoint 3A awaiting independent review and explicit acceptance; Checkpoints 3B–3D remain unauthorized.
+
+## August 30, 2026 — Checkpoint 3A review rejection and correction candidate
+
+- Recorded the independent rejection of initial candidate `3c1c37974d8c285ed158b724c4ea8d187ba9cf5e` for the governed safe-read ancestor-swap race, overly broad link-test skips, and descriptor-close exception leakage.
+- Added corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358`, retaining the original scope while hardening governed read identities, directory-chain binding, immutable publication cleanup and races, source and manifest invariants, exact Yahoo URL identities, doctor metadata reads, and security scanning.
+- Bound isolated security execution to retained, validated MRIE and virtual-environment inventories; exact source, package, namespace, and extension origins are enforced, bytecode is bypassed for Python sources, and inserted or metadata-discovered unapproved modules fail closed.
+- Passed the corrected full gate with 291 tests collected, 285 passed, six WinError-1314-only skips, 94.46% statement coverage, 90.16% branch coverage, doctor 33 `PASS`/1 `INFO`/0 `FAIL`, and passing dependency, formatting, lint, strict-mypy, warehouse, security, and secret checks.
+- Preserved the dependency lock unchanged and introduced no Yahoo request, market-data download, acquired dataset, Migration 2, market feature, report, schedule, brokerage connection, or trading capability.
+- Left the corrected candidate awaiting fresh independent review and explicit user acceptance; Checkpoints 3B–3D remain unauthorized.

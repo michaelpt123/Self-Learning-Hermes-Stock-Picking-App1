@@ -2,8 +2,8 @@
 
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
 **Currently authorized checkpoint:** Checkpoint 3A — Approved-source adapter foundation
-**Status date:** August 29, 2026
-**Implementation status:** Checkpoint 3A implementation is complete as a candidate awaiting independent review and explicit acceptance; no implementation checkpoint is active, and Checkpoints 3B–3D and Phases 4–11 remain unauthorized
+**Status date:** August 30, 2026
+**Implementation status:** The initial Checkpoint 3A candidate was rejected; corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` is a new completion candidate awaiting fresh independent review and explicit user acceptance. No implementation checkpoint is active, and Checkpoints 3B–3D and Phases 4–11 remain unauthorized
 
 ## Authorization boundary
 
@@ -63,9 +63,11 @@ On August 29, 2026, the user explicitly authorized **Checkpoint 3A — Approved-
 
 Checkpoint 3A does not authorize connecting to Yahoo, making a Yahoo request, downloading market data, importing another project's dataset, obtaining a credential, creating a market-data snapshot, running an initial backfill, or publishing any acquired provider content. It does not authorize Migration 2, Checkpoints 3B–3D, breadth, ETF flow, macro data, features, rotation calculations, scores, models, reports, alerts, dashboards, scheduling, brokerage connectivity, or execution.
 
-Checkpoint 3A implementation is complete as a completion candidate recorded in [`manifests/phase3a_completion.md`](manifests/phase3a_completion.md). The candidate adds the versioned `mrie.yfinance.v1` mapping, network-disabled governed source configuration, typed synthetic-only client/parser/retry/pagination/manifest boundaries, content-addressed immutable publication, yfinance 1.7.0 and its exact hash-pinned dependency tree, and adversarial synthetic tests. The full project gate passed 209 tests with five WinError-1314-only skips, 94.79% statement coverage, 91.16% branch coverage, and zero doctor or security failures. No Yahoo request, market-data download, acquired-data snapshot, credential, Migration 2, market feature, or report was created.
+The initial Checkpoint 3A completion candidate at `3c1c37974d8c285ed158b724c4ea8d187ba9cf5e` was independently rejected on August 30, 2026. Its historical verification evidence remains preserved, but it was not approval evidence. The blocking review findings concerned the governed safe-read ancestor-swap boundary, broad link-test skips, and descriptor-close exception normalization; the correction audit also identified related immutable-publication, source-invariant, URL, doctor, and security-scanner hardening gaps.
 
-The completion candidate is not accepted. Independent review and the user's explicit acceptance are required to close Checkpoint 3A. Checkpoint 3B and all live source activity remain unauthorized and require a separate explicit decision after the 3A review.
+Corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` is recorded in [`manifests/phase3a_completion.md`](manifests/phase3a_completion.md) and [`manifests/phase3a_review_corrections.md`](manifests/phase3a_review_corrections.md). It retains the versioned `mrie.yfinance.v1` mapping, network-disabled governed configuration, typed synthetic-only adapter boundaries, exact hash-pinned dependency tree, and adversarial fixtures while closing the rejected boundaries. The corrected full gate collected 291 tests: 285 passed and six skipped only for WinError 1314; statement coverage was 94.46%, branch coverage was 90.16%, doctor reported 33 `PASS`, 1 `INFO`, and 0 `FAIL`, and security verification passed. No Yahoo request, market-data download, acquired-data snapshot, credential, Migration 2, market feature, or report was created.
+
+The corrected completion candidate is not accepted. Fresh independent review and the user's explicit acceptance are required to close Checkpoint 3A. Checkpoint 3B and all live source activity remain unauthorized and require a separate explicit decision after the corrected 3A review.
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record. Manual portfolio context may be updated from explicit user reports under the narrow authorization above without activating an implementation checkpoint.
 
