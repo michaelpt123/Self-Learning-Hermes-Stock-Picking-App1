@@ -9,6 +9,8 @@ import socket
 import stat
 import subprocess
 import sys
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,7 +30,11 @@ from mrie.doctor import (
     scan_project_tree,
 )
 from mrie.errors import GovernedFileError, ReparsePointError, SourceConfigurationError
-from mrie.paths import resolve_project_path
+from mrie.paths import (
+    GovernedDirectoryEntry,
+    hold_governed_directory_inventory,
+    resolve_project_path,
+)
 from mrie.warehouse import migrate_database, read_database_status
 from tests.support import create_governed_root
 
@@ -543,6 +549,111 @@ def test_doctor_rejects_nested_project_venv_reparse(
     report = build_report(collect_checks(root))
     statuses = {check.identifier: check.status for check in report.checks}
     assert statuses["python.executable"] == CheckStatus.FAIL
+
+
+def test_python_environment_holds_venv_inventory_through_version_probe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mrie import doctor as doctor_module
+
+    root = create_governed_root(tmp_path / "project")
+    interpreter = root / ".venv/Scripts/python.exe"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.write_bytes(b"synthetic interpreter")
+    site_packages = root / ".venv/Lib/site-packages"
+    site_packages.mkdir(parents=True)
+    real_hold = hold_governed_directory_inventory
+    venv_guard_depth = 0
+
+    @contextmanager
+    def tracking_inventory(
+        path: str | Path,
+        governed_root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        nonlocal venv_guard_depth
+        is_venv_guard = os.path.normcase(os.path.abspath(path)) == os.path.normcase(
+            os.path.abspath(root / ".venv")
+        )
+        with real_hold(
+            path,
+            governed_root,
+            recursive=recursive,
+            skip_root_directory_names=skip_root_directory_names,
+        ) as entries:
+            if is_venv_guard:
+                venv_guard_depth += 1
+            try:
+                yield entries
+            finally:
+                if is_venv_guard:
+                    venv_guard_depth -= 1
+
+    def guarded_version_probe(_root: Path | None = None) -> str:
+        assert venv_guard_depth == 1
+        return "1.7.0"
+
+    monkeypatch.setattr(sys, "executable", str(interpreter))
+    monkeypatch.setattr(sys, "path", [str(site_packages)])
+    monkeypatch.setattr(doctor_module, "hold_governed_directory_inventory", tracking_inventory)
+    monkeypatch.setattr(doctor_module, "installed_yfinance_version", guarded_version_probe)
+
+    inside, paths_safe, client_version = doctor_module._assess_python_environment(root)
+
+    assert inside is True
+    assert paths_safe is True
+    assert client_version == "1.7.0"
+    assert venv_guard_depth == 0
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only doctor inventory race test")
+def test_python_environment_blocks_or_detects_junction_inserted_during_version_probe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mrie import doctor as doctor_module
+
+    root = create_governed_root(tmp_path / "project")
+    interpreter = root / ".venv/Scripts/python.exe"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.write_bytes(b"synthetic interpreter")
+    site_packages = root / ".venv/Lib/site-packages"
+    watched = site_packages / "z-scanned-first"
+    watched.mkdir(parents=True)
+    external = tmp_path / "external-junction-target"
+    external.mkdir()
+    late_junction = watched / "late-junction"
+    attempted = False
+    created = False
+
+    def racing_version_probe(_root: Path | None = None) -> str:
+        nonlocal attempted, created
+        attempted = True
+        completed = subprocess.run(
+            ["cmd.exe", "/c", "mklink", "/J", str(late_junction), str(external)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        created = completed.returncode == 0
+        return "1.7.0"
+
+    monkeypatch.setattr(sys, "executable", str(interpreter))
+    monkeypatch.setattr(sys, "path", [str(site_packages)])
+    monkeypatch.setattr(doctor_module, "installed_yfinance_version", racing_version_probe)
+
+    inside, paths_safe, client_version = doctor_module._assess_python_environment(root)
+
+    assert attempted is True
+    assert inside is True
+    if created:
+        assert paths_safe is False
+        assert client_version is None
+    else:
+        assert not late_junction.exists()
+        assert paths_safe is True
+        assert client_version == "1.7.0"
 
 
 def _write_path_probe(root: Path, value: str) -> None:

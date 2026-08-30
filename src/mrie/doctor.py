@@ -360,6 +360,49 @@ def _scan_import_tree_for_reparse(
     return tuple(sorted(reparse_entries)), tuple(sorted(errors))
 
 
+def _assess_python_environment(root: Path) -> tuple[bool, bool, str | None]:
+    """Bind import-path safety and package metadata to one retained venv snapshot."""
+    expected_venv = root / ".venv"
+    python_inside = os.path.commonpath(
+        (
+            os.path.normcase(os.path.abspath(sys.executable)),
+            os.path.normcase(os.path.abspath(expected_venv)),
+        )
+    ) == os.path.normcase(os.path.abspath(expected_venv))
+    if not python_inside:
+        return False, False, None
+
+    try:
+        inspect_existing_components(Path(sys.executable), root)
+        for raw_path in sys.path:
+            candidate = Path(os.path.abspath(raw_path or root))
+            if is_path_within(candidate, root):
+                inspect_existing_components(candidate, root)
+
+        client_version: str | None = None
+        with hold_governed_directory_inventory(
+            expected_venv,
+            root,
+            recursive=True,
+        ) as entries:
+            if any(is_reparse_stat(entry.stat_result) for entry in entries):
+                return True, False, None
+            try:
+                client_version = installed_yfinance_version(root)
+            except (
+                MrieError,
+                OSError,
+                UnicodeError,
+                ValueError,
+                AttributeError,
+                TypeError,
+            ):
+                client_version = None
+    except (GovernedFileError, PathContainmentError, OSError):
+        return True, False, None
+    return True, True, client_version
+
+
 def _ignored(root: Path, probe: str) -> bool:
     completed = _git(root, "check-ignore", "--quiet", "--no-index", "--", probe)
     return completed.returncode == 0
@@ -441,26 +484,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         )
     )
 
-    expected_venv = root / ".venv"
-    python_inside = os.path.commonpath(
-        (
-            os.path.normcase(os.path.abspath(sys.executable)),
-            os.path.normcase(os.path.abspath(expected_venv)),
-        )
-    ) == os.path.normcase(os.path.abspath(expected_venv))
-    python_paths_safe = python_inside
-    if python_paths_safe:
-        try:
-            inspect_existing_components(Path(sys.executable), root)
-            for raw_path in sys.path:
-                candidate = Path(os.path.abspath(raw_path or root))
-                if is_path_within(candidate, root):
-                    inspect_existing_components(candidate, root)
-        except (PathContainmentError, OSError):
-            python_paths_safe = False
-    if python_paths_safe:
-        venv_reparses, venv_scan_errors = _scan_import_tree_for_reparse(expected_venv, root)
-        python_paths_safe = not venv_reparses and not venv_scan_errors
+    python_inside, python_paths_safe, client_version = _assess_python_environment(root)
     checks.append(
         _result(
             "python.executable",
@@ -607,13 +631,6 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             )
         )
 
-    if python_paths_safe:
-        try:
-            client_version = installed_yfinance_version(root)
-        except (MrieError, OSError, UnicodeError, ValueError, AttributeError, TypeError):
-            client_version = None
-    else:
-        client_version = None
     client_compatible = source_mapping is not None and client_version is not None
     checks.append(
         _result(
