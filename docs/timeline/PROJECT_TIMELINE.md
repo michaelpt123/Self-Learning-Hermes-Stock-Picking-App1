@@ -341,3 +341,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - The user explicitly accepted the corrected Checkpoint 3A candidate on August 30, 2026. Checkpoint 3A became complete, accepted, and closed.
 - Acceptance closed only the synthetic-only adapter foundation. It did not authorize connecting to Yahoo, making a Yahoo request, creating an account or credential, acquiring market data, running an initial backfill, creating an acquired-data snapshot, Migration 2, Checkpoint 3B, Checkpoints 3C–3D, or any later-phase work.
 - No implementation checkpoint is active.
+
+## August 30, 2026 — Checkpoint 3B authorized
+
+- After accepting Checkpoint 3A and receiving the exact recommendation for the next step, the user directed MRIE to continue with that suggested step.
+- Checkpoint 3B became active for the minimum live yfinance boundary and one explicit, governed initial Yahoo/yfinance backfill of exactly the frozen 19 instruments and at least 400 valid U.S. trading sessions ending at a declared cutoff.
+- The initial history must be labeled `LATEST_REVISED_HISTORY`; every MRIE-received version must be preserved immutably; later corrections must append rather than overwrite; and request, source, run, quality, and snapshot evidence must bind exact content identities.
+- Network access is limited to the accepted Yahoo chart allowlist with no account, credential, login, or alternate provider. A partial or deficient universe cannot publish as complete.
+- The authorization creates no scheduler and permits no automatic recurring retrieval, expanded universe, Migration 2, canonical silver or Parquet normalization, breadth input, ETF flow, macro data, feature, rotation calculation, score, model, report, suggestion, dashboard, alert, brokerage connection, order, or trade execution.
+- Checkpoints 3C–3D and Phases 4–11 remain unauthorized.

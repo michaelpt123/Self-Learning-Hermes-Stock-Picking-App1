@@ -19,9 +19,9 @@ MRIE is research and decision support. It must not connect to a brokerage, gener
 - Phase 0 — Governance Foundation: complete and accepted.
 - Phase 1 — Reproducible Engineering Foundation: complete and accepted.
 - Phase 2 — Data Requirements and Source Evaluation: complete, accepted, and closed.
-- Phase 3 — Minimal Market-Data Pipeline: Checkpoint 3A is complete, accepted, and closed at second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87`, supported by final-evidence commit `64cb63b97ab66b082fae749dae3e8c3238ca75d2`. No implementation checkpoint is active.
+- Phase 3 — Minimal Market-Data Pipeline: Checkpoint 3A is complete, accepted, and closed at second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87`, supported by final-evidence commit `64cb63b97ab66b082fae749dae3e8c3238ca75d2`. Checkpoint 3B is active for one governed initial Yahoo/yfinance backfill of exactly the frozen 19 instruments and at least 400 valid sessions.
 - Phases 4–11: unauthorized.
-- Checkpoint 3A produced the Yahoo/yfinance adapter foundation, exact dependency lock, and synthetic fixtures without live source access. Checkpoints 3B–3D are unauthorized.
+- Checkpoint 3A produced the Yahoo/yfinance adapter foundation, exact dependency lock, and synthetic fixtures without live source access. Checkpoint 3B now authorizes the minimum live boundary and one controlled initial backfill; Checkpoints 3C–3D remain unauthorized.
 - Yahoo/yfinance is selected as the provisional core EOD price and volume source under ADR 0008. The user explicitly accepted unresolved licensing uncertainty and revised-history limitations.
 - The three accepted vendor licensing inquiries were user-confirmed sent on August 28, 2026. Alpha Vantage's first reply and clarification were supplied on August 29; Alpha Vantage fails the accepted source gate under standard terms. EODHD and Massive / ETF Global replies remain pending.
 - The active vendor-related follow-up authorization is limited to preserving and evaluating replies against the accepted licensing and data-quality gates.
@@ -158,11 +158,11 @@ On August 28, 2026, the user explicitly asked MRIE to know and track positions f
 ## Phase 3 plan
 
 - 3A: **complete, accepted, and closed** — accepted implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87` remains a synthetic-only adapter foundation.
-- 3B: unauthorized — controlled acquisition for exactly 19 ETFs and at least 400 valid sessions requires separate explicit authorization.
+- 3B: **active** — one explicit, governed Yahoo/yfinance initial backfill for exactly 19 instruments and at least 400 valid sessions, with immutable `LATEST_REVISED_HISTORY` evidence and no scheduler.
 - 3C: unauthorized — separately approved point-in-time historical constituents and constituent price inputs for breadth.
 - 3D: unauthorized — canonical normalization, quality manifests, immutable snapshots, clean reproduction, and review.
 
-For Yahoo/yfinance only, ADR 0008 replaces the written-rights prerequisite with the user's explicit risk acceptance and supplies the named provisional-source decision. The user explicitly authorized Checkpoint 3A and its specific dependency actions on August 29, 2026. Network access, a Yahoo request, data download, account, trial, purchase, credential, connection, initial backfill, and Checkpoints 3B–3D remain separately approval-gated.
+For Yahoo/yfinance only, ADR 0008 replaces the written-rights prerequisite with the user's explicit risk acceptance and supplies the named provisional-source decision. The user explicitly authorized Checkpoint 3A and its specific dependency actions on August 29, 2026, then authorized the exact suggested Checkpoint 3B step on August 30, 2026. One bounded initial backfill is authorized without an account or credential. Automatic recurring retrieval, another provider, and Checkpoints 3C–3D remain separately approval-gated.
 
 Phase 3 does not calculate rotation, produce suggestions, generate reports, schedule work, or acquire ETF flow or macro data.
 
@@ -227,11 +227,11 @@ At the accepted second corrected Checkpoint 3A implementation:
 ## What the next task should do
 
 1. Read `AGENTS.md`, `docs/PROJECT_MEMORY.md`, and `docs/CURRENT_PHASE.md` before acting.
-2. Confirm Phase 2 is accepted, all three inquiries are user-confirmed sent, both prior Checkpoint 3A candidates were rejected, and the second corrected Checkpoint 3A implementation and evidence were independently approved and explicitly accepted with no implementation checkpoint active.
+2. Confirm Phase 2 is accepted, both prior Checkpoint 3A candidates were rejected, the second corrected Checkpoint 3A implementation and evidence were independently approved and explicitly accepted, and Checkpoint 3B is active only for the governed one-time 19-instrument initial backfill.
 3. Read `docs/portfolio/README.md` and the ignored private ledger only when the task requires portfolio context; update it only from explicit user reports.
 4. Treat Yahoo/yfinance as the provisional core EOD source under ADR 0008, while preserving the `LATEST_REVISED_HISTORY`, immutable-version, revision-diff, and correction-sensitivity controls.
 5. Wait for the EODHD and Massive / ETF Global replies and preserve exact user-supplied reply content and transport metadata project-locally.
 6. Treat Alpha Vantage as failed under standard terms unless a signed agreement and source-quality evidence cure the mandatory gaps; evaluate later responses as possible replacements or supplements without changing ADR 0008 silently.
-7. Do not begin Checkpoint 3B source access or the initial backfill without a separate explicit user authorization and operational-gate update.
+7. Complete the Checkpoint 3B live-boundary implementation and adversarial tests before the one authorized Yahoo request sequence; fail or abstain unless all 19 instruments and at least 400 valid sessions pass.
 
-Do not connect to Yahoo or download data under Checkpoint 3A.
+Do not expand Checkpoint 3B beyond the one authorized initial backfill or begin Checkpoint 3C.

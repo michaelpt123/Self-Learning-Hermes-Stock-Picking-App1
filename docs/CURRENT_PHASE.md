@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
-**Currently authorized checkpoint:** None — no implementation checkpoint is active
+**Currently authorized checkpoint:** Checkpoint 3B — Core 19-instrument controlled acquisition
 **Status date:** August 30, 2026
-**Implementation status:** Checkpoint 3A is complete, accepted, and closed. Accepted implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87` is supported by final-evidence commit `64cb63b97ab66b082fae749dae3e8c3238ca75d2`; the final-review bundle was independently approved with no remaining P1, P2, or P3 findings, and the user explicitly accepted the corrected candidate on August 30, 2026. No implementation checkpoint is active. Checkpoints 3B–3D and Phases 4–11 remain unauthorized.
+**Implementation status:** Checkpoint 3A is complete, accepted, and closed. On August 30, 2026, the user authorized the exact next suggested step: Checkpoint 3B's governed one-time Yahoo/yfinance initial backfill for the frozen 19 instruments and at least 400 valid sessions. Checkpoint 3B is active. Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
 
 ## Authorization boundary
 
@@ -75,6 +75,19 @@ The second corrected candidate was independently approved with no remaining P1, 
 
 Acceptance closes only Checkpoint 3A's synthetic-only adapter foundation. It does not authorize connecting to Yahoo, making a Yahoo request, creating an account or credential, downloading or acquiring market data, running an initial backfill, creating an acquired-data snapshot, Migration 2, Checkpoint 3B, Checkpoints 3C–3D, or any later-phase work. Each requires separate explicit user authorization and an operational-gate update. No implementation checkpoint is active.
 
+On August 30, 2026, after accepting Checkpoint 3A and receiving the recommendation for the exact next step, the user directed MRIE to continue. This explicitly authorizes **Checkpoint 3B — Core 19-instrument controlled acquisition**, limited to:
+
+- implementing and adversarially testing the minimum live yfinance boundary needed to use the accepted Checkpoint 3A adapter safely;
+- enabling only explicit user-invoked access to the governed Yahoo chart host and endpoint allowlist, with TLS verification, bounded timeouts, bounded retries, rate limiting, redirect rejection, response bounds, and no credential;
+- making one governed initial backfill for exactly `XLK`, `XLF`, `XLI`, `XLE`, `XLV`, `XLY`, `XLP`, `XLU`, `XLB`, `XLRE`, `XLC`, `SPY`, `QQQ`, `IWM`, `GDX`, `GLD`, `TLT`, `HYG`, and `UUP`;
+- requiring at least 400 valid U.S. trading sessions per instrument ending at a declared cutoff, with no symbol substitution, silent imputation, or partial-complete publication;
+- acquiring raw OHLC, adjusted close, volume, cash distributions, and splits while preserving unmapped capital-gains evidence as `DATA_INSUFFICIENT`;
+- labeling the initial history `LATEST_REVISED_HISTORY`, preserving every received version immutably under the governed project-local raw path, and appending rather than overwriting any later correction;
+- publishing request, source, run, quality, and snapshot evidence bound to exact payload and partition SHA-256 identities; and
+- exposing no scheduler: the retrieval must occur only through an explicit command invocation.
+
+This authorization does not permit an account, trial, purchase, credential, Yahoo login, alternate provider, automatic recurring retrieval, expanded universe, import from another project, Migration 2, canonical silver or Parquet normalization, Checkpoint 3C breadth acquisition, Checkpoint 3D, ETF flow, macro data, feature engineering, relative strength, rotation calculation, score, model, report, suggestion, alert, dashboard, task scheduling, brokerage connection, order, or trade execution.
+
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record. Manual portfolio context may be updated from explicit user reports under the narrow authorization above without activating an implementation checkpoint.
 
-Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md), the accepted Checkpoint 2C evaluation in [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md), and the accepted conditional plan in [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md). [`adr/0008-yfinance-provisional-core-eod-risk-exception.md`](adr/0008-yfinance-provisional-core-eod-risk-exception.md) is the later, narrow provisional-source decision. Accepted Checkpoint 3A is governed by [`PHASE_3_SPECIFICATION.md`](PHASE_3_SPECIFICATION.md), the narrower authorization above, its completion and correction records, and [`manifests/phase3a_acceptance.md`](manifests/phase3a_acceptance.md). A Yahoo request, market-data download, initial backfill, Checkpoint 3B, or any later checkpoint requires a separate explicit user decision and an update to this file plus an append-only timeline entry.
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md), the accepted Checkpoint 2C evaluation in [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md), and the accepted conditional plan in [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md). [`adr/0008-yfinance-provisional-core-eod-risk-exception.md`](adr/0008-yfinance-provisional-core-eod-risk-exception.md) is the later, narrow provisional-source decision. Accepted Checkpoint 3A is governed by [`PHASE_3_SPECIFICATION.md`](PHASE_3_SPECIFICATION.md), the narrower authorization above, its completion and correction records, and [`manifests/phase3a_acceptance.md`](manifests/phase3a_acceptance.md). Active Checkpoint 3B is governed by the accepted specification and the narrower authorization above. Checkpoints 3C–3D or any later phase require a separate explicit user decision and an update to this file plus an append-only timeline entry.
