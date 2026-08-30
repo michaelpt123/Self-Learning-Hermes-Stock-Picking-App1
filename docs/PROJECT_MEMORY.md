@@ -19,7 +19,7 @@ MRIE is research and decision support. It must not connect to a brokerage, gener
 - Phase 0 — Governance Foundation: complete and accepted.
 - Phase 1 — Reproducible Engineering Foundation: complete and accepted.
 - Phase 2 — Data Requirements and Source Evaluation: complete, accepted, and closed.
-- Phase 3 — Minimal Market-Data Pipeline: the initial Checkpoint 3A candidate was rejected. Corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` is a new completion candidate awaiting fresh independent review and explicit user acceptance; no implementation checkpoint is active.
+- Phase 3 — Minimal Market-Data Pipeline: the initial Checkpoint 3A candidate and corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` were independently rejected. A second Checkpoint 3A corrective pass is active within the latest review findings, adversarial-test, completion-evidence, and final-review-bundle boundary.
 - Phases 4–11: unauthorized.
 - Checkpoint 3A produced the Yahoo/yfinance adapter foundation, exact dependency lock, and synthetic fixtures without live source access. Checkpoints 3B–3D are unauthorized.
 - Yahoo/yfinance is selected as the provisional core EOD price and volume source under ADR 0008. The user explicitly accepted unresolved licensing uncertainty and revised-history limitations.
@@ -154,7 +154,7 @@ On August 28, 2026, the user explicitly asked MRIE to know and track positions f
 
 ## Phase 3 plan
 
-- 3A: **corrected completion candidate awaiting fresh review and acceptance** — the initial candidate was rejected; corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` uses synthetic fixtures and made no live source access.
+- 3A: **second corrective pass active** — both prior candidates were rejected; the active pass is limited to the latest independent-review findings, adversarial regression tests, updated completion evidence, and a new final-review bundle, with synthetic fixtures only and no live source access.
 - 3B: controlled acquisition for exactly 19 ETFs and at least 400 valid sessions.
 - 3C: separately approved point-in-time historical constituents and constituent price inputs for breadth.
 - 3D: canonical normalization, quality manifests, immutable snapshots, clean reproduction, and review.
@@ -222,11 +222,11 @@ At the corrected Checkpoint 3A completion candidate:
 ## What the next task should do
 
 1. Read `AGENTS.md`, `docs/PROJECT_MEMORY.md`, and `docs/CURRENT_PHASE.md` before acting.
-2. Confirm Phase 2 is accepted, all three inquiries are user-confirmed sent, the initial Checkpoint 3A candidate was rejected, and corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` awaits fresh independent review and explicit acceptance.
+2. Confirm Phase 2 is accepted, all three inquiries are user-confirmed sent, both prior Checkpoint 3A candidates were rejected, and only the narrowly bounded second corrective pass is active.
 3. Read `docs/portfolio/README.md` and the ignored private ledger only when the task requires portfolio context; update it only from explicit user reports.
 4. Treat Yahoo/yfinance as the provisional core EOD source under ADR 0008, while preserving the `LATEST_REVISED_HISTORY`, immutable-version, revision-diff, and correction-sensitivity controls.
 5. Wait for the EODHD and Massive / ETF Global replies and preserve exact user-supplied reply content and transport metadata project-locally.
 6. Treat Alpha Vantage as failed under standard terms unless a signed agreement and source-quality evidence cure the mandatory gaps; evaluate later responses as possible replacements or supplements without changing ADR 0008 silently.
-7. Independently review the corrected Checkpoint 3A completion candidate before requesting explicit acceptance and separate authorization for Checkpoint 3B source access and the initial backfill.
+7. Complete and verify the second Checkpoint 3A correction, produce its new final-review bundle, and require a fresh independent review before requesting explicit acceptance or separate authorization for Checkpoint 3B source access and the initial backfill.
 
 Do not connect to Yahoo or download data under Checkpoint 3A.

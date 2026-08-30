@@ -3,7 +3,7 @@
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
 **Currently authorized checkpoint:** Checkpoint 3A — Approved-source adapter foundation
 **Status date:** August 30, 2026
-**Implementation status:** The initial Checkpoint 3A candidate was rejected; corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` is a new completion candidate awaiting fresh independent review and explicit user acceptance. No implementation checkpoint is active, and Checkpoints 3B–3D and Phases 4–11 remain unauthorized
+**Implementation status:** The initial Checkpoint 3A candidate and corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` were independently rejected. A second Checkpoint 3A corrective pass is active, limited to the latest review findings, adversarial regression tests, updated completion evidence, and a new final-review bundle. Checkpoints 3B–3D and Phases 4–11 remain unauthorized
 
 ## Authorization boundary
 
@@ -67,7 +67,7 @@ The initial Checkpoint 3A completion candidate at `3c1c37974d8c285ed158b724c4ea8
 
 Corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` is recorded in [`manifests/phase3a_completion.md`](manifests/phase3a_completion.md) and [`manifests/phase3a_review_corrections.md`](manifests/phase3a_review_corrections.md). It retains the versioned `mrie.yfinance.v1` mapping, network-disabled governed configuration, typed synthetic-only adapter boundaries, exact hash-pinned dependency tree, and adversarial fixtures while closing the rejected boundaries. The corrected full gate collected 291 tests: 285 passed and six skipped only for WinError 1314; statement coverage was 94.46%, branch coverage was 90.16%, doctor reported 33 `PASS`, 1 `INFO`, and 0 `FAIL`, and security verification passed. No Yahoo request, market-data download, acquired-data snapshot, credential, Migration 2, market feature, or report was created.
 
-The corrected completion candidate is not accepted. Fresh independent review and the user's explicit acceptance are required to close Checkpoint 3A. Checkpoint 3B and all live source activity remain unauthorized and require a separate explicit decision after the corrected 3A review.
+The corrected completion candidate was independently rejected after the latest review confirmed remaining source-inventory/import-isolation, immutable-publication, installed-metadata/doctor, typed source-boundary, retry, schema, and URL/documentation gaps. On August 30, 2026, the user explicitly authorized a second corrective pass limited to resolving all findings from that review, adding adversarial regression tests, updating completion evidence, and producing a new final-review bundle. This authorization does not permit Yahoo access, market-data acquisition, an initial backfill, Checkpoint 3B, or later-phase work. The resulting candidate will still require a fresh independent review and the user's explicit acceptance to close Checkpoint 3A.
 
 This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record. Manual portfolio context may be updated from explicit user reports under the narrow authorization above without activating an implementation checkpoint.
 

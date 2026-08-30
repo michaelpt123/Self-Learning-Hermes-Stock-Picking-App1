@@ -313,3 +313,11 @@ This file is append-only after its initial creation. Future entries may add veri
 - The dependency lock remained byte-unchanged at SHA-256 `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`.
 - No Yahoo request, provider connection, credential, market-data download, acquired-data snapshot, Parquet dataset, Migration 2, feature, rotation calculation, score, model, report, dashboard, alert, schedule, brokerage connection, or trade capability was created.
 - The corrected candidate awaits fresh independent review and explicit user acceptance. Checkpoint 3A is not accepted, and Checkpoints 3B–3D remain unauthorized.
+
+## August 30, 2026 — Second Checkpoint 3A corrective pass authorized
+
+- Independent review rejected corrective implementation `8246a5dadf3203cb641a3596b97ce6de003a8358` after confirming remaining source-inventory/import-isolation, immutable-publication, installed-metadata/doctor, typed source-boundary, retry, schema, URL, and documentation findings.
+- The user explicitly authorized a second Checkpoint 3A corrective pass limited to resolving every finding from that latest review, adding adversarial regression tests, updating the completion evidence, and producing a new final-review bundle.
+- The prior completion and correction evidence remains preserved as historical rejected-candidate evidence and is not acceptance evidence.
+- The authorization does not permit Yahoo access, a Yahoo request, market-data acquisition, an initial backfill, Checkpoint 3B, or any later-phase work.
+- Checkpoint 3A remains unaccepted and will require fresh independent review plus explicit user acceptance after the second corrective candidate is produced.
