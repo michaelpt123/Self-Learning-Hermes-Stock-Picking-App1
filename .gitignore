@@ -43,6 +43,9 @@ data/warehouse/**
 data/quarantine/**
 !data/quarantine/.gitkeep
 
+# User-supplied private context (local plaintext, never tracked)
+data/private/**
+
 # Generated operational and research output
 logs/**
 !logs/.gitkeep

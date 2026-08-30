@@ -227,3 +227,61 @@ This file is append-only after its initial creation. Future entries may add veri
 - The user expressly continued to prohibit accounts, trials, purchases, credentials, connections, API calls, add-ons, downloads, source selection, and Phase 3 implementation.
 - Official public inquiry addresses were identified, but no message was sent because no authorized sender email or outbound mail session was available; ready-to-send project-local email files were prepared instead.
 - No implementation checkpoint was active. Phase 3 and Phases 4–11 remained unauthorized.
+
+## August 28, 2026 — Vendor licensing inquiries user-confirmed sent
+
+- Michael directly confirmed sending the three accepted vendor licensing inquiries from `michaelpt123@gmail.com` on August 28, 2026, in their listed order.
+- The Alpha Vantage inquiry was sent to `premium@alphavantage.co` at `2026-08-28T14:18-04:00` with subject `Written data-use and retention confirmation for private individual EOD research`; the preserved prepared-body SHA-256 was `251D1B1A76D0BEF4EE601CD4AF9626038519EFD06CC8FC524256B75220CD8AEC`.
+- The EODHD inquiry was sent to `sales@eodhistoricaldata.com` at `2026-08-28T14:19-04:00` with subject `Written data-use, history, and retention confirmation for private individual EOD research`; the preserved prepared-body SHA-256 was `E679473D4F47AF677FFFD4AC6245E826DACE57D97FC824B6726C618598841A69`.
+- The Massive / ETF Global inquiry was sent to `sales@massive.com` at `2026-08-28T14:21-04:00` with subject `Written ETF Global coverage, methodology, and retention confirmation for private research`; the preserved prepared-body SHA-256 was `8C2EB7374DE356C2BD144BC34CCA48585DF98BB2F6142BD3C46D48F783923E55`.
+- The three sent timestamps preserve the minute-level precision Michael reported and do not assert exact seconds.
+- Each hash covers the raw UTF-8 body bytes after the MIME header separator in the corresponding preserved `.eml`, including its final line ending. Gmail transport headers and transport-generated MIME were not imported; the transmission evidence is Michael's direct confirmation, destination receipt is not independently verified, and all three outcomes are `USER_CONFIRMED_SENT_AWAITING_REPLY`.
+- No account, trial, purchase, credential, connection, API call, add-on, download, source selection, or Phase 3 implementation was authorized by sending the inquiries. No implementation checkpoint became active.
+
+## August 28, 2026 — Manual private portfolio context authorized
+
+- The user explicitly asked MRIE to know and track positions supplied from one personal account for added insight, including the effect of sector rotation on otherwise active company theses.
+- A documentation-only policy, `mrie.portfolio_context.v1`, was established for a manual contextual overlay. Exact quantities, cost bases, and user-displayed prices were stored only in a Git-ignored project-local private record and were not added to tracked history.
+- The initial private snapshot contains five user-reported active positions. Its values are not independently verified market or brokerage data, do not alter the frozen 19-instrument universe, and do not become Capital Engine, Company Engine, score, model, or canonical data inputs.
+- One user-reported position note records that the company thesis remained active and that a sale had been intended on August 28, 2026; no transaction execution was confirmed, so shares and position state were not changed.
+- Manual portfolio context may support arithmetic summaries and qualitative separation of company thesis from sector or regime pressure. It does not authorize live prices, automated updates, external data, brokerage connectivity, credentials, recommendations, alerts, scheduling, orders, or trade execution.
+- No implementation checkpoint became active. Phase 3 and Phases 4–11 remained unauthorized.
+
+## August 29, 2026 — Alpha Vantage first reply evaluated
+
+- The user supplied a reply displayed as coming from `Alpha Vantage Customer Success <customer_success@alphavantage.co>`; no original transport headers, exact receipt time, signed addendum, controlling license section, or proof of the responder's licensing authority was supplied.
+- Alpha Vantage affirmatively stated that automated private API retrieval and local raw-response and backup storage are allowed; raw data and derived research may be retained after cancellation, subject to becoming outdated without future split/dividend adjustments; all 19 requested ETFs have at least 400 sessions of daily raw OHLCV, adjusted close, dividends, and splits; and no additional listed fees apply. It separately stated that its daily data generally goes back 25+ years.
+- Alpha Vantage also stated that historical corrections are silently replaced and that no correction timestamp or revision history is available.
+- The response was classified `PARTIAL_RESPONSE_GATE_NOT_PASSED`. Silent replacement fails the accepted transparent-correction requirement, controlling licensing authority was not established, and the applicable plan/endpoint/price, publication and correction window, stable identifiers, volume/session semantics, adjustment methodology, and change-notification policy remain unresolved.
+- Alpha Vantage remained a conditional candidate only. EODHD and Massive / ETF Global replies remained pending. No source selection, account, trial, purchase, credential, connection, API call, download, or Phase 3 implementation was authorized.
+
+## August 29, 2026 — Alpha Vantage clarification failed the standard-terms gate
+
+- The user supplied a later Alpha Vantage response displayed as sent by `Alpha Vantage Customer Success <customer_success@alphavantage.co>` to `Michael Inforzato <michaelpt123@gmail.com>` at 1:31 p.m. on August 29, 2026; the supplied display did not show a time zone or include original transport headers.
+- Alpha Vantage listed a 75-request-per-minute plan at $49.99 monthly or $499 annually and a 150-request-per-minute plan at $99.99 monthly or $999 annually, but did not name the exact daily endpoint.
+- The clarification stated that no specific controlling provision authorizes automated API use, no provision grants perpetual raw-data storage or backup rights, no provision expressly grants post-termination derived-research use, and no signed written addendum was provided.
+- Alpha Vantage reconfirmed that corrected history is silently replaced without notices, timestamps, revision identifiers, change logs, or originally received versions.
+- The normal daily-price publication and correction cutoff remained unspecified; daily volume's regular-versus-extended-session scope remained undefined; stable instrument identifiers were unavailable; and return-of-capital and fund-reorganization treatment remained unresolved.
+- Alpha Vantage stated that CRSP split and cash-dividend adjustment methodology is used and that material changes are communicated through the account email.
+- The clarification superseded the earlier informal `Yes` answers for the licensing decision. Alpha Vantage's status became `SOURCE_GATE_FAILED_STANDARD_TERMS` because mandatory automation, permanent raw-retention, post-termination derived-use, and transparent-correction requirements were not established.
+- Alpha Vantage was not selected or approved for access. EODHD and Massive / ETF Global replies remained pending, and no account, trial, purchase, credential, connection, API call, download, requirements change, or Phase 3 implementation was authorized.
+
+## August 29, 2026 — Yahoo/yfinance provisional-source governance exception
+
+- The user explicitly decided to accept unresolved Yahoo/yfinance licensing uncertainty and revised-history limitations through a governance change.
+- The user stated a belief that the relatively small number of historical changes would not affect conclusions drawn from the much larger dataset. MRIE recorded that materiality judgment as `BELIEVED`, not `VERIFIED`, pending correction-sensitivity testing.
+- ADR 0008 selected Yahoo data accessed through the unofficial `yfinance` client as MRIE's provisional core EOD price and volume source for the frozen 19-instrument universe.
+- The decision narrowly superseded ADR 0007's licensing and transparent-correction disqualification for that provisional core role; it did not rewrite the accepted Phase 2 record or weaken other source gates.
+- A user-supplied legacy data-folder inventory and documentation were used only for conceptual evidence of technical feasibility, coverage, depth, and adjusted-history drift. No legacy code, data, environment, credential, scheduled task, or storage location was imported or adopted.
+- Any later authorized initial backfill must be labeled `LATEST_REVISED_HISTORY`; every version MRIE receives must be preserved immutably; overlap changes must be appended rather than silently overwritten; and sensitivity tests must measure effects on sector ranks, leadership dates, transitions, thresholds, and returns.
+- Yahoo/yfinance price and volume evidence remains `DEMAND_PROXY`. The source does not establish breadth, Estimated Flow, Observed Flow, institutional activity, or literal dollar migration between sectors.
+- The governance exception was not a legal opinion and did not authorize dependency installation, network access, API or web requests, downloads, copying the legacy dataset, Migration 2, an adapter, a market dataset, or any Phase 3 checkpoint.
+- No implementation checkpoint became active. Phase 3 and Phases 4–11 remained unauthorized.
+
+## August 29, 2026 — Checkpoint 3A authorized
+
+- The user explicitly authorized Phase 3, Checkpoint 3A — Approved-source adapter foundation and its specific dependency actions.
+- Checkpoint 3A may independently implement the Yahoo/yfinance source boundary against synthetic fixtures, add the direct `yfinance` dependency and resolver-required transitives, update the exact hash-pinned lock, and install that lock into MRIE's dedicated `.venv`.
+- The authorized foundation includes versioned source mapping, governed provider configuration, typed client and parser boundaries, deterministic bounded retry behavior, source-manifest construction, immutable-write design, secret redaction, containment, and synthetic failure-mode tests.
+- No Yahoo connection, Yahoo request, market-data download, initial backfill, import from another project, acquired-data snapshot, Migration 2, feature, rotation calculation, score, report, alert, dashboard, schedule, brokerage connection, or trade execution was authorized.
+- Checkpoints 3B–3D and Phases 4–11 remained unauthorized.

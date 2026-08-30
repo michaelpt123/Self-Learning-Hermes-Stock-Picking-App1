@@ -1,6 +1,6 @@
 # MRIE Project Memory and New-Task Handoff
 
-**Last updated:** August 28, 2026
+**Last updated:** August 29, 2026
 **Purpose:** Current project-local continuity record for a new Codex task
 **Canonical authority:** `AGENTS.md`, `docs/CURRENT_PHASE.md`, accepted manifests, and the append-only timeline take precedence if this summary ever conflicts with them
 
@@ -19,11 +19,14 @@ MRIE is research and decision support. It must not connect to a brokerage, gener
 - Phase 0 — Governance Foundation: complete and accepted.
 - Phase 1 — Reproducible Engineering Foundation: complete and accepted.
 - Phase 2 — Data Requirements and Source Evaluation: complete, accepted, and closed.
-- Phase 3 — Minimal Market-Data Pipeline: specified but **not authorized**.
+- Phase 3 — Minimal Market-Data Pipeline: Checkpoint 3A authorized and active.
 - Phases 4–11: unauthorized.
-- No implementation checkpoint is active.
-- The only active authorization is delivery of the accepted vendor licensing questions to Alpha Vantage, EODHD, and Massive/ETF Global through official inquiry channels.
-- Vendor inquiry authorization does not permit an account, trial, purchase, payment detail, credential, connection, API call, add-on, download, changed terms, source selection, or Phase 3 implementation.
+- Checkpoint 3A is limited to the Yahoo/yfinance adapter foundation, exact dependency lock, and synthetic fixtures. Checkpoints 3B–3D are unauthorized.
+- Yahoo/yfinance is selected as the provisional core EOD price and volume source under ADR 0008. The user explicitly accepted unresolved licensing uncertainty and revised-history limitations.
+- The three accepted vendor licensing inquiries were user-confirmed sent on August 28, 2026. Alpha Vantage's first reply and clarification were supplied on August 29; Alpha Vantage fails the accepted source gate under standard terms. EODHD and Massive / ETF Global replies remain pending.
+- The active vendor-related follow-up authorization is limited to preserving and evaluating replies against the accepted licensing and data-quality gates.
+- A separate manual portfolio-context authorization permits a private, Git-ignored record of positions and thesis information explicitly supplied by the user; it does not alter the frozen universe or authorize live tracking.
+- Checkpoint 3A permits the direct `yfinance` dependency, its resolver-required transitives, an exact hash-pinned lock update, project-local installation, and synthetic adapter implementation. It does not permit a Yahoo request, market-data download, initial backfill, account, credential, import from another project, or Checkpoint 3B.
 
 ## Accepted evidence commits
 
@@ -85,9 +88,9 @@ The core universe is exactly 19 instruments. Additions require a governed versio
 - Missing evidence is `DATA_INSUFFICIENT`, not zero or no activity.
 - Every result must be explainable, source-traceable, timestamped, revision-aware, and reproducible.
 
-## Accepted conditional source plan
+## Accepted source plan and later yfinance exception
 
-No provider has been selected.
+The accepted Phase 2 plan originally selected no provider and required affirmative licensing, retention, and correction evidence before access. On August 29, 2026, the user explicitly accepted those unresolved risks for Yahoo/yfinance through ADR 0008 and selected it as the provisional core EOD source. This narrow later exception does not rewrite the accepted Phase 2 history or relax the separate breadth, flow, quality, lineage, security, or isolation gates.
 
 1. Resolve written automation, non-display use, permanent raw retention, backups, derived-output, cancellation, coverage, correction, and account-classification rights before access.
 2. Compare Alpha Vantage with lower-cost EODHD under identical gates for core EOD data.
@@ -96,6 +99,8 @@ No provider has been selected.
 5. Defer ETF Global Fund Flows until after the Demand Proxy baseline; classify it as `ESTIMATED_FLOW` under the published methodology unless direct contrary evidence is supplied.
 6. Use FRED/ALFRED later for approved macro series with vintage and series-specific rights.
 7. TradingView Plus remains a human visual companion. No TradingView data, export, scrape, webhook, alert, or credential may feed MRIE under current terms.
+
+ADR 0008 requires an initial Yahoo/yfinance backfill to be labeled `LATEST_REVISED_HISTORY`; exact MRIE-received versions must be stored immutably; overlap changes must be appended, never overwritten; and correction sensitivity must be measured before historical conclusions are promoted. The user's belief that relatively small data changes will not affect conclusions is `BELIEVED`, not `VERIFIED`. Yahoo/yfinance supplies only provisional core price, volume, distribution, and split inputs—not point-in-time breadth, Estimated Flow, Observed Flow, or institutional-flow evidence.
 
 ## Free-source conclusion
 
@@ -115,22 +120,41 @@ Official public recipients verified on August 28, 2026:
 - EODHD: `sales@eodhistoricaldata.com`.
 - Massive / ETF Global: `sales@massive.com`.
 
-Delivery status is `READY_NOT_SENT`. No authorized sender email or authenticated outbound mail session was available. Ready-to-send ignored files are:
+Delivery status is `USER_CONFIRMED_SENT_AWAITING_REPLY`. Michael confirmed sending the three prepared inquiries from `michaelpt123@gmail.com` on August 28, 2026, in the listed order:
+
+- Alpha Vantage at `2:18 p.m. EDT`;
+- EODHD at `2:19 p.m. EDT`; and
+- Massive / ETF Global at `2:21 p.m. EDT`.
+
+The preserved ignored files are:
 
 - `reports/vendor_inquiries/alpha_vantage_licensing_inquiry.eml`
 - `reports/vendor_inquiries/eodhd_licensing_inquiry.eml`
 - `reports/vendor_inquiries/massive_etf_global_licensing_inquiry.eml`
 
-Do not mark an inquiry sent without actual transmission evidence. When sent, append a dated timeline/status record with recipient, sender approved by the user, subject, sent timestamp, exact-body hash, and outcome.
+Transmission is recorded from Michael's direct confirmation; destination receipt is not independently verified. The exact subjects, timestamps, prepared-body hashes, and evidence limitation are recorded in `docs/sources/VENDOR_INQUIRY_STATUS.md` and the append-only timeline. When a reply arrives, preserve the exact reply and transport metadata supplied by the user, record its availability time, and evaluate it against the accepted gates without taking any access action.
 
-## Phase 3 plan — not authorized
+Alpha Vantage's user-supplied first reply is preserved in `docs/sources/ALPHA_VANTAGE_REPLY_2026-08-29.md`, and its later clarification is preserved in `docs/sources/ALPHA_VANTAGE_CLARIFICATION_REPLY_2026-08-29.md`. The clarification controls the licensing evaluation. It states that the standard terms do not specifically authorize automated API use, grant perpetual raw or backup storage, or expressly grant post-termination derived-research use; no signed addendum was provided. It reconfirms silent replacement without revision history, leaves critical timing and volume semantics unresolved, and says stable identifiers are unavailable. Alpha Vantage is `SOURCE_GATE_FAILED_STANDARD_TERMS` and must not be selected or accessed on current evidence. Favorable coverage, price, adjustment-methodology, and notification answers do not cure the mandatory failures.
 
-- 3A: approved-source adapter foundation using synthetic fixtures unless live access is separately authorized.
+## Private manual portfolio context
+
+On August 28, 2026, the user explicitly asked MRIE to know and track positions from one personal account for added insight. The governing policy is `docs/portfolio/README.md`; exact quantities, cost bases, and user-displayed prices are stored only in the ignored project-local append-only file `data/private/portfolio/position_snapshots.jsonl`.
+
+- The record is `USER_REPORTED_PORTFOLIO_CONTEXT`, not canonical market data or verified brokerage data.
+- It may be updated only from explicit user reports. Do not infer that an intended transaction executed.
+- It may support exact arithmetic summaries and qualitative discussion of company thesis versus sector or regime context.
+- It does not change the frozen 19-instrument research universe or create a Capital Engine, Company Engine, score, model, report, alert, or recommendation input.
+- No brokerage name, account number, login, credential, or external portfolio connection is required or authorized.
+- The initial private snapshot contains five active positions. One position includes a user-reported active-thesis note and an intended-sale note with no execution confirmed.
+
+## Phase 3 plan
+
+- 3A: **authorized and active** — approved-source adapter foundation using synthetic fixtures; no live source access.
 - 3B: controlled acquisition for exactly 19 ETFs and at least 400 valid sessions.
 - 3C: separately approved point-in-time historical constituents and constituent price inputs for breadth.
 - 3D: canonical normalization, quality manifests, immutable snapshots, clean reproduction, and review.
 
-Phase 3 may begin only after written provider rights are preserved, the user explicitly selects a named source and access terms, any account/trial/purchase/credential/download is separately approved, and the exact Phase 3 checkpoint is authorized in `docs/CURRENT_PHASE.md`.
+For Yahoo/yfinance only, ADR 0008 replaces the written-rights prerequisite with the user's explicit risk acceptance and supplies the named provisional-source decision. The user explicitly authorized Checkpoint 3A and its specific dependency actions on August 29, 2026. Network access, a Yahoo request, data download, account, trial, purchase, credential, connection, initial backfill, and Checkpoints 3B–3D remain separately approval-gated.
 
 Phase 3 does not calculate rotation, produce suggestions, generate reports, schedule work, or acquire ETF flow or macro data.
 
@@ -178,18 +202,23 @@ At Phase 2 acceptance:
 - `docs/sources/PHASE_2D_FREE_SOURCE_ASSESSMENT.md` — free-source analysis.
 - `docs/sources/VENDOR_LICENSING_QUESTIONS.md` — exact inquiry bodies.
 - `docs/sources/VENDOR_INQUIRY_STATUS.md` — recipient and delivery status.
+- `docs/sources/ALPHA_VANTAGE_REPLY_2026-08-29.md` — preserved first reply and accepted-gate evaluation.
+- `docs/sources/ALPHA_VANTAGE_CLARIFICATION_REPLY_2026-08-29.md` — controlling current Alpha clarification and failed-gate disposition.
+- `docs/adr/0008-yfinance-provisional-core-eod-risk-exception.md` — later provisional-source decision, accepted risks, controls, and non-authorization boundary.
 - `docs/PHASE_3_SPECIFICATION.md` — accepted specification; implementation unauthorized.
 - `docs/contracts/README.md` — accepted contract registry.
+- `docs/portfolio/README.md` — manual private portfolio-context policy.
 - `docs/timeline/PROJECT_TIMELINE.md` — append-only history.
 - `reports/MRIE_PROJECT_TIMELINE_2026-08-28.html` — current visual timeline.
 
 ## What the next task should do
 
 1. Read `AGENTS.md`, `docs/PROJECT_MEMORY.md`, and `docs/CURRENT_PHASE.md` before acting.
-2. Confirm Phase 2 is accepted and only vendor inquiries are authorized.
-3. Help the user send the three prepared inquiries from an explicitly chosen email account/session, or wait for the user to send them.
-4. Preserve replies project-locally and evaluate each response against the accepted pass/fail rubric.
-5. Present a source recommendation with exact rights, coverage, cost, and unresolved gaps.
-6. Request separate explicit approval for a named source/access action and then for the exact Phase 3 checkpoint.
+2. Confirm Phase 2 is accepted, all three inquiries are user-confirmed sent, and only Checkpoint 3A is active.
+3. Read `docs/portfolio/README.md` and the ignored private ledger only when the task requires portfolio context; update it only from explicit user reports.
+4. Treat Yahoo/yfinance as the provisional core EOD source under ADR 0008, while preserving the `LATEST_REVISED_HISTORY`, immutable-version, revision-diff, and correction-sensitivity controls.
+5. Wait for the EODHD and Massive / ETF Global replies and preserve exact user-supplied reply content and transport metadata project-locally.
+6. Treat Alpha Vantage as failed under standard terms unless a signed agreement and source-quality evidence cure the mandatory gaps; evaluate later responses as possible replacements or supplements without changing ADR 0008 silently.
+7. Complete and independently review Checkpoint 3A before requesting acceptance and separate authorization for Checkpoint 3B source access and the initial backfill.
 
-Do not begin Phase 3 merely because its specification is accepted.
+Do not connect to Yahoo or download data under Checkpoint 3A.

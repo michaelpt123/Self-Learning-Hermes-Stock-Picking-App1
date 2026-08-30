@@ -1,9 +1,9 @@
 # MRIE Current Operational Authorization
 
-**Canonical phase:** Phase 2 — Data Requirements and Source Evaluation; complete and accepted
-**Currently authorized checkpoint:** None; vendor licensing inquiries only are authorized as a non-implementation follow-up
-**Status date:** August 28, 2026
-**Implementation status:** Phases 1 and 2 are complete, accepted, and closed; no implementation checkpoint is active; Phase 3 remains unauthorized
+**Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
+**Currently authorized checkpoint:** Checkpoint 3A — Approved-source adapter foundation
+**Status date:** August 29, 2026
+**Implementation status:** Checkpoint 3A is active; Checkpoints 3B–3D and Phases 4–11 remain unauthorized
 
 ## Authorization boundary
 
@@ -41,8 +41,28 @@ The user explicitly accepted Checkpoint 2D and Phase 2 on August 28, 2026. The a
 
 The user separately authorized vendor licensing inquiries only using the accepted questions for Alpha Vantage, EODHD, and Massive/ETF Global. Official public addresses and delivery state are recorded in [`sources/VENDOR_INQUIRY_STATUS.md`](sources/VENDOR_INQUIRY_STATUS.md). Inquiry authorization permits transmitting the exact questions and preserving replies; it is not source or access approval.
 
-No provider or source is selected. No purchase, account, trial, credential, connection, API call, add-on, download, or changed terms are authorized. Dependency changes, Migration 2, market-data acquisition, source adapters, external APIs, immutable Parquet dataset creation, market features, rotation calculations, scores, models, dashboards, alerts, scheduled tasks, brokerage connections, and trade execution remain unauthorized. Phase 3 and Phases 4–11 remain unauthorized.
+On August 29, 2026, the user supplied Alpha Vantage's first reply and a later clarification. The initial reply favorably addressed automation, retention, coverage, and fees, but the clarification controls the licensing evaluation: no specific controlling provision authorizes automated API use, no provision grants perpetual raw-data or backup retention, no provision expressly grants post-termination derived-research use, and no signed addendum was provided. The provider also reconfirmed that history is silently replaced without revision records; left the EOD publication/correction window and daily-session volume definition unresolved; and stated that stable instrument identifiers are unavailable. Alpha Vantage's current status is `SOURCE_GATE_FAILED_STANDARD_TERMS`; it is not selected or approved for access. EODHD and Massive / ETF Global replies remain pending.
 
-This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record.
+On August 29, 2026, the user made a separate explicit governance decision to accept unresolved licensing uncertainty and revised-history limitations for Yahoo data accessed through the unofficial `yfinance` client. ADR 0008 therefore selects Yahoo/yfinance as MRIE's **provisional core EOD price and volume source** for the frozen 19-instrument universe. The user's judgment that the relatively small historical changes are unlikely to affect conclusions is `BELIEVED`, not `VERIFIED`; later authorized implementation must preserve immutable received versions and measure correction sensitivity. This is a narrow exception to ADR 0007's source gate, not a legal determination or a general relaxation of MRIE's evidence, isolation, lineage, quality, or point-in-time rules.
 
-Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md), the accepted Checkpoint 2C evaluation in [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md), and the accepted conditional plan in [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md). The next decision gate follows written provider replies. Selecting a source, creating an account, starting a trial, purchasing or connecting a source, supplying credentials, downloading data, accepting changed terms, beginning Phase 3, or beginning any later phase requires a separate explicit user decision and an update to this file plus an append-only timeline entry.
+On August 28, 2026, the user separately authorized MRIE to know and manually track positions explicitly supplied from one personal account for added research context. This narrow authorization permits a project-local, Git-ignored plaintext position record; manual updates only when the user explicitly reports a position, transaction, thesis, or invalidation change; exact arithmetic summaries from user-reported values; and qualitative separation of company thesis from sector or regime pressure. Exact quantities, cost bases, and display-price snapshots must remain outside tracked Git history. The record is governed by [`portfolio/README.md`](portfolio/README.md).
+
+This manual context is not canonical market data, does not alter the frozen 19-instrument research universe, and does not make a personally held symbol a Capital Engine or model input. A planned sale, purchase, or other intention is not an executed transaction unless the user explicitly confirms execution. This authorization does not permit live or automated price updates, brokerage connectivity, account discovery, credentials, orders, recommendations, alerts, scheduling, market-data acquisition, source access, or Phase 3 implementation.
+
+Before the separate Checkpoint 3A authorization recorded below, ADR 0008 selected Yahoo/yfinance only as a provisional source and authorized no dependency, adapter, access, or implementation action.
+
+On August 29, 2026, the user explicitly authorized **Checkpoint 3A — Approved-source adapter foundation and its specific dependency actions**. This authorization permits:
+
+- independent MRIE implementation of the Yahoo/yfinance source boundary using synthetic fixtures only;
+- adding the direct `yfinance` runtime dependency and only its resolver-required transitive dependencies to `pyproject.toml` and the exact hash-pinned lock;
+- installing that accepted lock into the dedicated project-local `.venv`;
+- versioned field mapping to `mrie.contracts.v1`;
+- governed provider identity, cutoff, request-limit, timeout, bounded-retry, and project-local raw-path configuration;
+- typed client, parser, retry, manifest, and immutable-write interfaces and implementations; and
+- synthetic success, partial, malformed, throttled, unauthorized, timeout, correction, schema-drift, secret-redaction, and containment tests.
+
+Checkpoint 3A does not authorize connecting to Yahoo, making a Yahoo request, downloading market data, importing another project's dataset, obtaining a credential, creating a market-data snapshot, running an initial backfill, or publishing any acquired provider content. It does not authorize Migration 2, Checkpoints 3B–3D, breadth, ETF flow, macro data, features, rotation calculations, scores, models, reports, alerts, dashboards, scheduling, brokerage connectivity, or execution.
+
+This file governs current operational authorization. [Architecture Blueprint v1.1](ARCHITECTURE_BLUEPRINT.md) continues to govern architecture. [`timeline/PROJECT_TIMELINE.md`](timeline/PROJECT_TIMELINE.md) remains the append-only historical record. Manual portfolio context may be updated from explicit user reports under the narrow authorization above without activating an implementation checkpoint.
+
+Phase 2 is governed by [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), the accepted Checkpoint 2A baseline in [`PHASE_2_REQUIREMENTS.md`](PHASE_2_REQUIREMENTS.md), the accepted Checkpoint 2B registry in [`contracts/README.md`](contracts/README.md), the accepted Checkpoint 2C evaluation in [`sources/PHASE_2C_SOURCE_EVALUATION.md`](sources/PHASE_2C_SOURCE_EVALUATION.md), and the accepted conditional plan in [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md). [`adr/0008-yfinance-provisional-core-eod-risk-exception.md`](adr/0008-yfinance-provisional-core-eod-risk-exception.md) is the later, narrow provisional-source decision. Checkpoint 3A is governed by [`PHASE_3_SPECIFICATION.md`](PHASE_3_SPECIFICATION.md) plus the narrower authorization above. A Yahoo request, market-data download, initial backfill, Checkpoint 3B, or any later checkpoint requires a separate explicit user decision and an update to this file plus an append-only timeline entry.

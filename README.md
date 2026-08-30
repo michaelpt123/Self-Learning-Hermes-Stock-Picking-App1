@@ -8,13 +8,13 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE **Phase 1 — Reproducible Engineering Foundation** and **Phase 2 — Data Requirements and Source Evaluation** are complete, accepted, and closed. No implementation checkpoint is active. **Phase 3 — Minimal Market-Data Pipeline** is specified but unauthorized, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+MRIE **Phase 1 — Reproducible Engineering Foundation** and **Phase 2 — Data Requirements and Source Evaluation** are complete, accepted, and closed. **Phase 3 — Minimal Market-Data Pipeline, Checkpoint 3A** is authorized and active, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md). Checkpoints 3B–3D remain unauthorized.
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
 Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D cleanly reproduced the canonical environment and passed independent review of the consolidated quality, security, secret, doctor, and warehouse gates. No data source, external API, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
-Phase 2 accepted the end-of-day research requirements, evidence semantics, source-neutral contracts, quality rules, conditional source plan, free-source assessment, vendor licensing questions, and Phase 3 specification. No provider has been selected or connected. Vendor inquiry delivery only is authorized; no account, trial, purchase, add-on, credential, API call, download, or Phase 3 implementation is authorized. The current continuity summary is [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md), and the governing gate is [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+Phase 2 accepted the end-of-day research requirements, evidence semantics, source-neutral contracts, quality rules, conditional source plan, free-source assessment, vendor licensing questions, and Phase 3 specification. A later explicit governance decision selected Yahoo/yfinance as a provisional core EOD source while accepting unresolved licensing and revised-history limitations under [`ADR 0008`](docs/adr/0008-yfinance-provisional-core-eod-risk-exception.md). Checkpoint 3A permits the synthetic adapter foundation and exact project-local dependency actions; it does not permit a Yahoo request, market-data download, initial backfill, credential, or Checkpoint 3B. The current continuity summary is [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md), and the governing gate is [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 ## Engineering setup and checks
 
