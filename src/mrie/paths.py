@@ -310,6 +310,87 @@ def safe_read_text(
         raise GovernedFileError(f"Cannot decode governed text file: {lexical_path}") from exc
 
 
+def safe_write_new_bytes(path: str | Path, payload: bytes, root: Path) -> Path:
+    """Create one new governed file without following links or overwriting content."""
+    lexical_path = _governed_lexical_path(path, root)
+    parent = lexical_path.parent
+    try:
+        inspect_existing_components(parent, root)
+    except PathContainmentError as exc:
+        raise GovernedFileError(f"Unsafe governed output path: {lexical_path}") from exc
+    try:
+        parent_stat = os.lstat(parent)
+    except OSError as exc:
+        raise GovernedFileError(f"Cannot inspect governed output directory: {parent}") from exc
+    if is_reparse_stat(parent_stat) or not stat.S_ISDIR(parent_stat.st_mode):
+        raise GovernedFileError(f"Governed output directory is unsafe: {parent}")
+
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+    descriptor: int | None = None
+    primary_error: BaseException | None = None
+    close_error: GovernedFileError | None = None
+    created = False
+    opened: os.stat_result | None = None
+    try:
+        descriptor = os.open(lexical_path, flags, 0o600)
+        created = True
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1 or is_reparse_stat(opened):
+            raise GovernedFileError(f"Governed output is not a unique regular file: {lexical_path}")
+        _validate_open_location(descriptor, lexical_path, root)
+        offset = 0
+        while offset < len(payload):
+            written = os.write(descriptor, payload[offset:])
+            if written <= 0:
+                raise GovernedFileError(f"Cannot complete governed output write: {lexical_path}")
+            offset += written
+        os.fsync(descriptor)
+    except FileExistsError:
+        raise
+    except GovernedFileError as exc:
+        primary_error = exc
+        raise
+    except OSError as exc:
+        normalized = GovernedFileError(f"Cannot create governed output file: {lexical_path}")
+        primary_error = normalized
+        raise normalized from exc
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError as exc:
+                if primary_error is None:
+                    close_error = GovernedFileError(
+                        f"Cannot close governed output file: {lexical_path}"
+                    )
+                    close_error.__cause__ = exc
+        if (primary_error is not None or close_error is not None) and created:
+            try:
+                inspect_existing_components(lexical_path, root)
+                os.unlink(lexical_path)
+            except (OSError, PathContainmentError):
+                pass
+
+    if close_error is not None:
+        raise close_error
+
+    if opened is None:
+        raise GovernedFileError(f"Governed output identity is unavailable: {lexical_path}")
+    try:
+        after = os.lstat(lexical_path)
+    except OSError as exc:
+        raise GovernedFileError(f"Cannot revalidate governed output file: {lexical_path}") from exc
+    if _file_identity(opened) != _file_identity(after) or is_reparse_stat(after):
+        raise GovernedFileError(f"Governed output identity changed after write: {lexical_path}")
+    return lexical_path
+
+
 def _validate_markers(root: Path, markers: Sequence[str]) -> None:
     missing: list[str] = []
     for marker in markers:

@@ -20,6 +20,10 @@ def test_base_yaml_loads_and_resolves_paths(tmp_path: Path) -> None:
     root = create_governed_root(tmp_path / "project")
     settings = load_settings(root=root, environment={}, expected_root=root)
     assert settings.project.abbreviation == "MRIE"
+    assert settings.source.provider_id == "yahoo_finance"
+    assert settings.source.network_enabled is False
+    assert settings.source.credential_env_var is None
+    assert settings.source.raw_path == root / "data/raw/yahoo"
     assert settings.paths.raw == root / "data/raw"
     assert settings.logging.level == "INFO"
 

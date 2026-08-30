@@ -31,7 +31,7 @@ from mrie.paths import (
 from mrie.settings import load_settings
 from mrie.warehouse import read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = "Checkpoint 1D — Reproduction and Phase Acceptance"
+CURRENT_CHECKPOINT: Final[str] = "Checkpoint 3A — Approved-source Adapter Foundation"
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
 SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".git",
@@ -48,7 +48,7 @@ GOVERNED_DOCTOR_FILES: Final[tuple[str, ...]] = (
     "pyproject.toml",
     "docs/ARCHITECTURE_BLUEPRINT.md",
     "requirements.lock",
-    "docs/manifests/phase1a_environment.md",
+    "docs/manifests/phase3a_dependency_lock.md",
     "docs/CURRENT_PHASE.md",
     "config/base.yaml",
     ".env.example",
@@ -144,7 +144,7 @@ def _is_root_reparse(root: Path) -> bool:
 
 
 def _manifest_lock_hash(root: Path) -> str:
-    manifest = root / "docs/manifests/phase1a_environment.md"
+    manifest = root / "docs/manifests/phase3a_dependency_lock.md"
     match = re.search(
         r"Lockfile SHA-256:\*\*\s*`([A-Fa-f0-9]{64})`",
         safe_read_text(manifest, root),
@@ -415,8 +415,8 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _result(
             "lock.sha256",
             recorded_hash is not None and actual_hash is not None and recorded_hash == actual_hash,
-            "Lock hash matches the Phase 1A environment manifest.",
-            "Lock hash does not match the Phase 1A environment manifest.",
+            "Lock hash matches the Checkpoint 3A dependency record.",
+            "Lock hash does not match the Checkpoint 3A dependency record.",
         )
     )
 
@@ -433,7 +433,11 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     configured_paths = (
         []
         if settings is None
-        else [*settings.paths.model_dump().values(), settings.logging.jsonl_path]
+        else [
+            *settings.paths.model_dump().values(),
+            settings.logging.jsonl_path,
+            settings.source.raw_path,
+        ]
     )
     paths_inside = settings is not None
     paths_reparse_safe = settings is not None
@@ -614,8 +618,8 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     )
 
     try:
-        phase_current = "Checkpoint 1D" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
-        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 1D."
+        phase_current = "Checkpoint 3A" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
+        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 3A."
     except GovernedFileError:
         phase_current = False
         phase_failure = "CURRENT_PHASE.md could not be read safely."
@@ -623,7 +627,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _result(
             "phase.current",
             phase_current,
-            "CURRENT_PHASE.md identifies Checkpoint 1D.",
+            "CURRENT_PHASE.md identifies Checkpoint 3A.",
             phase_failure,
         )
     )

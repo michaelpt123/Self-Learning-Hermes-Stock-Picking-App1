@@ -12,7 +12,7 @@ import pytest
 
 from mrie import paths as path_module
 from mrie.errors import GovernedFileError
-from mrie.paths import safe_read_bytes, safe_read_text
+from mrie.paths import safe_read_bytes, safe_read_text, safe_write_new_bytes
 from tests.support import (
     create_governed_root,
     skip_windows_symlink_privilege_error,
@@ -33,6 +33,23 @@ def test_missing_required_and_optional_governed_file_behavior(tmp_path: Path) ->
         safe_read_text("missing.txt", root)
     assert safe_read_text("missing.txt", root, required=False) is None
     assert safe_read_bytes("missing.txt", root, required=False) is None
+
+
+def test_governed_write_creates_once_without_overwrite(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    assert safe_write_new_bytes(output, b"synthetic", root) == output
+    assert output.read_bytes() == b"synthetic"
+    with pytest.raises(FileExistsError):
+        safe_write_new_bytes(output, b"replacement", root)
+    assert output.read_bytes() == b"synthetic"
+
+
+def test_governed_write_rejects_external_path(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    with pytest.raises(GovernedFileError, match="escapes"):
+        safe_write_new_bytes(tmp_path / "external.json", b"synthetic", root)
 
 
 def test_governed_read_rejects_parent_traversal(tmp_path: Path) -> None:
@@ -129,6 +146,28 @@ def test_real_windows_junction_governed_file_is_rejected(tmp_path: Path) -> None
         )
     with pytest.raises(GovernedFileError, match="Unsafe governed file"):
         safe_read_text(junction / "CURRENT_PHASE.md", root)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only directory-junction test")
+def test_real_windows_junction_governed_write_is_rejected(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    external_target = tmp_path / "synthetic-external-target"
+    external_target.mkdir()
+    junction = root / "raw-link"
+    completed = subprocess.run(
+        ["cmd.exe", "/c", "mklink", "/J", str(junction), str(external_target)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if completed.returncode != 0:
+        pytest.fail(
+            "Windows junction creation failed: "
+            f"stdout={completed.stdout.strip()!r}; stderr={completed.stderr.strip()!r}"
+        )
+    with pytest.raises(GovernedFileError, match="Unsafe governed output path"):
+        safe_write_new_bytes(junction / "synthetic.json", b"must not write", root)
+    assert not (external_target / "synthetic.json").exists()
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only opened-handle containment test")
@@ -278,6 +317,24 @@ def test_descriptor_close_failure_is_normalized(
     monkeypatch.setattr(os, "close", close_then_fail)
     with pytest.raises(GovernedFileError, match="Cannot close governed file safely"):
         safe_read_bytes(governed, root)
+
+
+def test_write_descriptor_close_failure_is_normalized_and_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    original_close = os.close
+
+    def close_then_fail(descriptor: int) -> None:
+        original_close(descriptor)
+        raise OSError("synthetic descriptor-close failure")
+
+    monkeypatch.setattr(os, "close", close_then_fail)
+    with pytest.raises(GovernedFileError, match="Cannot close governed output file"):
+        safe_write_new_bytes(output, b"synthetic", root)
+    assert not output.exists()
 
 
 def test_descriptor_close_failure_does_not_mask_primary_failure(

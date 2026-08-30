@@ -27,6 +27,7 @@ REQUIRED_FILES = {
     "docs/manifests/phase0_governance_v1.1.sha256",
     "docs/manifests/phase1a_baseline.sha256",
     "docs/manifests/phase1a_environment.md",
+    "docs/manifests/phase3a_dependency_lock.md",
     "docs/manifests/phase1b_acceptance.md",
     "docs/manifests/phase1b_verification.md",
     "docs/manifests/phase1c_acceptance.md",
@@ -41,6 +42,7 @@ REQUIRED_FILES = {
     "scripts/check.ps1",
     "scripts/reproduce_phase1.ps1",
     "scripts/security_check.ps1",
+    "config/sources/yfinance.v1.yaml",
     "src/mrie/__init__.py",
     "src/mrie/__main__.py",
     "src/mrie/cli.py",
@@ -50,6 +52,14 @@ REQUIRED_FILES = {
     "src/mrie/paths.py",
     "src/mrie/settings.py",
     "src/mrie/warehouse.py",
+    "src/mrie/sources/__init__.py",
+    "src/mrie/sources/adapter.py",
+    "src/mrie/sources/mapping.py",
+    "src/mrie/sources/models.py",
+    "src/mrie/sources/retry.py",
+    "src/mrie/sources/security.py",
+    "src/mrie/sources/storage.py",
+    "tests/test_sources.py",
     "tests/test_warehouse.py",
 }
 
@@ -159,11 +169,11 @@ def test_no_git_remote_is_configured() -> None:
     assert result.stdout.strip() == ""
 
 
-def test_dependency_contract_remains_at_the_accepted_phase_1a_hash() -> None:
+def test_dependency_contract_matches_the_authorized_phase3a_hash() -> None:
     import hashlib
 
     lock_hash = hashlib.sha256((ROOT / "requirements.lock").read_bytes()).hexdigest().upper()
-    assert lock_hash == "3667DF4E10C3FB62EEF89AEBF0D9293C6F2AB601B8879EAE00F424D92D0DA5F6"
+    assert lock_hash == "3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2"
 
 
 def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:

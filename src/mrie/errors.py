@@ -47,3 +47,43 @@ class MigrationStateError(MigrationError):
 
 class TransactionError(WarehouseError):
     """Raised when a warehouse transaction cannot begin, commit, or roll back."""
+
+
+class SourceError(MrieError):
+    """Base class for governed source-adapter failures."""
+
+
+class SourceConfigurationError(SourceError):
+    """Raised when source configuration or mapping is invalid."""
+
+
+class SourceAccessNotAuthorizedError(SourceError):
+    """Raised when a caller attempts live source access outside its checkpoint."""
+
+
+class SourceRequestError(SourceError):
+    """Raised when a bounded provider request fails safely."""
+
+
+class SourceRetryExhaustedError(SourceRequestError):
+    """Raised after retryable provider failures exhaust the bounded policy."""
+
+
+class SourceResponseError(SourceError):
+    """Raised when a source response cannot be accepted."""
+
+
+class SourcePartialResponseError(SourceResponseError):
+    """Raised when a partial response cannot be published as complete."""
+
+
+class SourceSchemaError(SourceResponseError):
+    """Raised when a source-aligned payload violates its versioned schema."""
+
+
+class SourcePaginationError(SourceResponseError):
+    """Raised when pagination is incomplete, repeated, or nondeterministic."""
+
+
+class ImmutableWriteError(SourceError):
+    """Raised when immutable project-local source content cannot be stored safely."""

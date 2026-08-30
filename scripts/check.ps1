@@ -75,7 +75,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Module doctor JSON command failed." }
     $moduleDoctor = $moduleDoctorJson | ConvertFrom-Json
     if ($moduleDoctor.counts.FAIL -ne 0) { throw "Module doctor JSON reported a failed check." }
-    if ($moduleDoctor.current_checkpoint -notlike "Checkpoint 1D*") {
+    if ($moduleDoctor.current_checkpoint -notlike "Checkpoint 3A*") {
         throw "Module doctor JSON reported the wrong checkpoint."
     }
     if ($moduleDoctor.tool_version -cne "0.1.0a0") {

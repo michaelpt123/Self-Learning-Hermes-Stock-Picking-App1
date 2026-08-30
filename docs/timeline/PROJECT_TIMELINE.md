@@ -285,3 +285,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - The authorized foundation includes versioned source mapping, governed provider configuration, typed client and parser boundaries, deterministic bounded retry behavior, source-manifest construction, immutable-write design, secret redaction, containment, and synthetic failure-mode tests.
 - No Yahoo connection, Yahoo request, market-data download, initial backfill, import from another project, acquired-data snapshot, Migration 2, feature, rotation calculation, score, report, alert, dashboard, schedule, brokerage connection, or trade execution was authorized.
 - Checkpoints 3B–3D and Phases 4–11 remained unauthorized.
+
+## August 29, 2026 — Checkpoint 3A completion candidate
+
+- The authorized Yahoo/yfinance adapter foundation was implemented entirely against synthetic fixtures.
+- `yfinance==1.7.0` and its resolver-required dependencies were installed into MRIE's dedicated virtual environment through the exact hash-pinned lock. The lock SHA-256 became `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`; previously accepted package versions were retained.
+- Versioned mapping `mrie.yfinance.v1`, governed network-disabled source configuration, typed client and parser contracts, bounded retry and pagination, safe request identities, source manifests, and content-addressed immutable publication were completed.
+- Synthetic tests covered success, malformed and drifted schemas, partial content, throttling, unauthorized access, timeout, redirects, cursor errors, date and size bounds, corrections, collisions, publication races, links, and descriptor failures.
+- Full verification passed 209 tests with five Windows privilege-error-1314 skips, 94.79% statement coverage, 91.16% branch coverage, and all dependency, Ruff, formatting, strict-mypy, doctor, warehouse, security, and secret checks.
+- No Yahoo request, provider connection, market-data download, account, credential, acquired-data snapshot, Parquet dataset, Migration 2, feature, rotation calculation, score, model, report, alert, dashboard, scheduled task, brokerage connection, or trade capability was created.
+- Checkpoint 3A became a completion candidate awaiting independent review and explicit user acceptance. No implementation checkpoint remained active; Checkpoints 3B–3D and Phases 4–11 remained unauthorized.

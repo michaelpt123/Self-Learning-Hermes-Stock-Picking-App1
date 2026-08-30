@@ -1,0 +1,46 @@
+schema_version: mrie.source_mapping.v1
+contract_version: mrie.contracts.v1
+mapping_version: mrie.yfinance.v1
+provider_id: yahoo_finance
+client_library: yfinance
+compatible_client_versions: '>=1.7,<1.8'
+provider_endpoint: yfinance.Ticker.history
+history_basis: LATEST_REVISED_HISTORY
+request_parameters:
+  interval: 1d
+  auto_adjust: false
+  actions: true
+  prepost: false
+  repair: false
+  keepna: true
+fields:
+  - provider_field: Date
+    canonical_field: null
+    disposition: SESSION_DATE
+  - provider_field: Open
+    canonical_field: price.open
+    disposition: MAP
+  - provider_field: High
+    canonical_field: price.high
+    disposition: MAP
+  - provider_field: Low
+    canonical_field: price.low
+    disposition: MAP
+  - provider_field: Close
+    canonical_field: price.close
+    disposition: MAP
+  - provider_field: Adj Close
+    canonical_field: price.adjusted_close
+    disposition: MAP
+  - provider_field: Volume
+    canonical_field: volume.shares
+    disposition: MAP
+  - provider_field: Dividends
+    canonical_field: distribution.cash_per_share
+    disposition: MAP_WHEN_NONZERO
+  - provider_field: Stock Splits
+    canonical_field: corporate_action.split_factor
+    disposition: MAP_WHEN_NONZERO
+  - provider_field: Capital Gains
+    canonical_field: null
+    disposition: PRESERVE_RAW_DATA_INSUFFICIENT

@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $expectedRoot = "C:\Projects\Market Rotation Intelligence Engine"
-$expectedLockHash = "3667DF4E10C3FB62EEF89AEBF0D9293C6F2AB601B8879EAE00F424D92D0DA5F6"
+$expectedLockHash = "3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2"
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $reproductionBackup = Join-Path $projectRoot ".venv.phase1d-previous"
@@ -102,7 +102,7 @@ try {
     }
 
     $sourceText = @(
-        Get-ChildItem -LiteralPath (Join-Path $projectRoot "src\mrie") -Filter "*.py" -File |
+        Get-ChildItem -LiteralPath (Join-Path $projectRoot "src\mrie") -Filter "*.py" -File -Recurse |
             ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }
     )
     $networkImport = "(?m)^\s*(?:from|import)\s+(?:requests|httpx|aiohttp|urllib3|openai|alpaca|ib_insync)\b"

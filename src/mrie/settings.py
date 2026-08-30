@@ -9,12 +9,12 @@ import re
 from collections.abc import Mapping
 from io import StringIO
 from pathlib import Path
-from typing import Any, Final, cast
+from typing import Any, Final, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml  # type: ignore[import-untyped]
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from mrie.errors import PathContainmentError, SettingsError
@@ -112,6 +112,78 @@ class LoggingSettings(BaseModel):
         return normalized
 
 
+class SourceRetrySettings(BaseModel):
+    """Bounded retry settings with deterministic-testable timing."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    max_attempts: int = Field(ge=1, le=5)
+    base_backoff_seconds: float = Field(ge=0.0, le=60.0)
+    max_backoff_seconds: float = Field(ge=0.0, le=300.0)
+    jitter_seconds: float = Field(ge=0.0, le=10.0)
+
+    @model_validator(mode="after")
+    def validate_backoff_order(self) -> SourceRetrySettings:
+        if self.max_backoff_seconds < self.base_backoff_seconds:
+            raise ValueError("maximum backoff must not be below base backoff")
+        return self
+
+
+class SourceSettings(BaseModel):
+    """Governed Checkpoint 3A source identity and network-disabled policy."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    provider_id: Literal["yahoo_finance"]
+    client_library: Literal["yfinance"]
+    provider_endpoint: Literal["yfinance.Ticker.history"]
+    mapping_version: Literal["mrie.yfinance.v1"]
+    history_basis: Literal["LATEST_REVISED_HISTORY"]
+    network_enabled: Literal[False]
+    credential_env_var: None = None
+    allowed_hosts: tuple[str, ...]
+    allowed_path_prefixes: tuple[str, ...]
+    cutoff_time: str
+    cutoff_timezone: str
+    max_requests_per_minute: int = Field(ge=1, le=60)
+    read_timeout_seconds: float = Field(gt=0.0, le=60.0)
+    max_response_bytes: int = Field(ge=1_024, le=100_000_000)
+    max_pages: int = Field(ge=1, le=100)
+    raw_path: Path
+    retry: SourceRetrySettings
+
+    @field_validator("allowed_hosts")
+    @classmethod
+    def validate_allowed_hosts(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value or len(set(value)) != len(value):
+            raise ValueError("source hosts must be nonempty and unique")
+        for host in value:
+            if host != host.lower() or not re.fullmatch(r"[a-z0-9.-]+", host):
+                raise ValueError("source hosts must be lowercase DNS names")
+        return value
+
+    @field_validator("allowed_path_prefixes")
+    @classmethod
+    def validate_path_prefixes(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value or any(not item.startswith("/") or ".." in item for item in value):
+            raise ValueError("source path prefixes must be absolute URL paths")
+        return value
+
+    @field_validator("cutoff_time")
+    @classmethod
+    def validate_cutoff_time(cls, value: str) -> str:
+        if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d", value):
+            raise ValueError("source cutoff time must use HH:MM:SS")
+        return value
+
+    @field_validator("cutoff_timezone")
+    @classmethod
+    def validate_cutoff_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("unknown source cutoff timezone") from exc
+        return value
+
+
 class Settings(BaseSettings):
     """Validated MRIE settings after governed source precedence is applied."""
 
@@ -125,6 +197,7 @@ class Settings(BaseSettings):
     environment: EnvironmentSettings
     paths: PathSettings
     logging: LoggingSettings
+    source: SourceSettings
 
     def redacted_dict(self) -> dict[str, object]:
         """Return a recursively redacted, JSON-compatible representation."""
@@ -266,6 +339,7 @@ def load_settings(
             for name, value in settings.paths.model_dump().items()
         }
         resolved_log_path = resolve_project_path(settings.logging.jsonl_path, project_root)
+        resolved_source_path = resolve_project_path(settings.source.raw_path, project_root)
     except PathContainmentError as exc:
         raise SettingsError(str(exc)) from exc
     intended_database = project_root / "data/warehouse/mrie.duckdb"
@@ -278,5 +352,6 @@ def load_settings(
         update={
             "paths": settings.paths.model_copy(update=resolved_paths),
             "logging": settings.logging.model_copy(update={"jsonl_path": resolved_log_path}),
+            "source": settings.source.model_copy(update={"raw_path": resolved_source_path}),
         }
     )

@@ -1,4 +1,4 @@
-# Committed, non-secret Checkpoint 1C base configuration.
+# Committed, non-secret MRIE base configuration.
 project:
   name: Market Rotation Intelligence Engine
   abbreviation: MRIE
@@ -29,3 +29,29 @@ logging:
   jsonl_path: logs/mrie.jsonl
   max_bytes: 5000000
   backup_count: 3
+
+source:
+  provider_id: yahoo_finance
+  client_library: yfinance
+  provider_endpoint: yfinance.Ticker.history
+  mapping_version: mrie.yfinance.v1
+  history_basis: LATEST_REVISED_HISTORY
+  network_enabled: false
+  credential_env_var: null
+  allowed_hosts:
+    - query1.finance.yahoo.com
+    - query2.finance.yahoo.com
+  allowed_path_prefixes:
+    - /v8/finance/chart/
+  cutoff_time: '21:00:00'
+  cutoff_timezone: America/New_York
+  max_requests_per_minute: 6
+  read_timeout_seconds: 10.0
+  max_response_bytes: 25000000
+  max_pages: 1
+  raw_path: data/raw/yahoo
+  retry:
+    max_attempts: 3
+    base_backoff_seconds: 1.0
+    max_backoff_seconds: 8.0
+    jitter_seconds: 0.25

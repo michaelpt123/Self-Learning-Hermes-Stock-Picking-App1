@@ -88,7 +88,7 @@ def test_cli_doctor_human_output() -> None:
     result = RUNNER.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.output
     assert "Overall: PASS" in result.stdout
-    assert "Checkpoint 1D" in result.stdout
+    assert "Checkpoint 3A" in result.stdout
 
 
 def test_cli_doctor_json_output() -> None:

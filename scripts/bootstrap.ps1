@@ -9,12 +9,12 @@ if ($projectRoot -cne $expectedRoot) {
 }
 
 $lockFile = Join-Path $projectRoot "requirements.lock"
-$expectedLockHash = "3667DF4E10C3FB62EEF89AEBF0D9293C6F2AB601B8879EAE00F424D92D0DA5F6"
+$expectedLockHash = "3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2"
 if (-not (Test-Path -LiteralPath $lockFile -PathType Leaf)) {
     throw "Missing dependency lock: $lockFile"
 }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $lockFile).Hash -cne $expectedLockHash) {
-    throw "Dependency lock hash does not match the accepted Phase 1 contract."
+    throw "Dependency lock hash does not match the authorized Checkpoint 3A contract."
 }
 
 $venvPath = Join-Path $projectRoot ".venv"

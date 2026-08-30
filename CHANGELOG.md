@@ -102,3 +102,14 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 ### Added
 
 - Established the independent MRIE governance foundation and Architecture Blueprint v1.1.
+
+## August 29, 2026 — Checkpoint 3A completion candidate
+
+- Added the versioned `mrie.yfinance.v1` source mapping and documented `LATEST_REVISED_HISTORY` semantics, preserved raw/adjusted distinctions, distributions, splits, and the unresolved capital-gains mapping.
+- Added governed source identity, host/path allowlists, candidate cutoff, request/response bounds, retry policy, project-local raw path, and configuration-enforced network disablement with no credential.
+- Added typed synthetic-only request, client, provider-page, parser, retry, pagination, source-manifest, request-identity, and immutable-publication boundaries.
+- Added create-once governed writes with descriptor-location validation, no overwrite, close-failure normalization, link/junction rejection, post-write identity verification, and content-addressed SHA-256 paths.
+- Added `yfinance==1.7.0` and only its resolver-required transitive dependencies under an exact hash-pinned lock while retaining prior accepted package versions.
+- Passed 209 tests with five WinError-1314-only skips, 94.79% statement coverage, 91.16% branch coverage, Ruff, formatting, strict mypy, doctor, warehouse, dependency, security, and secret checks.
+- Made no Yahoo request, downloaded no market data, created no acquired-data snapshot, changed no migration, and introduced no feature, score, model, report, dashboard, schedule, brokerage, or execution capability.
+- Left Checkpoint 3A awaiting independent review and explicit acceptance; Checkpoints 3B–3D remain unauthorized.
