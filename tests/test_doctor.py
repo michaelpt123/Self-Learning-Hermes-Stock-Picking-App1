@@ -20,6 +20,7 @@ from mrie.doctor import (
     ProjectScan,
     _configuration_has_external_path,
     _manifest_lock_hash,
+    _scan_import_tree_for_reparse,
     build_report,
     collect_checks,
     render_human,
@@ -28,7 +29,7 @@ from mrie.doctor import (
 )
 from mrie.errors import GovernedFileError, ReparsePointError, SourceConfigurationError
 from mrie.paths import resolve_project_path
-from mrie.warehouse import migrate_database
+from mrie.warehouse import migrate_database, read_database_status
 from tests.support import create_governed_root
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -190,8 +191,11 @@ def test_simulated_reparse_directory_is_reported_and_not_traversed(
 
     def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
         if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(linked)):
+            actual = original_lstat(path)
             return SimpleNamespace(
                 st_mode=stat.S_IFDIR,
+                st_dev=actual.st_dev,
+                st_ino=actual.st_ino,
                 st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
             )
         return original_lstat(path)
@@ -249,6 +253,68 @@ def test_data_artifact_in_normal_directory_is_detected(tmp_path: Path) -> None:
     scan = scan_project_tree(root)
     assert scan.artifacts == (artifact,)
     assert scan.errors == ()
+
+
+@pytest.mark.parametrize(
+    "relative",
+    ["data/.venv/hidden.parquet", "data/nested/.git/hidden.duckdb"],
+)
+def test_root_only_skip_names_do_not_hide_nested_data_artifacts(
+    tmp_path: Path,
+    relative: str,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    artifact = root / relative
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b"synthetic hidden artifact")
+
+    scan = scan_project_tree(root)
+
+    assert scan.artifacts == (artifact,)
+    assert scan.errors == ()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only retained doctor provenance test")
+def test_doctor_never_passes_data_scope_with_post_scan_artifact_insertion(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mrie import doctor as doctor_module
+
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    raw = root / "data/raw"
+    raw.mkdir()
+    late_artifact = raw / "late.parquet"
+    real_read_database_status = read_database_status
+    insertion_attempted = False
+    insertion_succeeded = False
+    insertion_error: OSError | None = None
+
+    def racing_database_status(path: Path, governed_root: Path) -> object:
+        nonlocal insertion_attempted, insertion_succeeded, insertion_error
+        insertion_attempted = True
+        try:
+            late_artifact.write_bytes(b"late artifact")
+        except OSError as exc:
+            insertion_error = exc
+        else:
+            insertion_succeeded = True
+        return real_read_database_status(path, governed_root)
+
+    monkeypatch.setattr(doctor_module, "read_database_status", racing_database_status)
+    report = build_report(collect_checks(root))
+    statuses = {check.identifier: check.status for check in report.checks}
+
+    assert insertion_attempted is True
+    if insertion_succeeded:
+        assert statuses["root.scan"] == CheckStatus.FAIL
+        assert statuses["data.scope"] == CheckStatus.FAIL
+        late_artifact.unlink()
+    else:
+        assert insertion_error is not None
+        assert getattr(insertion_error, "winerror", None) in {5, 32, 33}
+        assert statuses["root.scan"] == CheckStatus.PASS
+        assert statuses["data.scope"] == CheckStatus.PASS
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only directory-junction test")
@@ -349,6 +415,103 @@ def test_project_scan_holds_scan_root_against_replacement_during_listing(
     assert not displaced.exists()
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only import-tree inventory race test")
+def test_import_tree_scan_detects_nested_insertion_after_subtree_was_scanned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    import_root = root / ".venv"
+    trigger = import_root / "a-trigger"
+    scanned = import_root / "z-scanned-first"
+    trigger.mkdir(parents=True)
+    scanned.mkdir()
+    (scanned / "existing.py").write_text("VALUE = 1\n", encoding="utf-8")
+    original_listdir = os.listdir
+    inserted = False
+
+    def racing_listdir(path: os.PathLike[str] | str) -> list[str]:
+        nonlocal inserted
+        if not inserted and os.path.normcase(os.path.abspath(path)) == os.path.normcase(
+            os.path.abspath(trigger)
+        ):
+            (scanned / "late_inserted.py").write_text("VALUE = 2\n", encoding="utf-8")
+            inserted = True
+        return original_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", racing_listdir)
+    reparses, errors = _scan_import_tree_for_reparse(import_root, root)
+
+    assert inserted is True
+    assert reparses == ()
+    assert len(errors) == 1
+    assert "Cannot scan import path" in errors[0]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only import-tree inventory race test")
+def test_import_tree_scan_detects_file_replacement_after_subtree_was_scanned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    import_root = root / ".venv"
+    trigger = import_root / "a-trigger"
+    scanned = import_root / "z-scanned-first"
+    trigger.mkdir(parents=True)
+    scanned.mkdir()
+    existing = scanned / "existing.py"
+    existing.write_text("VALUE = 1\n", encoding="utf-8")
+    original_listdir = os.listdir
+    replaced = False
+
+    def racing_listdir(path: os.PathLike[str] | str) -> list[str]:
+        nonlocal replaced
+        if not replaced and os.path.normcase(os.path.abspath(path)) == os.path.normcase(
+            os.path.abspath(trigger)
+        ):
+            existing.unlink()
+            existing.write_text("VALUE = 2\n", encoding="utf-8")
+            replaced = True
+        return original_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", racing_listdir)
+    reparses, errors = _scan_import_tree_for_reparse(import_root, root)
+
+    assert replaced is True
+    assert reparses == ()
+    assert len(errors) == 1
+    assert "Cannot scan import path" in errors[0]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only project-tree inventory race test")
+def test_project_scan_detects_artifact_inserted_after_subtree_was_scanned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    trigger = root / "a-trigger"
+    scanned = root / "z-scanned-first"
+    trigger.mkdir()
+    scanned.mkdir()
+    (scanned / "existing.txt").write_text("existing\n", encoding="utf-8")
+    original_listdir = os.listdir
+    inserted = False
+
+    def racing_listdir(path: os.PathLike[str] | str) -> list[str]:
+        nonlocal inserted
+        if not inserted and os.path.normcase(os.path.abspath(path)) == os.path.normcase(
+            os.path.abspath(trigger)
+        ):
+            (scanned / "late.duckdb").write_bytes(b"late artifact")
+            inserted = True
+        return original_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", racing_listdir)
+    scan = scan_project_tree(root)
+
+    assert inserted is True
+    assert scan.artifacts == ()
+    assert len(scan.errors) == 1
+    assert "Cannot scan" in scan.errors[0]
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only nested-reparse test")
 def test_doctor_rejects_nested_project_venv_reparse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -431,8 +594,11 @@ def test_doctor_rejects_simulated_reparse_governed_inputs_before_open(
 
     def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
         if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(governed)):
+            actual = original_lstat(path)
             return SimpleNamespace(
                 st_mode=stat.S_IFREG,
+                st_dev=actual.st_dev,
+                st_ino=actual.st_ino,
                 st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
             )
         return original_lstat(path)
@@ -464,8 +630,11 @@ def test_linked_lockfile_is_rejected_before_hashing(
 
     def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
         if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(lock_path)):
+            actual = original_lstat(path)
             return SimpleNamespace(
                 st_mode=stat.S_IFREG,
+                st_dev=actual.st_dev,
+                st_ino=actual.st_ino,
                 st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
             )
         return original_lstat(path)
@@ -489,8 +658,11 @@ def test_linked_manifest_is_rejected_before_parsing(
 
     def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
         if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(manifest)):
+            actual = original_lstat(path)
             return SimpleNamespace(
                 st_mode=stat.S_IFREG,
+                st_dev=actual.st_dev,
+                st_ino=actual.st_ino,
                 st_file_attributes=getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400),
             )
         return original_lstat(path)

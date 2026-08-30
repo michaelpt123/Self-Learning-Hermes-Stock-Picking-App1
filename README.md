@@ -71,7 +71,7 @@ mrie warehouse status
 mrie warehouse status --json
 ```
 
-The version command reports `0.1.0a0`. Doctor performs 32 read-only checks of the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, and absence of unauthorized columnar or WAL artifacts. It never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+The version command reports `0.1.0a0`. Doctor performs 34 read-only checks of the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, and absence of unauthorized columnar or WAL artifacts. It never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
 
 ## Warehouse migration foundation
 

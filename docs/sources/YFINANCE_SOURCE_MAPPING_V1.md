@@ -2,7 +2,7 @@
 
 **Mapping version:** `mrie.yfinance.v1`
 **Contract version:** `mrie.contracts.v1`
-**Client compatibility:** `yfinance>=1.7,<1.8`
+**Client compatibility:** exactly `yfinance==1.7.0`
 **Checkpoint:** Phase 3, Checkpoint 3A
 **Access state:** Synthetic fixtures only; live Yahoo access is not authorized
 

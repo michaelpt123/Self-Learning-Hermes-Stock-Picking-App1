@@ -120,19 +120,31 @@ def _project_import_inventory_json() -> str:
         for path in site_root.rglob("*")
     ]
     assert site_entries
-    return json.dumps({"mrie": inventory, "site_packages": site_entries})
+    return json.dumps(
+        {
+            "mrie": inventory,
+            "tracked_mrie": inventory,
+            "site_packages": site_entries,
+        }
+    )
 
 
 def _import_inventory_json(
     *,
     mrie_inventory: list[str] | None = None,
+    tracked_mrie_inventory: list[str] | None = None,
     site_package_entries: list[dict[str, object]] | None = None,
 ) -> str:
-    if mrie_inventory is None and site_package_entries is None:
+    if mrie_inventory is None and tracked_mrie_inventory is None and site_package_entries is None:
         return _project_import_inventory_json()
+    effective_mrie_inventory = mrie_inventory or []
+    effective_tracked_mrie_inventory = (
+        effective_mrie_inventory if tracked_mrie_inventory is None else tracked_mrie_inventory
+    )
     return json.dumps(
         {
-            "mrie": mrie_inventory or [],
+            "mrie": effective_mrie_inventory,
+            "tracked_mrie": effective_tracked_mrie_inventory,
             "site_packages": site_package_entries or [],
         }
     )
@@ -286,8 +298,14 @@ def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
     assert "OpenReparsePoint" in security
     assert "information.NumberOfLinks != 1" in security
     assert "GuardTreeWithInventory($venvRoot)" in security
+    assert "GuardTreeWithInventory($sourceRoot)" in security
+    assert "GuardTree($sourceRoot)" not in security
+    assert "tracked_mrie" in security
+    assert "Guarded MRIE runtime-source inventory does not match Git" in security
     assert "class _ExactMrieFinder" in security
     assert "class _ExactSitePackagesFinder" in security
+    assert "def _trusted_system_roots" in security
+    assert "self.allowed_system_roots = set(sys.stdlib_module_names)" not in security
     assert "Unapproved MRIE module is outside the fixed inventory" in security
     assert "Unapproved project dependency module is outside the fixed inventory" in security
     assert "Unapproved top-level dependency is outside the fixed inventory" in security
@@ -426,6 +444,51 @@ def test_exact_mrie_import_inventory_rejects_untracked_module(tmp_path: Path) ->
     assert "Unapproved MRIE module is outside the fixed inventory" in completed.stderr
 
 
+@pytest.mark.parametrize(
+    ("guarded_inventory", "tracked_inventory"),
+    [
+        (
+            ["src/mrie/__init__.py"],
+            ["src/mrie/__init__.py", "src/mrie/missing.py"],
+        ),
+        (
+            ["src/mrie/__init__.py", "src/mrie/injected.py"],
+            ["src/mrie/__init__.py"],
+        ),
+    ],
+)
+def test_exact_mrie_import_inventory_rejects_guarded_git_discrepancy(
+    tmp_path: Path,
+    guarded_inventory: list[str],
+    tracked_inventory: list[str],
+) -> None:
+    package = tmp_path / "src/mrie"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    site_package = tmp_path / ".venv/Lib/site-packages/placeholder"
+    site_package.mkdir(parents=True)
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            f"{_exact_import_bootstrap()}\nprint('unreachable')",
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=_import_inventory_json(
+            mrie_inventory=guarded_inventory,
+            tracked_mrie_inventory=tracked_inventory,
+            site_package_entries=[{"path": "placeholder", "directory": True}],
+        ),
+    )
+    assert completed.returncode == 1
+    assert "Guarded MRIE runtime-source inventory does not match Git" in completed.stderr
+
+
 def test_exact_dependency_inventory_prevents_package_shadowing(tmp_path: Path) -> None:
     package = tmp_path / "src/mrie"
     package.mkdir(parents=True)
@@ -524,6 +587,49 @@ def test_exact_dependency_inventory_rejects_untracked_top_level(tmp_path: Path) 
     )
     assert completed.returncode == 1
     assert "Unapproved top-level dependency is outside the fixed inventory" in completed.stderr
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="fcntl is absent only on Windows")
+def test_exact_dependency_inventory_rejects_absent_stdlib_name_collision(
+    tmp_path: Path,
+) -> None:
+    import importlib.util
+
+    assert "fcntl" in sys.stdlib_module_names
+    assert importlib.util.find_spec("fcntl") is None
+
+    package = tmp_path / "src/mrie"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    site_root = tmp_path / ".venv/Lib/site-packages"
+    approved = site_root / "approved"
+    approved.mkdir(parents=True)
+    (approved / "__init__.py").write_text("", encoding="utf-8")
+    injected = site_root / "fcntl.py"
+    injected.write_text("print('INJECTED_STDLIB_NAME')\n", encoding="utf-8")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            (f"{_exact_import_bootstrap()}\nsys.path.append({str(site_root)!r})\nimport fcntl"),
+            str(tmp_path),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=_import_inventory_json(
+            mrie_inventory=["src/mrie/__init__.py"],
+            site_package_entries=[
+                {"path": "approved", "directory": True},
+                {"path": "approved/__init__.py", "directory": False},
+            ],
+        ),
+    )
+    assert completed.returncode == 1
+    assert "Unapproved top-level dependency is outside the fixed inventory" in completed.stderr
+    assert "INJECTED_STDLIB_NAME" not in completed.stdout
 
 
 def test_security_scanner_rejects_out_of_root_source_without_reading_it(

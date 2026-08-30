@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -22,6 +24,19 @@ from tests.support import (
     create_governed_root,
     skip_windows_symlink_privilege_error,
 )
+
+
+class _FakeWindowsFunction:
+    """ctypes-compatible callable used to exercise native error branches."""
+
+    argtypes: object = None
+    restype: object = None
+
+    def __init__(self, callback: Callable[..., object]) -> None:
+        self._callback = callback
+
+    def __call__(self, *args: object) -> object:
+        return self._callback(*args)
 
 
 def test_normal_governed_text_and_byte_reads(tmp_path: Path) -> None:
@@ -416,6 +431,107 @@ def test_governed_directory_chain_close_failure_does_not_mask_body_failure(
     assert exc_info.value is expected
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only close interruption test")
+def test_directory_close_interruption_preempts_ordinary_body_failure_after_drain(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    monkeypatch.setattr(
+        path_module,
+        "_open_windows_directory_handle",
+        lambda _path, **_kwargs: 101,
+    )
+    monkeypatch.setattr(
+        path_module,
+        "_validate_windows_directory_handle",
+        lambda _handle, _path, _root: None,
+    )
+    monkeypatch.setattr(
+        path_module,
+        "_close_windows_handle",
+        lambda _handle: (_ for _ in ()).throw(KeyboardInterrupt()),
+    )
+
+    with (
+        pytest.raises(KeyboardInterrupt) as raised,
+        path_module._hold_governed_directory_chain(root, root, create=False),
+    ):
+        raise RuntimeError("synthetic guarded-body failure")
+
+    assert any("earlier guarded operation" in note for note in raised.value.__notes__)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only directory-chain close test")
+def test_directory_chain_drains_mixed_close_failures_and_prioritizes_interruption(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    target = root / "data"
+    target.mkdir()
+    opened = iter((101, 102))
+    closed: list[int] = []
+
+    monkeypatch.setattr(path_module, "_open_windows_directory_handle", lambda _path: next(opened))
+    monkeypatch.setattr(
+        path_module,
+        "_validate_windows_directory_handle",
+        lambda _handle, _path, _root: None,
+    )
+
+    def mixed_close(handle: int) -> None:
+        closed.append(handle)
+        if handle == 102:
+            raise OSError("synthetic ordinary close failure")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", mixed_close)
+    with (
+        pytest.raises(KeyboardInterrupt) as raised,
+        path_module._hold_governed_directory_chain(target, root, create=False),
+    ):
+        pass
+
+    assert closed == [102, 101]
+    assert any("Cannot release governed directory chain" in note for note in raised.value.__notes__)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only inventory close test")
+def test_directory_inventory_interruption_releases_every_retained_handle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    (root / "alpha").mkdir()
+    (root / "beta").mkdir()
+    displaced = tmp_path / "project-displaced"
+    real_close = path_module._close_windows_handle
+    close_calls = 0
+
+    def interrupt_first_close_after_closing(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls
+        close_calls += 1
+        real_close(handle, closed_callback=closed_callback)
+        if close_calls == 1:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", interrupt_first_close_after_closing)
+    with (
+        pytest.raises(KeyboardInterrupt),
+        path_module.hold_governed_directory_inventory(root, root, recursive=True),
+    ):
+        pass
+
+    assert close_calls == 5
+    root.rename(displaced)
+    displaced.rename(root)
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only directory-chain test")
 def test_governed_directory_chain_rejects_missing_component_without_creation(
     tmp_path: Path,
@@ -488,8 +604,8 @@ def test_governed_directory_lock_denies_in_place_write_handle(tmp_path: Path) ->
     assert try_write_handle() is None
 
 
-@pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
-def test_governed_write_conversion_failure_leaves_no_created_file(
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only raw-handle publication test")
+def test_governed_write_never_transfers_raw_handle_to_crt_descriptor(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -501,10 +617,351 @@ def test_governed_write_conversion_failure_leaves_no_created_file(
     monkeypatch.setattr(
         msvcrt,
         "open_osfhandle",
-        lambda _handle, _flags: (_ for _ in ()).throw(OSError("synthetic conversion failure")),
+        lambda *_args: pytest.fail("governed publication attempted a CRT ownership transfer"),
+    )
+
+    assert safe_write_new_bytes(output, b"synthetic", root) == output
+    assert output.read_bytes() == b"synthetic"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
+@pytest.mark.parametrize(
+    ("arming_error", "expected_error"),
+    [
+        (OSError("synthetic arming failure"), GovernedFileError),
+        (KeyboardInterrupt(), KeyboardInterrupt),
+    ],
+)
+def test_governed_write_primary_arming_failure_uses_fallback_without_residue(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    arming_error: BaseException,
+    expected_error: type[BaseException],
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    real_fallback = path_module._set_windows_handle_delete_on_close_fallback
+    fallback_called = False
+
+    def tracked_fallback(handle: int) -> None:
+        nonlocal fallback_called
+        fallback_called = True
+        real_fallback(handle)
+
+    monkeypatch.setattr(
+        path_module,
+        "_set_windows_handle_delete_on_close",
+        lambda _handle, *, enabled: (_ for _ in ()).throw(arming_error),
+    )
+    monkeypatch.setattr(
+        path_module,
+        "_set_windows_handle_delete_on_close_fallback",
+        tracked_fallback,
+    )
+
+    with pytest.raises(expected_error):
+        safe_write_new_bytes(output, b"synthetic", root)
+
+    assert fallback_called is True
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
+def test_governed_write_dual_arming_failure_retains_typed_residue_without_unlink(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+
+    def fail_arming(*_args: object, **_kwargs: object) -> None:
+        raise OSError("synthetic cleanup arming failure")
+
+    monkeypatch.setattr(path_module, "_set_windows_handle_delete_on_close", fail_arming)
+    monkeypatch.setattr(path_module, "_set_windows_handle_delete_on_close_fallback", fail_arming)
+
+    with pytest.raises(GovernedFileError, match="Cannot establish cleanup") as raised:
+        safe_write_new_bytes(output, b"synthetic", root)
+
+    assert output.exists()
+    assert any("Cannot establish cleanup" in note for note in raised.value.__notes__)
+    monkeypatch.undo()
+    output.unlink()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
+def test_governed_write_handle_failure_is_typed_and_leaves_no_created_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    monkeypatch.setattr(
+        path_module,
+        "_write_windows_handle",
+        lambda _handle, _payload: (_ for _ in ()).throw(OSError("synthetic write failure")),
     )
     with pytest.raises(GovernedFileError, match="Cannot create governed output file"):
         safe_write_new_bytes(output, b"synthetic", root)
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
+def test_governed_write_handle_value_error_is_typed_and_leaves_no_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    monkeypatch.setattr(
+        path_module,
+        "_write_windows_handle",
+        lambda _handle, _payload: (_ for _ in ()).throw(ValueError("synthetic write failure")),
+    )
+
+    with pytest.raises(GovernedFileError, match="Cannot create governed output file"):
+        safe_write_new_bytes(output, b"synthetic", root)
+
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
+def test_governed_write_handle_interruption_leaves_no_created_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    monkeypatch.setattr(
+        path_module,
+        "_write_windows_handle",
+        lambda _handle, _payload: (_ for _ in ()).throw(KeyboardInterrupt()),
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        safe_write_new_bytes(output, b"synthetic", root)
+
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only handle ownership test")
+def test_owned_handle_pre_close_interruption_retains_retryable_ownership(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    owner = path_module._open_windows_directory_handle(root)
+    original_value = path_module._windows_handle_value(owner)
+    real_close_handle = path_module._close_windows_handle
+    close_calls = 0
+
+    def interrupt_before_first_close(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls
+        close_calls += 1
+        if close_calls == 1:
+            raise KeyboardInterrupt
+        real_close_handle(handle, closed_callback=closed_callback)
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", interrupt_before_first_close)
+
+    with pytest.raises(KeyboardInterrupt):
+        owner.close()
+    assert path_module._windows_handle_value(owner) == original_value
+
+    owner.close()
+    assert owner.value is None
+    assert close_calls == 2
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only created-handle cleanup test")
+def test_created_handle_close_propagates_recovered_arming_interruption(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    owner = path_module._create_new_windows_file_handle(output)
+    real_fallback = path_module._set_windows_handle_delete_on_close_fallback
+
+    monkeypatch.setattr(
+        path_module,
+        "_set_windows_handle_delete_on_close",
+        lambda _handle, *, enabled: (_ for _ in ()).throw(KeyboardInterrupt()),
+    )
+    monkeypatch.setattr(
+        path_module,
+        "_set_windows_handle_delete_on_close_fallback",
+        real_fallback,
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        owner.close()
+    assert owner.value is None
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only created-handle cleanup test")
+def test_created_handle_close_interruption_preempts_ordinary_arming_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    owner = path_module._create_new_windows_file_handle(output)
+    real_fallback = path_module._set_windows_handle_delete_on_close_fallback
+    real_close = path_module._close_windows_handle
+
+    monkeypatch.setattr(
+        path_module,
+        "_set_windows_handle_delete_on_close",
+        lambda _handle, *, enabled: (_ for _ in ()).throw(
+            OSError("synthetic primary arming failure")
+        ),
+    )
+    monkeypatch.setattr(
+        path_module,
+        "_set_windows_handle_delete_on_close_fallback",
+        real_fallback,
+    )
+
+    def interrupt_after_close(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        real_close(handle, closed_callback=closed_callback)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", interrupt_after_close)
+    with pytest.raises(KeyboardInterrupt) as raised:
+        owner.close()
+
+    assert any("OSError" in note for note in raised.value.__notes__)
+    assert owner.value is None
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
+def test_governed_write_close_interruption_removes_published_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    real_close = path_module._close_windows_handle
+    close_calls = 0
+
+    def interrupt_after_close(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls
+        real_close(handle, closed_callback=closed_callback)
+        close_calls += 1
+        if close_calls == 1:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", interrupt_after_close)
+    with pytest.raises(KeyboardInterrupt):
+        safe_write_new_bytes(output, b"synthetic", root)
+
+    assert not output.exists()
+    assert close_calls >= 2
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only close interruption test")
+def test_governed_write_close_interruption_preempts_ordinary_primary_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    real_close = path_module._close_windows_handle
+    close_calls = 0
+
+    monkeypatch.setattr(
+        path_module,
+        "_write_windows_handle",
+        lambda _handle, _payload: (_ for _ in ()).throw(
+            GovernedFileError("synthetic ordinary write failure")
+        ),
+    )
+
+    def interrupt_after_first_close(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls
+        real_close(handle, closed_callback=closed_callback)
+        close_calls += 1
+        if close_calls == 1:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", interrupt_after_first_close)
+    with pytest.raises(KeyboardInterrupt) as raised:
+        safe_write_new_bytes(output, b"synthetic", root)
+
+    assert any("earlier governed write" in note for note in raised.value.__notes__)
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only cleanup priority test")
+def test_governed_write_interruption_retains_concurrent_cleanup_failure_note(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    real_close = path_module._close_windows_handle
+    close_calls = 0
+
+    monkeypatch.setattr(
+        path_module,
+        "_write_windows_handle",
+        lambda _handle, _payload: (_ for _ in ()).throw(
+            GovernedFileError("synthetic ordinary write failure")
+        ),
+    )
+    monkeypatch.setattr(
+        path_module,
+        "_cleanup_failed_created_path",
+        lambda _path, _identity, _root: GovernedFileError(
+            "synthetic failed-output residue warning"
+        ),
+    )
+
+    def interrupt_after_first_close(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls
+        real_close(handle, closed_callback=closed_callback)
+        close_calls += 1
+        if close_calls == 1:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", interrupt_after_first_close)
+    with pytest.raises(KeyboardInterrupt) as raised:
+        safe_write_new_bytes(output, b"synthetic", root)
+
+    assert any("failed-output residue warning" in note for note in raised.value.__notes__)
     assert not output.exists()
 
 
@@ -517,9 +974,9 @@ def test_governed_write_interruption_leaves_no_created_file(
     output = root / "data/raw/synthetic.json"
     output.parent.mkdir(parents=True)
     monkeypatch.setattr(
-        os,
-        "write",
-        lambda _descriptor, _payload: (_ for _ in ()).throw(KeyboardInterrupt()),
+        path_module,
+        "_write_windows_handle",
+        lambda _handle, _payload: (_ for _ in ()).throw(KeyboardInterrupt()),
     )
     with pytest.raises(KeyboardInterrupt):
         safe_write_new_bytes(output, b"synthetic", root)
@@ -538,11 +995,11 @@ def test_governed_write_blocks_ancestor_junction_swap_during_publication(
     moved_ancestor = tmp_path / "moved-raw"
     external_target = tmp_path / "external-target"
     external_target.mkdir()
-    original_write = os.write
+    original_write = path_module._write_windows_handle
     swap_attempted = False
     swap_succeeded = False
 
-    def racing_write(descriptor: int, payload: bytes) -> int:
+    def racing_write(handle: int, payload: bytes) -> None:
         nonlocal swap_attempted, swap_succeeded
         if not swap_attempted:
             swap_attempted = True
@@ -564,9 +1021,9 @@ def test_governed_write_blocks_ancestor_junction_swap_during_publication(
                         f"stdout={completed.stdout.strip()!r}; "
                         f"stderr={completed.stderr.strip()!r}"
                     )
-        return original_write(descriptor, payload)
+        original_write(handle, payload)
 
-    monkeypatch.setattr(os, "write", racing_write)
+    monkeypatch.setattr(path_module, "_write_windows_handle", racing_write)
     assert safe_write_new_bytes(output, b"synthetic", root) == output
     assert swap_attempted is True
     assert swap_succeeded is False
@@ -681,6 +1138,296 @@ def test_opened_handle_location_rejects_in_root_namespace_redirection(
         path_module._validate_open_location(42, expected, root)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only SIGINT deferral test")
+def test_handle_close_sigint_deferral_covers_nonmain_and_pending_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import signal
+    import threading
+
+    current = object()
+    main = object()
+    monkeypatch.setattr(threading, "current_thread", lambda: current)
+    monkeypatch.setattr(threading, "main_thread", lambda: main)
+    with path_module._defer_sigint_during_handle_close():
+        pass
+
+    monkeypatch.setattr(threading, "current_thread", lambda: main)
+    installed: list[object] = []
+    prior_handler = object()
+    monkeypatch.setattr(signal, "getsignal", lambda _signal: prior_handler)
+
+    def install_handler(_signal: int, handler: object) -> object:
+        installed.append(handler)
+        return prior_handler
+
+    monkeypatch.setattr(signal, "signal", install_handler)
+
+    with (
+        pytest.raises(KeyboardInterrupt),
+        path_module._defer_sigint_during_handle_close(),
+    ):
+        handler = cast(Callable[[int, object], None], installed[-1])
+        handler(signal.SIGINT, None)
+    assert installed[-1] is prior_handler
+
+    installed.clear()
+    with (
+        pytest.raises(KeyboardInterrupt) as raised,
+        path_module._defer_sigint_during_handle_close(),
+    ):
+        handler = cast(Callable[[int, object], None], installed[-1])
+        handler(signal.SIGINT, None)
+        raise OSError("synthetic close-body failure")
+    assert any("handle-close failure" in note for note in raised.value.__notes__)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only native close test")
+@pytest.mark.parametrize("native_result", [0, 1])
+def test_native_close_failure_and_no_callback_success_paths(
+    monkeypatch: pytest.MonkeyPatch,
+    native_result: int,
+) -> None:
+    import ctypes
+
+    class FakeKernel32:
+        CloseHandle = _FakeWindowsFunction(lambda _handle: native_result)
+
+    monkeypatch.setattr(
+        ctypes,
+        "WinDLL",
+        lambda _name, *, use_last_error: FakeKernel32(),
+    )
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: 6)
+    if native_result:
+        path_module._close_windows_handle(123)
+    else:
+        with pytest.raises(OSError):
+            path_module._close_windows_handle(123)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only native metadata test")
+def test_windows_handle_information_normalizes_native_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ctypes
+
+    class FakeKernel32:
+        GetFileInformationByHandle = _FakeWindowsFunction(lambda *_args: 0)
+
+    monkeypatch.setattr(
+        ctypes,
+        "WinDLL",
+        lambda _name, *, use_last_error: FakeKernel32(),
+    )
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: 6)
+    with pytest.raises(OSError):
+        path_module._windows_handle_information(123)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only native disposition test")
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda: path_module._set_windows_handle_delete_on_close(123, enabled=True),
+        lambda: path_module._set_windows_handle_delete_on_close_fallback(123),
+        lambda: path_module._flush_windows_handle(123),
+    ],
+)
+def test_windows_handle_mutation_native_failures_are_typed(
+    monkeypatch: pytest.MonkeyPatch,
+    operation: Callable[[], None],
+) -> None:
+    import ctypes
+
+    class FakeKernel32:
+        SetFileInformationByHandle = _FakeWindowsFunction(lambda *_args: 0)
+        FlushFileBuffers = _FakeWindowsFunction(lambda *_args: 0)
+
+    monkeypatch.setattr(
+        ctypes,
+        "WinDLL",
+        lambda _name, *, use_last_error: FakeKernel32(),
+    )
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: 5)
+    with pytest.raises(OSError):
+        operation()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only native open test")
+@pytest.mark.parametrize(("error_code", "expected_error"), [(2, None), (5, OSError)])
+def test_cleanup_open_handles_missing_and_native_error_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error_code: int,
+    expected_error: type[BaseException] | None,
+) -> None:
+    import ctypes
+
+    def invalid_handle(*_args: object) -> path_module._OwnedWindowsHandle:
+        ctypes.set_last_error(error_code)
+        return path_module._OwnedWindowsHandle(-1)
+
+    class FakeKernel32:
+        CreateFileW = _FakeWindowsFunction(invalid_handle)
+
+    monkeypatch.setattr(
+        ctypes,
+        "WinDLL",
+        lambda _name, *, use_last_error: FakeKernel32(),
+    )
+    target = tmp_path / "missing.json"
+    if expected_error is None:
+        assert path_module._open_windows_file_for_delete(target) is None
+    else:
+        with pytest.raises(expected_error):
+            path_module._open_windows_file_for_delete(target)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only native create test")
+@pytest.mark.parametrize(("error_code", "expected_error"), [(80, FileExistsError), (5, OSError)])
+def test_created_handle_normalizes_native_create_failures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error_code: int,
+    expected_error: type[BaseException],
+) -> None:
+    import ctypes
+
+    def invalid_handle(*_args: object) -> path_module._OwnedCreatedFileHandle:
+        ctypes.set_last_error(error_code)
+        return path_module._OwnedCreatedFileHandle(-1)
+
+    class FakeKernel32:
+        CreateFileW = _FakeWindowsFunction(invalid_handle)
+
+    monkeypatch.setattr(
+        ctypes,
+        "WinDLL",
+        lambda _name, *, use_last_error: FakeKernel32(),
+    )
+    with pytest.raises(expected_error):
+        path_module._create_new_windows_file_handle(tmp_path / "output.json")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only native write test")
+@pytest.mark.parametrize("outcome", ["failure", "zero", "oversized"])
+def test_windows_handle_write_rejects_native_and_length_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: str,
+) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    def write_file(*args: object) -> int:
+        if outcome == "failure":
+            ctypes.set_last_error(5)
+            return 0
+        written_pointer = ctypes.cast(cast(int, args[3]), ctypes.POINTER(wintypes.DWORD))
+        written_pointer.contents.value = 0 if outcome == "zero" else 99
+        return 1
+
+    class FakeKernel32:
+        WriteFile = _FakeWindowsFunction(write_file)
+
+    monkeypatch.setattr(
+        ctypes,
+        "WinDLL",
+        lambda _name, *, use_last_error: FakeKernel32(),
+    )
+    if outcome == "failure":
+        with pytest.raises(OSError):
+            path_module._write_windows_handle(123, b"abc")
+    else:
+        with pytest.raises(GovernedFileError, match="invalid governed-output write length"):
+            path_module._write_windows_handle(123, b"abc")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only native write test")
+def test_windows_handle_write_completes_partial_native_writes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    calls = 0
+
+    def write_file(*args: object) -> int:
+        nonlocal calls
+        calls += 1
+        written_pointer = ctypes.cast(cast(int, args[3]), ctypes.POINTER(wintypes.DWORD))
+        written_pointer.contents.value = 1
+        return 1
+
+    class FakeKernel32:
+        WriteFile = _FakeWindowsFunction(write_file)
+
+    monkeypatch.setattr(
+        ctypes,
+        "WinDLL",
+        lambda _name, *, use_last_error: FakeKernel32(),
+    )
+    path_module._write_windows_handle(123, b"abc")
+    assert calls == 3
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only output validation test")
+@pytest.mark.parametrize("failure_kind", ["kind", "identity", "size", "location"])
+def test_windows_output_handle_validation_failure_matrix(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure_kind: str,
+) -> None:
+    root = tmp_path / "project"
+    root.mkdir()
+    target = root / "output.json"
+    information = path_module._WindowsHandleInformation(0, 1, 2, 3, 1)
+    expected_identity: tuple[int, int] | None = (1, 2)
+    expected_size: int | None = 3
+    opened_path = target
+    expected_message = "unique regular file"
+    if failure_kind == "kind":
+        information = path_module._WindowsHandleInformation(0x0010, 1, 2, 3, 1)
+    elif failure_kind == "identity":
+        expected_identity = (9, 9)
+        expected_message = "identity changed"
+    elif failure_kind == "size":
+        expected_size = 4
+        expected_message = "size changed"
+    else:
+        opened_path = tmp_path / "external.json"
+        expected_message = "changed location"
+    monkeypatch.setattr(path_module, "_windows_handle_information", lambda _handle: information)
+    monkeypatch.setattr(path_module, "_opened_windows_handle_path", lambda _handle: opened_path)
+
+    with pytest.raises(GovernedFileError, match=expected_message):
+        path_module._validate_windows_output_handle(
+            123,
+            target,
+            root,
+            expected_identity=expected_identity,
+            expected_size=expected_size,
+            allow_delete_pending=False,
+        )
+
+
+@pytest.mark.parametrize(
+    ("failure", "expected_type"),
+    [
+        (KeyboardInterrupt(), KeyboardInterrupt),
+        (GovernedFileError("synthetic governed failure"), GovernedFileError),
+        (OSError("synthetic native failure"), GovernedFileError),
+    ],
+)
+def test_cleanup_failure_normalization_matrix(
+    tmp_path: Path,
+    failure: BaseException,
+    expected_type: type[BaseException],
+) -> None:
+    normalized = path_module._normalize_cleanup_failure(tmp_path / "output.json", failure)
+    assert isinstance(normalized, expected_type)
+
+
 def test_non_regular_governed_file_is_rejected(tmp_path: Path) -> None:
     root = create_governed_root(tmp_path / "project")
     directory = root / "not-a-file"
@@ -736,53 +1483,117 @@ def test_descriptor_close_failure_is_normalized(
         safe_read_bytes(governed, root)
 
 
-def test_write_descriptor_close_failure_is_normalized_and_removed(
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only raw-handle close test")
+def test_write_handle_close_failure_is_normalized_and_removed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = create_governed_root(tmp_path / "project")
     output = root / "data/raw/synthetic.json"
     output.parent.mkdir(parents=True)
-    original_close = os.close
+    original_close = path_module._close_windows_handle
+    close_calls = 0
 
-    def close_then_fail(descriptor: int) -> None:
-        original_close(descriptor)
-        raise OSError("synthetic descriptor-close failure")
+    def close_then_fail(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls
+        original_close(handle, closed_callback=closed_callback)
+        close_calls += 1
+        if close_calls == 1:
+            raise OSError("synthetic raw-handle close failure")
 
-    monkeypatch.setattr(os, "close", close_then_fail)
+    monkeypatch.setattr(path_module, "_close_windows_handle", close_then_fail)
     with pytest.raises(GovernedFileError, match="Cannot close governed output file"):
         safe_write_new_bytes(output, b"synthetic", root)
     assert not output.exists()
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only publication cleanup test")
-def test_failed_publication_surfaces_unremovable_residue(
+def test_failed_publication_uses_handle_bound_cleanup_without_pathname_unlink(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = create_governed_root(tmp_path / "project")
     output = root / "data/raw/synthetic.json"
     output.parent.mkdir(parents=True)
-    original_disposition = path_module._set_windows_delete_on_close
-    original_unlink = os.unlink
+    original_disposition = path_module._set_windows_handle_delete_on_close
 
-    def clear_then_fail(descriptor: int, *, enabled: bool) -> None:
-        original_disposition(descriptor, enabled=enabled)
+    def clear_then_fail(handle: int, *, enabled: bool) -> None:
+        original_disposition(handle, enabled=enabled)
         if not enabled:
             raise OSError("synthetic post-publication failure")
 
-    def deny_cleanup(path: os.PathLike[str] | str) -> None:
-        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(output)):
-            raise PermissionError("synthetic cleanup denial")
-        original_unlink(path)
-
-    monkeypatch.setattr(path_module, "_set_windows_delete_on_close", clear_then_fail)
-    monkeypatch.setattr(os, "unlink", deny_cleanup)
-    with pytest.raises(GovernedFileError, match="Cannot create governed output") as raised:
+    monkeypatch.setattr(path_module, "_set_windows_handle_delete_on_close", clear_then_fail)
+    monkeypatch.setattr(
+        os,
+        "unlink",
+        lambda *_args, **_kwargs: pytest.fail("failed-output cleanup used pathname unlink"),
+    )
+    with pytest.raises(GovernedFileError, match="Cannot create governed output"):
         safe_write_new_bytes(output, b"synthetic", root)
 
-    notes = getattr(raised.value, "__notes__", [])
-    assert any("Cannot remove failed governed output safely" in note for note in notes)
-    assert output.exists()
-    original_unlink(output)
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only replacement-safe cleanup test")
+def test_handle_bound_cleanup_refuses_replacement_identity_without_deleting_it(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"original")
+    owner = path_module._open_windows_file_for_delete(output)
+    assert owner is not None
+    expected_identity = path_module._windows_handle_identity(
+        path_module._windows_handle_information(path_module._windows_handle_value(owner))
+    )
+    owner.close()
+
+    displaced = output.with_suffix(".displaced")
+    output.rename(displaced)
+    output.write_bytes(b"replacement-must-survive")
+    cleanup_error = path_module._cleanup_failed_created_path(output, expected_identity, root)
+
+    assert isinstance(cleanup_error, GovernedFileError)
+    assert "identity changed" in str(cleanup_error)
+    assert output.read_bytes() == b"replacement-must-survive"
+    assert displaced.read_bytes() == b"original"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only replacement-safe cleanup test")
+def test_handle_bound_cleanup_blocks_name_swap_after_exclusive_open(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/synthetic.json"
+    output.parent.mkdir(parents=True)
+    output.write_bytes(b"original")
+    owner = path_module._open_windows_file_for_delete(output)
+    assert owner is not None
+    expected_identity = path_module._windows_handle_identity(
+        path_module._windows_handle_information(path_module._windows_handle_value(owner))
+    )
+    owner.close()
+    moved = output.with_suffix(".moved")
+    real_arm = path_module._arm_windows_handle_cleanup
+    swap_blocked = False
+
+    def attempt_swap(handle: int) -> BaseException | None:
+        nonlocal swap_blocked
+        try:
+            output.rename(moved)
+        except OSError:
+            swap_blocked = True
+        return real_arm(handle)
+
+    monkeypatch.setattr(path_module, "_arm_windows_handle_cleanup", attempt_swap)
+    assert path_module._cleanup_failed_created_path(output, expected_identity, root) is None
+    assert swap_blocked is True
+    assert not output.exists()
+    assert not moved.exists()
 
 
 def test_descriptor_close_failure_does_not_mask_primary_failure(
@@ -813,8 +1624,9 @@ def test_descriptor_close_failure_does_not_mask_primary_failure(
 
     monkeypatch.setattr(os, "fstat", mismatched_fstat)
     monkeypatch.setattr(os, "close", close_then_fail)
-    with pytest.raises(GovernedFileError, match="identity changed during safe read"):
+    with pytest.raises(GovernedFileError, match="identity changed during safe read") as raised:
         safe_read_bytes(governed, root)
+    assert any("Cannot close governed file safely" in note for note in raised.value.__notes__)
 
 
 def test_open_identity_mismatch_fails_before_content_read(

@@ -4,29 +4,30 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import stat
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from email.parser import Parser
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic_core import PydanticSerializationError
 
 from mrie.errors import (
     GovernedFileError,
     SourceAccessNotAuthorizedError,
     SourceConfigurationError,
+    SourceRequestError,
     SourceResponseError,
     SourceSchemaError,
 )
 from mrie.paths import (
     AUTHORIZED_ROOT,
     governed_lexical_path,
-    hold_governed_directory,
+    hold_governed_directory_inventory,
     is_reparse_stat,
     safe_read_text,
     validate_project_root,
@@ -57,6 +58,18 @@ class HistoryPageClient(Protocol):
         """Return one page or raise a secret-free typed source error."""
 
 
+def _require_synthetic_client(client: object) -> None:
+    """Fail closed on missing, hostile, or non-synthetic client mode state."""
+    try:
+        mode = object.__getattribute__(client, "mode")
+    except Exception:
+        mode = None
+    if mode is not SourceClientMode.SYNTHETIC_TEST:
+        raise SourceAccessNotAuthorizedError(
+            "Checkpoint 3A prohibits live Yahoo/yfinance access."
+        ) from None
+
+
 class _YFinanceRow(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     session_date: date = Field(alias="Date")
@@ -68,7 +81,41 @@ class _YFinanceRow(BaseModel):
     volume: int = Field(alias="Volume", ge=0, strict=True)
     cash_distribution: Decimal = Field(alias="Dividends")
     split_factor: Decimal = Field(alias="Stock Splits")
-    capital_gains: Decimal | None = Field(default=None, alias="Capital Gains")
+    capital_gains: Decimal | None = Field(alias="Capital Gains")
+
+    @field_validator("session_date", mode="before")
+    @classmethod
+    def require_exact_iso_date_token(cls, value: object) -> date:
+        """Accept only a JSON string containing one canonical ISO calendar date."""
+        if not isinstance(value, str) or len(value) != 10:
+            raise ValueError("source dates must use exact ISO date string tokens")
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError:
+            raise ValueError("source dates must use exact ISO date string tokens") from None
+        if parsed.isoformat() != value:
+            raise ValueError("source dates must use exact ISO date string tokens")
+        return parsed
+
+    @field_validator(
+        "open",
+        "high",
+        "low",
+        "close",
+        "adjusted_close",
+        "cash_distribution",
+        "split_factor",
+        "capital_gains",
+        mode="before",
+    )
+    @classmethod
+    def require_json_number(cls, value: object) -> object:
+        """Reject coercive numeric strings while accepting JSON integers and decimals."""
+        if value is None:
+            return value
+        if isinstance(value, bool) or not isinstance(value, (int, Decimal)):
+            raise ValueError("source numeric fields must use JSON number tokens")
+        return value
 
     def as_source_record(self) -> SourceRecord:
         return SourceRecord(
@@ -95,6 +142,14 @@ class _YFinancePayload(BaseModel):
     actions: Literal[True]
     rows: tuple[_YFinanceRow, ...]
 
+    @field_validator("auto_adjust", "actions", mode="before")
+    @classmethod
+    def require_exact_json_boolean(cls, value: object) -> object:
+        """Reject numeric and string coercions at the source-schema boundary."""
+        if type(value) is not bool:
+            raise ValueError("source flags must use exact JSON boolean tokens")
+        return value
+
 
 def _reject_nonstandard_number(value: str) -> None:
     del value
@@ -112,6 +167,11 @@ def _reject_duplicate_object_pairs(pairs: list[tuple[str, object]]) -> dict[str,
 
 def parse_yfinance_payload(payload: bytes) -> ParsedHistory:
     """Parse the lossless source-aligned JSON shape without leaking content."""
+    if type(payload) is not bytes:
+        raise SourceSchemaError(
+            "Source-aligned yfinance payload is malformed or drifted."
+        ) from None
+    result: ParsedHistory | None = None
     try:
         decoded = payload.decode("utf-8", errors="strict")
         raw = json.loads(
@@ -122,67 +182,90 @@ def parse_yfinance_payload(payload: bytes) -> ParsedHistory:
             object_pairs_hook=_reject_duplicate_object_pairs,
         )
         parsed = _YFinancePayload.model_validate(raw)
-        return ParsedHistory(
+        result = ParsedHistory(
             symbol=parsed.symbol,
             history_basis=parsed.history_basis,
             records=tuple(row.as_source_record() for row in parsed.rows),
         )
-    except (UnicodeError, json.JSONDecodeError, ValidationError, ValueError):
+    except (
+        UnicodeError,
+        json.JSONDecodeError,
+        InvalidOperation,
+        OverflowError,
+        RecursionError,
+        TypeError,
+        ValidationError,
+        ValueError,
+    ):
+        pass
+    if result is None:
         raise SourceSchemaError(
             "Source-aligned yfinance payload is malformed or drifted."
         ) from None
+    return result
 
 
 def installed_yfinance_version(root: Path | None = None) -> str:
     """Return the installed client version without importing or invoking the client."""
+    locked_version = "1.7.0"
+    locked_metadata_name = f"yfinance-{locked_version}.dist-info"
     if root is not None:
         site_packages = governed_lexical_path(root / ".venv/Lib/site-packages", root)
         try:
-            with hold_governed_directory(site_packages, root):
-                candidates: list[Path] = []
-                for name in os.listdir(site_packages):
-                    if not (
-                        name.casefold().startswith("yfinance-")
-                        and name.casefold().endswith(".dist-info")
-                    ):
-                        continue
-                    candidate = site_packages / name
-                    candidate_stat = os.lstat(candidate)
-                    if is_reparse_stat(candidate_stat) or not stat.S_ISDIR(candidate_stat.st_mode):
-                        raise SourceConfigurationError(
-                            "The installed yfinance metadata path is unsafe."
-                        )
-                    candidates.append(candidate)
-            if len(candidates) != 1:
-                raise SourceConfigurationError(
-                    "The installed yfinance metadata is missing or ambiguous."
-                )
-            metadata = safe_read_text(candidates[0] / "METADATA", root)
-            headers = Parser().parsestr(metadata, headersonly=True)
-            names = headers.get_all("Name", [])
-            versions = headers.get_all("Version", [])
-            if headers.defects or names != ["yfinance"] or len(versions) != 1:
-                raise SourceConfigurationError("The installed yfinance metadata is malformed.")
-            installed = versions[0]
+            with hold_governed_directory_inventory(site_packages, root) as entries:
+                candidates = [
+                    entry
+                    for entry in entries
+                    if entry.name.casefold().startswith("yfinance-")
+                    and entry.name.casefold().endswith(".dist-info")
+                ]
+                if len(candidates) != 1 or candidates[0].name != locked_metadata_name:
+                    raise SourceConfigurationError(
+                        "The exact locked yfinance metadata is missing or ambiguous."
+                    )
+                candidate = candidates[0]
+                if is_reparse_stat(candidate.stat_result) or not stat.S_ISDIR(
+                    candidate.stat_result.st_mode
+                ):
+                    raise SourceConfigurationError(
+                        "The installed yfinance metadata path is unsafe."
+                    )
+                metadata = safe_read_text(candidate.path / "METADATA", root)
+                headers = Parser().parsestr(metadata, headersonly=True)
+                names = headers.get_all("Name", [])
+                versions = headers.get_all("Version", [])
+                if headers.defects or names != ["yfinance"] or len(versions) != 1:
+                    raise SourceConfigurationError("The installed yfinance metadata is malformed.")
+                if versions != [locked_version]:
+                    raise SourceConfigurationError(
+                        "The installed yfinance client does not match the exact locked version."
+                    )
+                return locked_version
         except SourceConfigurationError:
             raise
         except (GovernedFileError, OSError, UnicodeError, ValueError, AttributeError, TypeError):
             raise SourceConfigurationError(
                 "The installed yfinance metadata could not be read safely."
             ) from None
-        if not installed.startswith("1.7."):
-            raise SourceConfigurationError(
-                "The installed yfinance client is outside the mapping range."
-            )
-        return installed
 
+    version_failure: Literal["missing", "invalid"] | None = None
     try:
         installed = version("yfinance")
-    except PackageNotFoundError as exc:
-        raise SourceConfigurationError("The locked yfinance client is not installed.") from exc
-    if not installed.startswith("1.7."):
+    except PackageNotFoundError:
+        version_failure = "missing"
+        installed = ""
+    except Exception:
+        version_failure = "invalid"
+        installed = ""
+    if version_failure == "missing":
+        raise SourceConfigurationError("The locked yfinance client is not installed.") from None
+    if version_failure == "invalid":
         raise SourceConfigurationError(
-            "The installed yfinance client is outside the mapping range."
+            "The installed yfinance metadata could not be read safely."
+        ) from None
+    if type(installed) is not str or installed != locked_version:
+        raise SourceConfigurationError(
+            "The installed yfinance client does not match the exact locked version."
         )
     return installed
 
@@ -197,10 +280,27 @@ class YFinanceAdapter:
         *,
         root: Path = AUTHORIZED_ROOT,
     ) -> None:
-        if mapping.mapping_version != settings.mapping_version:
+        try:
+            validated_settings = SourceSettings.model_validate(
+                settings.model_dump(mode="python", warnings=False), strict=True
+            )
+            validated_mapping = YFinanceMapping.model_validate(
+                mapping.model_dump(mode="python", warnings=False), strict=True
+            )
+        except (
+            AttributeError,
+            PydanticSerializationError,
+            TypeError,
+            ValidationError,
+            ValueError,
+        ):
+            raise SourceConfigurationError(
+                "The governed source settings or mapping are invalid."
+            ) from None
+        if validated_mapping.mapping_version != validated_settings.mapping_version:
             raise SourceConfigurationError("Source mapping and settings versions disagree.")
-        self._settings = settings
-        self._mapping = mapping
+        self._settings = validated_settings
+        self._mapping = validated_mapping
         self._root = validate_project_root(root)
 
     def retrieve(
@@ -212,21 +312,46 @@ class YFinanceAdapter:
         jitter_fraction: Callable[[], float] = lambda: 0.0,
     ) -> AdapterResult:
         """Retrieve and validate one synthetic complete page without network access."""
-        if (
-            not self._settings.network_enabled
-            and client.mode is not SourceClientMode.SYNTHETIC_TEST
-        ):
-            raise SourceAccessNotAuthorizedError(
-                "Checkpoint 3A prohibits live Yahoo/yfinance access."
+        _require_synthetic_client(client)
+        try:
+            validated_request = HistoryRequest.model_validate(
+                request.model_dump(mode="python", warnings=False), strict=True
             )
+        except (
+            AttributeError,
+            PydanticSerializationError,
+            TypeError,
+            ValidationError,
+            ValueError,
+        ):
+            raise SourceRequestError("The governed history request is invalid.") from None
         policy = RetryPolicy(
             max_attempts=self._settings.retry.max_attempts,
             base_backoff_seconds=self._settings.retry.base_backoff_seconds,
             max_backoff_seconds=self._settings.retry.max_backoff_seconds,
             jitter_seconds=self._settings.retry.jitter_seconds,
         )
+
+        def fetch_validated_page(cursor: str | None) -> ProviderPage:
+            _require_synthetic_client(client)
+            page = client.fetch_page(validated_request, cursor)
+            try:
+                return ProviderPage.model_validate(
+                    page.model_dump(mode="python", warnings=False), strict=True
+                )
+            except (
+                AttributeError,
+                PydanticSerializationError,
+                TypeError,
+                ValidationError,
+                ValueError,
+            ):
+                raise SourceResponseError(
+                    "Provider page failed trust-boundary validation."
+                ) from None
+
         pages = collect_pages(
-            lambda cursor: client.fetch_page(request, cursor),
+            fetch_validated_page,
             policy=policy,
             max_pages=self._settings.max_pages,
             sleep=sleep,
@@ -241,27 +366,28 @@ class YFinanceAdapter:
             raise SourceResponseError("Provider response exceeded the configured size bound.")
         identity = safe_request_identity(
             page.request_identity,
-            expected_symbol=request.symbol,
+            expected_symbol=validated_request.symbol,
             allowed_hosts=self._settings.allowed_hosts,
             allowed_path_prefixes=self._settings.allowed_path_prefixes,
         )
         safe_request_identity(
             page.final_url,
-            expected_symbol=request.symbol,
+            expected_symbol=validated_request.symbol,
             allowed_hosts=self._settings.allowed_hosts,
             allowed_path_prefixes=self._settings.allowed_path_prefixes,
         )
         parsed = parse_yfinance_payload(page.payload)
-        if parsed.symbol != request.symbol:
+        if parsed.symbol != validated_request.symbol:
             raise SourceResponseError("Provider response symbol did not match the request.")
         if any(
-            record.session_date < request.start or record.session_date >= request.end
+            record.session_date < validated_request.start
+            or record.session_date >= validated_request.end
             for record in parsed.records
         ):
             raise SourceResponseError("Provider response exceeded the requested date range.")
         digest = hashlib.sha256(page.payload).hexdigest().upper()
         return AdapterResult(
-            request=request,
+            request=validated_request,
             page=page,
             parsed=parsed,
             safe_request_identity=identity,
@@ -271,8 +397,16 @@ class YFinanceAdapter:
     def _validate_public_result(self, result: AdapterResult) -> AdapterResult:
         """Re-establish every result invariant before manifesting or publication."""
         try:
-            validated = AdapterResult.model_validate(result.model_dump(mode="python"))
-        except (AttributeError, TypeError, ValidationError, ValueError):
+            validated = AdapterResult.model_validate(
+                result.model_dump(mode="python", warnings=False), strict=True
+            )
+        except (
+            AttributeError,
+            PydanticSerializationError,
+            TypeError,
+            ValidationError,
+            ValueError,
+        ):
             raise SourceResponseError(
                 "Adapter result failed complete-publication validation."
             ) from None

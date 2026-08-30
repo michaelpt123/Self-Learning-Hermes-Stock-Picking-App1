@@ -226,7 +226,8 @@ public static class MriePathGuard
     $guardHandles += [MriePathGuard]::OpenAndValidate($projectRoot, $true)
     $venvGuard = [MriePathGuard]::GuardTreeWithInventory($venvRoot)
     $guardHandles += @($venvGuard.Handles)
-    $guardHandles += @([MriePathGuard]::GuardTree($sourceRoot))
+    $sourceGuard = [MriePathGuard]::GuardTreeWithInventory($sourceRoot)
+    $guardHandles += @($sourceGuard.Handles)
     if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
         throw "MRIE virtual environment is unavailable."
     }
@@ -287,14 +288,51 @@ public static class MriePathGuard
         throw "Forbidden tracked artifact(s): $($forbiddenTracked -join ', ')."
     }
 
-    $runtimeSources = @(
+    $trackedRuntimeSources = @(
         $trackedFiles | Where-Object {
             $_.Replace("\", "/") -match "^src/mrie/.*\.py$"
-        }
+        } | ForEach-Object { $_.Replace("\", "/") } | Sort-Object -CaseSensitive
     )
-    if ($runtimeSources.Count -eq 0) {
-        throw "Runtime-source inventory is unavailable."
+    if ($trackedRuntimeSources.Count -eq 0) {
+        throw "Tracked runtime-source inventory is unavailable."
     }
+    $sourceRootPrefix = $sourceRoot.TrimEnd("\") + "\"
+    $guardedRuntimeSources = @(
+        @(
+            foreach ($entry in $sourceGuard.Entries) {
+                if ([bool]$entry.IsDirectory) { continue }
+                $entryPath = [string]$entry.Path
+                if (-not $entryPath.StartsWith(
+                    $sourceRootPrefix,
+                    [StringComparison]::OrdinalIgnoreCase
+                )) {
+                    throw "Guarded runtime-source entry escaped the source root."
+                }
+                $relativePath = "src/" + $entryPath.Substring(
+                    $sourceRootPrefix.Length
+                ).Replace("\", "/")
+                if ($relativePath -cmatch "^src/mrie/.*\.py$") {
+                    $relativePath
+                }
+            }
+        ) | Sort-Object -CaseSensitive
+    )
+    if ($guardedRuntimeSources.Count -eq 0) {
+        throw "Guarded runtime-source inventory is unavailable."
+    }
+    if ($guardedRuntimeSources.Count -ne $trackedRuntimeSources.Count) {
+        throw "Guarded MRIE runtime-source inventory does not match Git."
+    }
+    for ($index = 0; $index -lt $trackedRuntimeSources.Count; $index++) {
+        if (-not [String]::Equals(
+            $guardedRuntimeSources[$index],
+            $trackedRuntimeSources[$index],
+            [StringComparison]::Ordinal
+        )) {
+            throw "Guarded MRIE runtime-source inventory does not match Git."
+        }
+    }
+    $runtimeSources = @($guardedRuntimeSources)
     $sitePackagesPrefix = $venvSitePackages.TrimEnd("\") + "\"
     $sitePackageEntries = @(
         foreach ($entry in $venvGuard.Entries) {
@@ -315,6 +353,7 @@ public static class MriePathGuard
     }
     $importInventoryJson = ConvertTo-Json -Compress -Depth 3 -InputObject ([ordered]@{
         mrie = @($runtimeSources)
+        tracked_mrie = @($trackedRuntimeSources)
         site_packages = @($sitePackageEntries)
     })
 
@@ -343,19 +382,41 @@ class _SourceOnlyLoader(importlib.machinery.SourceFileLoader):
 
 
 class _ExactMrieFinder(importlib.abc.MetaPathFinder):
-    def __init__(self, root: Path, tracked_paths: object) -> None:
+    def __init__(
+        self,
+        root: Path,
+        guarded_paths: object,
+        tracked_paths: object,
+    ) -> None:
+        if not isinstance(guarded_paths, list) or not all(
+            isinstance(path, str) for path in guarded_paths
+        ):
+            raise SystemExit("MRIE runtime-source inventory is invalid.")
         if not isinstance(tracked_paths, list) or not all(
             isinstance(path, str) for path in tracked_paths
         ):
             raise SystemExit("MRIE runtime-source inventory is invalid.")
 
+        guarded_inventory = [path.replace("\\", "/") for path in guarded_paths]
+        tracked_inventory = [path.replace("\\", "/") for path in tracked_paths]
+        if (
+            len(set(guarded_inventory)) != len(guarded_inventory)
+            or len(set(tracked_inventory)) != len(tracked_inventory)
+        ):
+            raise SystemExit("MRIE runtime-source inventory is invalid.")
+        if sorted(guarded_inventory) != sorted(tracked_inventory):
+            raise SystemExit("Guarded MRIE runtime-source inventory does not match Git.")
+
         modules: dict[str, tuple[Path, bool]] = {}
-        for raw_path in tracked_paths:
-            normalized = raw_path.replace("\\", "/")
+        for normalized in guarded_inventory:
             if not normalized.startswith("src/mrie/") or not normalized.endswith(".py"):
                 raise SystemExit("MRIE runtime-source inventory is invalid.")
             relative_path = PurePosixPath(normalized)
-            if relative_path.is_absolute() or ".." in relative_path.parts:
+            if (
+                relative_path.is_absolute()
+                or ".." in relative_path.parts
+                or relative_path.as_posix() != normalized
+            ):
                 raise SystemExit("MRIE runtime-source inventory is invalid.")
             module_parts = list(relative_path.parts[2:])
             if not module_parts or any(
@@ -401,8 +462,50 @@ class _ExactMrieFinder(importlib.abc.MetaPathFinder):
         )
 
 
+def _trusted_system_roots(project_root: Path, site_root: Path) -> set[str]:
+    trusted_search_path: list[str] = []
+    normalized_project_root = project_root.resolve(strict=False)
+    normalized_site_root = site_root.resolve(strict=False)
+    for raw_path in sys.path:
+        if not raw_path:
+            continue
+        candidate = Path(raw_path).resolve(strict=False)
+        if (
+            candidate == normalized_project_root
+            or normalized_project_root in candidate.parents
+            or candidate == normalized_site_root
+            or normalized_site_root in candidate.parents
+            or any(
+                part.casefold() in {"site-packages", "dist-packages"}
+                for part in candidate.parts
+            )
+        ):
+            continue
+        trusted_search_path.append(str(candidate))
+
+    trusted_roots: set[str] = set()
+    candidate_roots = set(sys.stdlib_module_names) | set(sys.builtin_module_names)
+    for root_name in candidate_roots:
+        if not root_name.isidentifier():
+            continue
+        try:
+            is_available = (
+                importlib.machinery.BuiltinImporter.find_spec(root_name) is not None
+                or importlib.machinery.FrozenImporter.find_spec(root_name) is not None
+                or importlib.machinery.PathFinder.find_spec(
+                    root_name, trusted_search_path
+                )
+                is not None
+            )
+        except (AttributeError, ImportError, OSError, ValueError):
+            is_available = False
+        if is_available:
+            trusted_roots.add(root_name)
+    return trusted_roots
+
+
 class _ExactSitePackagesFinder(importlib.abc.MetaPathFinder):
-    def __init__(self, site_root: Path, entries: object) -> None:
+    def __init__(self, project_root: Path, site_root: Path, entries: object) -> None:
         if not isinstance(entries, list):
             raise SystemExit("Virtual-environment import inventory is invalid.")
 
@@ -498,7 +601,10 @@ class _ExactSitePackagesFinder(importlib.abc.MetaPathFinder):
                 "namespace",
             )
 
-        excluded_roots = set(sys.stdlib_module_names) | {"mrie"}
+        self.allowed_system_roots = _trusted_system_roots(
+            project_root, site_root
+        ) | {"mrie"}
+        excluded_roots = self.allowed_system_roots
         self.modules = {
             fullname: binding
             for fullname, binding in candidates.items()
@@ -507,9 +613,6 @@ class _ExactSitePackagesFinder(importlib.abc.MetaPathFinder):
         self.restricted_roots = {
             fullname.partition(".")[0] for fullname in self.modules
         }
-        self.allowed_system_roots = set(sys.stdlib_module_names) | set(
-            sys.builtin_module_names
-        ) | {"mrie"}
         if not self.restricted_roots:
             raise SystemExit("Virtual-environment import inventory has no importable modules.")
 
@@ -553,13 +656,18 @@ class _ExactSitePackagesFinder(importlib.abc.MetaPathFinder):
 try:
     _import_inventory = json.loads(sys.stdin.read())
     _mrie_inventory = _import_inventory["mrie"]
+    _tracked_mrie_inventory = _import_inventory["tracked_mrie"]
     _site_packages_inventory = _import_inventory["site_packages"]
 except (AttributeError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
     raise SystemExit("Fixed import inventory could not be decoded.") from exc
 _project_root = Path(sys.argv[1])
-_exact_mrie_finder = _ExactMrieFinder(_project_root, _mrie_inventory)
+_exact_mrie_finder = _ExactMrieFinder(
+    _project_root, _mrie_inventory, _tracked_mrie_inventory
+)
 _exact_site_packages_finder = _ExactSitePackagesFinder(
-    _project_root / ".venv/Lib/site-packages", _site_packages_inventory
+    _project_root,
+    _project_root / ".venv/Lib/site-packages",
+    _site_packages_inventory,
 )
 sys.meta_path.insert(0, _exact_site_packages_finder)
 sys.meta_path.insert(0, _exact_mrie_finder)

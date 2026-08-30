@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import stat
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from pathlib import Path, PurePath, PureWindowsPath
-from typing import Final, Literal, overload
+from typing import Final, Literal, cast, overload
 
 from mrie.errors import (
     GovernedFileError,
@@ -22,6 +24,111 @@ GOVERNED_MARKERS: Final[tuple[str, ...]] = (
     "pyproject.toml",
     "docs/ARCHITECTURE_BLUEPRINT.md",
 )
+
+
+@dataclass(frozen=True, slots=True)
+class GovernedDirectoryEntry:
+    """One immutable entry from a handle-bound governed directory inventory."""
+
+    name: str
+    path: Path
+    stat_result: os.stat_result
+
+
+@dataclass(frozen=True, slots=True)
+class _WindowsHandleInformation:
+    """Security-relevant metadata obtained from one bound Windows handle."""
+
+    attributes: int
+    volume_serial_number: int
+    file_index: int
+    file_size: int
+    number_of_links: int
+
+
+class _OwnedWindowsHandle(ctypes.c_void_p):
+    """Own one raw Windows handle until it is closed or explicitly transferred."""
+
+    def close(self) -> None:
+        value = self.value
+        if value is None or value == ctypes.c_void_p(-1).value:
+            return
+        _close_windows_handle(
+            int(value),
+            closed_callback=lambda: setattr(self, "value", None),
+        )
+
+    def discard(self) -> None:
+        """Drop raw ownership after another runtime has accepted the handle."""
+        self.value = None
+
+    def __del__(self) -> None:
+        with suppress(BaseException):
+            self.close()
+
+
+class _OwnedCreatedFileHandle(_OwnedWindowsHandle):
+    """Own a just-created file and guarantee a cleanup attempt before raw close."""
+
+    _cleanup_armed = False
+
+    def arm_for_publication(self) -> None:
+        failure = _arm_windows_handle_cleanup(_windows_handle_value(self))
+        self._cleanup_armed = True
+        if failure is not None:
+            raise failure from None
+
+    def close(self) -> None:
+        value = self.value
+        if value is None or value == ctypes.c_void_p(-1).value:
+            return
+        arming_error: BaseException | None = None
+        if not self._cleanup_armed:
+            try:
+                arming_error = _arm_windows_handle_cleanup(int(value))
+            except BaseException as exc:
+                arming_error = exc
+        close_error: BaseException | None = None
+        try:
+            _close_windows_handle(
+                int(value),
+                closed_callback=lambda: setattr(self, "value", None),
+            )
+        except BaseException as exc:
+            close_error = exc
+        interruption = next(
+            (
+                failure
+                for failure in (arming_error, close_error)
+                if failure is not None and not isinstance(failure, Exception)
+            ),
+            None,
+        )
+        if interruption is not None:
+            other_error = close_error if interruption is arming_error else arming_error
+            if other_error is not None:
+                interruption.add_note(
+                    f"An additional created-file cleanup failure occurred "
+                    f"({type(other_error).__name__})."
+                )
+            raise interruption
+        if arming_error is not None:
+            if close_error is not None:
+                arming_error.add_note(
+                    "The unarmed created-file handle also failed to close cleanly."
+                )
+            raise arming_error
+        if close_error is not None:
+            raise close_error
+
+
+def _windows_handle_value(handle: int | _OwnedWindowsHandle) -> int:
+    """Return a live raw handle value from either production or injected handles."""
+    if isinstance(handle, int):
+        return handle
+    if handle.value is None or handle.value == ctypes.c_void_p(-1).value:
+        raise ValueError("Windows handle ownership is unavailable")
+    return int(handle.value)
 
 
 def _canonical(path: Path) -> str:
@@ -208,7 +315,7 @@ def _validate_open_location(descriptor: int, path: Path, root: Path) -> None:
         raise GovernedFileError(f"Opened governed file changed location: {path}")
 
 
-def _open_windows_directory_handle(path: Path) -> int:
+def _open_windows_directory_handle(path: Path) -> _OwnedWindowsHandle:
     """Open a readable directory and deny write/delete sharing while held."""
     import ctypes
     from ctypes import wintypes
@@ -224,24 +331,65 @@ def _open_windows_directory_handle(path: Path) -> int:
         wintypes.DWORD,
         wintypes.HANDLE,
     )
-    create_file.restype = wintypes.HANDLE
-    handle = create_file(
-        str(path),
-        0x80000000,  # GENERIC_READ
-        0x0001,  # FILE_SHARE_READ
-        None,
-        3,  # OPEN_EXISTING
-        0x02000000 | 0x00200000,  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
-        None,
+    create_file.restype = _OwnedWindowsHandle
+    handle = cast(
+        _OwnedWindowsHandle,
+        create_file(
+            str(path),
+            0x80000000,  # GENERIC_READ
+            0x0001,  # FILE_SHARE_READ
+            None,
+            3,  # OPEN_EXISTING
+            0x02000000 | 0x00200000,  # BACKUP_SEMANTICS | OPEN_REPARSE_POINT
+            None,
+        ),
     )
-    invalid_handle = ctypes.c_void_p(-1).value
-    if handle is None or handle == invalid_handle:
+    if handle.value is None or handle.value == ctypes.c_void_p(-1).value:
+        handle.discard()
         raise ctypes.WinError(ctypes.get_last_error())
-    return int(handle)
+    return handle
 
 
-def _close_windows_handle(handle: int) -> None:
-    """Close one raw Windows handle."""
+@contextmanager
+def _defer_sigint_during_handle_close() -> Iterator[None]:
+    """Delay main-thread SIGINT until a native close has acknowledged ownership."""
+    import signal
+    import threading
+
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    prior_handler = signal.getsignal(signal.SIGINT)
+    pending: list[tuple[int, object]] = []
+
+    def defer(signum: int, frame: object) -> None:
+        pending.append((signum, frame))
+
+    signal.signal(signal.SIGINT, defer)
+    body_error: BaseException | None = None
+    try:
+        yield
+    except BaseException as exc:
+        body_error = exc
+        raise
+    finally:
+        signal.signal(signal.SIGINT, prior_handler)
+        if pending:
+            interruption = KeyboardInterrupt()
+            if body_error is not None:
+                interruption.add_note(
+                    "A handle-close failure also occurred before deferred SIGINT delivery."
+                )
+            raise interruption from None
+
+
+def _close_windows_handle(
+    handle: int,
+    *,
+    closed_callback: Callable[[], None] | None = None,
+) -> None:
+    """Close one raw handle and acknowledge success before SIGINT can propagate."""
     import ctypes
     from ctypes import wintypes
 
@@ -249,12 +397,58 @@ def _close_windows_handle(handle: int) -> None:
     close_handle = kernel32.CloseHandle
     close_handle.argtypes = (wintypes.HANDLE,)
     close_handle.restype = wintypes.BOOL
-    if not close_handle(wintypes.HANDLE(handle)):
-        raise ctypes.WinError(ctypes.get_last_error())
+    with _defer_sigint_during_handle_close():
+        if not close_handle(wintypes.HANDLE(handle)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if closed_callback is not None:
+            closed_callback()
 
 
-def _windows_handle_file_attributes(handle: int) -> int:
-    """Return file attributes obtained from a bound Windows handle."""
+def _release_windows_handles(
+    handles: Sequence[int | _OwnedWindowsHandle],
+    *,
+    failure_message: str,
+    primary_error: BaseException | None,
+) -> None:
+    """Release every retained handle and preserve the primary failure, if any."""
+    close_failures: list[BaseException] = []
+    for handle in reversed(handles):
+        try:
+            if isinstance(handle, _OwnedWindowsHandle):
+                handle.close()
+            else:
+                _close_windows_handle(handle)
+        except BaseException as exc:
+            close_failures.append(exc)
+    if not close_failures:
+        return
+
+    normalized = GovernedFileError(failure_message)
+    normalized.__cause__ = close_failures[0]
+    for additional in close_failures[1:]:
+        normalized.add_note(
+            f"An additional retained handle failed to close ({type(additional).__name__})."
+        )
+    interruption = next(
+        (failure for failure in close_failures if not isinstance(failure, Exception)),
+        None,
+    )
+    if interruption is not None:
+        interruption.add_note(str(normalized))
+        if primary_error is not None:
+            interruption.add_note(
+                f"An earlier guarded operation also failed ({type(primary_error).__name__})."
+            )
+        raise interruption
+    if primary_error is not None:
+        primary_error.add_note(str(normalized))
+        return
+    first_failure = close_failures[0]
+    raise normalized from first_failure
+
+
+def _windows_handle_information(handle: int) -> _WindowsHandleInformation:
+    """Return identity, size, link count, and attributes from a bound handle."""
     import ctypes
     from ctypes import wintypes
 
@@ -279,7 +473,23 @@ def _windows_handle_file_attributes(handle: int) -> int:
     information = ByHandleFileInformation()
     if not get_information(wintypes.HANDLE(handle), ctypes.byref(information)):
         raise ctypes.WinError(ctypes.get_last_error())
-    return int(information.dwFileAttributes)
+    return _WindowsHandleInformation(
+        attributes=int(information.dwFileAttributes),
+        volume_serial_number=int(information.dwVolumeSerialNumber),
+        file_index=(int(information.nFileIndexHigh) << 32) | int(information.nFileIndexLow),
+        file_size=(int(information.nFileSizeHigh) << 32) | int(information.nFileSizeLow),
+        number_of_links=int(information.nNumberOfLinks),
+    )
+
+
+def _windows_handle_file_attributes(handle: int) -> int:
+    """Return file attributes obtained from a bound Windows handle."""
+    return _windows_handle_information(handle).attributes
+
+
+def _windows_handle_identity(information: _WindowsHandleInformation) -> tuple[int, int]:
+    """Return the stable filesystem identity of a bound Windows file handle."""
+    return (information.volume_serial_number, information.file_index)
 
 
 def _validate_windows_directory_handle(handle: int, path: Path, root: Path) -> None:
@@ -296,10 +506,60 @@ def _validate_windows_directory_handle(handle: int, path: Path, root: Path) -> N
         raise GovernedFileError(f"Governed directory handle changed location: {path}")
 
 
-def _create_new_windows_file_descriptor(path: Path) -> int:
-    """Create a delete-on-close Windows file and return its exclusive descriptor."""
-    import ctypes
-    import msvcrt
+def _set_windows_handle_delete_on_close_fallback(handle: int) -> None:
+    """Arm handle-only cleanup with extended Windows delete disposition."""
+    from ctypes import wintypes
+
+    class FileDispositionInformationEx(ctypes.Structure):
+        _fields_ = (("Flags", wintypes.DWORD),)
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    set_information = kernel32.SetFileInformationByHandle
+    set_information.argtypes = (
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+    )
+    set_information.restype = wintypes.BOOL
+    information = FileDispositionInformationEx(wintypes.DWORD(0x00000001))  # DELETE
+    if not set_information(
+        wintypes.HANDLE(handle),
+        21,  # FileDispositionInfoEx
+        ctypes.byref(information),
+        ctypes.sizeof(information),
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _arm_windows_handle_cleanup(handle: int) -> BaseException | None:
+    """Arm one of two handle-only deletion mechanisms, returning a recovered failure."""
+    try:
+        _set_windows_handle_delete_on_close(handle, enabled=True)
+    except BaseException as primary_error:
+        try:
+            _set_windows_handle_delete_on_close_fallback(handle)
+        except BaseException as fallback_error:
+            cleanup_error = GovernedFileError(
+                "Cannot establish cleanup for newly created governed output."
+            )
+            cleanup_error.add_note(
+                "Both handle-only delete-on-close mechanisms failed; created residue "
+                "cannot be verified absent."
+            )
+            if not isinstance(primary_error, Exception):
+                primary_error.add_note(str(cleanup_error))
+                raise primary_error from None
+            if not isinstance(fallback_error, Exception):
+                fallback_error.add_note(str(cleanup_error))
+                raise fallback_error from None
+            raise cleanup_error from fallback_error
+        return primary_error
+    return None
+
+
+def _open_windows_file_for_delete(path: Path) -> _OwnedWindowsHandle | None:
+    """Open an existing file exclusively for handle-bound identity and deletion."""
     from ctypes import wintypes
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -313,33 +573,201 @@ def _create_new_windows_file_descriptor(path: Path) -> int:
         wintypes.DWORD,
         wintypes.HANDLE,
     )
-    create_file.restype = wintypes.HANDLE
-    handle = create_file(
-        str(path),
-        0x40000000 | 0x00010000 | 0x0080,  # GENERIC_WRITE | DELETE | READ_ATTRIBUTES
-        0,  # exclusive sharing prevents rename, replacement, or concurrent hardlink races
-        None,
-        1,  # CREATE_NEW
-        0x0080,  # FILE_ATTRIBUTE_NORMAL
-        None,
+    create_file.restype = _OwnedWindowsHandle
+    owned_handle = cast(
+        _OwnedWindowsHandle,
+        create_file(
+            str(path),
+            0x00010000 | 0x0080,  # DELETE | FILE_READ_ATTRIBUTES
+            0,  # deny every concurrent open, replacement, rename, and hardlink operation
+            None,
+            3,  # OPEN_EXISTING
+            0x00200000,  # FILE_FLAG_OPEN_REPARSE_POINT
+            None,
+        ),
     )
-    invalid_handle = ctypes.c_void_p(-1).value
-    if handle is None or handle == invalid_handle:
+    if owned_handle.value is None or owned_handle.value == ctypes.c_void_p(-1).value:
         error = ctypes.get_last_error()
+        owned_handle.discard()
+        if error in {2, 3}:  # ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND
+            return None
+        raise ctypes.WinError(error)
+    return owned_handle
+
+
+def _validate_windows_output_handle(
+    handle: int,
+    path: Path,
+    root: Path,
+    *,
+    expected_identity: tuple[int, int] | None = None,
+    expected_size: int | None = None,
+    allow_delete_pending: bool,
+) -> _WindowsHandleInformation:
+    """Validate one exact, unique, in-root regular file through its live handle."""
+    information = _windows_handle_information(handle)
+    permitted_links = {0, 1} if allow_delete_pending else {1}
+    if (
+        information.attributes & 0x0010
+        or information.attributes & 0x0400
+        or information.number_of_links not in permitted_links
+    ):
+        raise GovernedFileError(f"Governed output is not a unique regular file: {path}")
+    if expected_identity is not None and _windows_handle_identity(information) != expected_identity:
+        raise GovernedFileError(f"Governed output identity changed: {path}")
+    if expected_size is not None and information.file_size != expected_size:
+        raise GovernedFileError(f"Governed output size changed: {path}")
+    opened_path = _opened_windows_handle_path(handle)
+    if (
+        opened_path is None
+        or not _is_within(opened_path, root)
+        or _canonical(opened_path) != _canonical(path)
+    ):
+        raise GovernedFileError(f"Governed output handle changed location: {path}")
+    return information
+
+
+def _normalize_cleanup_failure(path: Path, failure: BaseException) -> BaseException:
+    """Return an interruption unchanged or a secret-free typed cleanup failure."""
+    if not isinstance(failure, Exception):
+        failure.add_note(f"Handle-bound cleanup failed for governed output: {path}")
+        return failure
+    if isinstance(failure, GovernedFileError):
+        return failure
+    normalized = GovernedFileError(f"Cannot clean failed governed output safely: {path}")
+    normalized.__cause__ = failure
+    return normalized
+
+
+def _cleanup_failed_created_path(
+    path: Path,
+    expected_identity: tuple[int, int] | None,
+    root: Path,
+) -> BaseException | None:
+    """Delete only the expected residue through an identity-bound exclusive handle."""
+    owned_handle: _OwnedWindowsHandle | None = None
+    primary_error: BaseException | None = None
+    try:
+        owned_handle = _open_windows_file_for_delete(path)
+        if owned_handle is None:
+            return None
+        handle = _windows_handle_value(owned_handle)
+        if expected_identity is None:
+            raise GovernedFileError(
+                f"Failed governed output identity is unavailable; residue retained: {path}"
+            )
+        _validate_windows_output_handle(
+            handle,
+            path,
+            root,
+            expected_identity=expected_identity,
+            allow_delete_pending=False,
+        )
+        recovered_arming_error = _arm_windows_handle_cleanup(handle)
+        if recovered_arming_error is not None:
+            primary_error = recovered_arming_error
+    except BaseException as exc:
+        primary_error = exc
+    finally:
+        if owned_handle is not None:
+            try:
+                owned_handle.close()
+            except BaseException as close_failure:
+                if primary_error is not None:
+                    primary_error.add_note(
+                        "The handle-bound failed-output cleanup handle also failed to close."
+                    )
+                    if not isinstance(close_failure, Exception) and isinstance(
+                        primary_error, Exception
+                    ):
+                        close_failure.add_note(str(primary_error))
+                        primary_error = close_failure
+                else:
+                    primary_error = close_failure
+    if primary_error is None:
+        return None
+    return _normalize_cleanup_failure(path, primary_error)
+
+
+def _create_new_windows_file_handle(path: Path) -> _OwnedCreatedFileHandle:
+    """Create one exclusively owned file without a raw-handle ownership transfer."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    create_file.restype = _OwnedCreatedFileHandle
+    owned_handle = cast(
+        _OwnedCreatedFileHandle,
+        create_file(
+            str(path),
+            0x40000000 | 0x00010000 | 0x0080,  # GENERIC_WRITE | DELETE | READ_ATTRIBUTES
+            0,  # exclusive sharing prevents rename, replacement, or concurrent hardlink races
+            None,
+            1,  # CREATE_NEW
+            0x0080,  # FILE_ATTRIBUTE_NORMAL; owner arms a clearable delete disposition
+            None,
+        ),
+    )
+    if owned_handle.value is None or owned_handle.value == ctypes.c_void_p(-1).value:
+        error = ctypes.get_last_error()
+        owned_handle.discard()
         if error in {80, 183}:  # ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS
             raise FileExistsError(error, "Governed output already exists", str(path))
         raise ctypes.WinError(error)
+    return owned_handle
 
-    raw_handle = int(handle)
-    try:
-        _set_windows_handle_delete_on_close(raw_handle, enabled=True)
-        return msvcrt.open_osfhandle(
-            raw_handle,
-            os.O_WRONLY | getattr(os, "O_BINARY", 0),
-        )
-    except (OSError, ValueError):
-        _close_windows_handle(raw_handle)
-        raise
+
+def _write_windows_handle(handle: int, payload: bytes) -> None:
+    """Write every payload byte synchronously to a raw Windows handle."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    write_file = kernel32.WriteFile
+    write_file.argtypes = (
+        wintypes.HANDLE,
+        wintypes.LPCVOID,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        wintypes.LPVOID,
+    )
+    write_file.restype = wintypes.BOOL
+    offset = 0
+    while offset < len(payload):
+        chunk = payload[offset : offset + 1024 * 1024]
+        buffer = ctypes.create_string_buffer(chunk)
+        written = wintypes.DWORD()
+        if not write_file(
+            wintypes.HANDLE(handle),
+            ctypes.cast(buffer, wintypes.LPCVOID),
+            len(chunk),
+            ctypes.byref(written),
+            None,
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if written.value == 0 or written.value > len(chunk):
+            raise GovernedFileError("Windows returned an invalid governed-output write length.")
+        offset += int(written.value)
+
+
+def _flush_windows_handle(handle: int) -> None:
+    """Flush one raw Windows file handle to stable storage."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    flush_file_buffers = kernel32.FlushFileBuffers
+    flush_file_buffers.argtypes = (wintypes.HANDLE,)
+    flush_file_buffers.restype = wintypes.BOOL
+    if not flush_file_buffers(wintypes.HANDLE(handle)):
+        raise ctypes.WinError(ctypes.get_last_error())
 
 
 def _set_windows_handle_delete_on_close(handle: int, *, enabled: bool) -> None:
@@ -397,7 +825,7 @@ def _hold_governed_directory_chain(
         raise GovernedFileError(f"Governed directory escapes the project root: {path}") from exc
 
     primary_error: BaseException | None = None
-    handles: list[int] = []
+    handles: list[int | _OwnedWindowsHandle] = []
     body_started = False
     try:
         current = lexical_root
@@ -415,7 +843,7 @@ def _hold_governed_directory_chain(
                     os.mkdir(current, 0o700)
                 handle = _open_windows_directory_handle(current)
             handles.append(handle)
-            _validate_windows_directory_handle(handle, current, lexical_root)
+            _validate_windows_directory_handle(_windows_handle_value(handle), current, lexical_root)
         body_started = True
         yield None
     except BaseException as exc:
@@ -428,17 +856,11 @@ def _hold_governed_directory_chain(
             ) from exc
         raise
     finally:
-        close_error: OSError | None = None
-        for handle in reversed(handles):
-            try:
-                _close_windows_handle(handle)
-            except OSError as exc:
-                if close_error is None:
-                    close_error = exc
-        if close_error is not None and primary_error is None:
-            raise GovernedFileError(
-                f"Cannot release governed directory chain safely: {lexical_path}"
-            ) from close_error
+        _release_windows_handles(
+            handles,
+            failure_message=f"Cannot release governed directory chain safely: {lexical_path}",
+            primary_error=primary_error,
+        )
 
 
 def ensure_governed_directory(path: str | Path, root: Path) -> Path:
@@ -454,6 +876,136 @@ def hold_governed_directory(path: str | Path, root: Path) -> Iterator[None]:
     """Hold an existing governed directory chain against mutation while it is inspected."""
     with _hold_governed_directory_chain(path, root, create=False):
         yield
+
+
+def _directory_entry_identity(stat_result: os.stat_result) -> tuple[int, int, int, bool]:
+    """Return identity and reparse state for one inventoried directory entry."""
+    return (*_file_identity(stat_result), is_reparse_stat(stat_result))
+
+
+def _read_directory_inventory(path: Path) -> tuple[GovernedDirectoryEntry, ...]:
+    """Capture one sorted immediate-child inventory without following entries."""
+    return tuple(
+        GovernedDirectoryEntry(name=name, path=path / name, stat_result=os.lstat(path / name))
+        for name in sorted(os.listdir(path))
+    )
+
+
+def _revalidate_directory_inventories(
+    inventories: dict[Path, tuple[GovernedDirectoryEntry, ...]],
+) -> None:
+    """Require every retained directory inventory to remain identity-stable."""
+    for directory, expected_entries in inventories.items():
+        observed_entries = _read_directory_inventory(directory)
+        if tuple(entry.name for entry in observed_entries) != tuple(
+            entry.name for entry in expected_entries
+        ):
+            raise GovernedFileError(
+                f"Governed directory inventory changed during inspection: {directory}"
+            )
+        for expected, observed in zip(expected_entries, observed_entries, strict=True):
+            if _directory_entry_identity(expected.stat_result) != _directory_entry_identity(
+                observed.stat_result
+            ):
+                raise GovernedFileError(
+                    f"Governed directory entry changed during inspection: {expected.path}"
+                )
+
+
+@contextmanager
+def hold_governed_directory_inventory(
+    path: str | Path,
+    root: Path,
+    *,
+    recursive: bool = False,
+    skip_root_directory_names: Collection[str] = (),
+) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+    """Hold a stable governed directory inventory while a caller consumes it.
+
+    The parent chain and every inventoried real directory remain handle-bound until
+    the outer context exits. A recursive inventory retains the complete tree at once,
+    so a previously scanned subtree cannot be replaced or populated after traversal.
+    """
+    lexical_path = _governed_lexical_path(path, root)
+    lexical_root = Path(os.path.abspath(root))
+    skipped_root_names = frozenset(skip_root_directory_names)
+    directory_handles: list[int | _OwnedWindowsHandle] = []
+    inventories: dict[Path, tuple[GovernedDirectoryEntry, ...]] = {}
+    entries: list[GovernedDirectoryEntry] = []
+    body_started = False
+    primary_error: BaseException | None = None
+
+    with _hold_governed_directory_chain(lexical_path, lexical_root, create=False):
+        try:
+            pending = [lexical_path]
+            while pending:
+                current = pending.pop()
+                current_entries = _read_directory_inventory(current)
+                inventories[current] = current_entries
+                entries.extend(current_entries)
+                for entry in current_entries:
+                    if is_reparse_stat(entry.stat_result) or not stat.S_ISDIR(
+                        entry.stat_result.st_mode
+                    ):
+                        continue
+                    handle = _open_windows_directory_handle(entry.path)
+                    directory_handles.append(handle)
+                    _validate_windows_directory_handle(
+                        _windows_handle_value(handle), entry.path, lexical_root
+                    )
+                    observed = os.lstat(entry.path)
+                    if _directory_entry_identity(entry.stat_result) != _directory_entry_identity(
+                        observed
+                    ):
+                        raise GovernedFileError(
+                            f"Governed directory entry changed while being held: {entry.path}"
+                        )
+                    if recursive and (
+                        current != lexical_path or entry.name not in skipped_root_names
+                    ):
+                        pending.append(entry.path)
+
+            body_started = True
+            body_error: BaseException | None = None
+            try:
+                yield tuple(entries)
+            except BaseException as exc:
+                body_error = exc
+                raise
+            finally:
+                try:
+                    _revalidate_directory_inventories(inventories)
+                except (GovernedFileError, OSError) as exc:
+                    inventory_error = (
+                        exc
+                        if isinstance(exc, GovernedFileError)
+                        else GovernedFileError(
+                            f"Cannot revalidate governed directory inventory: {lexical_path}"
+                        )
+                    )
+                    if inventory_error is not exc:
+                        inventory_error.__cause__ = exc
+                    if body_error is not None:
+                        body_error.add_note(str(inventory_error))
+                    else:
+                        raise inventory_error from exc
+        except BaseException as exc:
+            if isinstance(exc, OSError) and not body_started:
+                normalized = GovernedFileError(
+                    f"Cannot hold governed directory inventory safely: {lexical_path}"
+                )
+                primary_error = normalized
+                raise normalized from exc
+            primary_error = exc
+            raise
+        finally:
+            _release_windows_handles(
+                directory_handles,
+                failure_message=(
+                    f"Cannot release governed directory inventory safely: {lexical_path}"
+                ),
+                primary_error=primary_error,
+            )
 
 
 def _validate_open_file(
@@ -488,7 +1040,7 @@ def safe_read_bytes(path: str | Path, root: Path, *, required: bool = True) -> b
     _, inspected_stat = inspection
 
     descriptor: int | None = None
-    read_succeeded = False
+    primary_error: BaseException | None = None
     result = b""
     try:
         before = os.lstat(lexical_path)
@@ -517,20 +1069,41 @@ def safe_read_bytes(path: str | Path, root: Path, *, required: bool = True) -> b
             raise GovernedFileError(f"Governed file became a reparse point: {lexical_path}")
         _validate_open_file(lexical_path, opened, path_after_read)
         result = b"".join(chunks)
-        read_succeeded = True
-    except GovernedFileError:
+    except GovernedFileError as exc:
+        primary_error = exc
         raise
     except OSError as exc:
-        raise GovernedFileError(f"Cannot read governed file safely: {lexical_path}") from exc
+        normalized = GovernedFileError(f"Cannot read governed file safely: {lexical_path}")
+        primary_error = normalized
+        raise normalized from exc
+    except BaseException as exc:
+        primary_error = exc
+        raise
     finally:
         if descriptor is not None:
             try:
                 os.close(descriptor)
-            except OSError as exc:
-                if read_succeeded:
-                    raise GovernedFileError(
+            except BaseException as exc:
+                if isinstance(exc, Exception):
+                    close_error: BaseException = GovernedFileError(
                         f"Cannot close governed file safely: {lexical_path}"
-                    ) from exc
+                    )
+                    close_error.__cause__ = exc
+                else:
+                    close_error = exc
+                if primary_error is None:
+                    raise close_error from None
+                if not isinstance(close_error, Exception) and isinstance(primary_error, Exception):
+                    close_error.add_note(
+                        f"An earlier governed read also failed ({type(primary_error).__name__})."
+                    )
+                    raise close_error from None
+                if isinstance(close_error, Exception):
+                    primary_error.add_note(str(close_error))
+                else:
+                    primary_error.add_note(
+                        "The governed file descriptor also had a close interruption."
+                    )
     return result
 
 
@@ -578,66 +1151,44 @@ def safe_write_new_bytes(path: str | Path, payload: bytes, root: Path) -> Path:
     """Create one new governed file without following links or overwriting content."""
     lexical_path = _governed_lexical_path(path, root)
     parent = lexical_path.parent
-    descriptor: int | None = None
+    owned_handle: _OwnedCreatedFileHandle | None = None
+    handle: int | None = None
+    created_identity: tuple[int, int] | None = None
     primary_error: BaseException | None = None
     close_error: GovernedFileError | None = None
-    cleanup_error: GovernedFileError | None = None
+    close_interrupt: BaseException | None = None
+    cleanup_error: BaseException | None = None
     created = False
-    opened: os.stat_result | None = None
     with _hold_governed_directory_chain(parent, root, create=False):
         try:
-            descriptor = _create_new_windows_file_descriptor(lexical_path)
+            owned_handle = _create_new_windows_file_handle(lexical_path)
             created = True
-            opened = os.fstat(descriptor)
-            if (
-                not stat.S_ISREG(opened.st_mode)
-                or opened.st_nlink not in {0, 1}
-                or is_reparse_stat(opened)
-            ):
-                raise GovernedFileError(
-                    f"Governed output is not a unique regular file: {lexical_path}"
-                )
-            _validate_open_location(descriptor, lexical_path, root)
-            offset = 0
-            while offset < len(payload):
-                written = os.write(descriptor, payload[offset:])
-                if written <= 0:
-                    raise GovernedFileError(
-                        f"Cannot complete governed output write: {lexical_path}"
-                    )
-                offset += written
-            os.fsync(descriptor)
-            opened_after_write = os.fstat(descriptor)
-            if (
-                _file_identity(opened) != _file_identity(opened_after_write)
-                or not stat.S_ISREG(opened_after_write.st_mode)
-                or opened_after_write.st_nlink not in {0, 1}
-                or is_reparse_stat(opened_after_write)
-                or opened_after_write.st_size != len(payload)
-            ):
-                raise GovernedFileError(
-                    f"Governed output identity changed while being written: {lexical_path}"
-                )
-            _validate_open_location(descriptor, lexical_path, root)
-            _set_windows_delete_on_close(descriptor, enabled=False)
-            opened_after_publish = os.fstat(descriptor)
-            if (
-                _file_identity(opened) != _file_identity(opened_after_publish)
-                or not stat.S_ISREG(opened_after_publish.st_mode)
-                or opened_after_publish.st_nlink != 1
-                or is_reparse_stat(opened_after_publish)
-                or opened_after_publish.st_size != len(payload)
-            ):
-                raise GovernedFileError(
-                    f"Governed output identity changed during publication: {lexical_path}"
-                )
-            opened = opened_after_publish
+            handle = _windows_handle_value(owned_handle)
+            opened = _validate_windows_output_handle(
+                handle,
+                lexical_path,
+                root,
+                allow_delete_pending=True,
+            )
+            created_identity = _windows_handle_identity(opened)
+            owned_handle.arm_for_publication()
+            _write_windows_handle(handle, payload)
+            _flush_windows_handle(handle)
+            _validate_windows_output_handle(
+                handle,
+                lexical_path,
+                root,
+                expected_identity=created_identity,
+                expected_size=len(payload),
+                allow_delete_pending=True,
+            )
+            _set_windows_handle_delete_on_close(handle, enabled=False)
         except FileExistsError:
             raise
         except GovernedFileError as exc:
             primary_error = exc
             raise
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             normalized = GovernedFileError(f"Cannot create governed output file: {lexical_path}")
             primary_error = normalized
             raise normalized from exc
@@ -645,92 +1196,87 @@ def safe_write_new_bytes(path: str | Path, payload: bytes, root: Path) -> Path:
             primary_error = exc
             raise
         finally:
-            if descriptor is not None:
+            if owned_handle is not None:
                 try:
-                    os.close(descriptor)
-                except OSError as exc:
-                    if primary_error is None:
-                        close_error = GovernedFileError(
-                            f"Cannot close governed output file: {lexical_path}"
-                        )
-                        close_error.__cause__ = exc
-                    else:
-                        primary_error.add_note(
-                            "The governed output descriptor also failed to close cleanly."
-                        )
-            if (primary_error is not None or close_error is not None) and created:
-                candidate: os.stat_result | None
-                try:
-                    candidate = os.lstat(lexical_path)
-                except FileNotFoundError:
-                    candidate = None
-                except OSError as exc:
-                    cleanup_error = GovernedFileError(
-                        f"Cannot verify failed governed output cleanup: {lexical_path}"
-                    )
-                    cleanup_error.__cause__ = exc
-                if candidate is not None and cleanup_error is None:
-                    if (
-                        opened is None
-                        or _file_identity(candidate) != _file_identity(opened)
-                        or not stat.S_ISREG(candidate.st_mode)
-                        or candidate.st_nlink != 1
-                        or is_reparse_stat(candidate)
-                    ):
-                        cleanup_error = GovernedFileError(
-                            f"Failed governed output residue cannot be removed safely: {lexical_path}"
-                        )
-                    else:
+                    owned_handle.close()
+                except BaseException as exc:
+                    # A pre-close interruption leaves ownership intact. Retry once after
+                    # recording the failure so a delivered SIGINT cannot strand a handle.
+                    if owned_handle.value is not None:
                         try:
-                            os.unlink(lexical_path)
-                        except FileNotFoundError:
-                            pass
-                        except OSError as exc:
-                            cleanup_error = GovernedFileError(
-                                f"Cannot remove failed governed output safely: {lexical_path}"
+                            owned_handle.close()
+                        except BaseException as retry_failure:
+                            exc.add_note(
+                                "The governed output handle also failed its retained-owner "
+                                "close retry."
                             )
-                            cleanup_error.__cause__ = exc
+                            if not isinstance(retry_failure, Exception) and isinstance(
+                                exc, Exception
+                            ):
+                                retry_failure.add_note(str(exc))
+                                exc = retry_failure
+                    if primary_error is None:
+                        if isinstance(exc, Exception):
+                            close_error = GovernedFileError(
+                                f"Cannot close governed output file: {lexical_path}"
+                            )
+                            close_error.__cause__ = exc
                         else:
-                            try:
-                                os.lstat(lexical_path)
-                            except FileNotFoundError:
-                                pass
-                            except OSError as exc:
-                                cleanup_error = GovernedFileError(
-                                    "Cannot verify removal of failed governed output: "
-                                    f"{lexical_path}"
-                                )
-                                cleanup_error.__cause__ = exc
-                            else:
-                                cleanup_error = GovernedFileError(
-                                    f"Failed governed output remains after cleanup: {lexical_path}"
-                                )
+                            close_interrupt = exc
+                    else:
+                        if isinstance(primary_error, Exception) and not isinstance(exc, Exception):
+                            close_interrupt = exc
+                        else:
+                            primary_error.add_note(
+                                "The governed output handle also failed to close cleanly."
+                            )
+            if (
+                primary_error is not None or close_error is not None or close_interrupt is not None
+            ) and created:
+                cleanup_error = _cleanup_failed_created_path(
+                    lexical_path,
+                    created_identity,
+                    root,
+                )
 
-            if cleanup_error is not None and primary_error is not None:
-                primary_error.add_note(str(cleanup_error))
-            elif cleanup_error is not None and close_error is not None:
-                close_error.add_note(str(cleanup_error))
+            if cleanup_error is not None:
+                if primary_error is not None:
+                    primary_error.add_note(str(cleanup_error))
+                if close_error is not None:
+                    close_error.add_note(str(cleanup_error))
+                if close_interrupt is not None:
+                    close_interrupt.add_note(str(cleanup_error))
 
+            if cleanup_error is not None and not isinstance(cleanup_error, Exception):
+                if primary_error is not None:
+                    cleanup_error.add_note(
+                        f"An earlier governed write also failed ({type(primary_error).__name__})."
+                    )
+                elif close_error is not None:
+                    cleanup_error.add_note(
+                        f"An earlier governed close also failed ({type(close_error).__name__})."
+                    )
+                elif close_interrupt is not None and cleanup_error is not close_interrupt:
+                    cleanup_error.add_note(
+                        f"An additional governed close interruption occurred "
+                        f"({type(close_interrupt).__name__})."
+                    )
+                raise cleanup_error from None
+            if close_interrupt is not None and primary_error is not None:
+                close_interrupt.add_note(
+                    f"An earlier governed write also failed ({type(primary_error).__name__})."
+                )
+                raise close_interrupt from None
+
+        if close_interrupt is not None:
+            raise close_interrupt
         if close_error is not None:
             raise close_error
         if cleanup_error is not None:
             raise cleanup_error
 
-        if opened is None:
+        if created_identity is None:
             raise GovernedFileError(f"Governed output identity is unavailable: {lexical_path}")
-        try:
-            after = os.lstat(lexical_path)
-        except OSError as exc:
-            raise GovernedFileError(
-                f"Cannot revalidate governed output file: {lexical_path}"
-            ) from exc
-        if (
-            _file_identity(opened) != _file_identity(after)
-            or not stat.S_ISREG(after.st_mode)
-            or after.st_nlink != 1
-            or is_reparse_stat(after)
-        ):
-            raise GovernedFileError(f"Governed output identity changed after write: {lexical_path}")
     return lexical_path
 
 

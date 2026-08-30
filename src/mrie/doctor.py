@@ -26,7 +26,8 @@ from mrie.errors import (
 from mrie.paths import (
     AUTHORIZED_ROOT,
     GOVERNED_MARKERS,
-    hold_governed_directory,
+    GovernedDirectoryEntry,
+    hold_governed_directory_inventory,
     inspect_existing_components,
     is_path_within,
     is_reparse_stat,
@@ -38,7 +39,7 @@ from mrie.paths import (
 from mrie.settings import load_settings
 from mrie.sources.adapter import installed_yfinance_version
 from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
-from mrie.warehouse import read_database_status
+from mrie.warehouse import WarehouseStatus, read_database_status
 
 CURRENT_CHECKPOINT: Final[str] = "Checkpoint 3A — Approved-source Adapter Foundation"
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
@@ -90,6 +91,33 @@ class ProjectScan:
     artifacts: tuple[Path, ...]
     reparse_entries: tuple[Path, ...]
     errors: tuple[str, ...]
+
+
+def _project_scan_from_entries(
+    entries: tuple[GovernedDirectoryEntry, ...],
+) -> ProjectScan:
+    """Classify one already-retained project-tree inventory."""
+    artifacts: list[Path] = []
+    reparse_entries: list[Path] = []
+    for entry in entries:
+        if is_reparse_stat(entry.stat_result):
+            reparse_entries.append(entry.path)
+            continue
+        if not stat.S_ISREG(entry.stat_result.st_mode):
+            continue
+        suffix = entry.path.suffix.casefold()
+        if suffix in DATA_SUFFIXES or entry.name.casefold().endswith((".duckdb.wal", ".wal")):
+            artifacts.append(entry.path)
+    return ProjectScan(tuple(sorted(artifacts)), tuple(sorted(reparse_entries)), ())
+
+
+def _merge_project_scans(*scans: ProjectScan) -> ProjectScan:
+    """Merge independent scan evidence without discarding any failure signal."""
+    return ProjectScan(
+        tuple(sorted({path for scan in scans for path in scan.artifacts})),
+        tuple(sorted({path for scan in scans for path in scan.reparse_entries})),
+        tuple(sorted({error for scan in scans for error in scan.errors})),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,8 +211,6 @@ def _governed_file_failures(root: Path) -> tuple[str, ...]:
 
 def scan_project_tree(root: Path) -> ProjectScan:
     """Scan project files without descending through links, reparses, or unsafe paths."""
-    artifacts: list[Path] = []
-    reparse_entries: list[Path] = []
     errors: list[str] = []
     try:
         root_stat = os.lstat(root)
@@ -195,64 +221,142 @@ def scan_project_tree(root: Path) -> ProjectScan:
     if not stat.S_ISDIR(root_stat.st_mode):
         return ProjectScan((), (), ("Scan root is not a directory.",))
 
-    pending = [root]
-    while pending:
-        current = pending.pop()
-        try:
-            with hold_governed_directory(current, root):
-                names = sorted(os.listdir(current))
-                for name in names:
-                    path = current / name
-                    try:
-                        entry_stat = os.lstat(path)
-                    except OSError as exc:
-                        errors.append(f"Cannot inspect {path} ({type(exc).__name__}).")
-                        continue
-                    if is_reparse_stat(entry_stat):
-                        reparse_entries.append(path)
-                        continue
-                    if stat.S_ISDIR(entry_stat.st_mode):
-                        if name not in SKIPPED_DIRECTORIES:
-                            pending.append(path)
-                        continue
-                    if not stat.S_ISREG(entry_stat.st_mode):
-                        continue
-                    suffix = path.suffix.casefold()
-                    if suffix in DATA_SUFFIXES or name.casefold().endswith((".duckdb.wal", ".wal")):
-                        artifacts.append(path)
-        except (GovernedFileError, OSError) as exc:
-            errors.append(f"Cannot scan {current} ({type(exc).__name__}).")
-    return ProjectScan(
-        tuple(sorted(artifacts)),
-        tuple(sorted(reparse_entries)),
-        tuple(sorted(errors)),
+    try:
+        with hold_governed_directory_inventory(
+            root,
+            root,
+            recursive=True,
+            skip_root_directory_names=SKIPPED_DIRECTORIES,
+        ) as entries:
+            scan = _project_scan_from_entries(entries)
+    except (GovernedFileError, OSError) as exc:
+        errors.append(f"Cannot scan {root} ({type(exc).__name__}).")
+        return ProjectScan((), (), tuple(sorted(errors)))
+    return scan
+
+
+def _build_project_scope_checks(
+    project_scan: ProjectScan,
+    warehouse: WarehouseStatus | None,
+    warehouse_failure: str,
+    intended_database: Path,
+) -> tuple[DoctorCheck, ...]:
+    """Build project-scan and data-scope checks from retained immutable evidence."""
+    unexpected_artifacts = tuple(
+        artifact
+        for artifact in project_scan.artifacts
+        if os.path.normcase(os.path.abspath(artifact))
+        != os.path.normcase(os.path.abspath(intended_database))
     )
+    data_scope_valid = (
+        warehouse is not None
+        and not unexpected_artifacts
+        and not project_scan.errors
+        and not project_scan.reparse_entries
+    )
+    if unexpected_artifacts:
+        data_scope_failure = f"Found {len(unexpected_artifacts)} unauthorized data artifact(s)."
+    elif project_scan.errors:
+        data_scope_failure = "Data scope cannot be verified because the project scan failed."
+    elif project_scan.reparse_entries:
+        data_scope_failure = "Data scope cannot be verified across a runtime reparse entry."
+    else:
+        data_scope_failure = "The governed warehouse is unavailable or invalid."
+    return (
+        _result(
+            "root.runtime_reparse",
+            not project_scan.reparse_entries,
+            "No runtime reparse entry exists in the scanned project tree.",
+            f"Found {len(project_scan.reparse_entries)} runtime reparse entry or entries.",
+        ),
+        _result(
+            "root.scan",
+            not project_scan.errors,
+            "Project scan completed without an inspection error.",
+            f"Project scan failed closed with {len(project_scan.errors)} error or errors.",
+        ),
+        _result(
+            "warehouse.file",
+            warehouse is not None,
+            "The governed project-local DuckDB warehouse is a unique regular file.",
+            f"The governed warehouse could not be opened safely: {warehouse_failure}",
+        ),
+        _result(
+            "warehouse.migrations",
+            warehouse is not None and warehouse.is_current,
+            "Warehouse migration history is checksum-valid and current.",
+            "Warehouse migration history is unavailable, invalid, or not current.",
+        ),
+        _result(
+            "data.scope",
+            data_scope_valid,
+            "Only the governed DuckDB warehouse exists; no columnar or WAL artifact exists.",
+            data_scope_failure,
+        ),
+    )
+
+
+def _collect_project_scope_checks(
+    root: Path,
+    intended_database: Path,
+    initial_scan: ProjectScan,
+) -> tuple[DoctorCheck, ...]:
+    """Retain project-tree provenance through warehouse and data-scope evaluation."""
+    try:
+        with hold_governed_directory_inventory(
+            root,
+            root,
+            recursive=True,
+            skip_root_directory_names=SKIPPED_DIRECTORIES,
+        ) as entries:
+            project_scan = _merge_project_scans(
+                initial_scan,
+                _project_scan_from_entries(entries),
+            )
+            try:
+                warehouse = read_database_status(intended_database, root)
+            except MrieError as exc:
+                warehouse = None
+                warehouse_failure = str(exc)
+            else:
+                warehouse_failure = ""
+            checks = _build_project_scope_checks(
+                project_scan,
+                warehouse,
+                warehouse_failure,
+                intended_database,
+            )
+    except (GovernedFileError, OSError) as exc:
+        failed_scan = _merge_project_scans(
+            initial_scan,
+            ProjectScan(
+                (),
+                (),
+                (f"Cannot retain project scan provenance ({type(exc).__name__}).",),
+            ),
+        )
+        return _build_project_scope_checks(
+            failed_scan,
+            None,
+            "project scan provenance could not be retained",
+            intended_database,
+        )
+    return checks
 
 
 def _scan_import_tree_for_reparse(
     start: Path, root: Path
 ) -> tuple[tuple[Path, ...], tuple[str, ...]]:
-    """Inspect a project-local import tree without following replaceable components."""
+    """Inspect one handle-bound import-tree inventory without following reparses."""
     reparse_entries: list[Path] = []
     errors: list[str] = []
-    pending = [start]
-    while pending:
-        current = pending.pop()
-        try:
-            with hold_governed_directory(current, root):
-                for name in sorted(os.listdir(current)):
-                    path = current / name
-                    try:
-                        entry_stat = os.lstat(path)
-                    except OSError as exc:
-                        errors.append(f"Cannot inspect {path} ({type(exc).__name__}).")
-                        continue
-                    if is_reparse_stat(entry_stat):
-                        reparse_entries.append(path)
-                    elif stat.S_ISDIR(entry_stat.st_mode):
-                        pending.append(path)
-        except (GovernedFileError, OSError) as exc:
-            errors.append(f"Cannot scan import path {current} ({type(exc).__name__}).")
+    try:
+        with hold_governed_directory_inventory(start, root, recursive=True) as entries:
+            reparse_entries.extend(
+                entry.path for entry in entries if is_reparse_stat(entry.stat_result)
+            )
+    except (GovernedFileError, OSError) as exc:
+        errors.append(f"Cannot scan import path {start} ({type(exc).__name__}).")
     return tuple(sorted(reparse_entries)), tuple(sorted(errors))
 
 
@@ -603,72 +707,11 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         )
     )
 
-    project_scan = scan_project_tree(root)
-    checks.append(
-        _result(
-            "root.runtime_reparse",
-            not project_scan.reparse_entries,
-            "No runtime reparse entry exists in the scanned project tree.",
-            f"Found {len(project_scan.reparse_entries)} runtime reparse entry or entries.",
-        )
-    )
-    checks.append(
-        _result(
-            "root.scan",
-            not project_scan.errors,
-            "Project scan completed without an inspection error.",
-            f"Project scan failed closed with {len(project_scan.errors)} error or errors.",
-        )
-    )
-    try:
-        warehouse = read_database_status(intended_database, root)
-    except MrieError as exc:
-        warehouse = None
-        warehouse_failure = str(exc)
-    else:
-        warehouse_failure = ""
-    checks.append(
-        _result(
-            "warehouse.file",
-            warehouse is not None,
-            "The governed project-local DuckDB warehouse is a unique regular file.",
-            f"The governed warehouse could not be opened safely: {warehouse_failure}",
-        )
-    )
-    checks.append(
-        _result(
-            "warehouse.migrations",
-            warehouse is not None and warehouse.is_current,
-            "Warehouse migration history is checksum-valid and current.",
-            "Warehouse migration history is unavailable, invalid, or not current.",
-        )
-    )
-    unexpected_artifacts = tuple(
-        artifact
-        for artifact in project_scan.artifacts
-        if os.path.normcase(os.path.abspath(artifact))
-        != os.path.normcase(os.path.abspath(intended_database))
-    )
-    data_scope_valid = (
-        warehouse is not None
-        and not unexpected_artifacts
-        and not project_scan.errors
-        and not project_scan.reparse_entries
-    )
-    if unexpected_artifacts:
-        data_scope_failure = f"Found {len(unexpected_artifacts)} unauthorized data artifact(s)."
-    elif project_scan.errors:
-        data_scope_failure = "Data scope cannot be verified because the project scan failed."
-    elif project_scan.reparse_entries:
-        data_scope_failure = "Data scope cannot be verified across a runtime reparse entry."
-    else:
-        data_scope_failure = "The governed warehouse is unavailable or invalid."
-    checks.append(
-        _result(
-            "data.scope",
-            data_scope_valid,
-            "Only the governed DuckDB warehouse exists; no columnar or WAL artifact exists.",
-            data_scope_failure,
+    checks.extend(
+        _collect_project_scope_checks(
+            root,
+            intended_database,
+            scan_project_tree(root),
         )
     )
     required_directories = (

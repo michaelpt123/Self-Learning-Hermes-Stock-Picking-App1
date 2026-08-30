@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import yaml  # type: ignore[import-untyped]
-from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from yaml.constructor import ConstructorError  # type: ignore[import-untyped]
+from yaml.nodes import MappingNode, ScalarNode  # type: ignore[import-untyped]
+from yaml.resolver import BaseResolver  # type: ignore[import-untyped]
 
-from mrie.errors import GovernedFileError, SourceConfigurationError
+from mrie.errors import SourceConfigurationError
 from mrie.paths import safe_read_text
 
 EXPECTED_FIELDS = {
@@ -37,6 +40,51 @@ EXPECTED_FIELD_MAPPINGS = {
     "Capital Gains": (None, "PRESERVE_RAW_DATA_INSUFFICIENT"),
 }
 
+_INVALID_MAPPING = object()
+
+
+class _UniqueKeySafeLoader(yaml.SafeLoader):  # type: ignore[misc]
+    """Safe YAML loader that rejects ambiguous keys and boolean aliases."""
+
+
+def _construct_unique_mapping(
+    loader: _UniqueKeySafeLoader,
+    node: MappingNode,
+    deep: bool = False,
+) -> dict[object, object]:
+    """Construct one YAML mapping only when every key is unique and hashable."""
+    loader.flatten_mapping(node)
+    parsed: dict[object, object] = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        try:
+            duplicate = key in parsed
+        except TypeError as exc:
+            raise ConstructorError(
+                None, None, "mapping key is not hashable", key_node.start_mark
+            ) from exc
+        if duplicate:
+            raise ConstructorError(None, None, "duplicate mapping key", key_node.start_mark)
+        parsed[key] = loader.construct_object(value_node, deep=deep)
+    return parsed
+
+
+def _construct_exact_boolean(
+    _loader: _UniqueKeySafeLoader,
+    node: ScalarNode,
+) -> bool:
+    """Accept only lowercase YAML true/false tokens for governed flags."""
+    if node.value not in {"true", "false"}:
+        raise ConstructorError(None, None, "boolean token is not exact", node.start_mark)
+    return cast(bool, node.value == "true")
+
+
+_UniqueKeySafeLoader.add_constructor(
+    BaseResolver.DEFAULT_MAPPING_TAG,
+    _construct_unique_mapping,
+)
+_UniqueKeySafeLoader.add_constructor("tag:yaml.org,2002:bool", _construct_exact_boolean)
+
 
 class RequestParameters(BaseModel):
     """Frozen yfinance daily-history semantics."""
@@ -48,6 +96,14 @@ class RequestParameters(BaseModel):
     prepost: Literal[False]
     repair: Literal[False]
     keepna: Literal[True]
+
+    @field_validator("auto_adjust", "actions", "prepost", "repair", "keepna", mode="before")
+    @classmethod
+    def require_exact_boolean(cls, value: object) -> object:
+        """Reject numeric or string laundering into governed boolean settings."""
+        if type(value) is not bool:
+            raise ValueError("source request flags must use exact boolean tokens")
+        return value
 
 
 class FieldMapping(BaseModel):
@@ -73,7 +129,7 @@ class YFinanceMapping(BaseModel):
     mapping_version: Literal["mrie.yfinance.v1"]
     provider_id: Literal["yahoo_finance"]
     client_library: Literal["yfinance"]
-    compatible_client_versions: Literal[">=1.7,<1.8"]
+    compatible_client_versions: Literal["==1.7.0"]
     provider_endpoint: Literal["yfinance.Ticker.history"]
     history_basis: Literal["LATEST_REVISED_HISTORY"]
     request_parameters: RequestParameters
@@ -93,8 +149,12 @@ class YFinanceMapping(BaseModel):
 def load_yfinance_mapping(root: Path) -> YFinanceMapping:
     """Load the fixed project-local mapping without exposing invalid values."""
     path = root / "config/sources/yfinance.v1.yaml"
+    parsed: object = _INVALID_MAPPING
     try:
-        parsed = yaml.safe_load(safe_read_text(path, root))
-        return YFinanceMapping.model_validate(parsed)
-    except (GovernedFileError, OSError, yaml.YAMLError, ValidationError, ValueError) as exc:
-        raise SourceConfigurationError("The governed yfinance mapping is invalid.") from exc
+        parsed = yaml.load(safe_read_text(path, root), Loader=_UniqueKeySafeLoader)
+        parsed = YFinanceMapping.model_validate(parsed)
+    except Exception:
+        parsed = _INVALID_MAPPING
+    if not isinstance(parsed, YFinanceMapping):
+        raise SourceConfigurationError("The governed yfinance mapping is invalid.") from None
+    return parsed

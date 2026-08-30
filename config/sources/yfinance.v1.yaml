@@ -3,7 +3,7 @@ contract_version: mrie.contracts.v1
 mapping_version: mrie.yfinance.v1
 provider_id: yahoo_finance
 client_library: yfinance
-compatible_client_versions: '>=1.7,<1.8'
+compatible_client_versions: '==1.7.0'
 provider_endpoint: yfinance.Ticker.history
 history_basis: LATEST_REVISED_HISTORY
 request_parameters:
