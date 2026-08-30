@@ -131,3 +131,9 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Added adversarial regressions for insertion and replacement races, delete-on-close arming and cleanup, native-handle close/cancellation priority, forged models and mappings, hostile type subclasses and retry metadata, strict JSON tokens, Unicode URL controls, unavailable-standard-library import names, metadata provenance, and doctor inventory lifetime.
 - Passed the final implementation gate with 430 tests collected, 424 passed, six WinError-1314-only skips, 94.72% statement coverage, 90.62% branch coverage, doctor 33 `PASS`/1 `INFO`/0 `FAIL`, and passing dependency, formatting, lint, strict-mypy, command, warehouse, security, and secret checks.
 - Performed no Yahoo request or market-data acquisition and introduced no Checkpoint 3B or later-phase capability. The new candidate remains unaccepted pending fresh independent bundle review and explicit user acceptance; no implementation checkpoint is active.
+
+## August 30, 2026 — Checkpoint 3A accepted
+
+- Recorded fresh independent approval of second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87`, supported by final-evidence commit `64cb63b97ab66b082fae749dae3e8c3238ca75d2`, with no remaining P1, P2, or P3 findings.
+- Recorded the approved 153-entry, 439,618-byte final-review bundle at SHA-256 `A4803A011FC736782B974392FF37686138F2C05F54B1AF6E1FFE21C98A75736E` and the user's explicit acceptance on August 30, 2026.
+- Marked Checkpoint 3A complete, accepted, and closed. No implementation checkpoint is active; Yahoo access, market-data acquisition, an initial backfill, Migration 2, and Checkpoints 3B–3D remain unauthorized.

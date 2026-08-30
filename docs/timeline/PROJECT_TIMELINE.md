@@ -332,3 +332,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - The final implementation gate collected 430 tests: 424 passed and six skipped only for Windows privilege error 1314. Statement coverage was 94.72%, branch coverage was 90.62%, doctor reported 33 `PASS`, 1 `INFO`, and 0 `FAIL`, and dependency, Ruff, formatting, strict-mypy, command, Migration 1, security, and secret checks passed.
 - The 61-distribution lock remained byte-unchanged at SHA-256 `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`. No Yahoo request, provider connection, credential, market-data download, acquired-data snapshot, Migration 2, or later-phase capability was created.
 - This is a new completion candidate, not acceptance. Checkpoint 3A remains unaccepted; no implementation checkpoint is active; and Checkpoints 3B–3D remain unauthorized pending fresh independent review and explicit user acceptance.
+
+## August 30, 2026 — Checkpoint 3A acceptance
+
+- Fresh independent review approved second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87`, supported by final-evidence commit `64cb63b97ab66b082fae749dae3e8c3238ca75d2`, with no remaining P1, P2, or P3 findings.
+- The independently approved bundle was `phase3a_second_corrections_final_review_bundle_64cb63b.zip`, containing 153 entries and 439,618 bytes with SHA-256 `A4803A011FC736782B974392FF37686138F2C05F54B1AF6E1FFE21C98A75736E`.
+- The accepted gate collected 430 tests: 424 passed and six skipped only for Windows privilege error 1314; statement coverage was 94.72%, branch coverage was 90.62%, and doctor reported 33 `PASS`, 1 `INFO`, and 0 `FAIL`.
+- The user explicitly accepted the corrected Checkpoint 3A candidate on August 30, 2026. Checkpoint 3A became complete, accepted, and closed.
+- Acceptance closed only the synthetic-only adapter foundation. It did not authorize connecting to Yahoo, making a Yahoo request, creating an account or credential, acquiring market data, running an initial backfill, creating an acquired-data snapshot, Migration 2, Checkpoint 3B, Checkpoints 3C–3D, or any later-phase work.
+- No implementation checkpoint is active.
