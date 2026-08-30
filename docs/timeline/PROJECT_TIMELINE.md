@@ -321,3 +321,14 @@ This file is append-only after its initial creation. Future entries may add veri
 - The prior completion and correction evidence remains preserved as historical rejected-candidate evidence and is not acceptance evidence.
 - The authorization does not permit Yahoo access, a Yahoo request, market-data acquisition, an initial backfill, Checkpoint 3B, or any later-phase work.
 - Checkpoint 3A remains unaccepted and will require fresh independent review plus explicit user acceptance after the second corrective candidate is produced.
+
+## August 30, 2026 — Checkpoint 3A second correction candidate
+
+- Second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87` completed the bounded pass authorized at `6ecf8fa39b28822aa4dd2393803c7b0c5f8a24c4`.
+- The security verifier now derives its MRIE module inventory from the same retained governed traversal it imports, reconciles that inventory exactly with Git, and exempts only built-in, frozen, or actually resolvable trusted-system modules.
+- Typed source boundaries now reconstruct settings, mapping, request, page, result, retry, pagination, and publication inputs; enforce the exact mapping and `yfinance==1.7.0` identity; reject numeric-string and hostile-object drift; honor the governed `Retry-After` cap by failing closed; and reject unsafe raw or decoded URL characters.
+- Governed immutable publication now retains native-handle ownership before delete arming, writes and validates on one native handle, preserves close/cancellation/cleanup evidence, and removes only identity-bound residue without pathname unlink races.
+- After initial executable/import-path component inspection, standalone doctor retains a complete recursive `.venv` inventory across reparse assessment and installed-yfinance metadata verification. Concurrent insertion is blocked or invalidates both related PASS results.
+- The final implementation gate collected 430 tests: 424 passed and six skipped only for Windows privilege error 1314. Statement coverage was 94.72%, branch coverage was 90.62%, doctor reported 33 `PASS`, 1 `INFO`, and 0 `FAIL`, and dependency, Ruff, formatting, strict-mypy, command, Migration 1, security, and secret checks passed.
+- The 61-distribution lock remained byte-unchanged at SHA-256 `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`. No Yahoo request, provider connection, credential, market-data download, acquired-data snapshot, Migration 2, or later-phase capability was created.
+- This is a new completion candidate, not acceptance. Checkpoint 3A remains unaccepted; no implementation checkpoint is active; and Checkpoints 3B–3D remain unauthorized pending fresh independent review and explicit user acceptance.

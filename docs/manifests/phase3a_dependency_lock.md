@@ -1,7 +1,8 @@
 # MRIE Checkpoint 3A Dependency-Lock Record
 
 **Date:** August 29, 2026
-**Status:** Checkpoint 3A completion candidate
+**Verification updated:** August 30, 2026
+**Status:** Second corrected Checkpoint 3A completion candidate awaiting fresh independent review
 **Authorized root:** `C:\Projects\Market Rotation Intelligence Engine`
 **Lockfile SHA-256:** `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`
 **Python:** CPython 3.12 on Windows
@@ -9,7 +10,7 @@
 
 ## Decision
 
-Checkpoint 3A adds one direct runtime requirement, `yfinance>=1.7,<1.8`, locked to `yfinance==1.7.0`. The accepted Phase 1 direct and development packages retain their previous exact locked versions. The lock grows from 44 to 61 distributions only because yfinance and its resolver-required dependency tree are added.
+Checkpoint 3A adds one direct runtime requirement, exactly `yfinance==1.7.0`. The accepted Phase 1 direct and development packages retain their previous exact locked versions. The lock grows from 44 to 61 distributions only because yfinance and its resolver-required dependency tree are added.
 
 ## Added locked distributions
 
@@ -59,4 +60,4 @@ No Yahoo request or market-data download occurred during resolution, installatio
 
 ## Verification result
 
-The complete Checkpoint 3A project gate passed after installation: 209 tests passed, five tests skipped only for Windows privilege error 1314, statement coverage was 94.79%, branch coverage was 91.16%, `pip check`, Ruff, formatting, strict mypy, doctor, warehouse-state, and security/secret checks passed, and no live source request or market-data download occurred.
+The lock remained byte-unchanged throughout both corrective passes. The complete second-correction gate passed at implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87`: 424 tests passed, six tests skipped only for Windows privilege error 1314, statement coverage was 94.72%, branch coverage was 90.62%, and `pip check`, Ruff, formatting, strict mypy, doctor, warehouse-state, security, and secret checks passed. All 61 distributions were exact-pinned and installed at their matching versions. No live source request or market-data download occurred.

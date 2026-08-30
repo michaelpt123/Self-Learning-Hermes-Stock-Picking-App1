@@ -4,7 +4,7 @@
 **Initial completion candidate:** `3c1c37974d8c285ed158b724c4ea8d187ba9cf5e`
 **Corrective implementation commit:** `8246a5dadf3203cb641a3596b97ce6de003a8358`
 **Correction date:** August 30, 2026
-**Status:** Corrected completion candidate awaiting independent re-review and explicit user acceptance
+**Status:** Historical first correction; independently rejected August 30, 2026
 
 ## Review disposition
 
@@ -43,6 +43,8 @@ The complete project-local gate passed on August 30, 2026:
 
 No Yahoo request, provider connection, credential, market-data download, acquired-data snapshot, Parquet dataset, Migration 2, market feature, rotation calculation, score, model, report, dashboard, alert, schedule, brokerage connection, or trade capability was created.
 
-## Review boundary
+## Later disposition
 
-The corrected candidate requires a fresh independent review. Only an independent approval followed by the user's explicit acceptance can close Checkpoint 3A. Checkpoint 3B and all live source activity remain separately authorization-gated.
+The first corrected candidate was independently rejected after review found remaining security-verifier inventory/import-isolation, source-boundary, immutable-publication, metadata/doctor, retry, schema, URL, and documentation defects. Its passing verification remains historical evidence only and is not approval evidence. The user authorized a second bounded correction; its implementation and evidence are recorded in [`phase3a_second_review_corrections.md`](phase3a_second_review_corrections.md).
+
+Only fresh independent approval of the second corrected candidate followed by the user's explicit acceptance can close Checkpoint 3A. Checkpoint 3B and all live source activity remain separately authorization-gated.

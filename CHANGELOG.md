@@ -122,3 +122,12 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Passed the corrected full gate with 291 tests collected, 285 passed, six WinError-1314-only skips, 94.46% statement coverage, 90.16% branch coverage, doctor 33 `PASS`/1 `INFO`/0 `FAIL`, and passing dependency, formatting, lint, strict-mypy, warehouse, security, and secret checks.
 - Preserved the dependency lock unchanged and introduced no Yahoo request, market-data download, acquired dataset, Migration 2, market feature, report, schedule, brokerage connection, or trading capability.
 - Left the corrected candidate awaiting fresh independent review and explicit user acceptance; Checkpoints 3B–3D remain unauthorized.
+
+## August 30, 2026 — Checkpoint 3A second correction candidate
+
+- Recorded the independent rejection of the first corrective bundle for its remaining security-inventory/import-isolation, immutable-publication, metadata/doctor, typed source-boundary, retry, strict-schema, URL, and documentation findings.
+- Completed second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87`, binding the security verifier to its retained source inventory, enforcing exact builtin and model reconstruction boundaries, preserving create-once publication ownership and identity-bound cleanup, and retaining standalone-doctor `.venv` provenance through metadata verification.
+- Made configuration, mapping, installed metadata, and documentation agree on exact `yfinance==1.7.0` while preserving the 61-distribution lock byte-for-byte at SHA-256 `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`.
+- Added adversarial regressions for insertion and replacement races, delete-on-close arming and cleanup, native-handle close/cancellation priority, forged models and mappings, hostile type subclasses and retry metadata, strict JSON tokens, Unicode URL controls, unavailable-standard-library import names, metadata provenance, and doctor inventory lifetime.
+- Passed the final implementation gate with 430 tests collected, 424 passed, six WinError-1314-only skips, 94.72% statement coverage, 90.62% branch coverage, doctor 33 `PASS`/1 `INFO`/0 `FAIL`, and passing dependency, formatting, lint, strict-mypy, command, warehouse, security, and secret checks.
+- Performed no Yahoo request or market-data acquisition and introduced no Checkpoint 3B or later-phase capability. The new candidate remains unaccepted pending fresh independent bundle review and explicit user acceptance; no implementation checkpoint is active.

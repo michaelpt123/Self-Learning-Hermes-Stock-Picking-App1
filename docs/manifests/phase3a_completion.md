@@ -4,9 +4,12 @@
 **Authorization date:** August 29, 2026
 **Completion-candidate date:** August 29, 2026
 **Correction-candidate date:** August 30, 2026
+**Second-correction candidate date:** August 30, 2026
 **Accepted starting point:** governance and authorization commit `63bb868`
-**Corrective implementation:** `8246a5dadf3203cb641a3596b97ce6de003a8358`
-**Status:** Corrected implementation complete; awaiting independent re-review and explicit user acceptance
+**First corrective implementation:** `8246a5dadf3203cb641a3596b97ce6de003a8358` — independently rejected
+**Second-correction authorization:** `6ecf8fa39b28822aa4dd2393803c7b0c5f8a24c4`
+**Second corrective implementation:** `b0a387e4d73de62280d21da4a9eb7fe4b359de87`
+**Status:** Second corrected completion candidate awaiting fresh independent review and explicit user acceptance
 
 ## Authorized scope
 
@@ -20,7 +23,7 @@ It did not authorize a Yahoo request, provider connection, market-data download,
 - `docs/sources/YFINANCE_SOURCE_MAPPING_V1.md` — human-readable field semantics, revised-history rule, exclusions, and known limitations;
 - `config/base.yaml` and `src/mrie/settings.py` — governed provider identity, allowlist, 9:00 p.m. New York candidate cutoff, request and response limits, retry policy, project-local raw path, `network_enabled: false`, and no credential name;
 - `src/mrie/sources/` — typed request, page, record, manifest, mapping, retry, pagination, request-identity, adapter, and immutable-store boundaries;
-- `src/mrie/paths.py` — create-once governed byte publication with no overwrite, descriptor-location validation, identity revalidation, typed close-failure handling, and linked-output rejection;
+- `src/mrie/paths.py` — retained-identity governed reads and create-once native-handle byte publication with no overwrite, exact-path validation, identity revalidation, typed close-failure handling, identity-bound cleanup, and linked-output rejection;
 - `requirements.lock`, `pyproject.toml`, and `docs/manifests/phase3a_dependency_lock.md` — yfinance 1.7.0 and its exact hash-pinned dependency tree; and
 - synthetic adapter, schema-drift, partial-response, redirect, size, date-window, retry, unauthorized, timeout, pagination, correction, immutable-write, collision, race, link, and secret-safety tests.
 
@@ -47,7 +50,7 @@ It did not authorize a Yahoo request, provider connection, market-data download,
 
 ## Dependency record
 
-- Direct requirement: `yfinance>=1.7,<1.8`.
+- Direct requirement: exactly `yfinance==1.7.0`.
 - Exact installed client: `yfinance==1.7.0`.
 - Lockfile SHA-256: `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`.
 - The accepted Phase 1 packages retained their exact versions; only yfinance and 16 resolver-required transitives were added.
@@ -55,7 +58,9 @@ It did not authorize a Yahoo request, provider connection, market-data download,
 
 ## Corrective review history
 
-The initial final-review bundle was rejected for a governed safe-read ancestor-swap race, overly broad real-link test skips, and a descriptor-close exception leak. The corrective implementation also closed exact in-root namespace redirection, interrupted immutable-publication residue, source-result and manifest invariant gaps, URL canonicalization gaps, doctor import-path races, and security-scanner blind spots discovered during the correction audit. The complete corrective record is [`phase3a_review_corrections.md`](phase3a_review_corrections.md).
+The initial final-review bundle was rejected for a governed safe-read ancestor-swap race, overly broad real-link test skips, and a descriptor-close exception leak. The first corrective implementation also closed exact in-root namespace redirection, interrupted immutable-publication residue, source-result and manifest invariant gaps, URL canonicalization gaps, doctor import-path races, and security-scanner blind spots discovered during that correction audit. Its historical record is [`phase3a_review_corrections.md`](phase3a_review_corrections.md).
+
+The first corrected bundle was then independently rejected for one P1 and several P2/P3 defects involving security-verifier inventory provenance, trusted source/model instances, immutable-publication residue, package-metadata and doctor provenance, unavailable standard-library module names, `Retry-After`, strict JSON tokens, URL whitespace, and stale documentation. The authorized second correction closed every reported finding and added adjacent fail-closed hardening and adversarial tests. A final audit also identified and closed a standalone-doctor `.venv` inventory-lifetime P2 before candidate publication. The complete second-correction record is [`phase3a_second_review_corrections.md`](phase3a_second_review_corrections.md).
 
 ## Original candidate verification — historical
 
@@ -69,7 +74,7 @@ The August 29 completion candidate's recorded verification remains part of the h
 
 Those results did not cure the later independent-review findings and must not be read as approval.
 
-## Correction candidate verification
+## First correction candidate verification — historical
 
 The complete corrected project-local gate passed on August 30, 2026:
 
@@ -85,9 +90,28 @@ The complete corrected project-local gate passed on August 30, 2026:
 - security, tracked-history secret, Git topology, lock-hash, runtime-import, and warehouse checks: passed; and
 - no Yahoo request, provider connection, market-data download, acquired-data file, Parquet file, credential, database migration, or external-project dependency was introduced.
 
+Those results did not cure the later independent-review findings and must not be read as approval.
+
+## Second correction candidate verification
+
+The complete project-local gate passed at second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87` on August 30, 2026:
+
+- 430 tests collected: 424 passed and six skipped only for Windows privilege error 1314;
+- statement coverage: 94.72%;
+- branch coverage: 90.62%;
+- Ruff lint and formatting: passed;
+- strict mypy across `src` and `tests`: passed;
+- dependency integrity and `pip check`: passed;
+- module and console commands: passed;
+- DuckDB Migration 1 remained current and unchanged;
+- doctor: 33 `PASS`, 1 `INFO`, 0 `FAIL` on the clean implementation commit;
+- security, tracked-history secret, Git topology, lock-hash, fixed runtime-import inventory, and warehouse checks: passed;
+- the exact 61-distribution lock remained byte-unchanged at SHA-256 `3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2`; and
+- no Yahoo request, provider connection, market-data download, acquired-data file, Parquet file, credential, database migration, external-project dependency, or later-phase capability was introduced.
+
 ## Exit assessment
 
-Checkpoint 3A's corrected implementation exit is met as a candidate. The adapter is fully testable without network access, cannot accept a live client under the current configuration, cannot publish a partial response as complete, removes unsafe URL material from manifests, uses root-bound dependency metadata, and uses fail-closed project-local governed read and immutable-write boundaries.
+Checkpoint 3A's second corrected implementation exit is met as a candidate. The adapter is fully testable without network access, cannot accept a live client under the current configuration, cannot publish a partial response as complete, removes unsafe URL material from manifests, uses retained-inventory project-local dependency metadata, and uses fail-closed project-local governed read and immutable-publication boundaries.
 
 ## Acceptance boundary
 
