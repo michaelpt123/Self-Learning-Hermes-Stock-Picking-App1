@@ -184,3 +184,10 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Identified a generation-scoped fixed VHDX as the preferred candidate, with read-only Windows block-layer attachment, content-addressed host custody, separated sealing/custody-publication/read-only-reader authority, protected atomic activation, exact storage-chain and volume binding, and a narrowly scoped mount-point resolver.
 - Defined the required inner-file invariants, threat model, lifecycle, crash recovery, historical `SEALED_REPLICA` semantics, host prerequisites, synthetic-only prototype tests, no-go criteria, and six separate approval gates.
 - Created no image, mount, ACL, account, service, dependency, code, schema, prototype, raw copy, network access, acquisition rerun, or acceptance candidate. The remaining P1 and Checkpoint 3B rejection are unchanged.
+
+## August 31, 2026 — Synthetic VHDX host-prototype authorization
+
+- Recorded the user's authorization for one disposable, project-local, synthetic-only fixed-VHDX/NTFS host feasibility run with no historical raw access.
+- Added ADR 0009 with provisional prototype-only assumptions for inner-file authority, outer-container digest identity, the ordinary-unprivileged threat model, and one exact mounted-folder exception.
+- Limited host mutations to the exact disposable subtree, existing identities and tokens, built-in Windows facilities, transient attach/mount/ACL probes, child-process tests, and verified cleanup.
+- Kept network and Yahoo/yfinance access, rerun, accounts, services, tasks, drivers, Windows features, dependencies, reboot, production implementation, historical replica, migration, and replacement Checkpoint 3B candidate unauthorized.

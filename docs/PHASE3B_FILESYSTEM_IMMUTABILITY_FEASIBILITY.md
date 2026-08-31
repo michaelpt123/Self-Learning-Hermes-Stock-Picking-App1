@@ -8,6 +8,8 @@
 
 **Trigger:** The user explicitly authorized a design-only feasibility pass after the fresh Checkpoint 3B review found that a normal Windows hard link could change an evidence file's link count between final validation and native `COMPLETE` commit.
 
+**Subsequent authorization:** The user later authorized one disposable synthetic-only host prototype with no historical raw access. ADR 0009 records the provisional prototype assumptions and exact exclusions. This does not change the conditional feasibility result or authorize production implementation or a historical replica.
+
 ## Executive conclusion
 
 A viable project-local design candidate exists that could close the remaining hard-link P1 if its Windows enforcement claims pass a separately authorized synthetic host prototype. It cannot close the P1 while the current ignored raw files remain the authoritative evidence objects on their writable host NTFS volume.

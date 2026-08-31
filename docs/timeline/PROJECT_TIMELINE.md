@@ -408,3 +408,11 @@ This file is append-only after its initial creation. Future entries may add veri
 - A future copy of the historical evidence would be labeled `SEALED_REPLICA` and `MIGRATED_FROM_REJECTED_UNSEALED_SNAPSHOT`; it would not rerun acquisition or retroactively prove the prior publication linearizable.
 - The exact comparison, lifecycle, failure model, prerequisites, synthetic prototype tests, and six separate approval gates are recorded in `docs/PHASE3B_FILESYSTEM_IMMUTABILITY_FEASIBILITY.md`.
 - The feasibility result is not an ADR, acceptance, P1 closure, prototype authorization, implementation authorization, migration authorization, or replacement Checkpoint 3B candidate. Checkpoint 3B remains rejected and unaccepted.
+
+## August 31, 2026 — Disposable synthetic VHDX host prototype authorized
+
+- The user explicitly directed MRIE to proceed with one disposable synthetic-only VHDX host prototype and expressly excluded historical raw access.
+- ADR 0009 provisionally accepts the design's inner-evidence invariant, digest-protected outer-container treatment, ordinary-unprivileged threat model, and one exact mounted-folder exception only as prototype test inputs. It is not final production architecture acceptance or a Blueprint amendment.
+- The bounded authorization permits one standalone harness, deterministic synthetic files, a small fixed VHDX, transient project-local formatting and mounted-folder operations, existing-token ACL and owner probes, child-process failure tests, and exact verified cleanup beneath the disposable subtree.
+- Historical raw enumeration or access, Yahoo/yfinance or other network use, rerun, marker change, account, service, task, driver, Windows feature, dependency, reboot, production implementation, contract/schema/source change, historical replica, migration, and replacement Checkpoint 3B candidate remain unauthorized.
+- Reboot recovery remains pending, and role separation that cannot be proven with existing identities must be reported as not proven. The hard-link P1 remains open and Checkpoint 3B remains rejected and unaccepted.
