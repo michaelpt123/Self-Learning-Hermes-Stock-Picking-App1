@@ -166,3 +166,13 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Passed the clean offline gate with 700 tests collected, 693 passed, seven documented skips, 94.64% statement coverage, 90.03% branch coverage, 93.54% combined coverage, Ruff, formatting, strict mypy, dependency, command, Migration 1, doctor, security, and secret checks.
 - Reconciled the ignored acquisition evidence read-only after correction: the same 62 files, 918,622 bytes, aggregate SHA-256 `E7D601353F536044D35693E5ACB3EB74F5001BF8CBA1D98F9D5B73C3CD2DE59B`, and 319-byte one-shot marker SHA-256 `A5F2CF6214E57CB73F8371075BADA2BDA92041F15E985DCC049C9975252A1DB5`.
 - Performed no network access or acquisition rerun. The historical run and snapshot remain bound to implementation `8bcd4e`; the corrected candidate awaits fresh independent review and explicit user acceptance, with no implementation checkpoint active and no Checkpoint 3C/3D or later work authorized.
+
+## August 31, 2026 — Checkpoint 3B fresh-review rejection and bounded follow-up
+
+- Preserved the fresh independent rejection of corrective implementation `8d77d8930cad447fc11dcf1c42cacbc5f0b80aff` and evidence commit `e43167770224b08466c8d32fe522bb4bd4be071e` for two P1 and three P3 findings.
+- Recorded the exact reviewed replacement bundle at SHA-256 `4C3105C560D308A03CE4E09D48709F9854011787F2A70A6B993A3E568DAD4939`, 563,578 bytes, and 171 entries; the old ZIP was not used.
+- Added the bounded input-freezing repair so caller-owned request, source, received-payload, and selected-partition sequences are materialized once and only immutable value copies are used across publication. Added typed structural validation before any path hashing.
+- Repaired the created-handle close mock to accept and forward `closed_callback`, and added deterministic one-pass collection, malformed-path, and manifest/raw outer-versus-inner path-map and filesystem-identity regressions.
+- Focused network-free verification passed: 172 tests passed with one documented Windows symbolic-link privilege skip; Ruff lint, Ruff format, and strict mypy for the changed source passed.
+- Preserved the remaining hard-link P1 as unresolved. Disposable Windows probes showed that normal new-destination hard links bypass the tested share modes and Read-Handle/Filter oplocks, so the unique-link-through-commit invariant needs a separate filesystem/governance decision. No replacement candidate or review bundle was produced.
+- Performed no network access, acquisition rerun, marker removal, ignored raw write, raw-metadata change, Checkpoint 3C/3D work, or later-phase work. Checkpoint 3B remains rejected and unaccepted.

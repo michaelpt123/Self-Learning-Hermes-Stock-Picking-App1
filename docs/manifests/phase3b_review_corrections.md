@@ -7,7 +7,7 @@
 - **Historical acquisition implementation:** `8bcd4e0039438d6a717da3b40373d56d88b7fb8a`
 - **Rejected evidence commit:** `5f5d60c679547fb1f6b4874344ff25caaac5210d`
 - **Corrective implementation:** `8d77d8930cad447fc11dcf1c42cacbc5f0b80aff`
-- **Status:** Corrected completion candidate awaiting fresh independent review and explicit user acceptance
+- **Status:** Rejected by fresh independent review; see [`phase3b_fresh_review_rejection.md`](phase3b_fresh_review_rejection.md)
 
 ## Rejected-candidate disposition
 
@@ -118,4 +118,4 @@ No silver or Parquet output, Migration 2, breadth input, ETF-flow evidence, macr
 
 ## Exit and acceptance boundary
 
-Corrective implementation `8d77d8930cad447fc11dcf1c42cacbc5f0b80aff` is an unaccepted corrected completion candidate. Checkpoint 3B requires a fresh independent review of the replacement bundle and then explicit user acceptance. No implementation checkpoint is active while review is pending. The consumed acquisition authorization remains exhausted, and Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
+Corrective implementation `8d77d8930cad447fc11dcf1c42cacbc5f0b80aff` was an unaccepted corrected completion candidate when this record was prepared. Fresh independent review later rejected it for two P1 and three P3 findings, as preserved in [`phase3b_fresh_review_rejection.md`](phase3b_fresh_review_rejection.md). No replacement candidate exists. Checkpoint 3B remains rejected and unaccepted; the consumed acquisition authorization remains exhausted, and Checkpoints 3C–3D and Phases 4–11 remain unauthorized.

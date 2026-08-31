@@ -1754,23 +1754,33 @@ def test_write_handle_close_failure_is_normalized_and_removed(
     output.parent.mkdir(parents=True)
     original_close = path_module._OwnedCreatedFileHandle.close
     close_calls = 0
+    injected = False
 
-    def fail_before_first_close(owner: path_module._OwnedCreatedFileHandle) -> None:
-        nonlocal close_calls
+    def fail_before_first_close(
+        owner: path_module._OwnedCreatedFileHandle,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls, injected
         close_calls += 1
-        if close_calls == 1:
+        if closed_callback is not None and not injected:
+            injected = True
             raise OSError("synthetic raw-handle close failure")
-        original_close(owner)
+        original_close(owner, closed_callback=closed_callback)
 
     monkeypatch.setattr(
         path_module._OwnedCreatedFileHandle,
         "close",
         fail_before_first_close,
     )
-    with pytest.raises(GovernedFileError, match="Cannot close governed output file"):
+    with pytest.raises(
+        GovernedFileError,
+        match="Cannot close governed output file",
+    ):
         safe_write_new_bytes(output, b"synthetic", root)
     assert not output.exists()
     assert close_calls >= 2
+    assert injected is True
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only publication cleanup test")

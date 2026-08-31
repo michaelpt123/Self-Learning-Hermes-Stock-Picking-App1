@@ -56,6 +56,7 @@ _IDENTIFIER_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9][A-Za-z0-
 _SOURCE_ATTEMPT_SUFFIX_PATTERN: Final[re.Pattern[str]] = re.compile(
     r"^(?P<attempt>[1-5])-(?P<status>complete|partial|failed|invalid)$"
 )
+_PLATFORM_PATH_TYPE: Final[type[Path]] = type(Path())
 
 
 def _utc_datetime(value: datetime) -> datetime:
@@ -663,6 +664,82 @@ class PublishedManifest:
     created: bool
 
 
+def _validated_published_manifest_identity(
+    publication: PublishedManifest,
+    *,
+    label: str,
+) -> PublishedManifest:
+    """Reject structurally forged publication identities before path hashing."""
+    if (
+        type(publication) is not PublishedManifest
+        or type(publication.kind) is not str
+        or type(publication.manifest_id) is not str
+        or type(publication.path) is not _PLATFORM_PATH_TYPE
+        or type(publication.content_sha256) is not str
+        or type(publication.byte_count) is not int
+        or type(publication.created) is not bool
+    ):
+        raise ImmutableWriteError(f"Snapshot {label} manifest identity is invalid.")
+    return PublishedManifest(
+        kind=publication.kind,
+        manifest_id=publication.manifest_id,
+        path=publication.path,
+        content_sha256=publication.content_sha256,
+        byte_count=publication.byte_count,
+        created=publication.created,
+    )
+
+
+def _freeze_published_manifests(
+    publications: Sequence[PublishedManifest],
+    *,
+    label: str,
+) -> tuple[PublishedManifest, ...]:
+    """Materialize and structurally validate one caller collection exactly once."""
+    try:
+        frozen = tuple(publications)
+    except Exception as exc:
+        raise ImmutableWriteError(f"Snapshot {label} manifest collection is invalid.") from exc
+    return tuple(
+        _validated_published_manifest_identity(publication, label=label) for publication in frozen
+    )
+
+
+def _validated_stored_payload_identity(
+    payload: StoredPayload,
+    *,
+    label: str,
+) -> StoredPayload:
+    """Reject structurally forged raw identities before path hashing."""
+    if (
+        type(payload) is not StoredPayload
+        or type(payload.path) is not _PLATFORM_PATH_TYPE
+        or type(payload.content_sha256) is not str
+        or type(payload.byte_count) is not int
+        or type(payload.created) is not bool
+    ):
+        raise ImmutableWriteError(f"Snapshot {label} payload identity is invalid.")
+    return StoredPayload(
+        path=payload.path,
+        content_sha256=payload.content_sha256,
+        byte_count=payload.byte_count,
+        created=payload.created,
+    )
+
+
+def _freeze_stored_payloads(
+    payloads: Sequence[StoredPayload],
+    *,
+    label: str,
+) -> tuple[StoredPayload, ...]:
+    """Materialize and structurally validate one raw collection exactly once."""
+    try:
+        frozen = tuple(payloads)
+    except Exception as exc:
+        raise ImmutableWriteError(f"Snapshot {label} payload collection is invalid.") from exc
+    return tuple(_validated_stored_payload_identity(payload, label=label) for payload in frozen)
+
+
 class ImmutableManifestStore:
     """Publish canonical manifests under create-once logical identities."""
 
@@ -822,7 +899,7 @@ class ImmutableManifestStore:
 
     def _verified_publications(
         self,
-        publications: Sequence[PublishedManifest],
+        publications: tuple[PublishedManifest, ...],
         *,
         kind: str,
         label: str,
@@ -845,7 +922,7 @@ class ImmutableManifestStore:
     def _verified_payloads(
         self,
         raw_store: ImmutablePayloadStore,
-        payloads: Sequence[StoredPayload],
+        payloads: tuple[StoredPayload, ...],
         *,
         label: str,
     ) -> dict[str, StoredPayload]:
@@ -1144,8 +1221,8 @@ class ImmutableManifestStore:
         self,
         validated: SnapshotManifest,
         *,
-        request_manifests: Sequence[PublishedManifest],
-        source_manifests: Sequence[PublishedManifest],
+        request_manifests: tuple[PublishedManifest, ...],
+        source_manifests: tuple[PublishedManifest, ...],
         run_manifest: PublishedManifest,
         quality_manifest: PublishedManifest,
     ) -> tuple[tuple[SourceManifest, ...], tuple[SourceManifest, ...]]:
@@ -1215,6 +1292,28 @@ class ImmutableManifestStore:
         ):
             raise ImmutableWriteError("Snapshot raw response store identity is invalid.")
 
+        frozen_requests = _freeze_published_manifests(
+            request_manifests,
+            label="request",
+        )
+        frozen_sources = _freeze_published_manifests(
+            source_manifests,
+            label="source",
+        )
+        frozen_run = _validated_published_manifest_identity(run_manifest, label="run")
+        frozen_quality = _validated_published_manifest_identity(
+            quality_manifest,
+            label="quality",
+        )
+        frozen_received = _freeze_stored_payloads(
+            received_payloads,
+            label="received",
+        )
+        frozen_selected = _freeze_stored_payloads(
+            selected_partitions,
+            label="selected",
+        )
+
         try:
             ensure_governed_directory(self._base_path / ManifestKind.SNAPSHOT, self._root)
         except (GovernedFileError, OSError, PathContainmentError) as exc:
@@ -1252,21 +1351,19 @@ class ImmutableManifestStore:
                 )
                 retained_raw_identities = self._inventory_entry_identities(retained_raw_entries)
                 supplied_manifests = (
-                    *request_manifests,
-                    *source_manifests,
-                    run_manifest,
-                    quality_manifest,
+                    *frozen_requests,
+                    *frozen_sources,
+                    frozen_run,
+                    frozen_quality,
                 )
-                supplied_payloads = (*received_payloads, *selected_partitions)
-                if all(type(item) is PublishedManifest for item in supplied_manifests) and not {
-                    item.path for item in supplied_manifests
-                }.issubset(retained_manifest_identities):
+                supplied_payloads = (*frozen_received, *frozen_selected)
+                if not {item.path for item in supplied_manifests}.issubset(
+                    retained_manifest_identities
+                ):
                     raise ImmutableWriteError(
                         "Snapshot prerequisite was not present in the outer retained inventory."
                     )
-                if all(type(item) is StoredPayload for item in supplied_payloads) and not {
-                    item.path for item in supplied_payloads
-                }.issubset(retained_raw_identities):
+                if not {item.path for item in supplied_payloads}.issubset(retained_raw_identities):
                     raise ImmutableWriteError(
                         "Snapshot raw payload was not present in the outer retained inventory."
                     )
@@ -1298,19 +1395,19 @@ class ImmutableManifestStore:
                         )
                     sources, complete_sources = self._verified_snapshot_prerequisites(
                         validated,
-                        request_manifests=request_manifests,
-                        source_manifests=source_manifests,
-                        run_manifest=run_manifest,
-                        quality_manifest=quality_manifest,
+                        request_manifests=frozen_requests,
+                        source_manifests=frozen_sources,
+                        run_manifest=frozen_run,
+                        quality_manifest=frozen_quality,
                     )
                     received = self._verified_payloads(
                         raw_store,
-                        received_payloads,
+                        frozen_received,
                         label="received",
                     )
                     selected = self._verified_payloads(
                         raw_store,
-                        selected_partitions,
+                        frozen_selected,
                         label="selected",
                     )
                     self._reconcile_raw_evidence(

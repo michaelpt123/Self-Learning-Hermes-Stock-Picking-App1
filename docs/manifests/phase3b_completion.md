@@ -6,7 +6,7 @@
 **Authorization commit:** `a89443fe8c561d2ad30e9d914c6ad43e87aba826`
 **Implementation commit:** `8bcd4e0039438d6a717da3b40373d56d88b7fb8a`
 **Correction implementation:** `8d77d8930cad447fc11dcf1c42cacbc5f0b80aff`
-**Status:** The original candidate was rejected for one P1; the corrected completion candidate awaits fresh independent review and explicit user acceptance, and the authorized one-shot attempt remains consumed
+**Status:** Both the original and corrected candidates were independently rejected; no replacement candidate exists, and the authorized one-shot attempt remains consumed
 
 The original acquisition result and its code identity remain historical and immutable. The P1 disposition, corrective implementation, clean correction gate, and preserved-artifact evidence are recorded in [`phase3b_review_corrections.md`](phase3b_review_corrections.md).
 
@@ -113,12 +113,12 @@ Price, adjusted price, volume, distributions, and splits remain `DEMAND_PROXY`. 
 
 Independent review of evidence commit `5f5d60c679547fb1f6b4874344ff25caaac5210d` rejected the original candidate because raw-payload and prerequisite-manifest guards could be released before COMPLETE snapshot commit. The user authorized a narrowly bounded correction at governance commit `41f1cce491bc3918ecf9b839f4aed861f13714d7`.
 
-Corrective implementation `8d77d8930cad447fc11dcf1c42cacbc5f0b80aff` retains exact evidence identities through native commit, closes the missing/restored and mutation/replacement handoff windows, preserves rollback and duplicate-COMPLETE behavior, and passed the clean offline 700-test gate recorded in [`phase3b_review_corrections.md`](phase3b_review_corrections.md). A post-correction read-only reconciliation confirmed that the one-shot marker and 62-file, 918,622-byte ignored acquisition inventory remained unchanged.
+Corrective implementation `8d77d8930cad447fc11dcf1c42cacbc5f0b80aff` was submitted with the claim that it retained exact evidence identities through native commit and closed the missing/restored and mutation/replacement handoff windows. It preserved the tested rollback and duplicate-COMPLETE behavior and passed the clean offline 700-test gate recorded in [`phase3b_review_corrections.md`](phase3b_review_corrections.md). Fresh review later disproved complete evidence retention by identifying both repeatable caller-input consumption and the unresolved new-hard-link interval; those findings are controlling. A post-correction read-only reconciliation nevertheless confirmed that the one-shot marker and 62-file, 918,622-byte ignored acquisition inventory remained unchanged.
 
 The corrected implementation did not perform an acquisition. Run `c3b-20260828-20260831t023624z-8bcd4e003943`, snapshot `snapshot-c3b-20260828-20260831t023624z-8bcd4e003943`, and all acquired artifacts remain bound to historical implementation `8bcd4e0039438d6a717da3b40373d56d88b7fb8a`.
 
-The corrected candidate meets the Checkpoint 3B exit criteria pending independent review: all 19 instruments passed the exact 400-session coverage and source-contract checks, the historical acquisition published a complete raw snapshot with bound lineage and explicit limitations, and the P1 publication boundary now has deterministic adversarial coverage.
+The historical acquisition evidence still shows all 19 instruments, the exact 400-session coverage, source-contract checks, bound lineage, and explicit limitations. The corrected candidate did not meet the complete Checkpoint 3B exit criteria because fresh review found that the P1 publication boundary was neither fully closed nor fully covered. Those acquisition facts therefore remain historical evidence only and are not acceptance evidence.
 
 ## Exit and acceptance boundary
 
-This record is not acceptance. Checkpoint 3B remains unaccepted until a fresh independent review approves the final candidate and the user explicitly accepts it. No implementation checkpoint is active while review is pending. The completed one-shot authorization is exhausted; no additional Yahoo access or rerun is authorized. Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
+This record is not acceptance. Fresh independent review rejected the correction overlay for the findings preserved in [`phase3b_fresh_review_rejection.md`](phase3b_fresh_review_rejection.md), and no replacement candidate exists. Checkpoint 3B remains rejected and unaccepted. No implementation checkpoint is active. The completed one-shot authorization is exhausted; no additional Yahoo access or rerun is authorized. Checkpoints 3C–3D and Phases 4–11 remain unauthorized.

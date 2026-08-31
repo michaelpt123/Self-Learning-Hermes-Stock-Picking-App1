@@ -6,9 +6,9 @@ import hashlib
 import json
 import os
 import stat as stat_module
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import cast
@@ -2249,6 +2249,185 @@ def test_publish_last_rejects_malformed_prerequisite_and_payload_collections(
         )
         with pytest.raises(ImmutableWriteError, match="invalid manifest kind"):
             _publish_graph(graph)
+
+
+class _SingleUseSequence:
+    """Expose one stable caller snapshot and reject a second source iteration."""
+
+    def __init__(self, values: Sequence[object]) -> None:
+        self._values = tuple(values)
+        self.iterations = 0
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+    def __getitem__(self, index: int) -> object:
+        return self._values[index]
+
+    def __iter__(self) -> Iterator[object]:
+        self.iterations += 1
+        if self.iterations != 1:
+            raise AssertionError("caller-owned sequence was iterated more than once")
+        return iter(self._values)
+
+
+@pytest.mark.parametrize(
+    "collection_name",
+    [
+        "request_manifests",
+        "source_manifests",
+        "received_payloads",
+        "selected_partitions",
+    ],
+)
+def test_publish_last_freezes_each_caller_collection_once(
+    tmp_path: Path,
+    collection_name: str,
+) -> None:
+    graph = _build_complete_graph(tmp_path / collection_name)
+    values = cast(Sequence[object], getattr(graph, collection_name))
+    single_use = _SingleUseSequence(values)
+
+    published = graph.manifest_store.publish_snapshot_last(
+        graph.snapshot,
+        request_manifests=(
+            cast(Sequence[PublishedManifest], single_use)
+            if collection_name == "request_manifests"
+            else graph.request_manifests
+        ),
+        source_manifests=(
+            cast(Sequence[PublishedManifest], single_use)
+            if collection_name == "source_manifests"
+            else graph.source_manifests
+        ),
+        run_manifest=graph.run_manifest,
+        quality_manifest=graph.quality_manifest,
+        received_payloads=(
+            cast(Sequence[StoredPayload], single_use)
+            if collection_name == "received_payloads"
+            else graph.received_payloads
+        ),
+        selected_partitions=(
+            cast(Sequence[StoredPayload], single_use)
+            if collection_name == "selected_partitions"
+            else graph.selected_partitions
+        ),
+        raw_store=graph.raw_store,
+    )
+
+    assert published.kind == ManifestKind.SNAPSHOT
+    assert single_use.iterations == 1
+
+
+def test_publish_last_normalizes_unhashable_identity_paths(
+    tmp_path: Path,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    malformed_request = replace(
+        graph.request_manifests[0],
+        path=cast(Path, []),
+    )
+    malformed_source = replace(
+        graph.source_manifests[0],
+        path=cast(Path, []),
+    )
+    malformed_run = replace(
+        graph.run_manifest,
+        path=cast(Path, []),
+    )
+    malformed_quality = replace(
+        graph.quality_manifest,
+        path=cast(Path, []),
+    )
+    malformed_received = replace(
+        graph.received_payloads[0],
+        path=cast(Path, []),
+    )
+    malformed_selected = replace(
+        graph.selected_partitions[0],
+        path=cast(Path, []),
+    )
+
+    with pytest.raises(ImmutableWriteError, match="request manifest identity"):
+        _publish_graph(
+            graph,
+            request_manifests=(malformed_request, *graph.request_manifests[1:]),
+        )
+    with pytest.raises(ImmutableWriteError, match="source manifest identity"):
+        _publish_graph(
+            graph,
+            source_manifests=(malformed_source, *graph.source_manifests[1:]),
+        )
+    with pytest.raises(ImmutableWriteError, match="run manifest identity"):
+        graph.manifest_store.publish_snapshot_last(
+            graph.snapshot,
+            request_manifests=graph.request_manifests,
+            source_manifests=graph.source_manifests,
+            run_manifest=malformed_run,
+            quality_manifest=graph.quality_manifest,
+            received_payloads=graph.received_payloads,
+            selected_partitions=graph.selected_partitions,
+            raw_store=graph.raw_store,
+        )
+    with pytest.raises(ImmutableWriteError, match="quality manifest identity"):
+        _publish_graph(graph, quality_manifest=malformed_quality)
+    with pytest.raises(ImmutableWriteError, match="received payload identity"):
+        _publish_graph(
+            graph,
+            received_payloads=(malformed_received, *graph.received_payloads[1:]),
+        )
+    with pytest.raises(ImmutableWriteError, match="selected payload identity"):
+        _publish_graph(
+            graph,
+            selected_partitions=(malformed_selected, *graph.selected_partitions[1:]),
+        )
+
+    assert not _snapshot_identity_path(graph).exists()
+
+
+@pytest.mark.parametrize("inventory_name", ["manifest", "raw"])
+@pytest.mark.parametrize("divergence", ["path-map", "filesystem-identity"])
+def test_publish_last_rejects_outer_inner_inventory_map_divergence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    inventory_name: str,
+    divergence: str,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    original = graph.manifest_store._inventory_entry_identities
+    target_call = 3 if inventory_name == "manifest" else 4
+    calls = 0
+
+    def divergent_identities(
+        entries: Sequence[GovernedDirectoryEntry],
+    ) -> dict[Path, tuple[int, int, int, int, int, int, int]]:
+        nonlocal calls
+        calls += 1
+        observed = original(entries)
+        if calls != target_call:
+            return observed
+        changed = dict(observed)
+        path = next(iter(changed))
+        if divergence == "path-map":
+            changed.pop(path)
+        else:
+            identity = changed[path]
+            changed[path] = (*identity[:-1], identity[-1] ^ 1)
+        return changed
+
+    monkeypatch.setattr(
+        graph.manifest_store,
+        "_inventory_entry_identities",
+        divergent_identities,
+    )
+
+    with pytest.raises(
+        ImmutableWriteError,
+        match=rf"Snapshot {inventory_name} inventory changed before validation",
+    ):
+        _publish_graph(graph)
+
+    assert not _snapshot_identity_path(graph).exists()
 
 
 def test_request_source_graph_rejects_adversarial_cross_bindings(tmp_path: Path) -> None:
