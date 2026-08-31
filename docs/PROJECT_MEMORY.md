@@ -1,6 +1,6 @@
 # MRIE Project Memory and New-Task Handoff
 
-**Last updated:** August 30, 2026
+**Last updated:** August 31, 2026
 **Purpose:** Current project-local continuity record for a new Codex task
 **Canonical authority:** `AGENTS.md`, `docs/CURRENT_PHASE.md`, accepted manifests, and the append-only timeline take precedence if this summary ever conflicts with them
 
