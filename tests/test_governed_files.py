@@ -532,6 +532,203 @@ def test_directory_inventory_interruption_releases_every_retained_handle(
     displaced.rename(root)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only regular-file guard test")
+def test_file_retaining_inventory_denies_writers_and_rehashes_before_release(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    namespace = root / "data/raw"
+    namespace.mkdir(parents=True)
+    payload = namespace / "payload.json"
+    payload.write_bytes(b"immutable")
+    real_hash = path_module._hash_windows_file_handle
+    hash_calls = 0
+
+    def drift_on_final_hash(handle: int) -> tuple[str, int]:
+        nonlocal hash_calls
+        hash_calls += 1
+        digest, byte_count = real_hash(handle)
+        return ("A" * 64, byte_count) if hash_calls == 2 else (digest, byte_count)
+
+    monkeypatch.setattr(path_module, "_hash_windows_file_handle", drift_on_final_hash)
+    with (
+        pytest.raises(GovernedFileError, match="content changed"),
+        path_module.hold_governed_directory_inventory(
+            namespace,
+            root,
+            recursive=True,
+            hold_regular_files=True,
+        ),
+        pytest.raises(OSError),
+    ):
+        payload.open("r+b")
+    assert hash_calls == 2
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only regular-file guard test")
+def test_file_retaining_inventory_rejects_preopened_writer(tmp_path: Path) -> None:
+    root = create_governed_root(tmp_path / "project")
+    namespace = root / "data/raw"
+    namespace.mkdir(parents=True)
+    payload = namespace / "payload.json"
+    payload.write_bytes(b"immutable")
+
+    with (
+        payload.open("r+b"),
+        pytest.raises(GovernedFileError, match="Cannot hold"),
+        path_module.hold_governed_directory_inventory(
+            namespace,
+            root,
+            recursive=True,
+            hold_regular_files=True,
+        ),
+    ):
+        pytest.fail("a pre-opened writable file reached the guarded body")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only exact rollback test")
+def test_staged_create_denies_mutation_and_rolls_back_its_live_identity(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/snapshot.json"
+    output.parent.mkdir(parents=True)
+    payload = b"uncommitted snapshot"
+    displaced = output.with_suffix(".displaced")
+
+    transaction = path_module._stage_new_bytes(output, payload, root)
+    assert transaction.windows_identity is not None
+    with pytest.raises(OSError):
+        output.open("r+b")
+    with pytest.raises(OSError):
+        output.rename(displaced)
+
+    transaction.rollback()
+    assert not output.exists()
+    assert not displaced.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only transaction state test")
+def test_created_transaction_rejects_invalid_payload_and_double_finalization(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/snapshot.json"
+    output.parent.mkdir(parents=True)
+
+    with pytest.raises(GovernedFileError, match="exact bytes"):
+        path_module._stage_new_bytes(output, cast(bytes, bytearray(b"mutable")), root)
+
+    transaction = path_module._stage_new_bytes(output, b"complete", root)
+    assert transaction.commit() == output
+    transaction.rollback()
+    with pytest.raises(GovernedFileError, match="not live"):
+        transaction.commit()
+    with pytest.raises(GovernedFileError, match="not live"):
+        transaction._live_handle()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only transaction validation test")
+@pytest.mark.parametrize("failure_kind", ["missing_identity", "content_mismatch"])
+def test_created_transaction_rolls_back_failed_same_handle_revalidation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure_kind: str,
+) -> None:
+    root = create_governed_root(tmp_path / failure_kind / "project")
+    output = root / "data/raw/snapshot.json"
+    output.parent.mkdir(parents=True)
+    transaction = path_module._stage_new_bytes(output, b"complete", root)
+
+    if failure_kind == "missing_identity":
+        transaction.windows_identity = None
+        expected = "identity is unavailable"
+    else:
+        monkeypatch.setattr(
+            path_module,
+            "_hash_windows_file_handle",
+            lambda _handle: ("A" * 64, transaction.byte_count),
+        )
+        expected = "content changed"
+
+    with pytest.raises(GovernedFileError, match=expected):
+        transaction.commit()
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only rollback retry test")
+def test_created_transaction_retries_pre_close_rollback_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/snapshot.json"
+    output.parent.mkdir(parents=True)
+    transaction = path_module._stage_new_bytes(output, b"complete", root)
+    original_close = path_module._OwnedCreatedFileHandle.close
+    close_calls = 0
+
+    def fail_once(owner: path_module._OwnedCreatedFileHandle) -> None:
+        nonlocal close_calls
+        close_calls += 1
+        if close_calls == 1:
+            raise OSError("forced rollback pre-close failure")
+        original_close(owner)
+
+    monkeypatch.setattr(path_module._OwnedCreatedFileHandle, "close", fail_once)
+    with pytest.raises(GovernedFileError, match="clean failed governed output"):
+        transaction.rollback()
+
+    assert close_calls == 2
+    assert not output.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only commit linearization test")
+def test_created_transaction_treats_post_close_error_as_committed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/snapshot.json"
+    output.parent.mkdir(parents=True)
+    original_close = path_module._OwnedCreatedFileHandle.close
+
+    def close_then_fail(owner: path_module._OwnedCreatedFileHandle) -> None:
+        original_close(owner)
+        raise OSError("forced post-linearization close report")
+
+    monkeypatch.setattr(path_module._OwnedCreatedFileHandle, "close", close_then_fail)
+    assert safe_write_new_bytes(output, b"complete", root) == output
+    assert output.read_bytes() == b"complete"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only commit interruption test")
+def test_created_transaction_pre_close_interruption_rolls_back(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    output = root / "data/raw/snapshot.json"
+    output.parent.mkdir(parents=True)
+    original_close = path_module._OwnedCreatedFileHandle.close
+    close_calls = 0
+
+    def interrupt_once(owner: path_module._OwnedCreatedFileHandle) -> None:
+        nonlocal close_calls
+        close_calls += 1
+        if close_calls == 1:
+            raise KeyboardInterrupt
+        original_close(owner)
+
+    monkeypatch.setattr(path_module._OwnedCreatedFileHandle, "close", interrupt_once)
+    with pytest.raises(KeyboardInterrupt):
+        safe_write_new_bytes(output, b"complete", root)
+
+    assert close_calls == 2
+    assert not output.exists()
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only directory-chain test")
 def test_governed_directory_chain_rejects_missing_component_without_creation(
     tmp_path: Path,
@@ -853,33 +1050,33 @@ def test_created_handle_close_interruption_preempts_ordinary_arming_failure(
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only create cleanup test")
-def test_governed_write_close_interruption_removes_published_file(
+def test_governed_write_close_interruption_after_native_success_is_committed(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = create_governed_root(tmp_path / "project")
     output = root / "data/raw/synthetic.json"
     output.parent.mkdir(parents=True)
-    real_close = path_module._close_windows_handle
+    real_close = path_module._OwnedCreatedFileHandle.close
     close_calls = 0
 
-    def interrupt_after_close(
-        handle: int,
-        *,
-        closed_callback: Callable[[], None] | None = None,
-    ) -> None:
+    def interrupt_after_close(owner: path_module._OwnedCreatedFileHandle) -> None:
         nonlocal close_calls
-        real_close(handle, closed_callback=closed_callback)
+        real_close(owner)
         close_calls += 1
         if close_calls == 1:
             raise KeyboardInterrupt
 
-    monkeypatch.setattr(path_module, "_close_windows_handle", interrupt_after_close)
-    with pytest.raises(KeyboardInterrupt):
-        safe_write_new_bytes(output, b"synthetic", root)
+    monkeypatch.setattr(path_module._OwnedCreatedFileHandle, "close", interrupt_after_close)
+    monkeypatch.setattr(
+        path_module,
+        "_cleanup_failed_created_path",
+        lambda *_args: pytest.fail("a committed file reached pathname rollback"),
+    )
 
-    assert not output.exists()
-    assert close_calls >= 2
+    assert safe_write_new_bytes(output, b"synthetic", root) == output
+    assert output.read_bytes() == b"synthetic"
+    assert close_calls >= 1
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only close interruption test")
@@ -1490,24 +1687,25 @@ def test_write_handle_close_failure_is_normalized_and_removed(
     root = create_governed_root(tmp_path / "project")
     output = root / "data/raw/synthetic.json"
     output.parent.mkdir(parents=True)
-    original_close = path_module._close_windows_handle
+    original_close = path_module._OwnedCreatedFileHandle.close
     close_calls = 0
 
-    def close_then_fail(
-        handle: int,
-        *,
-        closed_callback: Callable[[], None] | None = None,
-    ) -> None:
+    def fail_before_first_close(owner: path_module._OwnedCreatedFileHandle) -> None:
         nonlocal close_calls
-        original_close(handle, closed_callback=closed_callback)
         close_calls += 1
         if close_calls == 1:
             raise OSError("synthetic raw-handle close failure")
+        original_close(owner)
 
-    monkeypatch.setattr(path_module, "_close_windows_handle", close_then_fail)
+    monkeypatch.setattr(
+        path_module._OwnedCreatedFileHandle,
+        "close",
+        fail_before_first_close,
+    )
     with pytest.raises(GovernedFileError, match="Cannot close governed output file"):
         safe_write_new_bytes(output, b"synthetic", root)
     assert not output.exists()
+    assert close_calls >= 2
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only publication cleanup test")

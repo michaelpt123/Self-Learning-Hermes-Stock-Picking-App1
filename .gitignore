@@ -32,6 +32,8 @@ dist/
 *.feather
 
 # Generated data layers
+data/cache/**
+!data/cache/.gitkeep
 data/raw/**
 !data/raw/.gitkeep
 data/silver/**

@@ -140,7 +140,7 @@ The three categories must remain separate in storage, calculations, reports, and
 An MRIE capability is successful only when it is:
 
 - isolated within the MRIE root;
-- backed by documented, lawful, and reproducible inputs;
+- backed by documented and reproducible inputs whose rights status is either affirmatively established or governed by an explicit versioned risk decision; unresolved rights must remain disclosed and must never be described as verified lawful or approved;
 - protected by data-quality and temporal-integrity checks;
 - explainable at the individual signal level;
 - evaluated against clear baselines using appropriate out-of-sample periods;
@@ -149,4 +149,4 @@ An MRIE capability is successful only when it is:
 
 ## Current authorization
 
-Phase 1 — Reproducible Engineering Foundation and Checkpoints 1A, 1B, 1C, and 1D are complete and accepted, as recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Phase 2 — Data Requirements and Source Evaluation is authorized for end-of-day requirements, source-neutral contracts, quality rules, and documentation-only source evaluation. Provider selection or connection, migration 2, dependency changes, data acquisition, external API integration, Parquet datasets, market features, rotation scores, models, dashboards, alerts, scheduling, brokerage connections, and trading capabilities remain unauthorized.
+Phases 1 and 2 and Phase 3 Checkpoint 3A are complete, accepted, and closed, as recorded in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). Checkpoint 3B is active only for offline hardening followed by one governed Yahoo/yfinance initial backfill after the complete implementation gate passes on a clean committed preflight. ADR 0008 records the user's acceptance of unresolved Yahoo licensing and revision risks; it is not a legal opinion and does not permit MRIE to claim those rights are verified. No Yahoo request or backfill has occurred. Incremental or recurring retrieval, another provider, Migration 2, canonical silver/Parquet normalization, market features, rotation scores, models, dashboards, alerts, scheduling, brokerage connections, trading capabilities, Checkpoints 3C–3D, and Phases 4–11 remain unauthorized.

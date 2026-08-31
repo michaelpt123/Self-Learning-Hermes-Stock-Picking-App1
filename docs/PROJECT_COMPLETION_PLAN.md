@@ -10,15 +10,18 @@ This plan translates the canonical roadmap into visible work packages and decisi
 - Phase 0: complete and accepted.
 - Phase 1: complete and accepted.
 - Phase 2: Checkpoints 2A, 2B, 2C, and 2D complete and accepted; Phase 2 accepted and closed.
-- Phases 3–11: unauthorized.
+- Phase 3: Checkpoint 3A complete, accepted, and closed; Checkpoint 3B active for offline hardening followed by one governed initial Yahoo/yfinance backfill only after its complete clean implementation gate passes. No Yahoo request or backfill has occurred.
+- Checkpoints 3C–3D and Phases 4–11: unauthorized.
 - Automated market tasks and scheduled research reports: not implemented.
+
+The Checkpoint 3B run is fixed to ordered universe `mrie.core19.v1`, exactly 400 XNYS sessions ending `2026-08-28`, and one explicit command invocation. The command is documented but unavailable until the pending gate and clean commit pass. Incremental retrieval, canonical normalized publication, scheduling, and analytical work are not pulled forward by this active checkpoint.
 
 ## Remaining timeline
 
 | Phase | Work packages | Primary deliverable | Planning range | User decision gate |
 | --- | --- | --- | ---: | --- |
 | 2 — Requirements and sources | Requirements → contracts → source/licensing comparison → source plan | Approved source plan and data contracts | 1–2 weeks | Cadence, budget, source approval |
-| 3 — Market-data pipeline | Adapter foundation → core 19-ETF acquisition → point-in-time breadth inputs → normalization, quality, and reproduction | Point-in-time-aware governed dataset | 3–5 weeks after source approval | Provider access and Phase 3 checkpoint authorization |
+| 3 — Market-data pipeline | Adapter foundation → core 19-instrument acquisition → point-in-time breadth inputs → normalization, quality, and reproduction | Governed dataset that explicitly separates latest-revised inputs from genuinely point-in-time evidence | 3–5 weeks after source approval | Provider access and each Phase 3 checkpoint authorization |
 | 4 — Rotation baseline | Transparent components → leadership rules → leakage tests → diagnostics | Explainable sector baseline | 2–3 weeks | Indicator definitions and thresholds |
 | 5 — Six-month reconstruction | Episodes → transition ledger → before/during/after analysis → report | First traceable research report | 1–2 weeks | Review transition definitions |
 | 6 — Rotation Score v1 | Normalization → weights → sensitivity → attribution | Explainable 0–100 sector score | 2–3 weeks | Approve scoring specification |

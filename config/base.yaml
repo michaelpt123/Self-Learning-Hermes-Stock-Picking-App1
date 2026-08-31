@@ -11,6 +11,7 @@ environment:
 paths:
   config: config
   data: data
+  cache: data/cache
   raw: data/raw
   silver: data/silver
   gold: data/gold
@@ -39,7 +40,6 @@ source:
   network_enabled: false
   credential_env_var: null
   allowed_hosts:
-    - query1.finance.yahoo.com
     - query2.finance.yahoo.com
   allowed_path_prefixes:
     - /v8/finance/chart/
@@ -50,6 +50,7 @@ source:
   max_response_bytes: 25000000
   max_pages: 1
   raw_path: data/raw/yahoo
+  cache_path: data/cache/yfinance
   retry:
     max_attempts: 3
     base_backoff_seconds: 1.0

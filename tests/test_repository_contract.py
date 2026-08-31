@@ -33,7 +33,7 @@ REQUIRED_FILES = {
     "docs/manifests/phase0_governance_v1.1.sha256",
     "docs/manifests/phase1a_baseline.sha256",
     "docs/manifests/phase1a_environment.md",
-    "docs/manifests/phase3a_dependency_lock.md",
+    "docs/manifests/phase3b_dependency_lock.md",
     "docs/manifests/phase1b_acceptance.md",
     "docs/manifests/phase1b_verification.md",
     "docs/manifests/phase1c_acceptance.md",
@@ -162,8 +162,15 @@ def _exact_import_bootstrap() -> str:
     return _powershell_literal_block(security, "exactMrieImportBootstrap")
 
 
-def _run_network_import_scanner(tmp_path: Path, source: str) -> subprocess.CompletedProcess[str]:
-    probe = tmp_path / "runtime_probe.py"
+def _run_network_import_scanner(
+    tmp_path: Path,
+    source: str,
+    *,
+    relative_path: str = "runtime_probe.py",
+    relative_argument: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    probe = tmp_path / relative_path
+    probe.parent.mkdir(parents=True, exist_ok=True)
     probe.write_text(textwrap.dedent(source), encoding="utf-8")
     return subprocess.run(
         [
@@ -173,9 +180,9 @@ def _run_network_import_scanner(tmp_path: Path, source: str) -> subprocess.Compl
             _network_import_scanner(),
             str(ROOT),
             str(tmp_path),
-            str(probe),
+            relative_path if relative_argument else str(probe),
         ],
-        cwd=ROOT,
+        cwd=tmp_path if relative_argument else ROOT,
         check=False,
         capture_output=True,
         text=True,
@@ -274,7 +281,7 @@ def test_dependency_contract_matches_the_authorized_phase3a_hash() -> None:
     import hashlib
 
     lock_hash = hashlib.sha256((ROOT / "requirements.lock").read_bytes()).hexdigest().upper()
-    assert lock_hash == "3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2"
+    assert lock_hash == "7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E"
 
 
 def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
@@ -373,10 +380,72 @@ def test_security_scanner_allows_nonnetwork_and_url_parsing_imports(tmp_path: Pa
     assert completed.stderr == ""
 
 
+def test_security_scanner_allows_only_static_live_client_imports_in_exact_module(
+    tmp_path: Path,
+) -> None:
+    completed = _run_network_import_scanner(
+        tmp_path,
+        """
+        import yfinance
+        from curl_cffi import requests
+        """,
+        relative_path="src/mrie/sources/yfinance_live.py",
+    )
+    assert completed.returncode == 0
+    assert completed.stderr == ""
+
+
+def test_security_scanner_allows_relative_static_live_client_inventory_path(
+    tmp_path: Path,
+) -> None:
+    completed = _run_network_import_scanner(
+        tmp_path,
+        """
+        import yfinance
+        from curl_cffi import requests
+        """,
+        relative_path="src/mrie/sources/yfinance_live.py",
+        relative_argument=True,
+    )
+    assert completed.returncode == 0
+    assert completed.stderr == ""
+
+
+def test_security_scanner_rejects_dynamic_import_in_exact_live_module(tmp_path: Path) -> None:
+    completed = _run_network_import_scanner(
+        tmp_path,
+        "import importlib\nimportlib.import_module('yfinance')\n",
+        relative_path="src/mrie/sources/yfinance_live.py",
+    )
+    assert completed.returncode == 1
+    assert "Unauthorized runtime import" in completed.stderr
+
+
 def test_security_scanner_fails_closed_on_unparseable_runtime_source(tmp_path: Path) -> None:
     completed = _run_network_import_scanner(tmp_path, "def broken(:\n")
     assert completed.returncode == 1
     assert "could not parse" in completed.stderr
+
+
+def test_source_package_import_does_not_eagerly_load_calendar_stack() -> None:
+    command = "\n".join(
+        (
+            "import sys",
+            f"sys.path.insert(0, {str(ROOT / 'src')!r})",
+            "import mrie.sources",
+            "assert 'pandas' not in sys.modules",
+            "assert 'exchange_calendars' not in sys.modules",
+        )
+    )
+    completed = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", command],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def test_exact_mrie_import_inventory_prevents_package_shadowing(tmp_path: Path) -> None:

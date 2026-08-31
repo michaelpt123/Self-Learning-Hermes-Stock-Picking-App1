@@ -137,3 +137,13 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Recorded fresh independent approval of second corrective implementation `b0a387e4d73de62280d21da4a9eb7fe4b359de87`, supported by final-evidence commit `64cb63b97ab66b082fae749dae3e8c3238ca75d2`, with no remaining P1, P2, or P3 findings.
 - Recorded the approved 153-entry, 439,618-byte final-review bundle at SHA-256 `A4803A011FC736782B974392FF37686138F2C05F54B1AF6E1FFE21C98A75736E` and the user's explicit acceptance on August 30, 2026.
 - Marked Checkpoint 3A complete, accepted, and closed. No implementation checkpoint is active; Yahoo access, market-data acquisition, an initial backfill, Migration 2, and Checkpoints 3B–3D remain unauthorized.
+
+## August 30, 2026 — Checkpoint 3B authorization and offline hardening
+
+- Recorded the user's later authorization of Checkpoint 3B for the minimum live boundary and one governed initial Yahoo/yfinance backfill only; the historical Checkpoint 3A acceptance boundary remains unchanged.
+- Added the in-progress ordered universe `mrie.core19.v1`, exact XNYS calendar identity, strict raw chart-v8 cross-check, one-shot attempt marker, and acquisition-level request, source, run, quality, and raw snapshot evidence boundaries.
+- Fixed the prospective run at exactly 400 XNYS sessions from `2025-01-27` through cutoff `2026-08-28`, with the exact ordered-universe SHA-256 and a documented but currently unavailable risk-confirmed command.
+- Added exact `exchange-calendars==4.13.2` and its three new resolver-required transitives, producing the 65-distribution implementation lock at SHA-256 `7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E` while retaining all previously accepted versions.
+- Reconciled current README, phase, roadmap, charter, source-mapping, completion-plan, memory, dependency, and timeline documentation: Checkpoint 3B is active but offline preflight is incomplete; incremental retrieval is unauthorized; acquisition-level raw evidence remains distinct from Checkpoint 3D canonical normalization; and ADR 0008 records unresolved rights rather than verified legal permission.
+- Clarified that price, adjusted price, volume, distributions, and splits remain `DEMAND_PROXY`, `LATEST_REVISED_HISTORY` is a history-basis label, source licensing is `UNKNOWN`, and only the unsupported downstream capital-gains claim is `DATA_INSUFFICIENT`.
+- Recorded no final Checkpoint 3B counts or commit identity because the complete implementation gate has not yet passed. No Yahoo request or market-data backfill occurred.

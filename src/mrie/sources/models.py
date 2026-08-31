@@ -11,29 +11,8 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-CORE_UNIVERSE: Final[frozenset[str]] = frozenset(
-    {
-        "XLK",
-        "XLF",
-        "XLI",
-        "XLE",
-        "XLV",
-        "XLY",
-        "XLP",
-        "XLU",
-        "XLB",
-        "XLRE",
-        "XLC",
-        "SPY",
-        "QQQ",
-        "IWM",
-        "GDX",
-        "GLD",
-        "TLT",
-        "HYG",
-        "UUP",
-    }
-)
+from mrie.sources.universe import CORE_UNIVERSE
+
 IDENTIFIER_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
 
 
@@ -267,15 +246,23 @@ class SourceManifest(BaseModel):
             raise ValueError("synthetic source manifest requires synthetic-only licensing status")
         if self.licensing_status == "SYNTHETIC_ONLY" and self.source_type != "SYNTHETIC_TEST":
             raise ValueError("synthetic-only licensing status requires a synthetic source manifest")
-        if self.status is SourceManifestStatus.COMPLETE and self.source_type == "SYNTHETIC_TEST":
+        if self.status is SourceManifestStatus.COMPLETE:
             if self.record_count is None or self.record_count < 1:
-                raise ValueError("complete synthetic source manifest requires records")
+                raise ValueError("complete source manifest requires records")
             if self.byte_count < 1:
-                raise ValueError("complete synthetic source manifest requires content bytes")
+                raise ValueError("complete source manifest requires content bytes")
             if self.request_or_document_identity is None:
-                raise ValueError("complete synthetic source manifest requires request identity")
+                raise ValueError("complete source manifest requires request identity")
             if self.coverage_start is None or self.coverage_end is None:
-                raise ValueError("complete synthetic source manifest requires coverage")
+                raise ValueError("complete source manifest requires coverage")
             if self.source_version is None or self.source_schema_version is None:
-                raise ValueError("complete synthetic source manifest requires source versions")
+                raise ValueError("complete source manifest requires source versions")
+        if (
+            self.source_name == "Yahoo Finance via yfinance"
+            and self.source_type != "SYNTHETIC_TEST"
+        ):
+            if self.source_type != "VENDOR" or self.licensing_status != "UNKNOWN":
+                raise ValueError("live Yahoo source manifests require vendor/unknown licensing")
+            if self.licensing_notes is None or "ADR 0008" not in self.licensing_notes:
+                raise ValueError("live Yahoo source manifests require the ADR 0008 risk note")
         return self

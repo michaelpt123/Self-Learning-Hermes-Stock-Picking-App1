@@ -41,7 +41,7 @@ from mrie.sources.adapter import installed_yfinance_version
 from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
 from mrie.warehouse import WarehouseStatus, read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = "Checkpoint 3A — Approved-source Adapter Foundation"
+CURRENT_CHECKPOINT: Final[str] = "Checkpoint 3B — Initial Core EOD Backfill"
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
 SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".git",
@@ -58,7 +58,7 @@ GOVERNED_DOCTOR_FILES: Final[tuple[str, ...]] = (
     "pyproject.toml",
     "docs/ARCHITECTURE_BLUEPRINT.md",
     "requirements.lock",
-    "docs/manifests/phase3a_dependency_lock.md",
+    "docs/manifests/phase3b_dependency_lock.md",
     "docs/CURRENT_PHASE.md",
     "config/base.yaml",
     "config/sources/yfinance.v1.yaml",
@@ -182,14 +182,14 @@ def _is_root_reparse(root: Path) -> bool:
 
 
 def _manifest_lock_hash(root: Path) -> str:
-    manifest = root / "docs/manifests/phase3a_dependency_lock.md"
+    manifest = root / "docs/manifests/phase3b_dependency_lock.md"
     match = re.search(
         r"Lockfile SHA-256:\*\*\s*`([A-Fa-f0-9]{64})`",
         safe_read_text(manifest, root),
     )
     if match is None:
         raise GovernedFileError(
-            "Checkpoint 3A dependency manifest contains no valid lockfile SHA-256."
+            "Checkpoint 3B dependency manifest contains no valid lockfile SHA-256."
         )
     return match.group(1).upper()
 
@@ -595,8 +595,8 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _result(
             "lock.sha256",
             recorded_hash is not None and actual_hash is not None and recorded_hash == actual_hash,
-            "Lock hash matches the Checkpoint 3A dependency record.",
-            "Lock hash does not match the Checkpoint 3A dependency record.",
+            "Lock hash matches the Checkpoint 3B dependency record.",
+            "Lock hash does not match the Checkpoint 3B dependency record.",
         )
     )
 
@@ -609,6 +609,15 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         checks.append(
             DoctorCheck("config.valid", CheckStatus.PASS, "Configuration loads and validates.")
         )
+
+    checks.append(
+        _result(
+            "source.network_default_off",
+            settings is not None and settings.source.network_enabled is False,
+            "Committed source configuration remains network-disabled by default.",
+            "Committed source configuration does not fail closed on network access.",
+        )
+    )
 
     source_mapping: YFinanceMapping | None
     try:
@@ -648,6 +657,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             *settings.paths.model_dump().values(),
             settings.logging.jsonl_path,
             settings.source.raw_path,
+            settings.source.cache_path,
         ]
     )
     paths_inside = settings is not None
@@ -713,13 +723,15 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             "data/raw/probe.parquet",
             "data/raw/probe.arrow",
             "data/raw/probe.feather",
+            "data/raw/yahoo/probe.json",
+            "data/cache/yfinance/probe.sqlite",
         )
     )
     checks.append(
         _result(
             "ignore.data",
             artifact_ignores,
-            "Database and columnar artifacts are ignored.",
+            "Database, acquired-data, and client-cache artifacts are ignored.",
             "A governed data artifact is not ignored.",
         )
     )
@@ -768,8 +780,8 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     )
 
     try:
-        phase_current = "Checkpoint 3A" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
-        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 3A."
+        phase_current = "Checkpoint 3B" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
+        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 3B."
     except GovernedFileError:
         phase_current = False
         phase_failure = "CURRENT_PHASE.md could not be read safely."
@@ -777,7 +789,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _result(
             "phase.current",
             phase_current,
-            "CURRENT_PHASE.md identifies Checkpoint 3A.",
+            "CURRENT_PHASE.md identifies Checkpoint 3B.",
             phase_failure,
         )
     )

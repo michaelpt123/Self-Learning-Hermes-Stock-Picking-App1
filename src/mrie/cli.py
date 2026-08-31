@@ -1,8 +1,9 @@
 """Checkpoint 1C engineering-foundation command-line interface."""
 
 import json
+from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 
 import typer
 
@@ -21,7 +22,12 @@ warehouse_app = typer.Typer(
     help="Governed project-local DuckDB migration commands.",
     no_args_is_help=True,
 )
+source_app = typer.Typer(
+    help="Explicit governed market-source acquisition commands.",
+    no_args_is_help=True,
+)
 app.add_typer(warehouse_app, name="warehouse")
+app.add_typer(source_app, name="source")
 
 
 @app.callback()
@@ -49,6 +55,23 @@ def _status_payload(status: WarehouseStatus) -> dict[str, object]:
         "pending_versions": list(status.pending_versions),
         "is_current": status.is_current,
     }
+
+
+def _parse_cutoff(value: str) -> date:
+    """Parse the command identity's strict ISO calendar-date representation."""
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as exc:
+        raise typer.BadParameter(
+            "must be an exact YYYY-MM-DD calendar date",
+            param_hint="--cutoff",
+        ) from exc
+    if parsed.isoformat() != value:
+        raise typer.BadParameter(
+            "must be an exact YYYY-MM-DD calendar date",
+            param_hint="--cutoff",
+        )
+    return parsed
 
 
 @warehouse_app.command("migrate")
@@ -90,6 +113,65 @@ def warehouse_status_command(
             f"Warehouse migration version: {status.current_version}/{status.latest_version}; "
             f"current: {'yes' if status.is_current else 'no'}."
         )
+
+
+@source_app.command("acquire-core")
+def source_acquire_core(
+    cutoff: Annotated[
+        str,
+        typer.Option(
+            "--cutoff",
+            help="Latest completed XNYS session to include (YYYY-MM-DD).",
+        ),
+    ],
+    confirm_yahoo_risk: Annotated[
+        bool,
+        typer.Option(
+            "--confirm-yahoo-risk",
+            help="Acknowledge ADR 0008 and consume the authorized one-time backfill attempt.",
+        ),
+    ] = False,
+) -> None:
+    """Acquire the frozen 19-instrument, 400-session Checkpoint 3B raw snapshot once."""
+    if not confirm_yahoo_risk:
+        typer.echo(
+            "MRIE source acquisition refused: --confirm-yahoo-risk is required.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    parsed_cutoff = _parse_cutoff(cutoff)
+    try:
+        settings = load_settings(explicit={"source": {"network_enabled": True}})
+        # Lazy imports keep help, version, doctor, and warehouse commands network-library-free.
+        from mrie.sources.acquisition import LiveHistoryClient, run_core_backfill
+        from mrie.sources.yfinance_live import LiveYFinanceClientConfig, YFinanceLiveClient
+
+        live_config = LiveYFinanceClientConfig(
+            root=settings.project.authorized_root,
+            cache_path=settings.source.cache_path,
+            max_requests_per_minute=settings.source.max_requests_per_minute,
+            read_timeout_seconds=settings.source.read_timeout_seconds,
+            max_response_bytes=settings.source.max_response_bytes,
+        )
+        result = run_core_backfill(
+            settings,
+            parsed_cutoff,
+            confirm_yahoo_risk=True,
+            client_factory=lambda: cast(
+                LiveHistoryClient,
+                YFinanceLiveClient(live_config),
+            ),
+        )
+    except MrieError as exc:
+        typer.echo(f"MRIE source acquisition failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        "Checkpoint 3B raw snapshot complete: "
+        f"run={result.run_id}; snapshot={result.snapshot_id}; "
+        f"instruments={result.instrument_count}; sessions={result.session_count_per_symbol}; "
+        f"records={result.total_record_count}; quality={result.quality_state}; "
+        f"sha256={result.snapshot_sha256}."
+    )
 
 
 @app.command()

@@ -115,9 +115,9 @@ def _page(
     complete: bool = True,
     content_type: str = "application/json; charset=utf-8",
     request_identity: str = (
-        "https://query1.finance.yahoo.com/v8/finance/chart/SPY?period1=secret"
+        "https://query2.finance.yahoo.com/v8/finance/chart/SPY?period1=secret"
     ),
-    final_url: str = "https://query1.finance.yahoo.com/v8/finance/chart/SPY?crumb=secret",
+    final_url: str = "https://query2.finance.yahoo.com/v8/finance/chart/SPY?crumb=secret",
 ) -> ProviderPage:
     return ProviderPage(
         cursor=cursor,
@@ -923,7 +923,7 @@ def test_adapter_success_builds_secret_free_complete_manifest(
     assert manifest.record_count == 2
     assert manifest.licensing_status == "SYNTHETIC_ONLY"
     assert manifest.request_or_document_identity == (
-        "https://query1.finance.yahoo.com/v8/finance/chart/SPY"
+        "https://query2.finance.yahoo.com/v8/finance/chart/SPY"
     )
     assert governed_version_roots == [ROOT]
     assert "secret" not in json.dumps(payload).casefold()
@@ -1113,7 +1113,7 @@ def test_adapter_normalizes_missing_or_hostile_client_mode_without_leak(
 def test_adapter_constructor_revalidates_forged_settings_and_mapping() -> None:
     settings = load_settings(environment={})
     mapping = load_yfinance_mapping(ROOT)
-    forged_settings = settings.source.model_copy(update={"network_enabled": True})
+    forged_settings = settings.source.model_copy(update={"network_enabled": 1})
     forged_mapping = mapping.model_copy(update={"fields": ()})
 
     with pytest.raises(SourceConfigurationError, match="settings or mapping are invalid"):
@@ -1515,7 +1515,7 @@ def test_immutable_store_rejects_external_path_and_bad_suffix(tmp_path: Path) ->
         store.write(b"synthetic", suffix=".exe")
 
 
-def test_immutable_store_rejects_collision_and_post_write_mismatch(
+def test_immutable_store_rejects_collision_and_same_handle_verification_failure(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1530,10 +1530,14 @@ def test_immutable_store_rejects_collision_and_post_write_mismatch(
         store.write(payload)
 
     target.unlink()
-    reads = iter([None, b"wrong"])
-    monkeypatch.setattr(storage_module, "safe_read_bytes", lambda *args, **kwargs: next(reads))
-    monkeypatch.setattr(storage_module, "safe_write_new_bytes", lambda *args, **kwargs: target)
-    with pytest.raises(ImmutableWriteError, match="verification"):
+    monkeypatch.setattr(
+        storage_module,
+        "safe_write_new_bytes",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            GovernedFileError("forced same-handle verification failure")
+        ),
+    )
+    with pytest.raises(ImmutableWriteError, match="Cannot publish"):
         store.write(payload)
 
 

@@ -3,7 +3,9 @@
 **Specification version:** `mrie.phase3_spec.v1-candidate`
 **Prepared:** August 28, 2026
 **Governing contracts:** `mrie.contracts.v1` and `mrie.quality.v1`
-**Status:** Accepted planning specification only; Phase 3 is not authorized
+**Status:** Accepted planning baseline. Current operational overlay: Checkpoint 3A is complete, accepted, and closed; Checkpoint 3B is active only for offline hardening followed by one governed initial backfill after its complete clean implementation gate passes. No Yahoo request or backfill has occurred. Checkpoints 3C–3D remain unauthorized.
+
+The later user-accepted [`ADR 0008`](adr/0008-yfinance-provisional-core-eod-risk-exception.md) replaces the written-rights entry gate below only for Yahoo/yfinance's provisional core EOD role. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) is the controlling operational authorization and narrows this planning specification wherever they differ. In particular, active Checkpoint 3B authorizes one initial backfill only; the controlled incremental retrieval contemplated by the original plan is deferred and unauthorized.
 
 ## 1. Objective
 
@@ -13,14 +15,14 @@ Phase 3 will not calculate rotation features, rank sectors, identify leaders, is
 
 ## 2. Entry gates
 
-Phase 3 may not begin until all gates are satisfied:
+At adoption, Phase 3 could not begin until all gates below were satisfied. The later Checkpoint 3A and 3B decisions satisfy or narrowly override them only as explicitly recorded in `CURRENT_PHASE.md` and ADR 0008:
 
 1. Checkpoint 2D and Phase 2 are explicitly accepted.
 2. A named source is explicitly approved by the user.
-3. The controlling terms or written provider response affirm automated private non-display use, immutable raw retention, backups, derived private research, post-cancellation reproducibility, exact scope, and account classification.
+3. The controlling terms or written provider response affirm automated private non-display use, immutable raw retention, backups, derived private research, post-cancellation reproducibility, exact scope, and account classification. **Yahoo/yfinance exception:** ADR 0008 explicitly accepts that these rights remain unresolved; this is not a legal determination and does not apply to another provider or source role.
 4. Any account, trial, purchase, credential, connection, or download is separately and specifically authorized.
 5. The current operational gate names the exact Phase 3 checkpoint.
-6. The worktree is clean, the accepted dependency lock and Migration 1 are verified, and no external project dependency exists.
+6. The worktree is clean, the checkpoint's exact dependency lock and accepted Migration 1 are verified, and no external project dependency exists. For the Checkpoint 3B live invocation, this gate applies to the final committed implementation, not the expected dirty worktree during offline development.
 
 ## 3. Proposed checkpoints
 
@@ -43,19 +45,19 @@ Deliverables:
 
 ### Checkpoint 3B — Core 19-instrument controlled acquisition
 
-**Scope:** One separately authorized initial backfill and controlled incremental retrieval for the frozen 19 ETFs.
+**Planning scope:** One separately authorized initial backfill and, only after another explicit authorization, controlled incremental retrieval for the frozen 19 instruments. **Current Checkpoint 3B scope is the initial backfill only; incremental retrieval is deferred and unauthorized.**
 
 Deliverables:
 
-- at least 400 valid U.S. trading sessions ending at a declared cutoff;
+- exactly 400 valid XNYS sessions from `2025-01-27` through the declared cutoff `2026-08-28`, resolved by `mrie.calendar.xnys.exchange_calendars.4.13.2.v1`;
 - raw OHLC, adjusted close, volume, cash distributions, and splits;
 - exact source responses or lossless source-aligned payloads in immutable raw/bronze partitions;
-- request, source, run, and snapshot manifests with SHA-256 hashes;
+- acquisition-level request, source, run, quality, and raw snapshot manifests with SHA-256 hashes;
 - explicit provider publication/correction rule and conservative availability time;
 - no scheduler: every retrieval is an explicit user-invoked command; and
 - no feature, score, or research output.
 
-**Exit:** All 19 instruments meet coverage and contract checks or the snapshot fails/abstains explicitly.
+**Exit:** All 19 instruments meet coverage and contract checks or the acquisition fails/abstains explicitly without publishing a `COMPLETE` snapshot. The one-shot command remains unavailable until its offline gate passes on a clean committed implementation.
 
 ### Checkpoint 3C — Point-in-time breadth inputs
 
@@ -76,12 +78,12 @@ Checkpoint 3C may be deferred. If deferred, breadth remains `DATA_INSUFFICIENT`;
 
 ### Checkpoint 3D — Canonical normalization, quality, and reproduction
 
-**Scope:** Complete the Phase 3 dataset and acceptance evidence.
+**Scope:** Complete canonical normalization, Phase 3 reproduction, and acceptance evidence. Checkpoint 3D does not own or delay the acquisition-level raw manifests and immutable raw snapshot required by Checkpoint 3B.
 
 Deliverables:
 
 - canonical silver Parquet records with deterministic types, column order, partition keys, and UTC timestamps;
-- quality, source, run, and snapshot manifests bound to exact partition hashes;
+- canonical normalized-layer quality, source, run, and snapshot manifests bound to exact partition hashes, building on rather than replacing Checkpoint 3B's acquisition-level raw evidence;
 - DuckDB query/lineage integration through a separately approved Migration 2 only if the physical design requires it;
 - idempotent rerun, as-of, correction, quarantine, and atomic-publication tests;
 - clean-environment reproduction from the accepted dependency lock;
@@ -138,13 +140,13 @@ A snapshot becomes `COMPLETE` only after all referenced partitions exist, hashes
 - `session_date` is the exchange-local U.S. trading date.
 - `availability_time` uses an exact provider publication timestamp only when documented and defensible.
 - If the provider supplies only a general window, the source mapping adopts a conservative post-window cutoff plus safety lag and flags `AVAILABILITY_INFERRED`.
-- The initial conservative candidate decision time is **9:00 p.m. America/New_York** on a completed U.S. session, but it is not frozen until the selected provider confirms its publication and correction window.
+- The general conservative candidate decision time is **9:00 p.m. America/New_York** on a completed U.S. session. For the one authorized Checkpoint 3B attempt, the declared cutoff is frozen at session `2026-08-28`; retrieval may occur only after `2026-08-28T21:00:00-04:00`. Exact provider publication timing remains unverified, so the initial data is eligible only from its actual MRIE retrieval time.
 - Actual retrieval and processing times remain separate.
 - A late correction is eligible only after its actual or conservatively inferred availability time.
 
 ## 7. Network, retries, and rate limits
 
-- Only the approved provider hostname and endpoints are callable.
+- Only pinned yfinance 1.7.0's HTTPS chart host `query2.finance.yahoo.com`, beneath `/v8/finance/chart/{SYMBOL}`, is callable for Checkpoint 3B.
 - TLS verification is mandatory.
 - Requests have explicit connect/read timeouts, bounded attempts, exponential backoff, and jitter under deterministic test control.
 - Rate-limit responses respect provider headers and never trigger unbounded retry.
@@ -153,6 +155,20 @@ A snapshot becomes `COMPLETE` only after all referenced partitions exist, hashes
 - A partial multi-page result cannot be marked complete.
 - Response size and content type are bounded and validated before parsing.
 - No provider response may cause a write outside the governed project paths.
+
+### Current Checkpoint 3B one-shot invocation
+
+The ordered universe is `mrie.core19.v1`, SHA-256 `9E0F16DF488EC7122927D73BE21F1176BC1869FA04067B9BF27B842CF2278C0B`, in this exact request order: `XLK`, `XLF`, `XLI`, `XLE`, `XLV`, `XLY`, `XLP`, `XLU`, `XLB`, `XLRE`, `XLC`, `SPY`, `QQQ`, `IWM`, `GDX`, `GLD`, `TLT`, `HYG`, `UUP`.
+
+The deterministic prospective PowerShell command is:
+
+```powershell
+.\.venv\Scripts\python.exe -m mrie source acquire-core --cutoff 2026-08-28 --confirm-yahoo-risk
+```
+
+It is **not yet available for execution**. The complete project-local check and security gates must first pass on a clean committed `main` worktree with no Git remote, exact dependency lock `7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E`, and accepted Migration 1. The exact results and code identity must be recorded later without inventing or inheriting Checkpoint 3A counts.
+
+The command retains committed `network_enabled: false` and creates only an in-memory permit after `--confirm-yahoo-risk`, exact-settings validation, and preflight. Once the create-once attempt marker is published, later run failure does not authorize an operator rerun or marker deletion. Up to three bounded transport attempts per symbol occur only inside that same invocation. No scheduler or incremental command is authorized. The root [`README.md`](../README.md) is the detailed runbook.
 
 ## 8. Required acceptance tests
 
@@ -235,7 +251,7 @@ Each checkpoint handoff must report:
 
 ## 10. Planning schedule
 
-The schedule begins only after written licensing, named-source approval, access approval, and checkpoint authorization. Provider-response delay is outside the implementation estimate.
+The original schedule assumed written licensing, named-source approval, access approval, and checkpoint authorization. ADR 0008 replaces only the written-licensing prerequisite for Yahoo/yfinance's provisional core role. It does not change the estimates into authorization or waive the active clean-gate, security, scope, and evidence requirements.
 
 | Work package | Estimated duration | Earliest relative completion |
 | --- | ---: | ---: |

@@ -62,12 +62,12 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
     lock_hash = hashlib.sha256(lock_bytes).hexdigest().upper()
     (root / "requirements.lock").write_bytes(lock_bytes)
     (root / "docs/manifests").mkdir(parents=True)
-    (root / "docs/manifests/phase3a_dependency_lock.md").write_text(
+    (root / "docs/manifests/phase3b_dependency_lock.md").write_text(
         f"**Lockfile SHA-256:** `{lock_hash}`\n",
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "Checkpoint 3A — Approved-source Adapter Foundation\n",
+        "Checkpoint 3B — Initial Core EOD Backfill\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -86,9 +86,9 @@ def test_doctor_success_and_json_schema() -> None:
     report = run_doctor()
     payload = json.loads(report.to_json())
     assert report.exit_code == 0
-    assert len(report.checks) == 34
+    assert len(report.checks) == 35
     assert payload["tool_version"] == "0.1.0a0"
-    assert "Checkpoint 3A" in payload["current_checkpoint"]
+    assert "Checkpoint 3B" in payload["current_checkpoint"]
     assert payload["overall_status"] == "PASS"
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {
@@ -109,6 +109,7 @@ def test_doctor_success_and_json_schema() -> None:
         "data.scope",
         "source.mapping",
         "source.client_version",
+        "source.network_default_off",
     } <= identifiers
 
 
@@ -136,7 +137,7 @@ def test_doctor_failure_inventory_is_stable(tmp_path: Path) -> None:
     )
     (tmp_path / "unexpected.duckdb").write_bytes(b"not a database")
     report = build_report(collect_checks(tmp_path))
-    assert len(report.checks) == 34
+    assert len(report.checks) == 35
     assert report.exit_code == 1
     assert report.counts["FAIL"] >= 20
     assert [check.identifier for check in report.checks][-1] == "config.runtime_paths"
@@ -682,7 +683,7 @@ def test_configuration_text_path_check_rejects_prefix_sibling_drive_and_unc(
     ("relative", "expected_failure"),
     [
         ("requirements.lock", "lock.sha256"),
-        ("docs/manifests/phase3a_dependency_lock.md", "lock.sha256"),
+        ("docs/manifests/phase3b_dependency_lock.md", "lock.sha256"),
         (".env.example", "secrets.examples"),
         ("config/base.yaml", "config.valid"),
         ("config/sources/yfinance.v1.yaml", "source.mapping"),
@@ -764,7 +765,7 @@ def test_linked_manifest_is_rejected_before_parsing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
-    manifest = root / "docs/manifests/phase3a_dependency_lock.md"
+    manifest = root / "docs/manifests/phase3b_dependency_lock.md"
     original_lstat = os.lstat
 
     def fake_lstat(path: os.PathLike[str] | str) -> os.stat_result | SimpleNamespace:
@@ -790,14 +791,14 @@ def test_linked_manifest_is_rejected_before_parsing(
 
 def test_manifest_hash_missing_or_malformed_fails_clearly(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
-    manifest = root / "docs/manifests/phase3a_dependency_lock.md"
+    manifest = root / "docs/manifests/phase3b_dependency_lock.md"
     manifest.unlink()
     with pytest.raises(GovernedFileError, match="Unsafe governed file"):
         _manifest_lock_hash(root)
     manifest.write_text("**Lockfile SHA-256:** `not-a-hash`\n", encoding="utf-8")
     with pytest.raises(GovernedFileError, match="no valid lockfile") as exc_info:
         _manifest_lock_hash(root)
-    assert "Checkpoint 3A dependency manifest" in str(exc_info.value)
+    assert "Checkpoint 3B dependency manifest" in str(exc_info.value)
     assert "Phase 1A" not in str(exc_info.value)
 
 

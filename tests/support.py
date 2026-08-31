@@ -58,7 +58,6 @@ source:
   network_enabled: false
   credential_env_var: null
   allowed_hosts:
-    - query1.finance.yahoo.com
     - query2.finance.yahoo.com
   allowed_path_prefixes:
     - /v8/finance/chart/

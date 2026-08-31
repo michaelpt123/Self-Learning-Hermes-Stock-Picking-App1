@@ -1,4 +1,4 @@
-"""Network-disabled yfinance adapter boundary for Checkpoint 3A."""
+"""Synthetic validation adapter retained beside the separate live 3B boundary."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ from mrie.sources.storage import ImmutablePayloadStore, StoredPayload
 
 
 class HistoryPageClient(Protocol):
-    """Typed page client; Checkpoint 3A permits synthetic implementations only."""
+    """Typed page client used by the synthetic validation path."""
 
     mode: SourceClientMode
 
@@ -66,7 +66,7 @@ def _require_synthetic_client(client: object) -> None:
         mode = None
     if mode is not SourceClientMode.SYNTHETIC_TEST:
         raise SourceAccessNotAuthorizedError(
-            "Checkpoint 3A prohibits live Yahoo/yfinance access."
+            "The synthetic adapter path prohibits live Yahoo/yfinance access."
         ) from None
 
 

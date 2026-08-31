@@ -80,6 +80,7 @@ class PathSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     config: Path
     data: Path
+    cache: Path = Path("data/cache")
     raw: Path
     silver: Path
     gold: Path
@@ -129,7 +130,7 @@ class SourceRetrySettings(BaseModel):
 
 
 class SourceSettings(BaseModel):
-    """Governed Checkpoint 3A source identity and network-disabled policy."""
+    """Governed source identity with a committed network-disabled default."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     provider_id: Literal["yahoo_finance"]
@@ -137,7 +138,7 @@ class SourceSettings(BaseModel):
     provider_endpoint: Literal["yfinance.Ticker.history"]
     mapping_version: Literal["mrie.yfinance.v1"]
     history_basis: Literal["LATEST_REVISED_HISTORY"]
-    network_enabled: Literal[False]
+    network_enabled: bool = Field(strict=True)
     credential_env_var: None = None
     allowed_hosts: tuple[str, ...]
     allowed_path_prefixes: tuple[str, ...]
@@ -148,6 +149,7 @@ class SourceSettings(BaseModel):
     max_response_bytes: int = Field(ge=1_024, le=100_000_000)
     max_pages: int = Field(ge=1, le=100)
     raw_path: Path
+    cache_path: Path = Path("data/cache/yfinance")
     retry: SourceRetrySettings
 
     @field_validator("allowed_hosts")
@@ -182,6 +184,16 @@ class SourceSettings(BaseModel):
         except ZoneInfoNotFoundError as exc:
             raise ValueError("unknown source cutoff timezone") from exc
         return value
+
+    @model_validator(mode="after")
+    def validate_endpoint_boundary(self) -> SourceSettings:
+        if self.allowed_hosts != ("query2.finance.yahoo.com",):
+            raise ValueError("source hosts must match the governed Yahoo chart boundary")
+        if self.allowed_path_prefixes != ("/v8/finance/chart/",):
+            raise ValueError("source paths must match the governed Yahoo chart boundary")
+        if self.max_pages != 1:
+            raise ValueError("the governed yfinance daily-history mapping is unpaginated")
+        return self
 
 
 class Settings(BaseSettings):
@@ -340,6 +352,7 @@ def load_settings(
         }
         resolved_log_path = resolve_project_path(settings.logging.jsonl_path, project_root)
         resolved_source_path = resolve_project_path(settings.source.raw_path, project_root)
+        resolved_source_cache_path = resolve_project_path(settings.source.cache_path, project_root)
     except PathContainmentError as exc:
         raise SettingsError(str(exc)) from exc
     intended_database = project_root / "data/warehouse/mrie.duckdb"
@@ -347,11 +360,31 @@ def load_settings(
         os.path.abspath(intended_database)
     ):
         raise SettingsError("Configured database must be the exact governed warehouse path.")
+    intended_cache = project_root / "data/cache"
+    if os.path.normcase(os.path.abspath(resolved_paths["cache"])) != os.path.normcase(
+        os.path.abspath(intended_cache)
+    ):
+        raise SettingsError("Configured cache must be the exact governed project-local path.")
+    intended_source_cache = intended_cache / "yfinance"
+    if os.path.normcase(os.path.abspath(resolved_source_cache_path)) != os.path.normcase(
+        os.path.abspath(intended_source_cache)
+    ):
+        raise SettingsError("Configured source cache must be the exact governed yfinance path.")
+    intended_source_raw = project_root / "data/raw/yahoo"
+    if os.path.normcase(os.path.abspath(resolved_source_path)) != os.path.normcase(
+        os.path.abspath(intended_source_raw)
+    ):
+        raise SettingsError("Configured source raw path must be the exact governed Yahoo path.")
 
     return settings.model_copy(
         update={
             "paths": settings.paths.model_copy(update=resolved_paths),
             "logging": settings.logging.model_copy(update={"jsonl_path": resolved_log_path}),
-            "source": settings.source.model_copy(update={"raw_path": resolved_source_path}),
+            "source": settings.source.model_copy(
+                update={
+                    "raw_path": resolved_source_path,
+                    "cache_path": resolved_source_cache_path,
+                }
+            ),
         }
     )

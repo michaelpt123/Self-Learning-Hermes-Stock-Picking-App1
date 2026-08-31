@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import os
 import stat
 from collections.abc import Callable, Collection, Iterator, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PureWindowsPath
 from typing import Final, Literal, cast, overload
@@ -44,6 +45,18 @@ class _WindowsHandleInformation:
     file_index: int
     file_size: int
     number_of_links: int
+
+
+@dataclass(frozen=True, slots=True)
+class _GovernedFileGuard:
+    """One content-verified regular file retained against write/delete races."""
+
+    path: Path
+    stat_result: os.stat_result
+    handle: _OwnedWindowsHandle
+    windows_identity: tuple[int, int]
+    content_sha256: str
+    byte_count: int
 
 
 class _OwnedWindowsHandle(ctypes.c_void_p):
@@ -129,6 +142,11 @@ def _windows_handle_value(handle: int | _OwnedWindowsHandle) -> int:
     if handle.value is None or handle.value == ctypes.c_void_p(-1).value:
         raise ValueError("Windows handle ownership is unavailable")
     return int(handle.value)
+
+
+def _windows_handle_is_closed(handle: _OwnedWindowsHandle) -> bool:
+    """Return whether an owned raw handle no longer has retryable ownership."""
+    return handle.value is None or handle.value == ctypes.c_void_p(-1).value
 
 
 def _canonical(path: Path) -> str:
@@ -350,6 +368,41 @@ def _open_windows_directory_handle(path: Path) -> _OwnedWindowsHandle:
     return handle
 
 
+def _open_windows_file_guard(path: Path) -> _OwnedWindowsHandle:
+    """Open one regular file for reading while denying write/delete sharing."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = (
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    )
+    create_file.restype = _OwnedWindowsHandle
+    handle = cast(
+        _OwnedWindowsHandle,
+        create_file(
+            str(path),
+            0x80000000 | 0x0080,  # GENERIC_READ | FILE_READ_ATTRIBUTES
+            0x0001,  # FILE_SHARE_READ; deny concurrent write/delete access
+            None,
+            3,  # OPEN_EXISTING
+            0x00200000,  # FILE_FLAG_OPEN_REPARSE_POINT
+            None,
+        ),
+    )
+    if handle.value is None or handle.value == ctypes.c_void_p(-1).value:
+        error = ctypes.get_last_error()
+        handle.discard()
+        raise ctypes.WinError(error)
+    return handle
+
+
 @contextmanager
 def _defer_sigint_during_handle_close() -> Iterator[None]:
     """Delay main-thread SIGINT until a native close has acknowledged ownership."""
@@ -492,6 +545,61 @@ def _windows_handle_identity(information: _WindowsHandleInformation) -> tuple[in
     return (information.volume_serial_number, information.file_index)
 
 
+def _hash_windows_file_handle(handle: int) -> tuple[str, int]:
+    """Hash one retained Windows file from its live handle, starting at byte zero."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    set_pointer = kernel32.SetFilePointerEx
+    set_pointer.argtypes = (
+        wintypes.HANDLE,
+        ctypes.c_longlong,
+        ctypes.POINTER(ctypes.c_longlong),
+        wintypes.DWORD,
+    )
+    set_pointer.restype = wintypes.BOOL
+    position = ctypes.c_longlong()
+    if not set_pointer(
+        wintypes.HANDLE(handle),
+        ctypes.c_longlong(0),
+        ctypes.byref(position),
+        0,  # FILE_BEGIN
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+    if position.value != 0:
+        raise GovernedFileError("Windows returned an invalid governed-file position.")
+
+    read_file = kernel32.ReadFile
+    read_file.argtypes = (
+        wintypes.HANDLE,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        wintypes.LPVOID,
+    )
+    read_file.restype = wintypes.BOOL
+    digest = hashlib.sha256()
+    byte_count = 0
+    buffer = ctypes.create_string_buffer(1024 * 1024)
+    while True:
+        observed = wintypes.DWORD()
+        if not read_file(
+            wintypes.HANDLE(handle),
+            buffer,
+            len(buffer),
+            ctypes.byref(observed),
+            None,
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        if observed.value == 0:
+            break
+        if observed.value > len(buffer):
+            raise GovernedFileError("Windows returned an invalid governed-file read length.")
+        digest.update(buffer.raw[: observed.value])
+        byte_count += int(observed.value)
+    return digest.hexdigest().upper(), byte_count
+
+
 def _validate_windows_directory_handle(handle: int, path: Path, root: Path) -> None:
     """Require a handle-bound real directory at the exact governed path."""
     attributes = _windows_handle_file_attributes(handle)
@@ -578,7 +686,7 @@ def _open_windows_file_for_delete(path: Path) -> _OwnedWindowsHandle | None:
         _OwnedWindowsHandle,
         create_file(
             str(path),
-            0x00010000 | 0x0080,  # DELETE | FILE_READ_ATTRIBUTES
+            0x80000000 | 0x00010000 | 0x0080,  # GENERIC_READ | DELETE | READ_ATTRIBUTES
             0,  # deny every concurrent open, replacement, rename, and hardlink operation
             None,
             3,  # OPEN_EXISTING
@@ -625,6 +733,80 @@ def _validate_windows_output_handle(
     ):
         raise GovernedFileError(f"Governed output handle changed location: {path}")
     return information
+
+
+def _capture_governed_file_guard(
+    entry: GovernedDirectoryEntry,
+    handle: _OwnedWindowsHandle,
+    root: Path,
+) -> _GovernedFileGuard:
+    """Bind one inventoried path, live handle, and exact content identity."""
+    raw_handle = _windows_handle_value(handle)
+    information = _validate_windows_output_handle(
+        raw_handle,
+        entry.path,
+        root,
+        allow_delete_pending=False,
+    )
+    observed = os.lstat(entry.path)
+    _validate_open_file(entry.path, entry.stat_result, observed)
+    digest, byte_count = _hash_windows_file_handle(raw_handle)
+    after = _validate_windows_output_handle(
+        raw_handle,
+        entry.path,
+        root,
+        expected_identity=_windows_handle_identity(information),
+        expected_size=byte_count,
+        allow_delete_pending=False,
+    )
+    path_after = os.lstat(entry.path)
+    _validate_open_file(entry.path, observed, path_after)
+    if _windows_handle_identity(after) != _windows_handle_identity(information):
+        raise GovernedFileError(f"Governed file identity changed while being held: {entry.path}")
+    return _GovernedFileGuard(
+        path=entry.path,
+        stat_result=path_after,
+        handle=handle,
+        windows_identity=_windows_handle_identity(information),
+        content_sha256=digest,
+        byte_count=byte_count,
+    )
+
+
+def _revalidate_governed_file_guards(
+    guards: Sequence[_GovernedFileGuard],
+    root: Path,
+) -> None:
+    """Require every retained file to keep its exact path, identity, size, and bytes."""
+    for guard in guards:
+        raw_handle = _windows_handle_value(guard.handle)
+        _validate_windows_output_handle(
+            raw_handle,
+            guard.path,
+            root,
+            expected_identity=guard.windows_identity,
+            expected_size=guard.byte_count,
+            allow_delete_pending=False,
+        )
+        observed = os.lstat(guard.path)
+        _validate_open_file(guard.path, guard.stat_result, observed)
+        digest, byte_count = _hash_windows_file_handle(raw_handle)
+        if digest != guard.content_sha256 or byte_count != guard.byte_count:
+            raise GovernedFileError(f"Governed file content changed while being held: {guard.path}")
+        final_information = _validate_windows_output_handle(
+            raw_handle,
+            guard.path,
+            root,
+            expected_identity=guard.windows_identity,
+            expected_size=guard.byte_count,
+            allow_delete_pending=False,
+        )
+        final_stat = os.lstat(guard.path)
+        _validate_open_file(guard.path, guard.stat_result, final_stat)
+        if _windows_handle_identity(final_information) != guard.windows_identity:
+            raise GovernedFileError(
+                f"Governed file identity changed while being held: {guard.path}"
+            )
 
 
 def _normalize_cleanup_failure(path: Path, failure: BaseException) -> BaseException:
@@ -709,7 +891,10 @@ def _create_new_windows_file_handle(path: Path) -> _OwnedCreatedFileHandle:
         _OwnedCreatedFileHandle,
         create_file(
             str(path),
-            0x40000000 | 0x00010000 | 0x0080,  # GENERIC_WRITE | DELETE | READ_ATTRIBUTES
+            # Read access is required so publication verification hashes the exact
+            # created file through this same exclusive handle.
+            0x80000000 | 0x40000000 | 0x00010000 | 0x0080,
+            # GENERIC_READ | GENERIC_WRITE | DELETE | READ_ATTRIBUTES
             0,  # exclusive sharing prevents rename, replacement, or concurrent hardlink races
             None,
             1,  # CREATE_NEW
@@ -919,17 +1104,24 @@ def hold_governed_directory_inventory(
     *,
     recursive: bool = False,
     skip_root_directory_names: Collection[str] = (),
+    hold_regular_files: bool = False,
 ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
     """Hold a stable governed directory inventory while a caller consumes it.
 
     The parent chain and every inventoried real directory remain handle-bound until
     the outer context exits. A recursive inventory retains the complete tree at once,
     so a previously scanned subtree cannot be replaced or populated after traversal.
+    When ``hold_regular_files`` is true, every regular file is additionally retained
+    with write/delete sharing denied and its exact bytes are rehashed before release.
     """
+    if type(hold_regular_files) is not bool:
+        raise GovernedFileError("Governed file-retention mode is invalid.")
     lexical_path = _governed_lexical_path(path, root)
     lexical_root = Path(os.path.abspath(root))
     skipped_root_names = frozenset(skip_root_directory_names)
     directory_handles: list[int | _OwnedWindowsHandle] = []
+    file_handles: list[int | _OwnedWindowsHandle] = []
+    file_guards: list[_GovernedFileGuard] = []
     inventories: dict[Path, tuple[GovernedDirectoryEntry, ...]] = {}
     entries: list[GovernedDirectoryEntry] = []
     body_started = False
@@ -944,6 +1136,16 @@ def hold_governed_directory_inventory(
                 inventories[current] = current_entries
                 entries.extend(current_entries)
                 for entry in current_entries:
+                    if (
+                        hold_regular_files
+                        and not is_reparse_stat(entry.stat_result)
+                        and stat.S_ISREG(entry.stat_result.st_mode)
+                    ):
+                        file_handle = _open_windows_file_guard(entry.path)
+                        file_handles.append(file_handle)
+                        file_guards.append(
+                            _capture_governed_file_guard(entry, file_handle, lexical_root)
+                        )
                     if is_reparse_stat(entry.stat_result) or not stat.S_ISDIR(
                         entry.stat_result.st_mode
                     ):
@@ -974,6 +1176,8 @@ def hold_governed_directory_inventory(
                 raise
             finally:
                 try:
+                    if hold_regular_files:
+                        _revalidate_governed_file_guards(file_guards, lexical_root)
                     _revalidate_directory_inventories(inventories)
                 except (GovernedFileError, OSError) as exc:
                     inventory_error = (
@@ -1000,7 +1204,7 @@ def hold_governed_directory_inventory(
             raise
         finally:
             _release_windows_handles(
-                directory_handles,
+                [*directory_handles, *file_handles],
                 failure_message=(
                     f"Cannot release governed directory inventory safely: {lexical_path}"
                 ),
@@ -1147,137 +1351,290 @@ def safe_read_text(
         raise GovernedFileError(f"Cannot decode governed text file: {lexical_path}") from exc
 
 
-def safe_write_new_bytes(path: str | Path, payload: bytes, root: Path) -> Path:
-    """Create one new governed file without following links or overwriting content."""
-    lexical_path = _governed_lexical_path(path, root)
-    parent = lexical_path.parent
-    owned_handle: _OwnedCreatedFileHandle | None = None
-    handle: int | None = None
-    created_identity: tuple[int, int] | None = None
-    primary_error: BaseException | None = None
-    close_error: GovernedFileError | None = None
-    close_interrupt: BaseException | None = None
-    cleanup_error: BaseException | None = None
-    created = False
-    with _hold_governed_directory_chain(parent, root, create=False):
-        try:
-            owned_handle = _create_new_windows_file_handle(lexical_path)
-            created = True
-            handle = _windows_handle_value(owned_handle)
-            opened = _validate_windows_output_handle(
-                handle,
-                lexical_path,
-                root,
-                allow_delete_pending=True,
-            )
-            created_identity = _windows_handle_identity(opened)
-            owned_handle.arm_for_publication()
-            _write_windows_handle(handle, payload)
-            _flush_windows_handle(handle)
-            _validate_windows_output_handle(
-                handle,
-                lexical_path,
-                root,
-                expected_identity=created_identity,
-                expected_size=len(payload),
-                allow_delete_pending=True,
-            )
-            _set_windows_handle_delete_on_close(handle, enabled=False)
-        except FileExistsError:
-            raise
-        except GovernedFileError as exc:
-            primary_error = exc
-            raise
-        except (OSError, ValueError) as exc:
-            normalized = GovernedFileError(f"Cannot create governed output file: {lexical_path}")
-            primary_error = normalized
-            raise normalized from exc
-        except BaseException as exc:
-            primary_error = exc
-            raise
-        finally:
-            if owned_handle is not None:
-                try:
-                    owned_handle.close()
-                except BaseException as exc:
-                    # A pre-close interruption leaves ownership intact. Retry once after
-                    # recording the failure so a delivered SIGINT cannot strand a handle.
-                    if owned_handle.value is not None:
-                        try:
-                            owned_handle.close()
-                        except BaseException as retry_failure:
-                            exc.add_note(
-                                "The governed output handle also failed its retained-owner "
-                                "close retry."
-                            )
-                            if not isinstance(retry_failure, Exception) and isinstance(
-                                exc, Exception
-                            ):
-                                retry_failure.add_note(str(exc))
-                                exc = retry_failure
-                    if primary_error is None:
-                        if isinstance(exc, Exception):
-                            close_error = GovernedFileError(
-                                f"Cannot close governed output file: {lexical_path}"
-                            )
-                            close_error.__cause__ = exc
-                        else:
-                            close_interrupt = exc
-                    else:
-                        if isinstance(primary_error, Exception) and not isinstance(exc, Exception):
-                            close_interrupt = exc
-                        else:
-                            primary_error.add_note(
-                                "The governed output handle also failed to close cleanly."
-                            )
-            if (
-                primary_error is not None or close_error is not None or close_interrupt is not None
-            ) and created:
-                cleanup_error = _cleanup_failed_created_path(
-                    lexical_path,
-                    created_identity,
-                    root,
-                )
+def _merge_transaction_failure(
+    primary: BaseException,
+    cleanup: BaseException | None,
+    *,
+    prior_label: str,
+) -> BaseException:
+    """Preserve an interruption while retaining both transaction failures."""
+    if cleanup is None:
+        return primary
+    if not isinstance(cleanup, Exception) and isinstance(primary, Exception):
+        cleanup.add_note(f"An earlier {prior_label} also failed ({type(primary).__name__}).")
+        return cleanup
+    if isinstance(cleanup, Exception):
+        primary.add_note(str(cleanup))
+    else:
+        primary.add_note(
+            f"The transaction cleanup also had an interruption ({type(cleanup).__name__})."
+        )
+    return primary
 
+
+@dataclass(slots=True)
+class _GovernedCreatedFileTransaction:
+    """One exact create-once file retained exclusively until commit or rollback.
+
+    Delete-on-close remains armed while the transaction is live.  The file is
+    verified through its original Windows handle, and rollback is therefore bound
+    to the created file's volume/file-index identity rather than only its pathname
+    or content digest.
+    """
+
+    path: Path
+    root: Path
+    content_sha256: str
+    byte_count: int
+    windows_identity: tuple[int, int] | None
+    _owned_handle: _OwnedCreatedFileHandle | None
+    _directory_guard: AbstractContextManager[None] | None
+    _finished: bool = False
+
+    def _live_handle(self) -> int:
+        if self._finished or self._owned_handle is None:
+            raise GovernedFileError(f"Governed output transaction is not live: {self.path}")
+        return _windows_handle_value(self._owned_handle)
+
+    def _validate_exact(self) -> None:
+        """Revalidate identity, path, size, and bytes through the created handle."""
+        if self.windows_identity is None:
+            raise GovernedFileError(f"Governed output identity is unavailable: {self.path}")
+        handle = self._live_handle()
+        _validate_windows_output_handle(
+            handle,
+            self.path,
+            self.root,
+            expected_identity=self.windows_identity,
+            expected_size=self.byte_count,
+            allow_delete_pending=True,
+        )
+        digest, byte_count = _hash_windows_file_handle(handle)
+        _validate_windows_output_handle(
+            handle,
+            self.path,
+            self.root,
+            expected_identity=self.windows_identity,
+            expected_size=self.byte_count,
+            allow_delete_pending=True,
+        )
+        if digest != self.content_sha256 or byte_count != self.byte_count:
+            raise GovernedFileError(
+                f"Governed output content changed before publication: {self.path}"
+            )
+
+    def _release_directory_guard(self) -> None:
+        guard = self._directory_guard
+        self._directory_guard = None
+        if guard is not None:
+            guard.__exit__(None, None, None)
+
+    def _cleanup_failure(self) -> BaseException | None:
+        """Best-effort exact rollback; never delete a replacement file."""
+        failures: list[BaseException] = []
+        owner = self._owned_handle
+        if owner is not None and not _windows_handle_is_closed(owner):
+            try:
+                recovered_arming_error = _arm_windows_handle_cleanup(_windows_handle_value(owner))
+                owner._cleanup_armed = True
+                if recovered_arming_error is not None:
+                    failures.append(recovered_arming_error)
+            except BaseException as exc:
+                failures.append(exc)
+            try:
+                owner.close()
+            except BaseException as exc:
+                failures.append(exc)
+                # If close was interrupted before ownership transferred, retry once.
+                if not _windows_handle_is_closed(owner):
+                    try:
+                        owner.close()
+                    except BaseException as retry_failure:
+                        failures.append(retry_failure)
+            if _windows_handle_is_closed(owner):
+                self._owned_handle = None
+
+        # A close can succeed and then report an injected/deferred failure after
+        # deletion was disarmed. Recover by pathname only after checking the exact
+        # Windows identity captured from the original created handle.
+        if self._owned_handle is None:
+            cleanup_error = _cleanup_failed_created_path(
+                self.path,
+                self.windows_identity,
+                self.root,
+            )
             if cleanup_error is not None:
-                if primary_error is not None:
-                    primary_error.add_note(str(cleanup_error))
-                if close_error is not None:
-                    close_error.add_note(str(cleanup_error))
-                if close_interrupt is not None:
-                    close_interrupt.add_note(str(cleanup_error))
+                failures.append(cleanup_error)
 
-            if cleanup_error is not None and not isinstance(cleanup_error, Exception):
-                if primary_error is not None:
-                    cleanup_error.add_note(
-                        f"An earlier governed write also failed ({type(primary_error).__name__})."
+        try:
+            self._release_directory_guard()
+        except BaseException as exc:
+            failures.append(exc)
+
+        self._finished = self._owned_handle is None and self._directory_guard is None
+        if not failures:
+            return None
+        interruption = next(
+            (failure for failure in failures if not isinstance(failure, Exception)),
+            None,
+        )
+        if interruption is not None:
+            for failure in failures:
+                if failure is not interruption:
+                    detail = str(failure) if isinstance(failure, Exception) else ""
+                    interruption.add_note(
+                        "An additional transaction cleanup failure occurred "
+                        f"({type(failure).__name__})"
+                        f"{f': {detail}' if detail else '.'}"
                     )
-                elif close_error is not None:
-                    cleanup_error.add_note(
-                        f"An earlier governed close also failed ({type(close_error).__name__})."
-                    )
-                elif close_interrupt is not None and cleanup_error is not close_interrupt:
-                    cleanup_error.add_note(
-                        f"An additional governed close interruption occurred "
-                        f"({type(close_interrupt).__name__})."
-                    )
-                raise cleanup_error from None
-            if close_interrupt is not None and primary_error is not None:
-                close_interrupt.add_note(
-                    f"An earlier governed write also failed ({type(primary_error).__name__})."
+            return interruption
+        normalized = _normalize_cleanup_failure(self.path, failures[0])
+        for failure in failures[1:]:
+            normalized.add_note(
+                f"An additional transaction cleanup failure occurred ({type(failure).__name__})."
+            )
+        return normalized
+
+    def rollback(self) -> None:
+        """Delete only this transaction's exact created file and release its guards."""
+        if self._finished:
+            return
+        cleanup = self._cleanup_failure()
+        if cleanup is not None:
+            raise cleanup from None
+
+    def commit(self) -> Path:
+        """Publish only after final same-handle verification and clean guard release."""
+        if self._finished:
+            raise GovernedFileError(f"Governed output transaction is not live: {self.path}")
+        try:
+            self._validate_exact()
+            # Retain the exclusive, deletion-armed file while its directory guard
+            # closes. Any directory-close failure can still roll back this identity.
+            self._release_directory_guard()
+            self._validate_exact()
+            _set_windows_handle_delete_on_close(self._live_handle(), enabled=False)
+        except BaseException as exc:
+            if isinstance(exc, (OSError, ValueError)) and not isinstance(exc, GovernedFileError):
+                primary: BaseException = GovernedFileError(
+                    f"Cannot create governed output file: {self.path}"
                 )
-                raise close_interrupt from None
+                primary.__cause__ = exc
+            else:
+                primary = exc
+            cleanup = self._cleanup_failure()
+            raise _merge_transaction_failure(
+                primary,
+                cleanup,
+                prior_label="governed publication",
+            ) from None
 
-        if close_interrupt is not None:
-            raise close_interrupt
-        if close_error is not None:
-            raise close_error
-        if cleanup_error is not None:
-            raise cleanup_error
+        owner = self._owned_handle
+        if owner is None:
+            raise GovernedFileError(f"Governed output transaction lost ownership: {self.path}")
+        try:
+            owner.close()
+        except BaseException as exc:
+            if _windows_handle_is_closed(owner):
+                # The native CloseHandle callback is the commit linearization
+                # point. Once it has succeeded, pathname rollback would race a
+                # later reader, rename, or replacement and could no longer prove
+                # that it removed this transaction's exact file. A deferred
+                # interruption or injected post-close error therefore occurred
+                # after an irrevocably successful commit.
+                self._owned_handle = None
+                self._finished = True
+                return self.path
+            if isinstance(exc, Exception):
+                primary = GovernedFileError(f"Cannot close governed output file: {self.path}")
+                primary.__cause__ = exc
+            else:
+                primary = exc
+            cleanup = self._cleanup_failure()
+            raise _merge_transaction_failure(
+                primary,
+                cleanup,
+                prior_label="governed close",
+            ) from None
 
-        if created_identity is None:
-            raise GovernedFileError(f"Governed output identity is unavailable: {lexical_path}")
-    return lexical_path
+        self._owned_handle = None
+        self._finished = True
+        return self.path
+
+    def __del__(self) -> None:
+        with suppress(BaseException):
+            if not self._finished:
+                self._cleanup_failure()
+
+
+def _stage_new_bytes(
+    path: str | Path,
+    payload: bytes,
+    root: Path,
+) -> _GovernedCreatedFileTransaction:
+    """Create, verify, and retain one deletion-armed governed output transaction."""
+    if type(payload) is not bytes:
+        raise GovernedFileError("Governed output payload must be exact bytes.")
+    lexical_path = _governed_lexical_path(path, root)
+    directory_guard = _hold_governed_directory_chain(
+        lexical_path.parent,
+        root,
+        create=False,
+    )
+    directory_guard.__enter__()
+    transaction: _GovernedCreatedFileTransaction | None = None
+    try:
+        owner = _create_new_windows_file_handle(lexical_path)
+        transaction = _GovernedCreatedFileTransaction(
+            path=lexical_path,
+            root=root,
+            content_sha256=hashlib.sha256(payload).hexdigest().upper(),
+            byte_count=len(payload),
+            windows_identity=None,
+            _owned_handle=owner,
+            _directory_guard=directory_guard,
+        )
+        opened = _validate_windows_output_handle(
+            _windows_handle_value(owner),
+            lexical_path,
+            root,
+            allow_delete_pending=True,
+        )
+        transaction.windows_identity = _windows_handle_identity(opened)
+        owner.arm_for_publication()
+        _write_windows_handle(_windows_handle_value(owner), payload)
+        _flush_windows_handle(_windows_handle_value(owner))
+        transaction._validate_exact()
+        return transaction
+    except BaseException as exc:
+        if isinstance(exc, FileExistsError):
+            primary: BaseException = exc
+        elif isinstance(exc, GovernedFileError):
+            primary = exc
+        elif isinstance(exc, (OSError, ValueError)):
+            primary = GovernedFileError(f"Cannot create governed output file: {lexical_path}")
+            primary.__cause__ = exc
+        else:
+            primary = exc
+
+        cleanup: BaseException | None = None
+        if transaction is not None:
+            cleanup = transaction._cleanup_failure()
+        else:
+            try:
+                directory_guard.__exit__(None, None, None)
+            except BaseException as cleanup_exc:
+                cleanup = cleanup_exc
+        raise _merge_transaction_failure(
+            primary,
+            cleanup,
+            prior_label="governed write",
+        ) from None
+
+
+def safe_write_new_bytes(path: str | Path, payload: bytes, root: Path) -> Path:
+    """Create and atomically commit one verified, create-once governed file."""
+    return _stage_new_bytes(path, payload, root).commit()
 
 
 def _validate_markers(root: Path, markers: Sequence[str]) -> None:

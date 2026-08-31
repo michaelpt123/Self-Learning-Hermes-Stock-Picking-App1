@@ -8,13 +8,13 @@ MRIE is intended to identify sector rotation, capital migration, emerging and we
 
 ## Current status
 
-MRIE **Phase 1 — Reproducible Engineering Foundation** and **Phase 2 — Data Requirements and Source Evaluation** are complete, accepted, and closed. **Phase 3 — Minimal Market-Data Pipeline, Checkpoint 3A** is implemented as a completion candidate awaiting independent review and explicit acceptance, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md). No implementation checkpoint is active; Checkpoints 3B–3D remain unauthorized.
+MRIE **Phase 1 — Reproducible Engineering Foundation** and **Phase 2 — Data Requirements and Source Evaluation** are complete, accepted, and closed. **Phase 3 — Minimal Market-Data Pipeline, Checkpoint 3A** is complete, accepted, and closed. **Checkpoint 3B — Core 19-instrument controlled acquisition** is active, as recorded in [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md), but its offline hardening, complete implementation gate, and clean committed preflight are not yet complete. No Yahoo request or market-data backfill has occurred. Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
 
 Architecture Blueprint v1.1 remains the approved governing architecture. The Phase 0 governance baseline is frozen in `docs/manifests/phase0_governance_v1.1.sha256` and the initial Git commit.
 
-Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D cleanly reproduced the canonical environment and passed independent review of the consolidated quality, security, secret, doctor, and warehouse gates. Checkpoint 3A adds only a network-disabled, synthetic-testable Yahoo/yfinance adapter foundation. No live or acquired data source, external API access, market dataset, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
+Checkpoint 1B provides validated project-local configuration, fail-closed path containment, optional structured logging, and a read-only engineering doctor. Checkpoint 1C provides the local DuckDB warehouse, migrations, foundational point-in-time schema, and transaction tests. Checkpoint 1D cleanly reproduced the canonical environment and passed independent review of the consolidated quality, security, secret, doctor, and warehouse gates. Accepted Checkpoint 3A provides the network-disabled, synthetic-testable Yahoo/yfinance adapter foundation. Active Checkpoint 3B is adding the minimum explicit one-shot live boundary, frozen-universe and XNYS-calendar identities, raw chart-v8 validation, and acquisition-level manifests needed for the separately authorized initial backfill. Those capabilities remain offline and unavailable for live use until the clean implementation gate and commit pass. No acquired market dataset, market feature, rotation score, model, dashboard, scheduler, alert, brokerage connection, or trading capability exists.
 
-Phase 2 accepted the end-of-day research requirements, evidence semantics, source-neutral contracts, quality rules, conditional source plan, free-source assessment, vendor licensing questions, and Phase 3 specification. A later explicit governance decision selected Yahoo/yfinance as a provisional core EOD source while accepting unresolved licensing and revised-history limitations under [`ADR 0008`](docs/adr/0008-yfinance-provisional-core-eod-risk-exception.md). The Checkpoint 3A candidate provides the versioned mapping, governed source limits, typed synthetic-only boundaries, bounded retries, secret-safe request identities, immutable publication, and exact yfinance dependency lock; it does not permit a Yahoo request, market-data download, initial backfill, credential, or Checkpoint 3B. The current continuity summary is [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md), the completion record is [`docs/manifests/phase3a_completion.md`](docs/manifests/phase3a_completion.md), and the governing gate is [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
+Phase 2 accepted the end-of-day research requirements, evidence semantics, source-neutral contracts, quality rules, conditional source plan, free-source assessment, vendor licensing questions, and Phase 3 specification. A later explicit governance decision selected Yahoo/yfinance as a provisional core EOD source while accepting unresolved licensing and revised-history limitations under [`ADR 0008`](docs/adr/0008-yfinance-provisional-core-eod-risk-exception.md). Accepted Checkpoint 3A provides the versioned mapping, governed source limits, typed synthetic-only boundaries, bounded retries, secret-safe request identities, immutable publication, and exact yfinance dependency lock. The later Checkpoint 3B authorization permits only the minimum live boundary and one governed initial backfill; it does not permit an account, credential, incremental or recurring retrieval, another provider, canonical normalization, features, reports, scheduling, or later-phase work. The current continuity summary is [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md), the accepted Checkpoint 3A record is [`docs/manifests/phase3a_acceptance.md`](docs/manifests/phase3a_acceptance.md), the active dependency record is [`docs/manifests/phase3b_dependency_lock.md`](docs/manifests/phase3b_dependency_lock.md), and the governing gate is [`docs/CURRENT_PHASE.md`](docs/CURRENT_PHASE.md).
 
 ## Engineering setup and checks
 
@@ -62,6 +62,7 @@ python -m mrie doctor --json
 python -m mrie warehouse migrate
 python -m mrie warehouse status
 python -m mrie warehouse status --json
+python -m mrie source acquire-core --help
 mrie --help
 mrie version
 mrie doctor
@@ -69,9 +70,45 @@ mrie doctor --json
 mrie warehouse migrate
 mrie warehouse status
 mrie warehouse status --json
+mrie source acquire-core --help
 ```
 
-The version command reports `0.1.0a0`. Doctor performs 34 read-only checks of the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, and absence of unauthorized columnar or WAL artifacts. It never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+The version command reports `0.1.0a0`. Doctor performs a fixed read-only inventory of the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, and absence of unauthorized columnar or WAL artifacts. The exact post-3B check count must be recorded by the pending complete implementation gate rather than inherited from Checkpoint 3A. Doctor never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+
+## Checkpoint 3B one-shot runbook — not yet available
+
+> **Do not run the acquisition command yet.** The interface is present for offline hardening, but live use remains unavailable until the complete project-local gate passes on a clean committed `main` implementation and that preflight is recorded. No Yahoo request or initial backfill has occurred.
+
+The authorized run is fixed to:
+
+- cutoff session `2026-08-28`, after the conservative `21:00:00 America/New_York` retrieval gate;
+- the exact 400-session inclusive XNYS window `2025-01-27` through `2026-08-28`, whose final official close is `2026-08-28T20:00:00Z`;
+- calendar identity `mrie.calendar.xnys.exchange_calendars.4.13.2.v1` using exactly `exchange-calendars==4.13.2`;
+- ordered universe identity `mrie.core19.v1`: `XLK`, `XLF`, `XLI`, `XLE`, `XLV`, `XLY`, `XLP`, `XLU`, `XLB`, `XLRE`, `XLC`, `SPY`, `QQQ`, `IWM`, `GDX`, `GLD`, `TLT`, `HYG`, `UUP`;
+- canonical ordered-universe SHA-256 `9E0F16DF488EC7122927D73BE21F1176BC1869FA04067B9BF27B842CF2278C0B`; and
+- HTTPS only to pinned yfinance 1.7.0's exact chart host `query2.finance.yahoo.com` beneath `/v8/finance/chart/{SYMBOL}`. Redirects, credentials, user information, alternate hosts, ports, paths, and provider-controlled output names are rejected.
+
+After the pending gate and clean commit pass, the exact approved PowerShell invocation is:
+
+```powershell
+.\.venv\Scripts\python.exe -m mrie source acquire-core --cutoff 2026-08-28 --confirm-yahoo-risk
+```
+
+The logical command identity recorded in the run manifest is `mrie source acquire-core --cutoff 2026-08-28 --confirm-yahoo-risk`. The flag acknowledges ADR 0008's unresolved Yahoo licensing and revision risks; it is not a credential or a general network enablement. Committed configuration remains `network_enabled: false`; only this invocation constructs an in-memory permit after validating exact settings.
+
+Before invocation, the runtime and the documented implementation gate must confirm all of the following:
+
+1. branch `main`, no Git remote, a clean committed worktree, and an exact 40-character code identity;
+2. dependency-lock SHA-256 `7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E`, exact installed dependencies, and passing dependency/security checks;
+3. accepted warehouse Migration 1 remains current at version 1 of 1;
+4. `scripts/check.ps1` and `scripts/security_check.ps1` pass with exact results recorded in later Checkpoint 3B completion evidence; and
+5. the one-shot attempt marker does not already exist.
+
+The command creates `data/raw/yahoo/checkpoint3b-initial-backfill-attempt.json` before the first request and never overwrites it. Once that marker is published, the authorized attempt is consumed even if acquisition later fails. The command may perform at most three bounded transport attempts for a symbol inside that same run, but an operator must not rerun the command, delete the marker, or begin an incremental retrieval after success or failure without a new explicit authorization.
+
+Exact received chart-v8 JSON is published immutably beneath `data/raw/yahoo/responses/sha256/`. Canonical acquisition-level request, source, run, quality, and snapshot JSON manifests are published beneath their corresponding `data/raw/yahoo/manifests/{requests,sources,runs,quality,snapshots}/sha256/` directories. `data/cache/yfinance` is an ignored client cache, not evidence. A complete snapshot is published last only if all 19 instruments contain the same exact 400 sessions and every raw/source-aligned cross-check passes. A failure preserves received raw evidence and failure manifests where possible but publishes no `COMPLETE` snapshot.
+
+The initial history basis is `LATEST_REVISED_HISTORY`, while price, adjusted price, volume, distributions, and splits remain `DEMAND_PROXY` evidence. A complete acquisition-level snapshot is expected to carry overall quality state `WARN`, not `PASS`, because availability is inferred, provider revisions are unknown, licensing remains `UNKNOWN` under ADR 0008, and canonical capital-gains use is `DATA_INSUFFICIENT`. Raw capital-gains values remain preserved and distinguishable; `DATA_INSUFFICIENT` applies to the unsupported downstream claim, not to the existence of the raw bytes. The run creates no canonical silver/Parquet dataset, feature, score, report, scheduler, or research conclusion.
 
 ## Warehouse migration foundation
 

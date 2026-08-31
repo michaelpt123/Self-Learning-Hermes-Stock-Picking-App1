@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $expectedRoot = "C:\Projects\Market Rotation Intelligence Engine"
-$expectedLockHash = "3D62D5DFCF19BED0220C5EB9D37A06624674DF4D5F74D7F422ACCF6929E031F2"
+$expectedLockHash = "7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E"
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $venvRoot = Join-Path $projectRoot ".venv"
 $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
@@ -281,7 +281,11 @@ public static class MriePathGuard
         $trackedFiles | Where-Object {
             $normalized = $_.Replace("\", "/")
             ($normalized -match "(^|/)\.env($|\.)" -and $normalized -cne ".env.example") -or
-            $normalized -match "(?i)\.(duckdb|wal|parquet|arrow|feather|pem|key|pfx|p12|bak|backup)$"
+            $normalized -match "(?i)\.(duckdb|wal|parquet|arrow|feather|pem|key|pfx|p12|bak|backup)$" -or
+            (
+                $normalized -match "^data/(cache|raw|silver|gold|quarantine)/" -and
+                $normalized -notmatch "/\.gitkeep$"
+            )
         }
     )
     if ($forbiddenTracked.Count -ne 0) {
@@ -781,6 +785,22 @@ def is_forbidden(module: str) -> bool:
     )
 
 
+def is_allowed_static_import(path: Path, module: str, root: Path) -> bool:
+    candidate = path if path.is_absolute() else root / path
+    try:
+        relative = candidate.resolve(strict=True).relative_to(
+            root.resolve(strict=True)
+        ).as_posix()
+    except (OSError, RuntimeError, ValueError):
+        return False
+    normalized = module.casefold().lstrip(".")
+    top_level = normalized.partition(".")[0]
+    return (
+        relative == "src/mrie/sources/yfinance_live.py"
+        and top_level in {"curl_cffi", "yfinance"}
+    )
+
+
 def dynamic_module_name(call: ast.Call) -> str | None:
     argument: ast.expr | None = call.args[0] if call.args else None
     if argument is None:
@@ -848,12 +868,16 @@ for raw_path in sys.argv[3:]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if is_forbidden(alias.name):
+                if is_forbidden(alias.name) and not is_allowed_static_import(
+                    path, alias.name, root
+                ):
                     findings.add((node.lineno, alias.name))
         elif isinstance(node, ast.ImportFrom) and node.module is not None:
             candidates = {node.module, *(f"{node.module}.{alias.name}" for alias in node.names)}
             for candidate in candidates:
-                if is_forbidden(candidate):
+                if is_forbidden(candidate) and not is_allowed_static_import(
+                    path, candidate, root
+                ):
                     findings.add((node.lineno, candidate))
         elif isinstance(node, ast.Call):
             dynamic_call = False

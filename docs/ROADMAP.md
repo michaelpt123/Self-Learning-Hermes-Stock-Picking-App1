@@ -4,7 +4,7 @@
 
 This roadmap describes a sequence, not current authorization. Each phase begins only after explicit user approval, has its own acceptance criteria, and ends with a documented handoff. A later phase must not be pulled forward implicitly.
 
-Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md): Phases 1 and 2 are complete and accepted, no implementation checkpoint is active, and Phases 3–11 remain unauthorized.
+Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained only in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). As of August 30, 2026, Phases 1 and 2 and Checkpoint 3A are complete and accepted; Checkpoint 3B is active for offline hardening followed by one governed initial backfill after a clean implementation gate; no Yahoo request or backfill has occurred; Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
 
 ## Phase 0 — Governance Foundation
 
@@ -24,7 +24,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Establish the smallest independent development and verification environment.
 
-**Current authorization:** Checkpoints 1A, 1B, 1C, and 1D are complete and accepted. Phase 1 is complete, accepted, and closed. Phase 2 is separately authorized for documentation and source-neutral contract work; Phases 3–11 remain unauthorized. The completed Phase 1 plan and current boundary are defined in [`PHASE_1_EXECUTION_PLAN.md`](PHASE_1_EXECUTION_PLAN.md) and [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
+**Current status:** Checkpoints 1A, 1B, 1C, and 1D are complete and accepted. Phase 1 is complete, accepted, and closed. Later authorization is summarized at the top of this roadmap and governed by [`CURRENT_PHASE.md`](CURRENT_PHASE.md); this historical Phase 1 section does not restate or limit it.
 
 **Candidate work, subject to approval:**
 
@@ -46,7 +46,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Define data contracts before downloading data or selecting providers.
 
-**Current authorization:** Checkpoints 2A, 2B, 2C, and 2D are complete and accepted. Phase 2 is complete, accepted, and closed. Vendor inquiry delivery using the accepted questions is separately authorized. No source selection, purchase, account, trial, credential, connection, API call, add-on, download, or implementation is authorized. Phase 3 and Phases 4–11 remain unauthorized. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`manifests/phase2_acceptance.md`](manifests/phase2_acceptance.md), [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md), [`sources/VENDOR_INQUIRY_STATUS.md`](sources/VENDOR_INQUIRY_STATUS.md), and [`PHASE_3_SPECIFICATION.md`](PHASE_3_SPECIFICATION.md).
+**Current status:** Checkpoints 2A, 2B, 2C, and 2D are complete and accepted. Phase 2 is complete, accepted, and closed. Vendor-reply preservation and evaluation remain separately authorized. The accepted Phase 2 record itself selected no source and authorized no access, but later ADR 0008 and Checkpoint 3A/3B decisions govern Yahoo/yfinance's provisional core role. See [`PHASE_2_EXECUTION_PLAN.md`](PHASE_2_EXECUTION_PLAN.md), [`manifests/phase2_acceptance.md`](manifests/phase2_acceptance.md), [`sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md`](sources/PHASE_2D_CONSOLIDATED_SOURCE_PLAN.md), [`sources/VENDOR_INQUIRY_STATUS.md`](sources/VENDOR_INQUIRY_STATUS.md), [`adr/0008-yfinance-provisional-core-eod-risk-exception.md`](adr/0008-yfinance-provisional-core-eod-risk-exception.md), and [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
 
 **Candidate work, subject to approval:**
 
@@ -63,6 +63,8 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 ## Phase 3 — Minimal Market-Data Pipeline
 
 **Goal:** Acquire and validate the smallest approved dataset needed for transparent baseline research.
+
+**Current authorization:** Checkpoint 3A is complete, accepted, and closed. Checkpoint 3B is active only for offline hardening and one governed Yahoo/yfinance initial backfill of `mrie.core19.v1` after the complete gate passes on a clean committed implementation. The one-shot command is documented but unavailable until that gate; no Yahoo request or backfill has occurred. Incremental retrieval, Checkpoints 3C–3D, canonical normalization, and every later analytical or operational capability remain unauthorized. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) controls the exact boundary.
 
 **Candidate work, subject to approval:**
 
