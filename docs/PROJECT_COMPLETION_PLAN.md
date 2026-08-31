@@ -10,11 +10,11 @@ This plan translates the canonical roadmap into visible work packages and decisi
 - Phase 0: complete and accepted.
 - Phase 1: complete and accepted.
 - Phase 2: Checkpoints 2A, 2B, 2C, and 2D complete and accepted; Phase 2 accepted and closed.
-- Phase 3: Checkpoint 3A complete, accepted, and closed; Checkpoint 3B active for offline hardening followed by one governed initial Yahoo/yfinance backfill only after its complete clean implementation gate passes. No Yahoo request or backfill has occurred.
+- Phase 3: Checkpoint 3A complete, accepted, and closed; Checkpoint 3B implementation and its one governed Yahoo/yfinance initial backfill complete as an unaccepted candidate awaiting independent review and explicit user acceptance. The attempt is consumed.
 - Checkpoints 3C–3D and Phases 4–11: unauthorized.
 - Automated market tasks and scheduled research reports: not implemented.
 
-The Checkpoint 3B run is fixed to ordered universe `mrie.core19.v1`, exactly 400 XNYS sessions ending `2026-08-28`, and one explicit command invocation. The command is documented but unavailable until the pending gate and clean commit pass. Incremental retrieval, canonical normalized publication, scheduling, and analytical work are not pulled forward by this active checkpoint.
+The Checkpoint 3B run used ordered universe `mrie.core19.v1`, exactly 400 XNYS sessions ending `2026-08-28`, and one explicit command invocation. The complete acquisition-level raw snapshot is labeled `LATEST_REVISED_HISTORY` with quality state `WARN`. That command must not be run again. Additional Yahoo access, incremental retrieval, canonical normalized publication, scheduling, and analytical work remain unauthorized.
 
 ## Remaining timeline
 

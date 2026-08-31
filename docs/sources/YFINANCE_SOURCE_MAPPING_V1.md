@@ -6,9 +6,9 @@
 
 **Client compatibility:** exactly `yfinance==1.7.0`
 
-**Checkpoint status:** Checkpoint 3A's synthetic foundation is accepted and closed; Checkpoint 3B is active for offline hardening and one governed initial backfill only
+**Checkpoint status:** Checkpoint 3A's synthetic foundation is accepted and closed; Checkpoint 3B's one governed initial backfill is complete as an unaccepted candidate awaiting independent review and explicit user acceptance
 
-**Access state:** The live interface is present but unavailable until the complete clean implementation gate and commit pass; no Yahoo request or market-data backfill has occurred
+**Access state:** The authorized one-shot command succeeded and is consumed; no rerun, incremental retrieval, or additional Yahoo access is authorized
 
 The machine-readable mapping is [`config/sources/yfinance.v1.yaml`](../../config/sources/yfinance.v1.yaml). The adapter fixes `interval=1d`, `auto_adjust=false`, `actions=true`, `prepost=false`, `repair=false`, `keepna=true`, and `rounding=false` so raw OHLC, adjusted close, volume, cash distributions, split events, and distinguishable capital-gains evidence are not silently mixed or repaired.
 
@@ -22,7 +22,7 @@ The machine-readable mapping is [`config/sources/yfinance.v1.yaml`](../../config
 - Declared run window: exactly 400 XNYS sessions from `2025-01-27` through cutoff `2026-08-28`.
 - History basis: `LATEST_REVISED_HISTORY`; this is a provenance qualifier, not an evidence category or quality state.
 
-The prospective command is documented in the root [`README.md`](../../README.md). It must not be run until the pending full implementation gate succeeds on a clean committed `main` worktree and the preflight is recorded. Incremental or recurring retrieval is not part of this mapping's active authorization.
+The consumed historical command is documented in the root [`README.md`](../../README.md). It succeeded once from clean implementation commit `8bcd4e0039438d6a717da3b40373d56d88b7fb8a`, producing the complete 19-by-400 acquisition-level raw snapshot recorded in [`phase3b_completion.md`](../manifests/phase3b_completion.md). It must not be run again. Incremental or recurring retrieval remains unauthorized.
 
 ## Source-aligned field treatment
 
@@ -75,4 +75,4 @@ A complete acquisition-level raw snapshot has final quality state `WARN`: `AVAIL
 
 ## One-shot and non-authorization boundary
 
-Committed configuration remains network-disabled. Only the explicit, risk-confirmed one-shot command can create an in-memory live permit. Once its create-once attempt marker is published, success or later failure consumes the authorized attempt. Bounded internal transport retries remain part of that same invocation; an operator rerun, marker deletion, incremental retrieval, scheduler, alternate provider, expanded universe, canonical normalization, feature, score, report, or later checkpoint requires a new explicit authorization.
+Committed configuration remains network-disabled. The explicit, risk-confirmed one-shot command created its in-memory live permit and published its create-once attempt marker; the successful invocation consumed the authorization. An operator rerun, marker deletion, additional Yahoo request, incremental retrieval, scheduler, alternate provider, expanded universe, canonical normalization, feature, score, report, or later checkpoint requires a new explicit authorization.

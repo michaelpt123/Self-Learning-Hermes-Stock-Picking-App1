@@ -4,7 +4,7 @@
 
 This roadmap describes a sequence, not current authorization. Each phase begins only after explicit user approval, has its own acceptance criteria, and ends with a documented handoff. A later phase must not be pulled forward implicitly.
 
-Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained only in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). As of August 30, 2026, Phases 1 and 2 and Checkpoint 3A are complete and accepted; Checkpoint 3B is active for offline hardening followed by one governed initial backfill after a clean implementation gate; no Yahoo request or backfill has occurred; Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
+Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained only in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). As of August 30, 2026, Phases 1 and 2 and Checkpoint 3A are complete and accepted. Checkpoint 3B's authorized one-shot backfill completed successfully and is an unaccepted completion candidate; the attempt is consumed and no implementation checkpoint is active. Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
 
 ## Phase 0 — Governance Foundation
 
@@ -64,7 +64,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Acquire and validate the smallest approved dataset needed for transparent baseline research.
 
-**Current authorization:** Checkpoint 3A is complete, accepted, and closed. Checkpoint 3B is active only for offline hardening and one governed Yahoo/yfinance initial backfill of `mrie.core19.v1` after the complete gate passes on a clean committed implementation. The one-shot command is documented but unavailable until that gate; no Yahoo request or backfill has occurred. Incremental retrieval, Checkpoints 3C–3D, canonical normalization, and every later analytical or operational capability remain unauthorized. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) controls the exact boundary.
+**Current authorization:** Checkpoint 3A is complete, accepted, and closed. Checkpoint 3B implementation and its single governed Yahoo/yfinance initial backfill of `mrie.core19.v1` are complete as an unaccepted candidate awaiting independent review and explicit user acceptance. The one-shot attempt is consumed. No rerun, incremental retrieval, additional Yahoo access, Checkpoint 3C or 3D, canonical normalization, or later analytical or operational capability is authorized. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) controls the exact boundary.
 
 **Candidate work, subject to approval:**
 

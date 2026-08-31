@@ -1,6 +1,6 @@
 # Checkpoint 3B dependency-lock record
 
-**Status:** Active implementation dependency record; not Checkpoint 3B completion or acceptance evidence
+**Status:** Supporting dependency evidence for the unaccepted Checkpoint 3B completion candidate; not acceptance evidence
 
 **Recorded on:** 2026-08-30
 
@@ -35,7 +35,7 @@ The generated lock header records the equivalent compile invocation:
 
 Installation remains limited to MRIE's dedicated project-local `.venv` through [`scripts/bootstrap.ps1`](../../scripts/bootstrap.ps1). That procedure uses isolated pip, the explicit official PyPI index, no shared cache, `--require-hashes`, binary wheels only, then installs MRIE editable with `--no-deps --no-build-isolation` and runs `pip check`.
 
-The current lock hash and 65-pin count above were recalculated from the present project-local bytes during documentation hardening. Final installed-version, import-origin, `pip check`, doctor, security, secret, and complete-project verification results remain pending and must be recorded in later Checkpoint 3B completion evidence. Checkpoint 3A totals must not be inherited as Checkpoint 3B results.
+The lock hash and 65-pin count above were recalculated from the exact implementation bytes. Installed-version, import-origin, `pip check`, doctor, security, secret, and complete-project verification all passed at clean implementation commit `8bcd4e0039438d6a717da3b40373d56d88b7fb8a`; the exact Checkpoint 3B results are recorded in [`phase3b_completion.md`](phase3b_completion.md) and are not inherited from Checkpoint 3A.
 
 ## Security and scope review
 
@@ -43,4 +43,4 @@ The current lock hash and 65-pin count above were recalculated from the present 
 - Runtime use is restricted to exact installed version `4.13.2`, calendar name `XNYS`, and the versioned MRIE wrapper. Unexpected package identity, calendar identity, schedule type, order, duplicates, or timezone semantics fail closed.
 - The dependency does not change MRIE's accepted warehouse Migration 1 or create a shared cache, database, source dataset, canonical Parquet layer, feature, model, report, or scheduled task.
 - `yfinance` remains the only direct provider client. ADR 0008, [`CURRENT_PHASE.md`](../CURRENT_PHASE.md), and [`YFINANCE_SOURCE_MAPPING_V1.md`](../sources/YFINANCE_SOURCE_MAPPING_V1.md) govern its unresolved rights, live boundary, and evidence labels.
-- This record does not itself authorize Yahoo access. The separate Checkpoint 3B authorization permits one prospective attempt only after the complete gate passes on a clean committed implementation. No Yahoo request or backfill has occurred.
+- This record does not itself authorize Yahoo access. The separate Checkpoint 3B one-shot authorization was used successfully after the clean committed gate and is now consumed. No rerun, incremental retrieval, or additional Yahoo access is authorized.

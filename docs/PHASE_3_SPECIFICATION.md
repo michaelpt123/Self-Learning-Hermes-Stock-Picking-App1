@@ -3,9 +3,9 @@
 **Specification version:** `mrie.phase3_spec.v1-candidate`
 **Prepared:** August 28, 2026
 **Governing contracts:** `mrie.contracts.v1` and `mrie.quality.v1`
-**Status:** Accepted planning baseline. Current operational overlay: Checkpoint 3A is complete, accepted, and closed; Checkpoint 3B is active only for offline hardening followed by one governed initial backfill after its complete clean implementation gate passes. No Yahoo request or backfill has occurred. Checkpoints 3C–3D remain unauthorized.
+**Status:** Accepted planning baseline. Current operational overlay: Checkpoint 3A is complete, accepted, and closed; Checkpoint 3B implementation and its one governed initial backfill are complete as an unaccepted candidate awaiting independent review and explicit user acceptance. The one-shot attempt is consumed. Checkpoints 3C–3D remain unauthorized.
 
-The later user-accepted [`ADR 0008`](adr/0008-yfinance-provisional-core-eod-risk-exception.md) replaces the written-rights entry gate below only for Yahoo/yfinance's provisional core EOD role. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) is the controlling operational authorization and narrows this planning specification wherever they differ. In particular, active Checkpoint 3B authorizes one initial backfill only; the controlled incremental retrieval contemplated by the original plan is deferred and unauthorized.
+The later user-accepted [`ADR 0008`](adr/0008-yfinance-provisional-core-eod-risk-exception.md) replaces the written-rights entry gate below only for Yahoo/yfinance's provisional core EOD role. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) is the controlling operational authorization and narrows this planning specification wherever they differ. Checkpoint 3B consumed its one initial-backfill authorization; the controlled incremental retrieval contemplated by the original plan remains deferred and unauthorized.
 
 ## 1. Objective
 
@@ -57,7 +57,7 @@ Deliverables:
 - no scheduler: every retrieval is an explicit user-invoked command; and
 - no feature, score, or research output.
 
-**Exit:** All 19 instruments meet coverage and contract checks or the acquisition fails/abstains explicitly without publishing a `COMPLETE` snapshot. The one-shot command remains unavailable until its offline gate passes on a clean committed implementation.
+**Exit:** All 19 instruments meet coverage and contract checks or the acquisition fails/abstains explicitly without publishing a `COMPLETE` snapshot. The successful one-shot invocation met this exit as a completion candidate by publishing all 19 instruments with the exact 400-session window after its clean committed implementation gate.
 
 ### Checkpoint 3C — Point-in-time breadth inputs
 
@@ -160,15 +160,15 @@ A snapshot becomes `COMPLETE` only after all referenced partitions exist, hashes
 
 The ordered universe is `mrie.core19.v1`, SHA-256 `9E0F16DF488EC7122927D73BE21F1176BC1869FA04067B9BF27B842CF2278C0B`, in this exact request order: `XLK`, `XLF`, `XLI`, `XLE`, `XLV`, `XLY`, `XLP`, `XLU`, `XLB`, `XLRE`, `XLC`, `SPY`, `QQQ`, `IWM`, `GDX`, `GLD`, `TLT`, `HYG`, `UUP`.
 
-The deterministic prospective PowerShell command is:
+The deterministic historical PowerShell command was:
 
 ```powershell
 .\.venv\Scripts\python.exe -m mrie source acquire-core --cutoff 2026-08-28 --confirm-yahoo-risk
 ```
 
-It is **not yet available for execution**. The complete project-local check and security gates must first pass on a clean committed `main` worktree with no Git remote, exact dependency lock `7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E`, and accepted Migration 1. The exact results and code identity must be recorded later without inventing or inheriting Checkpoint 3A counts.
+It is **no longer available for execution**. The complete project-local check and security gates passed on clean committed `main` at `8bcd4e0039438d6a717da3b40373d56d88b7fb8a`, with no Git remote, exact dependency lock `7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E`, and accepted Migration 1. The command was invoked exactly once and published run `c3b-20260828-20260831t023624z-8bcd4e003943` and complete snapshot `snapshot-c3b-20260828-20260831t023624z-8bcd4e003943`. [`manifests/phase3b_completion.md`](manifests/phase3b_completion.md) records the exact Checkpoint 3B evidence.
 
-The command retains committed `network_enabled: false` and creates only an in-memory permit after `--confirm-yahoo-risk`, exact-settings validation, and preflight. Once the create-once attempt marker is published, later run failure does not authorize an operator rerun or marker deletion. Up to three bounded transport attempts per symbol occur only inside that same invocation. No scheduler or incremental command is authorized. The root [`README.md`](../README.md) is the detailed runbook.
+The command retained committed `network_enabled: false` and created only an in-memory permit after `--confirm-yahoo-risk`, exact-settings validation, and preflight. The create-once attempt marker was published, permanently consuming the authorization. No operator rerun, marker deletion, additional Yahoo request, scheduler, or incremental command is authorized. The root [`README.md`](../README.md) preserves the consumed historical runbook.
 
 ## 8. Required acceptance tests
 
@@ -251,7 +251,7 @@ Each checkpoint handoff must report:
 
 ## 10. Planning schedule
 
-The original schedule assumed written licensing, named-source approval, access approval, and checkpoint authorization. ADR 0008 replaces only the written-licensing prerequisite for Yahoo/yfinance's provisional core role. It does not change the estimates into authorization or waive the active clean-gate, security, scope, and evidence requirements.
+The original schedule assumed written licensing, named-source approval, access approval, and checkpoint authorization. ADR 0008 replaced only the written-licensing prerequisite for Yahoo/yfinance's provisional core role. It did not change the estimates into authorization or waive the clean-gate, security, scope, and evidence requirements that the completed Checkpoint 3B candidate had to meet.
 
 | Work package | Estimated duration | Earliest relative completion |
 | --- | ---: | ---: |
