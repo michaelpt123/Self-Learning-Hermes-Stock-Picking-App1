@@ -145,8 +145,10 @@ class ImmutablePayloadStore:
             ) from exc
 
     @contextmanager
-    def hold_inventory(self) -> Iterator[tuple[StoredPayload, ...]]:
-        """Hold and verify the complete immutable payload namespace.
+    def hold_inventory_with_entries(
+        self,
+    ) -> Iterator[tuple[tuple[StoredPayload, ...], tuple[GovernedDirectoryEntry, ...]]]:
+        """Hold the complete payload namespace and expose its bound entries.
 
         Directory handles deny write and delete sharing for the duration of the
         context.  Callers may therefore publish a final referencing manifest while
@@ -160,13 +162,19 @@ class ImmutablePayloadStore:
                 hold_regular_files=True,
             ) as entries:
                 inventory = self._verified_inventory(entries)
-                yield inventory
+                yield inventory, entries
         except ImmutableWriteError:
             raise
         except (GovernedFileError, OSError, PathContainmentError, ValueError) as exc:
             raise ImmutableWriteError(
                 "Cannot hold the immutable payload namespace safely."
             ) from exc
+
+    @contextmanager
+    def hold_inventory(self) -> Iterator[tuple[StoredPayload, ...]]:
+        """Hold and verify the complete immutable payload namespace."""
+        with self.hold_inventory_with_entries() as (inventory, _entries):
+            yield inventory
 
     def _verified_inventory(
         self,

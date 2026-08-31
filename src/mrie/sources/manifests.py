@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import stat
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -25,8 +26,14 @@ from pydantic import (
 )
 from pydantic_core import PydanticSerializationError
 
-from mrie.errors import GovernedFileError, ImmutableWriteError, PathContainmentError
+from mrie.errors import (
+    GovernedFileError,
+    GovernedHandleReleaseError,
+    ImmutableWriteError,
+    PathContainmentError,
+)
 from mrie.paths import (
+    GovernedDirectoryEntry,
     _GovernedCreatedFileTransaction,
     ensure_governed_directory,
     governed_lexical_path,
@@ -866,6 +873,24 @@ class ImmutableManifestStore:
         return payload.content_sha256, payload.byte_count
 
     @staticmethod
+    def _inventory_entry_identities(
+        entries: Sequence[GovernedDirectoryEntry],
+    ) -> dict[Path, tuple[int, int, int, int, int, int, int]]:
+        """Bind an inventory path set to exact filesystem entry identities."""
+        return {
+            entry.path: (
+                entry.stat_result.st_dev,
+                entry.stat_result.st_ino,
+                entry.stat_result.st_mode,
+                entry.stat_result.st_nlink,
+                entry.stat_result.st_size if stat.S_ISREG(entry.stat_result.st_mode) else 0,
+                getattr(entry.stat_result, "st_file_attributes", 0),
+                getattr(entry.stat_result, "st_reparse_tag", 0),
+            )
+            for entry in entries
+        }
+
+    @staticmethod
     def _source_attempt_number(
         source: SourceManifest,
         request: YFinanceRequestManifest,
@@ -1200,22 +1225,84 @@ class ImmutableManifestStore:
         published: PublishedManifest | None = None
         transaction: _GovernedCreatedFileTransaction | None = None
         try:
-            with hold_governed_directory_inventory(
-                self._base_path,
-                self._root,
-                recursive=True,
-                skip_root_directory_names=(ManifestKind.SNAPSHOT,),
-                hold_regular_files=True,
+            # Two independent evidence-handle sets are required. Namespace
+            # membership linearizes when the inner validation guards revalidate
+            # and close. The outer set then retains every file present at that
+            # point as a mutation/replacement barrier through COMPLETE commit;
+            # later namespace additions belong to a later inventory state.
+            with (
+                hold_governed_directory_inventory(
+                    self._base_path,
+                    self._root,
+                    recursive=True,
+                    skip_root_directory_names=(ManifestKind.SNAPSHOT,),
+                    hold_regular_files=True,
+                    revalidate_on_exit=False,
+                ) as retained_manifest_entries,
+                hold_governed_directory_inventory(
+                    raw_store.base_path,
+                    self._root,
+                    recursive=True,
+                    hold_regular_files=True,
+                    revalidate_on_exit=False,
+                ) as retained_raw_entries,
             ):
-                sources, complete_sources = self._verified_snapshot_prerequisites(
-                    validated,
-                    request_manifests=request_manifests,
-                    source_manifests=source_manifests,
-                    run_manifest=run_manifest,
-                    quality_manifest=quality_manifest,
+                retained_manifest_identities = self._inventory_entry_identities(
+                    retained_manifest_entries
                 )
+                retained_raw_identities = self._inventory_entry_identities(retained_raw_entries)
+                supplied_manifests = (
+                    *request_manifests,
+                    *source_manifests,
+                    run_manifest,
+                    quality_manifest,
+                )
+                supplied_payloads = (*received_payloads, *selected_partitions)
+                if all(type(item) is PublishedManifest for item in supplied_manifests) and not {
+                    item.path for item in supplied_manifests
+                }.issubset(retained_manifest_identities):
+                    raise ImmutableWriteError(
+                        "Snapshot prerequisite was not present in the outer retained inventory."
+                    )
+                if all(type(item) is StoredPayload for item in supplied_payloads) and not {
+                    item.path for item in supplied_payloads
+                }.issubset(retained_raw_identities):
+                    raise ImmutableWriteError(
+                        "Snapshot raw payload was not present in the outer retained inventory."
+                    )
 
-                with raw_store.hold_inventory() as inventory:
+                with (
+                    hold_governed_directory_inventory(
+                        self._base_path,
+                        self._root,
+                        recursive=True,
+                        skip_root_directory_names=(ManifestKind.SNAPSHOT,),
+                        hold_regular_files=True,
+                    ) as validated_manifest_entries,
+                    raw_store.hold_inventory_with_entries() as (
+                        inventory,
+                        validated_raw_entries,
+                    ),
+                ):
+                    if retained_manifest_identities != self._inventory_entry_identities(
+                        validated_manifest_entries
+                    ):
+                        raise ImmutableWriteError(
+                            "Snapshot manifest inventory changed before validation."
+                        )
+                    if retained_raw_identities != self._inventory_entry_identities(
+                        validated_raw_entries
+                    ):
+                        raise ImmutableWriteError(
+                            "Snapshot raw inventory changed before validation."
+                        )
+                    sources, complete_sources = self._verified_snapshot_prerequisites(
+                        validated,
+                        request_manifests=request_manifests,
+                        source_manifests=source_manifests,
+                        run_manifest=run_manifest,
+                        quality_manifest=quality_manifest,
+                    )
                     received = self._verified_payloads(
                         raw_store,
                         received_payloads,
@@ -1243,12 +1330,26 @@ class ImmutableManifestStore:
                         raise ImmutableWriteError(
                             "Publish-last requires a newly created snapshot identity."
                         )
-            # A newly created COMPLETE file remains exclusively open and
-            # deletion-armed until both the raw guard and the outer manifest guard
-            # have revalidated and released successfully.
-            if transaction is not None:
-                transaction.commit()
+
+                # Both inner validation guards have revalidated and released
+                # successfully. The outer guards still retain every exact
+                # referenced evidence path, file, directory, and ancestor through
+                # commit.
+                if transaction is not None:
+                    transaction.commit()
         except BaseException as failure:
+            if transaction is not None and transaction.committed:
+                # The native snapshot close is the irrevocable publication point.
+                if published is None:
+                    raise ImmutableWriteError(
+                        "Committed snapshot publication lost its identity."
+                    ) from failure
+                if isinstance(failure, GovernedHandleReleaseError):
+                    # Outer guards are retention-only. Their typed release report
+                    # cannot invalidate already-linearized evidence and cannot be
+                    # rolled back by pathname without risking a reader or replacement.
+                    return published
+                raise
             if transaction is not None:
                 try:
                     transaction.rollback()

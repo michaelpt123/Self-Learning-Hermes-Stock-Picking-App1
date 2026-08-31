@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import stat as stat_module
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -19,7 +19,7 @@ from pydantic import ValidationError
 import mrie.paths as path_module
 import mrie.sources.manifests as manifest_module
 import mrie.sources.storage as storage_module
-from mrie.errors import GovernedFileError, ImmutableWriteError
+from mrie.errors import GovernedFileError, GovernedHandleReleaseError, ImmutableWriteError
 from mrie.paths import GovernedDirectoryEntry
 from mrie.sources.manifests import (
     DispositionCounts,
@@ -398,6 +398,30 @@ def _snapshot_identity_path(graph: _PublishedGraph) -> Path:
     )
 
 
+def _graph_evidence_paths(graph: _PublishedGraph) -> tuple[Path, ...]:
+    """Return every immutable prerequisite path in deterministic order."""
+    paths = (
+        *(payload.path for payload in graph.received_payloads),
+        *(manifest.path for manifest in graph.request_manifests),
+        *(manifest.path for manifest in graph.source_manifests),
+        graph.run_manifest.path,
+        graph.quality_manifest.path,
+    )
+    return tuple(dict.fromkeys(paths))
+
+
+def _path_state(path: Path) -> tuple[bytes, tuple[int, int]]:
+    """Capture exact bytes and filesystem identity for one test prerequisite."""
+    observed = os.lstat(path)
+    return path.read_bytes(), (observed.st_dev, observed.st_ino)
+
+
+def _graph_evidence_state(
+    graph: _PublishedGraph,
+) -> dict[Path, tuple[bytes, tuple[int, int]]]:
+    return {path: _path_state(path) for path in _graph_evidence_paths(graph)}
+
+
 def test_request_manifest_is_frozen_canonical_and_secret_free() -> None:
     request = _request_manifest()
     payload = canonical_manifest_bytes(request)
@@ -692,9 +716,18 @@ def test_complete_snapshot_closes_core19_requests_retries_and_evidence(
 
 def test_publish_last_rejects_preexisting_complete_snapshot_identity(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     graph = _build_complete_graph(tmp_path)
     first = _publish_graph(graph)
+    first_state = _path_state(first.path)
+    first_digest = hashlib.sha256(first_state[0]).hexdigest().upper()
+
+    monkeypatch.setattr(
+        path_module._GovernedCreatedFileTransaction,
+        "rollback",
+        lambda _transaction: pytest.fail("duplicate publication reached rollback"),
+    )
 
     with pytest.raises(
         ImmutableWriteError,
@@ -703,6 +736,82 @@ def test_publish_last_rejects_preexisting_complete_snapshot_identity(
         _publish_graph(graph)
 
     assert graph.manifest_store.verify(first).content_sha256 == first.content_sha256
+    assert _path_state(first.path) == first_state
+    assert hashlib.sha256(first.path.read_bytes()).hexdigest().upper() == first_digest
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only evidence-retention race test")
+@pytest.mark.parametrize("target_kind", ["raw", "request", "source", "run", "quality"])
+@pytest.mark.parametrize("attack_timing", ["before_commit", "after_commit"])
+def test_publish_last_holds_each_prerequisite_through_complete_commit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    target_kind: str,
+    attack_timing: str,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    expected_snapshot = _snapshot_identity_path(graph)
+    targets = {
+        "raw": graph.selected_partitions[0].path,
+        "request": graph.request_manifests[0].path,
+        "source": next(
+            item.path
+            for item in graph.source_manifests
+            if item.manifest_id in graph.snapshot.source_manifest_ids
+        ),
+        "run": graph.run_manifest.path,
+        "quality": graph.quality_manifest.path,
+    }
+    target = targets[target_kind]
+    original_state = _path_state(target)
+    original_bytes = original_state[0]
+    tampered = bytes([original_bytes[0] ^ 1]) + original_bytes[1:]
+    displaced = target.with_name(f"{target.name}.displaced")
+    real_commit = path_module._GovernedCreatedFileTransaction.commit
+    commit_calls = 0
+    mutation_blocked = False
+    replacement_blocked = False
+
+    def attempt_attacks() -> None:
+        nonlocal commit_calls, mutation_blocked, replacement_blocked
+        commit_calls += 1
+        try:
+            target.write_bytes(tampered)
+            target.write_bytes(original_bytes)
+        except OSError:
+            mutation_blocked = True
+        try:
+            target.rename(displaced)
+            target.write_bytes(original_bytes)
+        except OSError:
+            replacement_blocked = True
+
+    def attack_at_commit(
+        transaction: path_module._GovernedCreatedFileTransaction,
+    ) -> Path:
+        if transaction.path != expected_snapshot:
+            return real_commit(transaction)
+        if attack_timing == "before_commit":
+            attempt_attacks()
+        committed_path = real_commit(transaction)
+        if attack_timing == "after_commit":
+            attempt_attacks()
+        return committed_path
+
+    monkeypatch.setattr(
+        path_module._GovernedCreatedFileTransaction,
+        "commit",
+        attack_at_commit,
+    )
+
+    published = _publish_graph(graph)
+
+    assert commit_calls == 1
+    assert mutation_blocked is True
+    assert replacement_blocked is True
+    assert _path_state(target) == original_state
+    assert not displaced.exists()
+    assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
 
 
 @pytest.mark.parametrize("guard", ["raw", "manifest"])
@@ -713,6 +822,7 @@ def test_publish_last_rolls_back_complete_after_guard_exit_failure(
 ) -> None:
     graph = _build_complete_graph(tmp_path)
     expected_path = _snapshot_identity_path(graph)
+    evidence_before = _graph_evidence_state(graph)
     mutation_blocked = False
     replacement_blocked = False
 
@@ -730,16 +840,22 @@ def test_publish_last_rolls_back_complete_after_guard_exit_failure(
             replacement_blocked = True
 
     if guard == "raw":
-        real_raw_hold = graph.raw_store.hold_inventory
+        real_raw_hold = graph.raw_store.hold_inventory_with_entries
 
         @contextmanager
-        def fail_after_raw_hold() -> Iterator[tuple[StoredPayload, ...]]:
-            with real_raw_hold() as inventory:
-                yield inventory
+        def fail_after_raw_hold() -> Iterator[
+            tuple[tuple[StoredPayload, ...], tuple[GovernedDirectoryEntry, ...]]
+        ]:
+            with real_raw_hold() as held_inventory:
+                yield held_inventory
             assert_staged_snapshot_is_exclusive()
             raise GovernedFileError("forced post-publication raw guard failure")
 
-        monkeypatch.setattr(graph.raw_store, "hold_inventory", fail_after_raw_hold)
+        monkeypatch.setattr(
+            graph.raw_store,
+            "hold_inventory_with_entries",
+            fail_after_raw_hold,
+        )
     else:
         real_manifest_hold = path_module.hold_governed_directory_inventory
 
@@ -751,6 +867,7 @@ def test_publish_last_rolls_back_complete_after_guard_exit_failure(
             recursive: bool = False,
             skip_root_directory_names: Collection[str] = (),
             hold_regular_files: bool = False,
+            revalidate_on_exit: bool = True,
         ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
             with real_manifest_hold(
                 path,
@@ -758,6 +875,7 @@ def test_publish_last_rolls_back_complete_after_guard_exit_failure(
                 recursive=recursive,
                 skip_root_directory_names=skip_root_directory_names,
                 hold_regular_files=hold_regular_files,
+                revalidate_on_exit=revalidate_on_exit,
             ) as inventory:
                 yield inventory
             assert_staged_snapshot_is_exclusive()
@@ -774,6 +892,426 @@ def test_publish_last_rolls_back_complete_after_guard_exit_failure(
     assert mutation_blocked is True
     assert replacement_blocked is True
     assert not expected_path.exists()
+    assert _graph_evidence_state(graph) == evidence_before
+
+    monkeypatch.undo()
+    published = _publish_graph(graph)
+    assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+
+@pytest.mark.parametrize("retention_guard", ["raw", "manifest"])
+def test_publish_last_treats_post_commit_retention_report_as_committed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    retention_guard: str,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    expected_path = _snapshot_identity_path(graph)
+    real_hold = path_module.hold_governed_directory_inventory
+    target_path = (
+        graph.raw_store.base_path
+        if retention_guard == "raw"
+        else graph.root / "data/raw/yahoo/manifests"
+    )
+    target_depth = 0
+    reported = False
+
+    @contextmanager
+    def report_after_outer_retention(
+        path: str | Path,
+        root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+        hold_regular_files: bool = False,
+        revalidate_on_exit: bool = True,
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        nonlocal reported, target_depth
+        is_target = Path(path) == target_path
+        if is_target:
+            target_depth += 1
+        is_outer = is_target and target_depth == 1
+        try:
+            with real_hold(
+                path,
+                root,
+                recursive=recursive,
+                skip_root_directory_names=skip_root_directory_names,
+                hold_regular_files=hold_regular_files,
+                revalidate_on_exit=revalidate_on_exit,
+            ) as inventory:
+                yield inventory
+        finally:
+            if is_target:
+                target_depth -= 1
+        if is_outer:
+            assert revalidate_on_exit is False
+            reported = True
+            assert expected_path.exists()
+            raise GovernedHandleReleaseError("forced post-commit retention close report")
+
+    monkeypatch.setattr(
+        manifest_module,
+        "hold_governed_directory_inventory",
+        report_after_outer_retention,
+    )
+
+    published = _publish_graph(graph)
+
+    assert reported is True
+    assert published.path == expected_path
+    assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+
+def test_publish_last_surfaces_unexpected_post_commit_guard_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    expected_path = _snapshot_identity_path(graph)
+    expected_bytes = canonical_manifest_bytes(graph.snapshot)
+    real_hold = path_module.hold_governed_directory_inventory
+    reported = False
+
+    @contextmanager
+    def fail_after_outer_retention(
+        path: str | Path,
+        root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+        hold_regular_files: bool = False,
+        revalidate_on_exit: bool = True,
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        nonlocal reported
+        with real_hold(
+            path,
+            root,
+            recursive=recursive,
+            skip_root_directory_names=skip_root_directory_names,
+            hold_regular_files=hold_regular_files,
+            revalidate_on_exit=revalidate_on_exit,
+        ) as inventory:
+            yield inventory
+        if Path(path) == graph.root / "data/raw/yahoo/manifests" and revalidate_on_exit is False:
+            reported = True
+            assert expected_path.exists()
+            raise GovernedFileError("forced unexpected post-commit guard failure")
+
+    monkeypatch.setattr(
+        manifest_module,
+        "hold_governed_directory_inventory",
+        fail_after_outer_retention,
+    )
+
+    with pytest.raises(GovernedFileError, match="unexpected post-commit"):
+        _publish_graph(graph)
+
+    assert reported is True
+    assert expected_path.read_bytes() == expected_bytes
+
+
+def test_publish_last_validates_inner_guards_before_commit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    expected_path = _snapshot_identity_path(graph)
+    events: list[tuple[str, str, bool]] = []
+    real_manifest_hold = path_module.hold_governed_directory_inventory
+    real_raw_hold = path_module.hold_governed_directory_inventory
+    real_commit = path_module._GovernedCreatedFileTransaction.commit
+
+    @contextmanager
+    def track_manifest_hold(
+        path: str | Path,
+        root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+        hold_regular_files: bool = False,
+        revalidate_on_exit: bool = True,
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        events.append(("enter", "manifest", revalidate_on_exit))
+        with real_manifest_hold(
+            path,
+            root,
+            recursive=recursive,
+            skip_root_directory_names=skip_root_directory_names,
+            hold_regular_files=hold_regular_files,
+            revalidate_on_exit=revalidate_on_exit,
+        ) as inventory:
+            yield inventory
+        events.append(("exit", "manifest", revalidate_on_exit))
+
+    @contextmanager
+    def track_raw_hold(
+        path: str | Path,
+        root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+        hold_regular_files: bool = False,
+        revalidate_on_exit: bool = True,
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        events.append(("enter", "raw", revalidate_on_exit))
+        with real_raw_hold(
+            path,
+            root,
+            recursive=recursive,
+            skip_root_directory_names=skip_root_directory_names,
+            hold_regular_files=hold_regular_files,
+            revalidate_on_exit=revalidate_on_exit,
+        ) as inventory:
+            yield inventory
+        events.append(("exit", "raw", revalidate_on_exit))
+
+    def commit_after_validation(
+        transaction: path_module._GovernedCreatedFileTransaction,
+    ) -> Path:
+        if transaction.path == expected_path:
+            assert events.count(("exit", "manifest", True)) == 1
+            assert events.count(("exit", "raw", True)) == 1
+            assert not any(event[0] == "exit" and event[2] is False for event in events)
+            events.append(("commit", "snapshot", True))
+        return real_commit(transaction)
+
+    monkeypatch.setattr(
+        manifest_module,
+        "hold_governed_directory_inventory",
+        track_manifest_hold,
+    )
+    monkeypatch.setattr(
+        storage_module,
+        "hold_governed_directory_inventory",
+        track_raw_hold,
+    )
+    monkeypatch.setattr(
+        path_module._GovernedCreatedFileTransaction,
+        "commit",
+        commit_after_validation,
+    )
+
+    published = _publish_graph(graph)
+
+    commit_index = events.index(("commit", "snapshot", True))
+    assert sum(event[0] == "enter" and event[2] is False for event in events) == 2
+    assert all(
+        index > commit_index
+        for index, event in enumerate(events)
+        if event[0] == "exit" and event[2] is False
+    )
+    assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only inventory insertion test")
+def test_publish_last_blocks_or_detects_prelinearization_raw_insertion(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    expected_path = _snapshot_identity_path(graph)
+    unexpected = graph.raw_store.base_path / "unexpected.json"
+    real_stage = ImmutableManifestStore._stage_publication
+    insertion_blocked = False
+    insertion_succeeded = False
+
+    def stage_then_attempt_insertion(
+        store: ImmutableManifestStore,
+        manifest: SnapshotManifest,
+    ) -> tuple[PublishedManifest, path_module._GovernedCreatedFileTransaction | None]:
+        nonlocal insertion_blocked, insertion_succeeded
+        published, transaction = real_stage(store, manifest)
+        if published.path == expected_path:
+            try:
+                unexpected.write_bytes(b"unexpected")
+            except OSError:
+                insertion_blocked = True
+            else:
+                insertion_succeeded = True
+        return published, transaction
+
+    monkeypatch.setattr(ImmutableManifestStore, "_stage_publication", stage_then_attempt_insertion)
+
+    published: PublishedManifest | None = None
+    failure: ImmutableWriteError | None = None
+    try:
+        published = _publish_graph(graph)
+    except ImmutableWriteError as exc:
+        failure = exc
+
+    if insertion_succeeded:
+        assert failure is not None
+        assert "immutable payload namespace safely" in str(failure)
+        assert isinstance(failure.__cause__, GovernedFileError)
+        assert not expected_path.exists()
+        unexpected.unlink()
+    else:
+        assert insertion_blocked is True
+        assert failure is None
+        assert published is not None
+        assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+    monkeypatch.undo()
+    if insertion_succeeded:
+        published = _publish_graph(graph)
+        assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only retention handoff test")
+@pytest.mark.parametrize("target_kind", ["raw", "manifest"])
+def test_publish_last_rejects_referenced_evidence_absent_from_outer_retention(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    target_kind: str,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    expected_path = _snapshot_identity_path(graph)
+    if target_kind == "raw":
+        target = graph.selected_partitions[0].path
+        outer_base = graph.raw_store.base_path
+    else:
+        target = next(
+            item.path
+            for item in graph.source_manifests
+            if item.manifest_id in graph.snapshot.source_manifest_ids
+        )
+        outer_base = graph.root / "data/raw/yahoo/manifests"
+    original_bytes = target.read_bytes()
+    target.unlink()
+    real_hold = path_module.hold_governed_directory_inventory
+    restored = False
+
+    @contextmanager
+    def restore_after_outer_capture(
+        path: str | Path,
+        root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+        hold_regular_files: bool = False,
+        revalidate_on_exit: bool = True,
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        nonlocal restored
+        is_target_outer = Path(path) == outer_base and revalidate_on_exit is False
+        with real_hold(
+            path,
+            root,
+            recursive=recursive,
+            skip_root_directory_names=skip_root_directory_names,
+            hold_regular_files=hold_regular_files,
+            revalidate_on_exit=revalidate_on_exit,
+        ) as inventory:
+            if is_target_outer:
+                assert target not in {entry.path for entry in inventory}
+                target.write_bytes(original_bytes)
+                restored = True
+            yield inventory
+
+    monkeypatch.setattr(
+        manifest_module,
+        "hold_governed_directory_inventory",
+        restore_after_outer_capture,
+    )
+
+    with pytest.raises(ImmutableWriteError, match="outer retained inventory"):
+        _publish_graph(graph)
+
+    assert restored is True
+    assert target.read_bytes() == original_bytes
+    assert not expected_path.exists()
+
+    monkeypatch.undo()
+    published = _publish_graph(graph)
+    assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only snapshot close test")
+def test_publish_last_pre_close_failure_rolls_back_and_allows_retry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    expected_path = _snapshot_identity_path(graph)
+    evidence_before = _graph_evidence_state(graph)
+    real_close = path_module._OwnedCreatedFileHandle.close
+    close_calls = 0
+    target_handle: int | None = None
+
+    def fail_once_before_close(
+        owner: path_module._OwnedCreatedFileHandle,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls, target_handle
+        try:
+            owner_handle = path_module._windows_handle_value(owner)
+        except ValueError:
+            real_close(owner, closed_callback=closed_callback)
+            return
+        if target_handle is None and closed_callback is not None:
+            target_handle = owner_handle
+        if owner_handle != target_handle:
+            real_close(owner, closed_callback=closed_callback)
+            return
+        close_calls += 1
+        if close_calls == 1:
+            raise OSError("forced snapshot pre-close failure")
+        real_close(owner, closed_callback=closed_callback)
+
+    monkeypatch.setattr(
+        path_module._OwnedCreatedFileHandle,
+        "close",
+        fail_once_before_close,
+    )
+
+    with pytest.raises(ImmutableWriteError):
+        _publish_graph(graph)
+
+    assert close_calls == 2
+    assert not expected_path.exists()
+    assert _graph_evidence_state(graph) == evidence_before
+
+    published = _publish_graph(graph)
+    assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only snapshot close test")
+def test_publish_last_post_linearization_close_report_preserves_complete(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    graph = _build_complete_graph(tmp_path)
+    real_close = path_module._OwnedCreatedFileHandle.close
+    reported = False
+
+    def close_then_report(
+        owner: path_module._OwnedCreatedFileHandle,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal reported
+        real_close(owner, closed_callback=closed_callback)
+        if closed_callback is None or reported:
+            return
+        reported = True
+        raise OSError("forced snapshot post-linearization close report")
+
+    monkeypatch.setattr(
+        path_module._OwnedCreatedFileHandle,
+        "close",
+        close_then_report,
+    )
+
+    published = _publish_graph(graph)
+    assert reported is True
+    first_state = _path_state(published.path)
+    assert graph.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+    with pytest.raises(ImmutableWriteError, match="requires a newly created snapshot identity"):
+        _publish_graph(graph)
+
+    assert _path_state(published.path) == first_state
 
 
 @pytest.mark.parametrize("writer_target", ["raw", "manifest"])

@@ -21,6 +21,10 @@ class GovernedFileError(PathContainmentError):
     """Raised when a governed project file cannot be read safely."""
 
 
+class GovernedHandleReleaseError(GovernedFileError):
+    """Raised only when retained native handles fail to release cleanly."""
+
+
 class SettingsError(MrieError):
     """Raised when governed configuration cannot be loaded or validated."""
 

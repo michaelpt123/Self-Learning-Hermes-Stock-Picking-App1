@@ -13,7 +13,7 @@ from typing import cast
 import pytest
 
 from mrie import paths as path_module
-from mrie.errors import GovernedFileError
+from mrie.errors import GovernedFileError, GovernedHandleReleaseError
 from mrie.paths import (
     ensure_governed_directory,
     safe_read_bytes,
@@ -395,7 +395,10 @@ def test_governed_directory_chain_normalizes_close_failure(
         lambda _handle: (_ for _ in ()).throw(OSError("synthetic close failure")),
     )
     with (
-        pytest.raises(GovernedFileError, match="Cannot release governed directory chain safely"),
+        pytest.raises(
+            GovernedHandleReleaseError,
+            match="Cannot release governed directory chain safely",
+        ),
         path_module._hold_governed_directory_chain(root, root, create=False),
     ):
         pass
@@ -605,6 +608,7 @@ def test_staged_create_denies_mutation_and_rolls_back_its_live_identity(
         output.rename(displaced)
 
     transaction.rollback()
+    assert transaction.committed is False
     assert not output.exists()
     assert not displaced.exists()
 
@@ -622,6 +626,7 @@ def test_created_transaction_rejects_invalid_payload_and_double_finalization(
 
     transaction = path_module._stage_new_bytes(output, b"complete", root)
     assert transaction.commit() == output
+    assert transaction.committed is True
     transaction.rollback()
     with pytest.raises(GovernedFileError, match="not live"):
         transaction.commit()
@@ -667,14 +672,27 @@ def test_created_transaction_retries_pre_close_rollback_failure(
     output.parent.mkdir(parents=True)
     transaction = path_module._stage_new_bytes(output, b"complete", root)
     original_close = path_module._OwnedCreatedFileHandle.close
+    target_handle = transaction._live_handle()
     close_calls = 0
 
-    def fail_once(owner: path_module._OwnedCreatedFileHandle) -> None:
+    def fail_once(
+        owner: path_module._OwnedCreatedFileHandle,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
         nonlocal close_calls
+        try:
+            owner_handle = path_module._windows_handle_value(owner)
+        except ValueError:
+            original_close(owner, closed_callback=closed_callback)
+            return
+        if owner_handle != target_handle:
+            original_close(owner, closed_callback=closed_callback)
+            return
         close_calls += 1
         if close_calls == 1:
             raise OSError("forced rollback pre-close failure")
-        original_close(owner)
+        original_close(owner, closed_callback=closed_callback)
 
     monkeypatch.setattr(path_module._OwnedCreatedFileHandle, "close", fail_once)
     with pytest.raises(GovernedFileError, match="clean failed governed output"):
@@ -692,14 +710,31 @@ def test_created_transaction_treats_post_close_error_as_committed(
     root = create_governed_root(tmp_path / "project")
     output = root / "data/raw/snapshot.json"
     output.parent.mkdir(parents=True)
-    original_close = path_module._OwnedCreatedFileHandle.close
+    transaction = path_module._stage_new_bytes(output, b"complete", root)
+    target_handle = transaction._live_handle()
+    original_close = path_module._close_windows_handle
 
-    def close_then_fail(owner: path_module._OwnedCreatedFileHandle) -> None:
-        original_close(owner)
-        raise OSError("forced post-linearization close report")
+    state_observed_after_native_close = False
 
-    monkeypatch.setattr(path_module._OwnedCreatedFileHandle, "close", close_then_fail)
-    assert safe_write_new_bytes(output, b"complete", root) == output
+    def close_then_fail(
+        handle: int,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal state_observed_after_native_close
+        original_close(handle, closed_callback=closed_callback)
+        if handle != target_handle:
+            return
+        state_observed_after_native_close = transaction.committed
+        transaction.rollback()
+        transaction.__del__()
+        assert output.exists()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(path_module, "_close_windows_handle", close_then_fail)
+    assert transaction.commit() == output
+    assert state_observed_after_native_close is True
+    assert transaction.committed is True
     assert output.read_bytes() == b"complete"
 
 
@@ -713,13 +748,28 @@ def test_created_transaction_pre_close_interruption_rolls_back(
     output.parent.mkdir(parents=True)
     original_close = path_module._OwnedCreatedFileHandle.close
     close_calls = 0
+    target_handle: int | None = None
 
-    def interrupt_once(owner: path_module._OwnedCreatedFileHandle) -> None:
-        nonlocal close_calls
+    def interrupt_once(
+        owner: path_module._OwnedCreatedFileHandle,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls, target_handle
+        try:
+            owner_handle = path_module._windows_handle_value(owner)
+        except ValueError:
+            original_close(owner, closed_callback=closed_callback)
+            return
+        if target_handle is None and closed_callback is not None:
+            target_handle = owner_handle
+        if owner_handle != target_handle:
+            original_close(owner, closed_callback=closed_callback)
+            return
         close_calls += 1
         if close_calls == 1:
             raise KeyboardInterrupt
-        original_close(owner)
+        original_close(owner, closed_callback=closed_callback)
 
     monkeypatch.setattr(path_module._OwnedCreatedFileHandle, "close", interrupt_once)
     with pytest.raises(KeyboardInterrupt):
@@ -1059,10 +1109,25 @@ def test_governed_write_close_interruption_after_native_success_is_committed(
     output.parent.mkdir(parents=True)
     real_close = path_module._OwnedCreatedFileHandle.close
     close_calls = 0
+    target_handle: int | None = None
 
-    def interrupt_after_close(owner: path_module._OwnedCreatedFileHandle) -> None:
-        nonlocal close_calls
-        real_close(owner)
+    def interrupt_after_close(
+        owner: path_module._OwnedCreatedFileHandle,
+        *,
+        closed_callback: Callable[[], None] | None = None,
+    ) -> None:
+        nonlocal close_calls, target_handle
+        try:
+            owner_handle = path_module._windows_handle_value(owner)
+        except ValueError:
+            real_close(owner, closed_callback=closed_callback)
+            return
+        if target_handle is None and closed_callback is not None:
+            target_handle = owner_handle
+        if owner_handle != target_handle:
+            real_close(owner, closed_callback=closed_callback)
+            return
+        real_close(owner, closed_callback=closed_callback)
         close_calls += 1
         if close_calls == 1:
             raise KeyboardInterrupt

@@ -14,6 +14,7 @@ from typing import Final, Literal, cast, overload
 
 from mrie.errors import (
     GovernedFileError,
+    GovernedHandleReleaseError,
     PathContainmentError,
     ProjectRootError,
     ReparsePointError,
@@ -91,7 +92,7 @@ class _OwnedCreatedFileHandle(_OwnedWindowsHandle):
         if failure is not None:
             raise failure from None
 
-    def close(self) -> None:
+    def close(self, *, closed_callback: Callable[[], None] | None = None) -> None:
         value = self.value
         if value is None or value == ctypes.c_void_p(-1).value:
             return
@@ -103,9 +104,15 @@ class _OwnedCreatedFileHandle(_OwnedWindowsHandle):
                 arming_error = exc
         close_error: BaseException | None = None
         try:
+
+            def acknowledge_close() -> None:
+                self.value = None
+                if closed_callback is not None:
+                    closed_callback()
+
             _close_windows_handle(
                 int(value),
-                closed_callback=lambda: setattr(self, "value", None),
+                closed_callback=acknowledge_close,
             )
         except BaseException as exc:
             close_error = exc
@@ -476,7 +483,7 @@ def _release_windows_handles(
     if not close_failures:
         return
 
-    normalized = GovernedFileError(failure_message)
+    normalized = GovernedHandleReleaseError(failure_message)
     normalized.__cause__ = close_failures[0]
     for additional in close_failures[1:]:
         normalized.add_note(
@@ -1105,17 +1112,23 @@ def hold_governed_directory_inventory(
     recursive: bool = False,
     skip_root_directory_names: Collection[str] = (),
     hold_regular_files: bool = False,
+    revalidate_on_exit: bool = True,
 ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
     """Hold a stable governed directory inventory while a caller consumes it.
 
     The parent chain and every inventoried real directory remain handle-bound until
     the outer context exits. A recursive inventory retains the complete tree at once,
-    so a previously scanned subtree cannot be replaced or populated after traversal.
+    so a previously scanned subtree cannot be replaced; default exit revalidation
+    also detects namespace membership changes, including later additions.
     When ``hold_regular_files`` is true, every regular file is additionally retained
-    with write/delete sharing denied and its exact bytes are rehashed before release.
+    with write/delete sharing denied. Exact files and inventories are revalidated
+    before release unless a caller explicitly selects retention-only mode after an
+    independent validation guard has already linearized the inspected namespace.
     """
     if type(hold_regular_files) is not bool:
         raise GovernedFileError("Governed file-retention mode is invalid.")
+    if type(revalidate_on_exit) is not bool:
+        raise GovernedFileError("Governed inventory revalidation mode is invalid.")
     lexical_path = _governed_lexical_path(path, root)
     lexical_root = Path(os.path.abspath(root))
     skipped_root_names = frozenset(skip_root_directory_names)
@@ -1176,9 +1189,10 @@ def hold_governed_directory_inventory(
                 raise
             finally:
                 try:
-                    if hold_regular_files:
-                        _revalidate_governed_file_guards(file_guards, lexical_root)
-                    _revalidate_directory_inventories(inventories)
+                    if revalidate_on_exit:
+                        if hold_regular_files:
+                            _revalidate_governed_file_guards(file_guards, lexical_root)
+                        _revalidate_directory_inventories(inventories)
                 except (GovernedFileError, OSError) as exc:
                     inventory_error = (
                         exc
@@ -1389,7 +1403,13 @@ class _GovernedCreatedFileTransaction:
     windows_identity: tuple[int, int] | None
     _owned_handle: _OwnedCreatedFileHandle | None
     _directory_guard: AbstractContextManager[None] | None
+    _committed: bool = False
     _finished: bool = False
+
+    @property
+    def committed(self) -> bool:
+        """Return whether the created file crossed its native commit point."""
+        return self._committed
 
     def _live_handle(self) -> int:
         if self._finished or self._owned_handle is None:
@@ -1497,7 +1517,7 @@ class _GovernedCreatedFileTransaction:
 
     def rollback(self) -> None:
         """Delete only this transaction's exact created file and release its guards."""
-        if self._finished:
+        if self._committed or self._finished:
             return
         cleanup = self._cleanup_failure()
         if cleanup is not None:
@@ -1532,10 +1552,19 @@ class _GovernedCreatedFileTransaction:
         owner = self._owned_handle
         if owner is None:
             raise GovernedFileError(f"Governed output transaction lost ownership: {self.path}")
+
+        def acknowledge_commit() -> None:
+            # This callback runs inside the native-close SIGINT deferral. Mark
+            # the transaction terminal before a pending interruption can be
+            # delivered or any pathname rollback can be attempted.
+            self._committed = True
+            self._finished = True
+            self._owned_handle = None
+
         try:
-            owner.close()
+            owner.close(closed_callback=acknowledge_commit)
         except BaseException as exc:
-            if _windows_handle_is_closed(owner):
+            if self._committed or _windows_handle_is_closed(owner):
                 # The native CloseHandle callback is the commit linearization
                 # point. Once it has succeeded, pathname rollback would race a
                 # later reader, rename, or replacement and could no longer prove
@@ -1544,6 +1573,7 @@ class _GovernedCreatedFileTransaction:
                 # after an irrevocably successful commit.
                 self._owned_handle = None
                 self._finished = True
+                self._committed = True
                 return self.path
             if isinstance(exc, Exception):
                 primary = GovernedFileError(f"Cannot close governed output file: {self.path}")
@@ -1557,13 +1587,15 @@ class _GovernedCreatedFileTransaction:
                 prior_label="governed close",
             ) from None
 
-        self._owned_handle = None
-        self._finished = True
+        if not self._committed:
+            raise GovernedFileError(
+                f"Governed output close was not acknowledged safely: {self.path}"
+            )
         return self.path
 
     def __del__(self) -> None:
         with suppress(BaseException):
-            if not self._finished:
+            if not self._committed and not self._finished:
                 self._cleanup_failure()
 
 
