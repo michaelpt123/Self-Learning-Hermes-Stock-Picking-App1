@@ -176,3 +176,11 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Focused network-free verification passed: 172 tests passed with one documented Windows symbolic-link privilege skip; Ruff lint, Ruff format, and strict mypy for the changed source passed.
 - Preserved the remaining hard-link P1 as unresolved. Disposable Windows probes showed that normal new-destination hard links bypass the tested share modes and Read-Handle/Filter oplocks, so the unique-link-through-commit invariant needs a separate filesystem/governance decision. No replacement candidate or review bundle was produced.
 - Performed no network access, acquisition rerun, marker removal, ignored raw write, raw-metadata change, Checkpoint 3C/3D work, or later-phase work. Checkpoint 3B remains rejected and unaccepted.
+
+## August 31, 2026 — Immutable-evidence design feasibility
+
+- Recorded the user's design-only authorization and a `CONDITIONALLY_FEASIBLE_PENDING_HOST_PROOF` result for a project-local filesystem-enforced evidence layer.
+- Compared same-volume controls, fixed VHDX/NTFS, ISO/UDF, WIM, archives, VSS, minifilters, and WORM storage against the remaining hard-link invariant.
+- Identified a generation-scoped fixed VHDX as the preferred candidate, with read-only Windows block-layer attachment, content-addressed host custody, separated sealing/custody-publication/read-only-reader authority, protected atomic activation, exact storage-chain and volume binding, and a narrowly scoped mount-point resolver.
+- Defined the required inner-file invariants, threat model, lifecycle, crash recovery, historical `SEALED_REPLICA` semantics, host prerequisites, synthetic-only prototype tests, no-go criteria, and six separate approval gates.
+- Created no image, mount, ACL, account, service, dependency, code, schema, prototype, raw copy, network access, acquisition rerun, or acceptance candidate. The remaining P1 and Checkpoint 3B rejection are unchanged.
