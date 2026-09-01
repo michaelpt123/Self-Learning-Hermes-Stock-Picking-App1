@@ -536,9 +536,7 @@ namespace MrieVhdxPrototype
 
     public static class VirtualDisk
     {
-        private const uint VIRTUAL_DISK_ACCESS_ATTACH_RO = 0x00010000;
-        private const uint VIRTUAL_DISK_ACCESS_DETACH = 0x00040000;
-        private const uint VIRTUAL_DISK_ACCESS_GET_INFO = 0x00080000;
+        private const uint VIRTUAL_DISK_ACCESS_NONE = 0x00000000;
         private const uint ATTACH_READ_ONLY = 0x00000001;
         private const uint ATTACH_NO_DRIVE_LETTER = 0x00000002;
         private static readonly Guid MicrosoftVendor = new Guid("EC984AEC-A0F9-47E9-901F-71415A66345B");
@@ -566,7 +564,9 @@ namespace MrieVhdxPrototype
             public uint Reserved;
         }
 
-        [StructLayout(LayoutKind.Explicit, Size = 16)]
+        // GET_VIRTUAL_DISK_INFO is Version (4), alignment padding (4), and a
+        // 24-byte union on x64. ProviderSubtype itself is at offset 8.
+        [StructLayout(LayoutKind.Explicit, Size = 32)]
         private struct GET_INFO_PROVIDER_SUBTYPE
         {
             [FieldOffset(0)] public uint Version;
@@ -667,7 +667,8 @@ namespace MrieVhdxPrototype
             uint error = OpenVirtualDisk(
                 ref type,
                 path,
-                VIRTUAL_DISK_ACCESS_ATTACH_RO | VIRTUAL_DISK_ACCESS_DETACH | VIRTUAL_DISK_ACCESS_GET_INFO,
+                // Version 2 derives access from GetInfoOnly/ReadOnly and requires ACCESS_NONE.
+                VIRTUAL_DISK_ACCESS_NONE,
                 0,
                 ref parameters,
                 out handle);
@@ -2086,6 +2087,7 @@ function Invoke-ElevatedPrototype {
             $rawPartitionOverlaps.Count -ne 0) {
             throw "No verified aligned sacrificial sector exists before the synthetic data partition: offset=$rawControlOffset sectorSize=$logicalSectorSize partitionOffset=$($buildPartition.Offset)"
         }
+        $workerPhase = 'validate-writable-controls'
         $controls = Invoke-WritableMutationControls -Mount $Paths.BuildMount -PhysicalPath $physicalPathRw -RawOffset $rawControlOffset -SectorSize $logicalSectorSize
         $failedControls = @($controls | Where-Object { -not $_.succeeded })
         if ($failedControls.Count -eq 0) {
@@ -2095,6 +2097,7 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'S-03' -Status BLOCKED -Summary 'One or more writable controls failed, so corresponding denial probes cannot count as enforcement proof.' -Evidence $controls -Core
         }
 
+        $workerPhase = 'build-and-validate-evidence'
         $evidenceRootRw = Write-DeterministicEvidence -Mount $Paths.BuildMount
         $namespaceRw = Test-EvidenceNamespace -EvidenceRoot $evidenceRootRw
         $inventoryRw = $namespaceRw.inventory
@@ -2115,6 +2118,7 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'G-01' -Status FAIL -Summary 'Fresh NTFS exposed an unapproved root entry outside the governed evidence namespace and narrow Windows-owned allowance.' -Evidence @{ rootEntries = $rootEntries; allowedRootEntries = $allowedRootEntries; unexpected = $unexpectedRootEntries; inventory = $inventoryRw } -Core
         }
 
+        $workerPhase = 'seal-builder-image'
         $volumeNameRw = [MrieVhdxPrototype.NativeVolume]::VolumeNameFromMount($Paths.BuildMount)
         $disk = Get-Disk -Number $disk.Number
         $buildPartition = Get-Partition -DiskNumber $disk.Number -PartitionNumber $buildPartition.PartitionNumber
@@ -2152,6 +2156,7 @@ function Invoke-ElevatedPrototype {
         $buildingIdentity = Get-NativeIdentity $buildingImage
         $script:Facts.building = [ordered]@{ sha256 = $buildingHashBefore; identity = $buildingIdentity; inventory = $inventoryRw }
 
+        $workerPhase = 'validate-retained-mapping-control'
         $mappedOriginal = Join-Path $Paths.Adversary 'mapped-control.vhdx'
         Copy-NewFlushedFile -Source $buildingImage -Destination $mappedOriginal
         $mappedRenamed = Join-Path $Paths.Adversary 'mapped-renamed.vhdx'
@@ -2234,6 +2239,7 @@ function Invoke-ElevatedPrototype {
         Write-Signal $mappingChildStop
         Wait-ForProcessExit -ProcessId $mappingChildPid
 
+        $workerPhase = 'create-fresh-custody-image'
         Set-ProtectedDirectoryAcl -Path $Paths.Custody -ReaderTraverse
         $custodyTemporary = Join-Path $Paths.Custody 'sealed.create-new.tmp'
         $sourceHashBeforeCopy = Get-Sha256 $buildingImage
@@ -2253,6 +2259,7 @@ function Invoke-ElevatedPrototype {
         $finalIdentity = Get-NativeIdentity $finalImage
         $script:Facts.sealed = [ordered]@{ path = $finalImage; sha256 = $custodyHash; identity = $finalIdentity; sourceIdentity = $buildingIdentity }
 
+        $workerPhase = 'attach-readonly-custody-image'
         $guardOrdering = 'guard-open-attach'
         $hostGuard = [MrieVhdxPrototype.NativeFile]::OpenGuard($finalImage)
         try {
@@ -2291,6 +2298,7 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'H-04' -Status BLOCKED -Summary 'The elevated writable host open failed, but not with the required sharing-violation evidence.' -Evidence $postGuardWrite -Core
         }
 
+        $workerPhase = 'bind-readonly-storage-identity'
         $physicalPath = [MrieVhdxPrototype.VirtualDisk]::PhysicalPath($readOnlyHandle)
         if ($physicalPath -notmatch 'PhysicalDrive(?<number>[0-9]+)$') {
             throw "Unexpected virtual physical path: $physicalPath"
@@ -2440,6 +2448,7 @@ function Invoke-ElevatedPrototype {
             dependencies = $dependencies
         }
 
+        $workerPhase = 'run-readonly-mutation-matrix'
         $evidenceRootRo = Join-Path $Paths.ReadOnlyMount 'MRIE_EVIDENCE'
         $namespaceRo = Test-EvidenceNamespace $evidenceRootRo
         $inventoryBefore = $namespaceRo.inventory
@@ -2514,6 +2523,7 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'G-17' -Status BLOCKED -Summary 'The read-only raw probe did not mutate storage, but its denial/state-verification evidence was insufficient for PASS.' -Evidence @{ readOnly = $rawReadOnly; readOnlyOutcome = $rawReadOnlyOutcome; imageBefore = $rawHostHashBefore; imageAfter = $rawHostHashAfter } -Core
         }
 
+        $workerPhase = 'run-filtered-reader-and-race-controls'
         $trustedCrossVolumePath = Join-Path $Paths.Adversary 'trusted-guest-cross-volume.link'
         $trustedCrossVolume = Invoke-ActionCapture 'trusted_cross_volume_hardlink' {
             New-Item -ItemType HardLink -Path $trustedCrossVolumePath -Target (Join-Path $evidenceRootRo 'mutation-target.txt') -ErrorAction Stop | Out-Null
@@ -2673,13 +2683,18 @@ function Invoke-ElevatedPrototype {
     catch {
         $caughtError = $_
         $script:CoreFailure = $true
-        $signedHresult = [int]$caughtError.Exception.HResult
+        $caughtException = $caughtError.Exception
+        while ($null -ne $caughtException.InnerException) {
+            $caughtException = $caughtException.InnerException
+        }
+        $signedHresult = [int]$caughtException.HResult
         $workerError = [ordered]@{
             phase = $workerPhase
-            type = $caughtError.Exception.GetType().FullName
+            type = $caughtException.GetType().FullName
+            outerType = $caughtError.Exception.GetType().FullName
             hresult = ('0x{0:X8}' -f ([int64]$signedHresult -band 0xFFFFFFFFL))
             hresultSigned = $signedHresult
-            message = $caughtError.Exception.Message
+            message = $caughtException.Message
             scriptStack = $caughtError.ScriptStackTrace
         }
         Add-ProbeResult -Id 'WORKER' -Status FAIL -Summary 'Elevated prototype worker terminated before completing every planned probe.' -Evidence $workerError -Core
