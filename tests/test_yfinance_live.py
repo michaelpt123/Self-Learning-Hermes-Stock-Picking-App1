@@ -680,6 +680,27 @@ def test_none_crumb_is_removed_before_transport(
     assert "crumb" not in transported
 
 
+def test_history_parameters_fail_closed_at_each_shape_boundary(
+    history_request: HistoryRequest,
+) -> None:
+    valid = _history_params(history_request)
+    missing_required = dict(valid)
+    del missing_required["events"]
+    wrong_exact_value = dict(valid)
+    wrong_exact_value["includePrePost"] = True
+
+    invalid_shapes: tuple[object, ...] = (
+        None,
+        [],
+        {1: "not-a-string-key"},
+        missing_required,
+        wrong_exact_value,
+    )
+    for params in invalid_shapes:
+        with pytest.raises(GovernedEgressBlockedError):
+            live_module._validated_params(params, history_request)
+
+
 def test_blocked_endpoint_is_both_typed_and_oserror_for_yfinance_degradation() -> None:
     failure = GovernedEgressBlockedError("safe")
     assert isinstance(failure, SourceRequestError)

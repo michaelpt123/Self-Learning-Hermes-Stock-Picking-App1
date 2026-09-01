@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -459,6 +460,29 @@ def test_typed_close_failure_blocks_complete_snapshot(
             sleep=lambda _seconds: None,
         )
     assert tuple(client.symbols) == CORE_UNIVERSE_SYMBOLS
+    assert _snapshot_files(settings.project.authorized_root) == []
+
+
+def test_ordinary_close_failure_is_secondary_to_primary_request_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings, session_dates = _settings(tmp_path, monkeypatch)
+    client = FakeClient(session_dates, fail_symbol="SPY", fail_close=True)
+
+    with pytest.raises(SourceRequestError, match="failed safely") as raised:
+        run_core_backfill(
+            settings,
+            CUTOFF,
+            confirm_yahoo_risk=True,
+            client_factory=lambda: client,
+            clock=lambda: NOW,
+            sleep=lambda _seconds: None,
+        )
+
+    primary = raised.value.__cause__
+    assert isinstance(primary, SourceResponseError)
+    assert any("live source client also failed during close" in note for note in primary.__notes__)
     assert _snapshot_files(settings.project.authorized_root) == []
 
 
@@ -1214,6 +1238,23 @@ def test_runtime_evidence_retains_git_configuration_across_git_commands(
     assert config.read_bytes() == config_bytes
 
 
+def test_runtime_evidence_rejects_local_git_directory_identity(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    settings = load_settings(root=root, environment={}, expected_root=None)
+    _disable_runtime_directory_guards(monkeypatch)
+    monkeypatch.setattr(
+        acquisition,
+        "_validate_local_git_configuration",
+        lambda _root: root / "outside/.git",
+    )
+
+    with pytest.raises(SourceConfigurationError, match="Git directory identity"):
+        acquisition.collect_runtime_evidence(settings)
+
+
 @pytest.mark.parametrize(
     "overrides, expected_message",
     [
@@ -1236,6 +1277,10 @@ def test_runtime_evidence_retains_git_configuration_across_git_commands(
         (
             {("ls-files", "-v", "-z"): "S AGENTS.md\0"},
             "hidden tracked-file index flags",
+        ),
+        (
+            {("ls-files", "-v", "-z"): "H README.md\0"},
+            "inventories do not reconcile",
         ),
         (
             {("ls-files", "--stage", "-z"): f"160000 {'b' * 40} 0\tAGENTS.md\0"},
@@ -1462,7 +1507,9 @@ def test_live_settings_gate_rejects_every_runtime_escape(
         acquisition._validate_live_settings(live)
 
 
-def test_chart_receipt_validation_rejects_malformed_and_noncanonical_evidence() -> None:
+def test_chart_receipt_validation_rejects_malformed_and_noncanonical_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     request = HistoryRequest(symbol="SPY", start=date(2026, 8, 27), end=date(2026, 8, 29))
     payload = b"{}"
     receipt = FakeReceipt(
@@ -1509,10 +1556,25 @@ def test_chart_receipt_validation_rejects_malformed_and_noncanonical_evidence() 
             ),
             request,
         )
+    with monkeypatch.context() as identity_patch:
+        identity_patch.setattr(
+            acquisition,
+            "safe_request_identity",
+            lambda value, **_kwargs: value,
+        )
+        with pytest.raises(SourceResponseError, match="does not match its request manifest"):
+            acquisition._validate_receipt(
+                replace(
+                    receipt,
+                    safe_url="https://query2.finance.yahoo.com/v8/finance/chart/QQQ",
+                ),
+                request,
+            )
 
 
 def test_aligned_page_validation_rejects_partial_oversized_and_mismatched_pages(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = create_governed_root(tmp_path / "project")
     settings = load_settings(root=root, environment={}, expected_root=None)
@@ -1563,6 +1625,78 @@ def test_aligned_page_validation_rejects_partial_oversized_and_mismatched_pages(
     malformed = page.model_copy(update={"payload": b"not-json"})
     with pytest.raises(SourceResponseError):
         acquisition._validate_aligned_page(settings, request, malformed)
+
+    with monkeypatch.context() as identity_patch:
+        identity_patch.setattr(
+            acquisition,
+            "safe_request_identity",
+            lambda value, **_kwargs: value,
+        )
+        mismatched_identities = page.model_copy(
+            update={"final_url": "https://query1.finance.yahoo.com/v8/finance/chart/SPY"}
+        )
+        with pytest.raises(SourceResponseError, match="identities disagree"):
+            acquisition._validate_aligned_page(settings, request, mismatched_identities)
+
+
+def test_invalid_raw_attempts_reject_duplicate_and_inconsistent_identities(
+    tmp_path: Path,
+) -> None:
+    payload = b"{}"
+    digest = hashlib.sha256(payload).hexdigest().upper()
+    receipt = FakeReceipt(
+        symbol="SPY",
+        safe_url="https://query2.finance.yahoo.com/v8/finance/chart/SPY",
+        payload=payload,
+        content_type="application/json",
+        content_sha256=digest,
+        byte_count=len(payload),
+        retrieval_started_at=NOW,
+        retrieval_time=NOW,
+    )
+    attempt = acquisition._RawAttempt(
+        attempt_number=1,
+        receipt=receipt,
+        stored_raw=StoredPayload(
+            path=tmp_path / "synthetic.json",
+            content_sha256=digest,
+            byte_count=len(payload),
+            created=True,
+        ),
+        manifest_created_at=NOW,
+    )
+    expected = PublishedManifest(
+        kind="source",
+        manifest_id="source-run-spy-attempt-1-invalid",
+        path=tmp_path / "source.json",
+        content_sha256="A" * 64,
+        byte_count=1,
+        created=True,
+    )
+    unused_store = cast(
+        ImmutableManifestStore,
+        SimpleNamespace(publish=lambda _model: pytest.fail("publish must not be called")),
+    )
+
+    with pytest.raises(SourceResponseError, match="identity is duplicated"):
+        acquisition._publish_invalid_raw_attempts(
+            unused_store,
+            run_id="run",
+            symbol="SPY",
+            request_manifest_id="request-run-spy",
+            raw_attempts=[attempt, attempt],
+            published_by_attempt={1: expected},
+        )
+
+    with pytest.raises(SourceResponseError, match="identity is inconsistent"):
+        acquisition._publish_invalid_raw_attempts(
+            unused_store,
+            run_id="run",
+            symbol="SPY",
+            request_manifest_id="request-run-spy",
+            raw_attempts=[attempt],
+            published_by_attempt={1: replace(expected, manifest_id="source-wrong")},
+        )
 
 
 def test_source_attempt_identity_bounds_fail_closed() -> None:
