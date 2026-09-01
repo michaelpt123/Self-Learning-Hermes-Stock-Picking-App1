@@ -1041,6 +1041,24 @@ function Get-Sha256 {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()
 }
 
+function Get-SharedReadSha256 {
+    param([Parameter(Mandatory)] [string] $Path)
+
+    $stream = [IO.FileStream]::new($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            return [Convert]::ToHexString($sha.ComputeHash($stream))
+        }
+        finally {
+            $sha.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
+
 function Get-ExactSyntheticDiskBinding {
     param(
         [Parameter(Mandatory)] [string] $ImagePath,
@@ -1256,6 +1274,28 @@ function Copy-NewFlushedFile {
     }
 }
 
+function Copy-NewFlushedFileFromSharedSource {
+    param(
+        [Parameter(Mandatory)] [string] $Source,
+        [Parameter(Mandatory)] [string] $Destination
+    )
+
+    $input = [IO.FileStream]::new($Source, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
+    try {
+        $output = [IO.FileStream]::new($Destination, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+        try {
+            $input.CopyTo($output, 1024 * 1024)
+            $output.Flush($true)
+        }
+        finally {
+            $output.Dispose()
+        }
+    }
+    finally {
+        $input.Dispose()
+    }
+}
+
 function Read-ExactBuffer {
     param(
         [Parameter(Mandatory)] [IO.Stream] $Stream,
@@ -1388,12 +1428,23 @@ function Invoke-ActionCapture {
         return [ordered]@{ name = $Name; succeeded = $true; errorType = $null; hresult = $null; message = $null }
     }
     catch {
+        $exceptionCursor = $_.Exception
+        $nativeException = $null
+        while ($null -ne $exceptionCursor) {
+            if ($exceptionCursor -is [ComponentModel.Win32Exception]) {
+                $nativeException = $exceptionCursor
+                break
+            }
+            $exceptionCursor = $exceptionCursor.InnerException
+        }
         return [ordered]@{
             name = $Name
             succeeded = $false
             errorType = $_.Exception.GetType().FullName
             hresult = ('0x{0:X8}' -f ([int64]$_.Exception.HResult -band 0xFFFFFFFFL))
-            nativeErrorCode = if ($_.Exception -is [ComponentModel.Win32Exception]) { $_.Exception.NativeErrorCode } else { $null }
+            nativeErrorCode = if ($null -ne $nativeException) { $nativeException.NativeErrorCode } else { $null }
+            nativeErrorType = if ($null -ne $nativeException) { $nativeException.GetType().FullName } else { $null }
+            nativeMessage = if ($null -ne $nativeException) { $nativeException.Message } else { $null }
             message = $_.Exception.Message
         }
     }
@@ -2370,8 +2421,8 @@ function Invoke-ElevatedPrototype {
         Write-Signal $mappedClose
         Wait-ForPath -Path $mappedClosed
         [IO.File]::Move($mappedOriginal, $mappedRenamed)
-        $mappedHashBefore = Get-Sha256 $mappedRenamed
-        Copy-NewFlushedFile -Source $mappedRenamed -Destination $mappedFresh
+        $mappedHashBefore = Get-SharedReadSha256 $mappedRenamed
+        Copy-NewFlushedFileFromSharedSource -Source $mappedRenamed -Destination $mappedFresh
         $freshHashBefore = Get-Sha256 $mappedFresh
         $mappedIdentity = Get-NativeIdentity $mappedRenamed
         $freshIdentity = Get-NativeIdentity $mappedFresh
@@ -2387,23 +2438,27 @@ function Invoke-ElevatedPrototype {
             Write-Signal $mappedWrite
             Wait-ForPath -Path $mappedResult
             $mappingOutcome = Get-Content -LiteralPath $mappedResult -Raw | ConvertFrom-Json
-            $mappedHashAfter = Get-Sha256 $mappedRenamed
+            $mappedHashAfter = Get-SharedReadSha256 $mappedRenamed
             $freshHashAfter = Get-Sha256 $mappedFresh
         }
         finally {
             if ($null -ne $mappedGuard) { $mappedGuard.Dispose() }
         }
-        if ($mappingOutcome.succeeded -and $mappedHashAfter -ne $mappedHashBefore) {
+        $mappedMutationDemonstrated = $mappingOutcome.succeeded -and $mappedHashAfter -ne $mappedHashBefore
+        if ($mappedMutationDemonstrated) {
             Add-ProbeResult -Id 'H-02' -Status PASS -Summary 'Sacrificial control confirms that rename and DACL transfer do not revoke a retained writable mapping; the mapped staging object is therefore never authoritative.' -Evidence @{ before = $mappedHashBefore; after = $mappedHashAfter; child = $mappingOutcome; guardAttempt = $mappedGuardAttempt } -Core
         }
         else {
             Add-ProbeResult -Id 'H-02' -Status BLOCKED -Summary 'The sacrificial mapped-section attack was not demonstrated on this host.' -Evidence @{ before = $mappedHashBefore; after = $mappedHashAfter; child = $mappingOutcome; guardAttempt = $mappedGuardAttempt } -Core
         }
-        if ($freshIdentity.fileId -ne $mappedIdentity.fileId -and $freshHashAfter -eq $freshHashBefore) {
-            Add-ProbeResult -Id 'H-03' -Status PASS -Summary 'A CREATE_NEW custody copy has a distinct file identity and remains unchanged when the retained mapping mutates only the staging object.' -Evidence @{ stagingIdentity = $mappedIdentity; freshIdentity = $freshIdentity; freshHash = $freshHashAfter } -Core
+        if (-not $mappedMutationDemonstrated) {
+            Add-ProbeResult -Id 'H-03' -Status BLOCKED -Summary 'Fresh-file-object isolation cannot be demonstrated without a successful retained-mapping mutation of the staging object.' -Evidence @{ stagingIdentity = $mappedIdentity; freshIdentity = $freshIdentity; stagingHashBefore = $mappedHashBefore; stagingHashAfter = $mappedHashAfter; freshHashBefore = $freshHashBefore; freshHashAfter = $freshHashAfter } -Core
+        }
+        elseif ($freshIdentity.fileId -ne $mappedIdentity.fileId -and $freshHashBefore -eq $mappedHashBefore -and $freshHashAfter -eq $freshHashBefore) {
+            Add-ProbeResult -Id 'H-03' -Status PASS -Summary 'A CREATE_NEW custody copy has a distinct file identity and remains unchanged when the retained mapping mutates only the staging object.' -Evidence @{ stagingIdentity = $mappedIdentity; freshIdentity = $freshIdentity; stagingHashBefore = $mappedHashBefore; freshHashBefore = $freshHashBefore; freshHashAfter = $freshHashAfter } -Core
         }
         else {
-            Add-ProbeResult -Id 'H-03' -Status FAIL -Summary 'Fresh-file-object custody did not isolate the retained writable mapping.' -Evidence @{ stagingIdentity = $mappedIdentity; freshIdentity = $freshIdentity; freshBefore = $freshHashBefore; freshAfter = $freshHashAfter } -Core
+            Add-ProbeResult -Id 'H-03' -Status FAIL -Summary 'Fresh-file-object custody did not isolate the retained writable mapping.' -Evidence @{ stagingIdentity = $mappedIdentity; freshIdentity = $freshIdentity; stagingHashBefore = $mappedHashBefore; freshHashBefore = $freshHashBefore; freshHashAfter = $freshHashAfter } -Core
         }
         Write-Signal $mappingChildStop
         Wait-ForProcessExit -ProcessId $mappingChildPid
