@@ -1293,7 +1293,7 @@ function Invoke-ActionCapture {
             name = $Name
             succeeded = $false
             errorType = $_.Exception.GetType().FullName
-            hresult = ('0x{0:X8}' -f ([uint32]$_.Exception.HResult))
+            hresult = ('0x{0:X8}' -f ([int64]$_.Exception.HResult -band 0xFFFFFFFFL))
             nativeErrorCode = if ($_.Exception -is [ComponentModel.Win32Exception]) { $_.Exception.NativeErrorCode } else { $null }
             message = $_.Exception.Message
         }
@@ -1641,7 +1641,7 @@ function Invoke-MappedChild {
                 succeeded = $false
                 pid = $PID
                 errorType = $_.Exception.GetType().FullName
-                hresult = ('0x{0:X8}' -f ([uint32]$_.Exception.HResult))
+                hresult = ('0x{0:X8}' -f ([int64]$_.Exception.HResult -band 0xFFFFFFFFL))
                 message = $_.Exception.Message
             })
         throw
@@ -1935,8 +1935,11 @@ function Invoke-ElevatedPrototype {
     $workerDirectoryGuards = [Collections.Generic.List[IDisposable]]::new()
     $cleanup = [ordered]@{ attempted = $false; succeeded = $false; runRootRemoved = $false; preserved = $false; residual = @() }
     $workerError = $null
+    $workerPhase = 'initialization'
+    $planCompleted = $false
 
     try {
+        $workerPhase = 'preflight'
         Get-ProjectRoot | Out-Null
         Assert-ContainedPath -Path $Paths.RunRoot -Parent $script:PrototypeDataRoot | Out-Null
         Assert-NoExistingReparseComponent -Path $Paths.RunRoot
@@ -2016,6 +2019,7 @@ function Invoke-ElevatedPrototype {
         }
         Add-ProbeResult -Id 'S-06' -Status BLOCKED -Summary 'The same-account orchestration request channel is path-constrained but is not cryptographically authenticated against a malicious sibling process.' -Evidence @{ controlRoot = $Paths.Control }
 
+        $workerPhase = 'create-fixed-vhdx'
         $diskpartScript = Join-Path $Paths.Control 'create-vhdx.txt'
         $diskpartLog = Join-Path $Paths.ReportRoot 'diskpart-create.log'
         $diskpartBody = "create vdisk file=`"$buildingImage`" maximum=128 type=fixed`r`nexit`r`n"
@@ -2034,6 +2038,7 @@ function Invoke-ElevatedPrototype {
             throw "Image has forbidden host attributes: $($buildingItem.Attributes)"
         }
 
+        $workerPhase = 'inspect-fixed-vhdx'
         $informationHandle = [MrieVhdxPrototype.VirtualDisk]::OpenReadOnly($buildingImage)
         try {
             $subtype = [MrieVhdxPrototype.VirtualDisk]::ProviderSubtype($informationHandle)
@@ -2047,6 +2052,7 @@ function Invoke-ElevatedPrototype {
         }
         Add-ProbeResult -Id 'B-01' -Status PASS -Summary 'Native virtual-disk information reports provider subtype 2 (fixed VHDX).' -Evidence @{ providerSubtype = $subtype; size = $buildingItem.Length } -Core
 
+        $workerPhase = 'initialize-synthetic-filesystem'
         $mounted = Mount-DiskImage -ImagePath $buildingImage -StorageType VHD -Access ReadWrite -NoDriveLetter -PassThru -ErrorAction Stop
         $buildingAttached = $true
         $disk = $mounted | Get-Disk
@@ -2134,7 +2140,7 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'G-03' -Status PASS -Summary 'Volume lock, flush, and dismount succeeded before image detach.' -Evidence @{ volumeName = $volumeNameRw } -Core
         }
         catch {
-            Add-ProbeResult -Id 'G-03' -Status BLOCKED -Summary 'Native volume lock/flush/dismount did not complete; Storage detach is still attempted for diagnostics.' -Evidence @{ error = $_.Exception.Message; hresult = ('0x{0:X8}' -f ([uint32]$_.Exception.HResult)) } -Core
+            Add-ProbeResult -Id 'G-03' -Status BLOCKED -Summary 'Native volume lock/flush/dismount did not complete; Storage detach is still attempted for diagnostics.' -Evidence @{ error = $_.Exception.Message; hresult = ('0x{0:X8}' -f ([int64]$_.Exception.HResult -band 0xFFFFFFFFL)) } -Core
         }
         Dismount-DiskImage -ImagePath $buildingImage -ErrorAction Stop
         $buildingAttached = $false
@@ -2390,7 +2396,7 @@ function Invoke-ElevatedPrototype {
         }
         catch {
             $dependencies = @()
-            Add-ProbeResult -Id 'B-02' -Status BLOCKED -Summary 'Native storage-dependency query could not be parsed on this host.' -Evidence @{ error = $_.Exception.Message; hresult = ('0x{0:X8}' -f ([uint32]$_.Exception.HResult)) } -Core
+            Add-ProbeResult -Id 'B-02' -Status BLOCKED -Summary 'Native storage-dependency query could not be parsed on this host.' -Evidence @{ error = $_.Exception.Message; hresult = ('0x{0:X8}' -f ([int64]$_.Exception.HResult -band 0xFFFFFFFFL)) } -Core
         }
         finally {
             if ($null -ne $physicalHandle) { $physicalHandle.Dispose() }
@@ -2661,18 +2667,39 @@ function Invoke-ElevatedPrototype {
         }
         Add-ProbeResult -Id 'A-01-A-10' -Status NOT_EXECUTED -Summary 'Production activation custody, permissions, crash injection, and signature-boundary tests are outside this host-only harness.' -Evidence @{ syntheticLinearizationMarker = $activationFinal } -Core
         Add-ProbeResult -Id 'C-12' -Status BLOCKED -Summary 'Reboot recovery was not executed because reboot authorization was expressly excluded.' -Evidence $null -Core
+        $workerPhase = 'planned-probes-complete'
+        $planCompleted = $true
     }
     catch {
-        $workerError = [ordered]@{
-            type = $_.Exception.GetType().FullName
-            hresult = ('0x{0:X8}' -f ([uint32]$_.Exception.HResult))
-            message = $_.Exception.Message
-            scriptStack = $_.ScriptStackTrace
-        }
+        $caughtError = $_
         $script:CoreFailure = $true
+        $signedHresult = [int]$caughtError.Exception.HResult
+        $workerError = [ordered]@{
+            phase = $workerPhase
+            type = $caughtError.Exception.GetType().FullName
+            hresult = ('0x{0:X8}' -f ([int64]$signedHresult -band 0xFFFFFFFFL))
+            hresultSigned = $signedHresult
+            message = $caughtError.Exception.Message
+            scriptStack = $caughtError.ScriptStackTrace
+        }
         Add-ProbeResult -Id 'WORKER' -Status FAIL -Summary 'Elevated prototype worker terminated before completing every planned probe.' -Evidence $workerError -Core
     }
     finally {
+        $workerResultRecorded = @($script:Results | Where-Object { $_.id -eq 'WORKER' }).Count -gt 0
+        if (-not $planCompleted -and -not $workerResultRecorded) {
+            $script:CoreFailure = $true
+            if ($null -eq $workerError) {
+                $workerError = [ordered]@{
+                    phase = $workerPhase
+                    type = 'MrieVhdxPrototype.IncompleteWorkerPlan'
+                    hresult = $null
+                    hresultSigned = $null
+                    message = 'The elevated worker left the planned probe sequence without recording a completed plan or a serialized exception.'
+                    scriptStack = $null
+                }
+            }
+            Add-ProbeResult -Id 'WORKER' -Status FAIL -Summary 'Elevated prototype worker did not complete every planned probe.' -Evidence $workerError -Core
+        }
         $cleanup.attempted = $true
 
         foreach ($signalName in @(
@@ -2819,7 +2846,7 @@ function Invoke-ElevatedPrototype {
         $cleanup.succeeded = $childJoinConfirmed -and $cleanup.residual.Count -eq 0
 
         if ($cleanup.succeeded) {
-            Add-ProbeResult -Id 'C-11-CONTROLLED' -Status INFO -Summary 'All recorded children exited; both exact images were detached; mount points were removed; and the exact synthetic run was intentionally preserved for safe review.' -Evidence $cleanup
+            Add-ProbeResult -Id 'C-11-CONTROLLED' -Status INFO -Summary 'All recorded children exited; every image created by this run was detached; mount points were removed; and the exact synthetic run was intentionally preserved for safe review.' -Evidence $cleanup
             Add-ProbeResult -Id 'C-11' -Status BLOCKED -Summary 'Automatic recursive deletion is disabled; safe identity-bound removal of the preserved synthetic run remains unproved.' -Evidence $cleanup -Core
         }
         else {
