@@ -216,3 +216,11 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Passed the boundary-safe clean gate with 710 tests, seven documented skips, nine deliberate live-root no-raw deselections, and statement/branch/combined coverage of 94.47%/90.04%/93.42%; dependency, Ruff, strict-mypy, Migration 1, Git/lock, secret, and runtime-import checks passed.
 - Added `docs/manifests/phase3b_offline_reliability_corrections.md` with the exact commit chain, gate evidence, deselection rationale, and scope attestation.
 - Accessed no historical raw evidence or marker, made no network request or acquisition, and created no production sealed storage or historical replica. The hard-link P1 and host-proof gaps remain open; Checkpoint 3B remains rejected and unaccepted; no replacement candidate exists.
+
+## September 1, 2026 — Synthetic ADR 0010 implementation authorized
+
+- Recorded the user's explicit authorization for project-local production-shaped sealed-generation contracts and code plus bounded disposable synthetic fixed-VHDX/NTFS, activation, ACL, mount, crash, recovery, quarantine, and cleanup tests without reboot.
+- Limited all generated host artifacts to exact run-ID subtrees beneath `data/quarantine/sealed-storage-synthetic/` or `reports/prototypes/phase3b-sealed-storage/`.
+- Required exact five-axis operator state, create-once synthetic activation event `L`, append-only lineage, non-mutating startup, idempotent recovery, and identity-bound fail-closed cleanup.
+- Preserved prohibitions on historical raw or marker access, network use, acquisition, historical or real activation, historical replication, migration, new accounts/services/tasks/drivers/features/dependencies, reboot, later checkpoints, replacement-candidate work, and acceptance claims.
+- Checkpoint 3B remains rejected and unaccepted; the hard-link P1 and incomplete host proof remain open; no implementation checkpoint is active.

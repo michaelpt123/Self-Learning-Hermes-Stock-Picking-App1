@@ -452,3 +452,11 @@ This file is append-only after its initial creation. Future entries may add veri
 - Dependency integrity, Ruff, strict mypy, module/console identity, Migration 1, clean main/no-remote/one-worktree topology, exact lock hash, tracked-artifact policy, tracked/history secret signatures, runtime-import policy, and final real runtime evidence passed.
 - The exact completion evidence and no-raw rationale are recorded in `docs/manifests/phase3b_offline_reliability_corrections.md`.
 - The pass made no historical raw or marker access, network request, acquisition, storage implementation or activation, historical replication, migration, or later-checkpoint change. It does not close the hard-link P1, complete host proof, create a replacement candidate, or accept Checkpoint 3B.
+
+## September 1, 2026 — Synthetic ADR 0010 implementation and non-reboot proof authorized
+
+- The user explicitly authorized the recommended next gate: bounded synthetic-only implementation of ADR 0010 and non-reboot host/recovery tests.
+- The gate permits project-local production-shaped sealed-generation code, deterministic disposable fixed-VHDX/NTFS artifacts, existing-token ACL/owner probes, transient attach/mount/detach operations, create-once synthetic activation `L`, child-process crash injection, startup classification, idempotent recovery, quarantine, and exact cleanup tests.
+- Generated artifacts are confined to exact run-ID subtrees under `data/quarantine/sealed-storage-synthetic/` or `reports/prototypes/phase3b-sealed-storage/`.
+- Historical raw and marker access, network use, acquisition, historical or real activation, historical replication, migration, new identities/services/tasks/drivers/features/dependencies, reboot, later checkpoints, replacement-candidate work, and acceptance claims remain unauthorized.
+- The exact authorization is recorded in `docs/manifests/phase3b_sealed_storage_synthetic_implementation_authorization.md`. Checkpoint 3B remains rejected and unaccepted; the hard-link P1 and incomplete host proof remain open.

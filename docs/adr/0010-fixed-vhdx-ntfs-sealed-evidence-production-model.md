@@ -1,6 +1,6 @@
 # ADR 0010 — Fixed-VHDX/NTFS Sealed-Evidence Production Model
 
-**Status:** Accepted architecture selection; implementation, activation, and historical replication are not authorized
+**Status:** Accepted architecture selection; bounded synthetic implementation and non-reboot proof are authorized; historical activation and replication are not authorized
 
 **Date:** September 1, 2026
 
@@ -149,11 +149,13 @@ work must execute and review at least:
 
 ## Explicit non-authorization
 
-This ADR selects architecture only. It does not authorize contracts, source
-changes, `src/mrie` sealed-storage code, production images, identities, services,
-tasks, dependencies, ACL changes, mounts, activation, historical raw or marker
-access, a historical replica, a migration, another acquisition, Checkpoint 3C or
-3D, a replacement Checkpoint 3B candidate, or Checkpoint 3B acceptance.
+This ADR originally selected architecture only. The subsequent user decision
+recorded below narrowly authorizes production-shaped source/contracts and
+disposable synthetic images, ACLs, mounts, activation, crash injection, and
+cleanup tests. It does not authorize identities, services, tasks, dependencies,
+machine-wide changes, historical raw or marker access, a historical activation
+or replica, migration, another acquisition, Checkpoint 3C or 3D, a replacement
+Checkpoint 3B candidate, or Checkpoint 3B acceptance.
 
 The hard-link P1 remains open until a separately authorized implementation and
 complete host evidence pass fresh independent review. `docs/CURRENT_PHASE.md`
@@ -166,3 +168,15 @@ possible gates remain separate: production synthetic implementation
 authorization; completion of every blocking host/recovery proof; fresh
 independent review; historical sealed-replica authorization and reconciliation;
 replacement-candidate review; and explicit user acceptance.
+
+## Subsequent synthetic implementation authorization
+
+On September 1, 2026, the user explicitly authorized the first future gate:
+bounded synthetic-only implementation of this ADR and non-reboot host/recovery
+tests. The exact operational scope and exclusions are in
+[`../manifests/phase3b_sealed_storage_synthetic_implementation_authorization.md`](../manifests/phase3b_sealed_storage_synthetic_implementation_authorization.md).
+
+The authorization permits project-local production-shaped code and disposable
+synthetic VHDX/NTFS operations only. It does not activate or access historical
+evidence, complete host proof, close the hard-link P1, create a replacement
+candidate, or accept Checkpoint 3B.
