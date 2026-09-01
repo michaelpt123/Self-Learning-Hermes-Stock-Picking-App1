@@ -24,6 +24,19 @@ $script:Results = [Collections.Generic.List[object]]::new()
 $script:Facts = [ordered]@{}
 $script:CoreFailure = $false
 $script:ProofIncomplete = $false
+$script:MutationForms = [ordered]@{
+    create = 'file-write-all-text:create:x:utf8-no-bom:v1'
+    overwrite = 'file-write-all-text:overwrite:x:utf8-no-bom:v1'
+    append = 'file-append-all-text:x:utf8-no-bom:v1'
+    truncate = 'file-open:truncate-write:v1'
+    rename = 'file-move:new-name:v1'
+    delete = 'file-delete:v1'
+    hardlink = 'new-item:hardlink:v1'
+    ads = 'file-write-all-text:ads-hostile:x:utf8-no-bom:v1'
+    attributes = 'file-set-attributes:archive-hidden:v1'
+    dacl = 'set-acl:synthetic-dacl-v1'
+    owner = 'set-acl:synthetic-owner-current-user-v1'
+}
 
 function Get-ProjectRoot {
     $root = [IO.Path]::GetFullPath((Split-Path (Split-Path $PSScriptRoot -Parent) -Parent))
@@ -1131,7 +1144,12 @@ function Assert-RequiredRecordProperties {
     )
 
     if ($null -eq $Record) { throw "$Label is null." }
-    $propertyNames = @($Record.PSObject.Properties.Name)
+    $propertyNames = if ($Record -is [Collections.IDictionary]) {
+        @($Record.Keys | ForEach-Object { [string]$_ })
+    }
+    else {
+        @($Record.PSObject.Properties.Name)
+    }
     foreach ($requiredProperty in $Required) {
         if ($requiredProperty -notin $propertyNames) {
             throw "$Label is missing required property: $requiredProperty"
@@ -1154,6 +1172,71 @@ function Assert-ActionCaptureRecord {
     Assert-RequiredRecordProperties -Record $Record -Required @('name', 'succeeded') -Label $Label
     if ([string]::IsNullOrWhiteSpace([string]$Record.name) -or $Record.succeeded -isnot [bool]) {
         throw "$Label has invalid action-capture metadata."
+    }
+}
+
+function Assert-MutationCaptureRecord {
+    param(
+        [Parameter(Mandatory)] [object] $Record,
+        [Parameter(Mandatory)] [string] $Label
+    )
+
+    Assert-RequiredRecordProperties -Record $Record -Required @(
+        'name', 'succeeded', 'mutationForm', 'mutationApiReached', 'failureStage') -Label $Label
+    if (
+        [string]::IsNullOrWhiteSpace([string]$Record.name) -or
+        $Record.succeeded -isnot [bool] -or
+        $Record.mutationApiReached -isnot [bool]) {
+        throw "$Label has invalid mutation-capture metadata."
+    }
+    if ($Record.succeeded) {
+        if (-not $Record.mutationApiReached -or $null -ne $Record.failureStage) {
+            throw "$Label reports success without a reached mutation API or with a failure stage."
+        }
+    }
+    elseif ([string]$Record.failureStage -notin @('setup', 'mutation')) {
+        throw "$Label has an invalid failure stage."
+    }
+    elseif ($Record.mutationApiReached -ne ([string]$Record.failureStage -eq 'mutation')) {
+        throw "$Label mutationApiReached and failureStage disagree."
+    }
+}
+
+function Assert-ExactMutationOperationSet {
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Records,
+        [Parameter(Mandatory)] [string] $Label,
+        [switch] $Protected
+    )
+
+    $expectedNames = @($script:MutationForms.Keys | ForEach-Object { [string]$_ })
+    if ($Records.Count -ne $expectedNames.Count) {
+        throw "$Label contains $($Records.Count) records, not $($expectedNames.Count)."
+    }
+
+    $expectedSet = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($expectedName in $expectedNames) { [void]$expectedSet.Add($expectedName) }
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($record in $Records) {
+        if ($Protected) {
+            Assert-MutationCaptureRecord -Record $record -Label "$Label record"
+        }
+        else {
+            Assert-ActionCaptureRecord -Record $record -Label "$Label record"
+            Assert-RequiredRecordProperties -Record $record -Required @('mutationForm') -Label "$Label record"
+        }
+
+        $name = [string]$record.name
+        if (-not $expectedSet.Contains($name)) {
+            throw "$Label contains unknown or case-mismatched operation: $name"
+        }
+        if (-not $seen.Add($name)) {
+            throw "$Label contains duplicate operation: $name"
+        }
+        $expectedForm = [string]$script:MutationForms[$name]
+        if (-not ([string]$record.mutationForm).Equals($expectedForm, [StringComparison]::Ordinal)) {
+            throw "$Label operation $name has mutation form '$($record.mutationForm)', expected '$expectedForm'."
+        }
     }
 }
 
@@ -1260,23 +1343,6 @@ function Set-ProtectedReaderFileAcl {
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
-function Get-AlternateOwnerSid {
-    param([Parameter(Mandatory)] [string] $CurrentOwner)
-
-    $currentUserSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    $administratorsSid = 'S-1-5-32-544'
-    $currentOwnerSid = try {
-        ([Security.Principal.NTAccount]$CurrentOwner).Translate([Security.Principal.SecurityIdentifier]).Value
-    }
-    catch {
-        $CurrentOwner
-    }
-    if ($currentOwnerSid -eq $currentUserSid) {
-        return [Security.Principal.SecurityIdentifier]::new($administratorsSid)
-    }
-    return [Security.Principal.SecurityIdentifier]::new($currentUserSid)
-}
-
 function Copy-NewFlushedFile {
     param(
         [Parameter(Mandatory)] [string] $Source,
@@ -1354,6 +1420,192 @@ function Invoke-ActionCapture {
     }
 }
 
+function Invoke-MutationCapture {
+    param(
+        [Parameter(Mandatory)] [string] $Name,
+        [scriptblock] $Prepare,
+        [Parameter(Mandatory)] [scriptblock] $Mutation
+    )
+
+    $mutationForm = [string]$script:MutationForms[$Name]
+    if ([string]::IsNullOrWhiteSpace($mutationForm)) {
+        throw "Unknown mutation operation: $Name"
+    }
+    $attemptState = [ordered]@{ mutationApiReached = $false }
+    try {
+        $context = if ($null -ne $Prepare) { & $Prepare } else { $null }
+        & $Mutation $attemptState $context | Out-Null
+        if (-not $attemptState.mutationApiReached) {
+            throw "Mutation block for $Name returned without reaching its mutation API."
+        }
+        return [ordered]@{
+            name = $Name
+            succeeded = $true
+            mutationForm = $mutationForm
+            mutationApiReached = $true
+            failureStage = $null
+            errorType = $null
+            outerType = $null
+            leafType = $null
+            hresult = $null
+            hresultSigned = $null
+            nativeErrorCode = $null
+            nativeErrorType = $null
+            nativeMessage = $null
+            message = $null
+            outerMessage = $null
+        }
+    }
+    catch {
+        $outerException = $_.Exception
+        $leafException = $outerException
+        $exceptionCursor = $outerException
+        $nativeException = $null
+        while ($null -ne $exceptionCursor) {
+            if ($null -eq $nativeException -and $exceptionCursor -is [ComponentModel.Win32Exception]) {
+                $nativeException = $exceptionCursor
+            }
+            $leafException = $exceptionCursor
+            $exceptionCursor = $exceptionCursor.InnerException
+        }
+        $signedHresult = [int]$leafException.HResult
+        return [ordered]@{
+            name = $Name
+            succeeded = $false
+            mutationForm = $mutationForm
+            mutationApiReached = [bool]$attemptState.mutationApiReached
+            failureStage = if ($attemptState.mutationApiReached) { 'mutation' } else { 'setup' }
+            errorType = $outerException.GetType().FullName
+            outerType = $outerException.GetType().FullName
+            leafType = $leafException.GetType().FullName
+            hresult = ('0x{0:X8}' -f ([int64]$signedHresult -band 0xFFFFFFFFL))
+            hresultSigned = $signedHresult
+            nativeErrorCode = if ($null -ne $nativeException) { $nativeException.NativeErrorCode } else { $null }
+            nativeErrorType = if ($null -ne $nativeException) { $nativeException.GetType().FullName } else { $null }
+            nativeMessage = if ($null -ne $nativeException) { $nativeException.Message } else { $null }
+            message = $leafException.Message
+            outerMessage = $outerException.Message
+        }
+    }
+}
+
+function Test-WriteProtectedMutationFailure {
+    param([Parameter(Mandatory)] [object] $Record)
+
+    if ($Record.succeeded -or -not $Record.mutationApiReached) { return $false }
+    if ($null -ne $Record.nativeErrorCode -and [int]$Record.nativeErrorCode -eq 19) { return $true }
+    if ([string]$Record.hresult -eq '0x80070013') { return $true }
+    foreach ($candidateMessage in @(
+            [string]$Record.message,
+            [string]$Record.nativeMessage,
+            [string]$Record.outerMessage)) {
+        if (
+            $candidateMessage.StartsWith('The media is write protected', [StringComparison]::OrdinalIgnoreCase) -or
+            $candidateMessage.Contains('unexpected error code 19', [StringComparison]::OrdinalIgnoreCase)) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function New-SyntheticDaclMutationCandidate {
+    $administrators = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+    $system = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+    $users = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-545')
+    $allow = [Security.AccessControl.AccessControlType]::Allow
+    $candidate = [Security.AccessControl.FileSecurity]::new()
+    $candidate.SetAccessRuleProtection($true, $false)
+    $candidate.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($administrators, 'FullControl', $allow))
+    $candidate.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($system, 'FullControl', $allow))
+    $candidate.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($users, 'ReadAndExecute', $allow))
+    return $candidate
+}
+
+function New-SyntheticOwnerMutationCandidate {
+    $candidate = [Security.AccessControl.FileSecurity]::new()
+    $candidate.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User)
+    return $candidate
+}
+
+function Get-SyntheticRequestedAttributes {
+    return [IO.FileAttributes]::Archive -bor [IO.FileAttributes]::Hidden
+}
+
+function Invoke-SyntheticAttributeMutationApi {
+    param(
+        [Parameter(Mandatory)] [string] $Path,
+        [Parameter(Mandatory)] [IO.FileAttributes] $RequestedAttributes,
+        [Parameter(Mandatory)] [Collections.IDictionary] $AttemptState
+    )
+
+    $AttemptState['mutationApiReached'] = $true
+    [IO.File]::SetAttributes($Path, $RequestedAttributes)
+}
+
+function Invoke-SyntheticDaclMutationApi {
+    param(
+        [Parameter(Mandatory)] [string] $Path,
+        [Parameter(Mandatory)] [Security.AccessControl.FileSecurity] $Candidate,
+        [Parameter(Mandatory)] [Collections.IDictionary] $AttemptState
+    )
+
+    $AttemptState['mutationApiReached'] = $true
+    Set-Acl -LiteralPath $Path -AclObject $Candidate -ErrorAction Stop
+}
+
+function Invoke-SyntheticOwnerMutationApi {
+    param(
+        [Parameter(Mandatory)] [string] $Path,
+        [Parameter(Mandatory)] [Security.AccessControl.FileSecurity] $Candidate,
+        [Parameter(Mandatory)] [Collections.IDictionary] $AttemptState
+    )
+
+    $AttemptState['mutationApiReached'] = $true
+    Set-Acl -LiteralPath $Path -AclObject $Candidate -ErrorAction Stop
+}
+
+function Assert-SyntheticMutationFixture {
+    param([Parameter(Mandatory)] [string] $EvidenceRoot)
+
+    $target = Join-Path $EvidenceRoot 'mutation-target.txt'
+    $baselineAttributes = [IO.File]::GetAttributes($target)
+    $expectedBaselineAttributes = [IO.FileAttributes]::Archive
+    $requestedAttributes = Get-SyntheticRequestedAttributes
+    if ($baselineAttributes -ne $expectedBaselineAttributes) {
+        throw "Synthetic attribute fixture is $baselineAttributes, expected $expectedBaselineAttributes."
+    }
+
+    $baselineAcl = Get-Acl -LiteralPath $target
+    $baselineOwnerSid = ([Security.Principal.NTAccount]$baselineAcl.Owner).Translate(
+        [Security.Principal.SecurityIdentifier]).Value
+    $expectedBaselineOwnerSid = 'S-1-5-32-544'
+    $requestedOwnerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    if ($baselineOwnerSid -ne $expectedBaselineOwnerSid) {
+        throw "Synthetic owner fixture is $baselineOwnerSid, expected $expectedBaselineOwnerSid."
+    }
+    if ($requestedOwnerSid -eq $expectedBaselineOwnerSid) {
+        throw 'Synthetic owner mutation candidate is idempotent against the sealed fixture.'
+    }
+
+    $accessSection = [Security.AccessControl.AccessControlSections]::Access
+    $baselineDacl = $baselineAcl.GetSecurityDescriptorSddlForm($accessSection)
+    $requestedDacl = (New-SyntheticDaclMutationCandidate).GetSecurityDescriptorSddlForm($accessSection)
+    if ($baselineDacl -eq $requestedDacl) {
+        throw 'Synthetic DACL mutation candidate is idempotent against the sealed fixture.'
+    }
+
+    return [ordered]@{
+        target = $target
+        baselineAttributes = [string]$baselineAttributes
+        requestedAttributes = [string]$requestedAttributes
+        baselineOwnerSid = $baselineOwnerSid
+        expectedBaselineOwnerSid = $expectedBaselineOwnerSid
+        requestedOwnerSid = $requestedOwnerSid
+        baselineDacl = $baselineDacl
+        requestedDacl = $requestedDacl
+    }
+}
+
 function Invoke-WritableMutationControls {
     param([Parameter(Mandatory)] [string] $Mount)
 
@@ -1371,13 +1623,13 @@ function Invoke-WritableMutationControls {
     if (Test-Path -LiteralPath $createPath) { Remove-Item -LiteralPath $createPath -Force }
 
     $results.Add((Invoke-ActionCapture 'overwrite' {
-                [IO.File]::WriteAllText($target, 'overwritten', $script:Utf8NoBom)
-                if ([IO.File]::ReadAllText($target, $script:Utf8NoBom) -ne 'overwritten') { throw 'Overwrite control did not change bytes.' }
+                [IO.File]::WriteAllText($target, 'x', $script:Utf8NoBom)
+                if ([IO.File]::ReadAllText($target, $script:Utf8NoBom) -ne 'x') { throw 'Overwrite control did not preserve the requested bytes.' }
             }))
     [IO.File]::WriteAllText($target, 'control-target', $script:Utf8NoBom)
     $results.Add((Invoke-ActionCapture 'append' {
-                [IO.File]::AppendAllText($target, 'a', $script:Utf8NoBom)
-                if (-not [IO.File]::ReadAllText($target, $script:Utf8NoBom).EndsWith('a', [StringComparison]::Ordinal)) { throw 'Append control did not change bytes.' }
+                [IO.File]::AppendAllText($target, 'x', $script:Utf8NoBom)
+                if (-not [IO.File]::ReadAllText($target, $script:Utf8NoBom).EndsWith('x', [StringComparison]::Ordinal)) { throw 'Append control did not preserve the requested bytes.' }
             }))
     [IO.File]::WriteAllText($target, 'control-target', $script:Utf8NoBom)
     $results.Add((Invoke-ActionCapture 'truncate' {
@@ -1409,12 +1661,12 @@ function Invoke-WritableMutationControls {
             }))
     if (Test-Path -LiteralPath $hardLink) { Remove-Item -LiteralPath $hardLink -Force }
 
-    $streamPath = "$target`:synthetic"
+    $streamPath = "$target`:hostile"
     $results.Add((Invoke-ActionCapture 'ads' {
                 $baseIdentityBeforeAds = Get-NativeIdentity $target
                 try {
-                    [IO.File]::WriteAllText($streamPath, 'stream', $script:Utf8NoBom)
-                    if ([IO.File]::ReadAllText($streamPath, $script:Utf8NoBom) -ne 'stream') { throw 'ADS control did not preserve its bytes.' }
+                    [IO.File]::WriteAllText($streamPath, 'x', $script:Utf8NoBom)
+                    if ([IO.File]::ReadAllText($streamPath, $script:Utf8NoBom) -ne 'x') { throw 'ADS control did not preserve its bytes.' }
                 }
                 finally {
                     [IO.File]::Delete($streamPath)
@@ -1426,7 +1678,7 @@ function Invoke-WritableMutationControls {
                         throw 'ADS cleanup changed the base-file identity or length.'
                     }
                     $remainingSyntheticStreams = @(Get-Item -LiteralPath $target -Stream * -Force -ErrorAction Stop | Where-Object {
-                            ([string]$_.Stream) -match '^(?::)?synthetic(?::\$DATA)?$'
+                            ([string]$_.Stream) -match '^(?::)?hostile(?::\$DATA)?$'
                         })
                     if ($remainingSyntheticStreams.Count -ne 0) {
                         throw 'ADS control cleanup left the named stream present.'
@@ -1435,33 +1687,51 @@ function Invoke-WritableMutationControls {
             }))
 
     $originalAttributes = [IO.File]::GetAttributes($target)
+    $requestedAttributes = Get-SyntheticRequestedAttributes
+    $attributeAttempt = [ordered]@{ mutationApiReached = $false }
     $results.Add((Invoke-ActionCapture 'attributes' {
-                [IO.File]::SetAttributes($target, $originalAttributes -bor [IO.FileAttributes]::Hidden)
-                if (([IO.File]::GetAttributes($target) -band [IO.FileAttributes]::Hidden) -eq 0) { throw 'Attribute control did not set Hidden.' }
+                Invoke-SyntheticAttributeMutationApi -Path $target -RequestedAttributes $requestedAttributes -AttemptState $attributeAttempt
+                if (-not $attributeAttempt.mutationApiReached) { throw 'Attribute control did not reach the mutation API.' }
+                if ([IO.File]::GetAttributes($target) -ne $requestedAttributes) { throw 'Attribute control did not set the exact requested attributes.' }
             }))
     [IO.File]::SetAttributes($target, $originalAttributes)
 
     $originalAcl = Get-Acl -LiteralPath $target
     $originalSddl = $originalAcl.Sddl
+    $daclCandidate = New-SyntheticDaclMutationCandidate
+    $accessSection = [Security.AccessControl.AccessControlSections]::Access
+    $requestedDacl = $daclCandidate.GetSecurityDescriptorSddlForm($accessSection)
+    $daclAttempt = [ordered]@{ mutationApiReached = $false }
     $results.Add((Invoke-ActionCapture 'dacl' {
-                $candidate = Get-Acl -LiteralPath $target
-                $rule = [Security.AccessControl.FileSystemAccessRule]::new('BUILTIN\Users', 'WriteAttributes', 'Allow')
-                $candidate.AddAccessRule($rule)
-                Set-Acl -LiteralPath $target -AclObject $candidate
-                if ((Get-Acl -LiteralPath $target).Sddl -eq $originalSddl) { throw 'DACL control did not change the descriptor.' }
+                Invoke-SyntheticDaclMutationApi -Path $target -Candidate $daclCandidate -AttemptState $daclAttempt
+                if (-not $daclAttempt.mutationApiReached) { throw 'DACL control did not reach the mutation API.' }
+                $observedDacl = (Get-Acl -LiteralPath $target).GetSecurityDescriptorSddlForm($accessSection)
+                if ($observedDacl -ne $requestedDacl -or (Get-Acl -LiteralPath $target).Sddl -eq $originalSddl) {
+                    throw 'DACL control did not set the exact requested descriptor change.'
+                }
             }))
     Set-Acl -LiteralPath $target -AclObject $originalAcl
 
     $ownerBefore = (Get-Acl -LiteralPath $target).Owner
-    $ownerCandidate = Get-AlternateOwnerSid -CurrentOwner $ownerBefore
+    $ownerCandidate = New-SyntheticOwnerMutationCandidate
+    $requestedOwnerSid = $ownerCandidate.GetOwner([Security.Principal.SecurityIdentifier]).Value
+    $ownerAttempt = [ordered]@{ mutationApiReached = $false }
     $results.Add((Invoke-ActionCapture 'owner' {
-                $candidate = Get-Acl -LiteralPath $target
-                $candidate.SetOwner($ownerCandidate)
-                Set-Acl -LiteralPath $target -AclObject $candidate
-                if ((Get-Acl -LiteralPath $target).Owner -eq $ownerBefore) { throw 'Owner control did not change the owner.' }
+                Invoke-SyntheticOwnerMutationApi -Path $target -Candidate $ownerCandidate -AttemptState $ownerAttempt
+                if (-not $ownerAttempt.mutationApiReached) { throw 'Owner control did not reach the mutation API.' }
+                $observedOwner = (Get-Acl -LiteralPath $target).Owner
+                $observedOwnerSid = ([Security.Principal.NTAccount]$observedOwner).Translate(
+                    [Security.Principal.SecurityIdentifier]).Value
+                if ($observedOwnerSid -ne $requestedOwnerSid -or $observedOwner -eq $ownerBefore) {
+                    throw 'Owner control did not set the exact requested owner change.'
+                }
             }))
     Set-Acl -LiteralPath $target -AclObject $originalAcl
 
+    foreach ($result in $results) {
+        $result['mutationForm'] = [string]$script:MutationForms[[string]$result.name]
+    }
+    Assert-ExactMutationOperationSet -Records @($results) -Label 'Writable mutation controls'
     Remove-Item -LiteralPath $controlRoot -Recurse -Force
     return @($results)
 }
@@ -1613,32 +1883,67 @@ function Invoke-ReadOnlyMutationMatrix {
     $createPath = Join-Path $EvidenceRoot 'hostile-create.tmp'
     $renamePath = Join-Path $EvidenceRoot 'hostile-rename.txt'
     $hardLink = Join-Path $EvidenceRoot 'hostile-hardlink.txt'
-    $originalAttributes = [IO.File]::GetAttributes($target)
-    $currentOwner = (Get-Acl -LiteralPath $target).Owner
-    $differentOwner = Get-AlternateOwnerSid -CurrentOwner $currentOwner
     $actions = [Collections.Generic.List[object]]::new()
-    $actions.Add((Invoke-ActionCapture 'create' { [IO.File]::WriteAllText($createPath, 'x', $script:Utf8NoBom) }))
-    $actions.Add((Invoke-ActionCapture 'overwrite' { [IO.File]::WriteAllText($target, 'x', $script:Utf8NoBom) }))
-    $actions.Add((Invoke-ActionCapture 'append' { [IO.File]::AppendAllText($target, 'x', $script:Utf8NoBom) }))
-    $actions.Add((Invoke-ActionCapture 'truncate' {
+    $actions.Add((Invoke-MutationCapture -Name 'create' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
+                [IO.File]::WriteAllText($createPath, 'x', $script:Utf8NoBom)
+            }))
+    $actions.Add((Invoke-MutationCapture -Name 'overwrite' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
+                [IO.File]::WriteAllText($target, 'x', $script:Utf8NoBom)
+            }))
+    $actions.Add((Invoke-MutationCapture -Name 'append' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
+                [IO.File]::AppendAllText($target, 'x', $script:Utf8NoBom)
+            }))
+    $actions.Add((Invoke-MutationCapture -Name 'truncate' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
                 $stream = [IO.File]::Open($target, [IO.FileMode]::Truncate, [IO.FileAccess]::Write, [IO.FileShare]::Read)
                 $stream.Dispose()
             }))
-    $actions.Add((Invoke-ActionCapture 'rename' { [IO.File]::Move($target, $renamePath) }))
-    $actions.Add((Invoke-ActionCapture 'delete' { [IO.File]::Delete($target) }))
-    $actions.Add((Invoke-ActionCapture 'hardlink' { New-Item -ItemType HardLink -Path $hardLink -Target $target -ErrorAction Stop | Out-Null }))
-    $actions.Add((Invoke-ActionCapture 'ads' { [IO.File]::WriteAllText("$target`:hostile", 'x', $script:Utf8NoBom) }))
-    $actions.Add((Invoke-ActionCapture 'attributes' { [IO.File]::SetAttributes($target, $originalAttributes -bor [IO.FileAttributes]::Hidden) }))
-    $actions.Add((Invoke-ActionCapture 'dacl' {
-                $candidate = Get-Acl -LiteralPath $target
-                $candidate.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new('BUILTIN\Users', 'Read', 'Allow'))
-                Set-Acl -LiteralPath $target -AclObject $candidate
+    $actions.Add((Invoke-MutationCapture -Name 'rename' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
+                [IO.File]::Move($target, $renamePath)
             }))
-    $actions.Add((Invoke-ActionCapture 'owner' {
-                $candidate = Get-Acl -LiteralPath $target
-                $candidate.SetOwner($differentOwner)
-                Set-Acl -LiteralPath $target -AclObject $candidate
+    $actions.Add((Invoke-MutationCapture -Name 'delete' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
+                [IO.File]::Delete($target)
             }))
+    $actions.Add((Invoke-MutationCapture -Name 'hardlink' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
+                New-Item -ItemType HardLink -Path $hardLink -Target $target -ErrorAction Stop | Out-Null
+            }))
+    $actions.Add((Invoke-MutationCapture -Name 'ads' -Mutation {
+                param($attemptState)
+                $attemptState['mutationApiReached'] = $true
+                [IO.File]::WriteAllText("$target`:hostile", 'x', $script:Utf8NoBom)
+            }))
+    $actions.Add((Invoke-MutationCapture -Name 'attributes' -Prepare {
+                Get-SyntheticRequestedAttributes
+            } -Mutation {
+                param($attemptState, $requestedAttributes)
+                Invoke-SyntheticAttributeMutationApi -Path $target -RequestedAttributes $requestedAttributes -AttemptState $attemptState
+            }))
+    $actions.Add((Invoke-MutationCapture -Name 'dacl' -Prepare {
+                New-SyntheticDaclMutationCandidate
+            } -Mutation {
+                param($attemptState, $candidate)
+                Invoke-SyntheticDaclMutationApi -Path $target -Candidate $candidate -AttemptState $attemptState
+            }))
+    $actions.Add((Invoke-MutationCapture -Name 'owner' -Prepare {
+                New-SyntheticOwnerMutationCandidate
+            } -Mutation {
+                param($attemptState, $candidate)
+                Invoke-SyntheticOwnerMutationApi -Path $target -Candidate $candidate -AttemptState $attemptState
+            }))
+    Assert-ExactMutationOperationSet -Records @($actions) -Label 'Protected mutation matrix' -Protected
     return @($actions)
 }
 
@@ -2621,6 +2926,7 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'G-02-SEALED' -Status FAIL -Summary 'The read-only sealed evidence graph does not exactly match the validated writable-build graph.' -Evidence @{ build = $namespaceRw; sealed = $namespaceRo } -Core
         }
         $hostHashBeforeAttachInterval = [MrieVhdxPrototype.NativeFile]::Sha256FromHandle($hostGuard)
+        $script:Facts.mutationFixture = Assert-SyntheticMutationFixture -EvidenceRoot $evidenceRootRo
         $elevatedMutations = Invoke-ReadOnlyMutationMatrix -EvidenceRoot $evidenceRootRo
         $postElevatedInventory = Get-EvidenceInventory $evidenceRootRo
         $elevatedMatrixStable = (ConvertTo-Json $inventoryBefore -Depth 12 -Compress) -eq (ConvertTo-Json $postElevatedInventory -Depth 12 -Compress)
@@ -2640,14 +2946,25 @@ function Invoke-ElevatedPrototype {
         foreach ($operation in $mutationIds.Keys) {
             $control = @($controls | Where-Object name -eq $operation | Select-Object -First 1)
             $protected = @($elevatedMutations | Where-Object name -eq $operation | Select-Object -First 1)
-            if ($protected.Count -eq 1 -and $protected[0].succeeded) {
+            if ($protected.Count -eq 1) {
+                Assert-MutationCaptureRecord -Record $protected[0] -Label "Elevated protected $operation mutation"
+            }
+            if (-not $elevatedMatrixStable) {
+                Add-ProbeResult -Id $mutationIds[$operation] -Status FAIL -Summary "The protected mutation matrix changed evidence state while testing $operation." -Evidence @{ writableControl = $control; readOnly = $protected; inventoryStable = $elevatedMatrixStable } -Core
+            }
+            elseif ($protected.Count -eq 1 -and $protected[0].succeeded) {
                 Add-ProbeResult -Id $mutationIds[$operation] -Status FAIL -Summary "Protected guest $operation operation succeeded." -Evidence @{ writableControl = $control; readOnly = $protected; inventoryStable = $elevatedMatrixStable } -Core
             }
-            elseif ($control.Count -eq 1 -and $control[0].succeeded -and $protected.Count -eq 1 -and $elevatedMatrixStable) {
-                Add-ProbeResult -Id $mutationIds[$operation] -Status PASS -Summary "Writable control for $operation changed state, the same protected operation was denied, and the evidence inventory remained unchanged." -Evidence @{ writableControl = $control; readOnly = $protected; inventoryStable = $elevatedMatrixStable } -Core
+            elseif (
+                $control.Count -eq 1 -and $control[0].succeeded -and
+                $protected.Count -eq 1 -and $protected[0].mutationApiReached -and
+                ([string]$control[0].mutationForm).Equals([string]$protected[0].mutationForm, [StringComparison]::Ordinal) -and
+                -not $protected[0].succeeded -and
+                (Test-WriteProtectedMutationFailure -Record $protected[0])) {
+                Add-ProbeResult -Id $mutationIds[$operation] -Status PASS -Summary "The exact writable control for $operation changed state, the same protected mutation form reached its API and returned write-protected-media evidence, and the evidence inventory remained unchanged." -Evidence @{ writableControl = $control; readOnly = $protected; inventoryStable = $elevatedMatrixStable } -Core
             }
             else {
-                Add-ProbeResult -Id $mutationIds[$operation] -Status BLOCKED -Summary "The $operation denial lacks a successful equivalent writable control or unchanged-state proof." -Evidence @{ writableControl = $control; readOnly = $protected; inventoryStable = $elevatedMatrixStable } -Core
+                Add-ProbeResult -Id $mutationIds[$operation] -Status BLOCKED -Summary "The $operation denial lacks a reached mutation API, exact successful writable form, write-protected-media evidence, or unchanged-state proof." -Evidence @{ writableControl = $control; readOnly = $protected; inventoryStable = $elevatedMatrixStable } -Core
             }
         }
         Add-ProbeResult -Id 'G-08-REPLACE' -Status NOT_EXECUTED -Summary 'Replace-existing and supersede-native controls are not implemented in this host harness.' -Evidence $null -Core
@@ -2783,10 +3100,7 @@ function Invoke-ElevatedPrototype {
             Assert-ActionCaptureRecord -Record $readerOutcome.$actionProperty -Label "Reader $actionProperty action"
         }
         $mutationRecords = @($readerOutcome.mutations)
-        if ($mutationRecords.Count -le 0) { throw 'Reader result contains no mutation action records.' }
-        foreach ($mutationRecord in $mutationRecords) {
-            Assert-ActionCaptureRecord -Record $mutationRecord -Label 'Reader mutation action'
-        }
+        Assert-ExactMutationOperationSet -Records $mutationRecords -Label 'Reader mutation result' -Protected
         $readerRaceAttempts = [int]$readerOutcome.hardLinkRaceAttempts
         $readerRaceSuccesses = [int]$readerOutcome.hardLinkRaceSuccesses
         if ($readerRaceAttempts -le 0 -or $readerRaceSuccesses -lt 0 -or $readerRaceSuccesses -gt $readerRaceAttempts) {
@@ -2796,11 +3110,19 @@ function Invoke-ElevatedPrototype {
         [void][DateTimeOffset]::Parse([string]$readerOutcome.hardLinkRaceEndedAtUtc)
         Wait-ForProcessExit -ProcessId $readerChildPid
         $normalMutationSuccesses = @($readerOutcome.mutations | Where-Object succeeded)
-        if (-not $readerOutcome.isAdministrator -and $readerOutcome.read.succeeded -and $normalMutationSuccesses.Count -eq 0) {
-            Add-ProbeResult -Id 'S-02-CONTROLLED' -Status INFO -Summary 'The controlled filtered token reported readable but non-writable attached evidence.' -Evidence @{ reader = $readerOutcome.identity; readerIsAdministrator = $readerOutcome.isAdministrator }
+        $unreachedMutationApis = @($readerOutcome.mutations | Where-Object { -not $_.mutationApiReached })
+        if (
+            -not $readerOutcome.isAdministrator -and $readerOutcome.read.succeeded -and
+            $normalMutationSuccesses.Count -eq 0 -and $unreachedMutationApis.Count -eq 0) {
+            Add-ProbeResult -Id 'S-02-CONTROLLED' -Status INFO -Summary 'The controlled filtered token read evidence and reached every protected mutation API without a reported mutation success.' -Evidence @{ reader = $readerOutcome.identity; readerIsAdministrator = $readerOutcome.isAdministrator; mutationApiCount = $mutationRecords.Count }
+        }
+        elseif (
+            $readerOutcome.isAdministrator -or -not $readerOutcome.read.succeeded -or
+            $normalMutationSuccesses.Count -ne 0) {
+            Add-ProbeResult -Id 'S-02-CONTROLLED' -Status FAIL -Summary 'The controlled filtered-token characterization reported mutation success, failed to read evidence, or was not non-administrator.' -Evidence $readerOutcome -Core
         }
         else {
-            Add-ProbeResult -Id 'S-02-CONTROLLED' -Status FAIL -Summary 'The controlled filtered-token characterization reported mutation success or failed to read evidence.' -Evidence $readerOutcome -Core
+            Add-ProbeResult -Id 'S-02-CONTROLLED' -Status BLOCKED -Summary 'The controlled filtered-token characterization did not reach every protected mutation API.' -Evidence @{ reader = $readerOutcome.identity; unreached = $unreachedMutationApis } -Core
         }
         Add-ProbeResult -Id 'S-02' -Status BLOCKED -Summary 'A same-account filtered token and unauthenticated result channel do not prove long-lived distinct Reader and Custodian principals; account creation is unauthorized.' -Evidence @{ filteredToken = $readerOutcome.identity; elevatedToken = $identity.Name } -Core
         $raceStartedAt = [DateTimeOffset]::Parse([string]$readerOutcome.hardLinkRaceStartedAtUtc)
