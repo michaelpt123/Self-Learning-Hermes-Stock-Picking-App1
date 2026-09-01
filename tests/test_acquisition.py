@@ -24,8 +24,13 @@ from mrie.errors import (
 from mrie.settings import Settings, load_settings
 from mrie.sources import acquisition
 from mrie.sources.acquisition import RuntimeEvidence, build_backfill_window, run_core_backfill
-from mrie.sources.manifests import ImmutableManifestStore, run_manifest_identity
-from mrie.sources.models import HistoryRequest, ProviderPage, SourceManifestStatus
+from mrie.sources.manifests import (
+    ImmutableManifestStore,
+    ManifestModel,
+    PublishedManifest,
+    run_manifest_identity,
+)
+from mrie.sources.models import HistoryRequest, ProviderPage, SourceManifest, SourceManifestStatus
 from mrie.sources.retry import ProviderFailureKind, ProviderRequestFailure
 from mrie.sources.storage import StoredPayload
 from mrie.sources.universe import CORE_UNIVERSE_SYMBOLS
@@ -39,6 +44,19 @@ RUNTIME = RuntimeEvidence(
     warehouse_schema_version=1,
 )
 REGULAR_GIT_STAGE = f"100644 {'b' * 40} 0\tAGENTS.md\0"
+
+
+@dataclass(slots=True)
+class AdvancingClock:
+    """Deterministic aware clock that returns a new instant on every call."""
+
+    value: datetime = NOW
+    step: timedelta = timedelta(microseconds=1)
+
+    def __call__(self) -> datetime:
+        observed = self.value
+        self.value += self.step
+        return observed
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,6 +267,29 @@ def _manifest_identity_path(root: Path, kind: str, identity: str) -> Path:
     return (
         root / "data/raw/yahoo/manifests" / kind / "identity-sha256" / digest[:2] / f"{digest}.json"
     )
+
+
+def _track_source_publish_submissions(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    reject_suffix: str | None = None,
+) -> list[str]:
+    """Track source-manifest submissions and optionally reject one identity."""
+    submitted: list[str] = []
+    original_publish = ImmutableManifestStore.publish
+
+    def tracked_publish(
+        store: ImmutableManifestStore,
+        manifest: ManifestModel,
+    ) -> PublishedManifest:
+        if isinstance(manifest, SourceManifest):
+            submitted.append(manifest.source_manifest_id)
+            if reject_suffix is not None and manifest.source_manifest_id.endswith(reject_suffix):
+                raise ImmutableWriteError("synthetic terminal source evidence failure")
+        return original_publish(store, manifest)
+
+    monkeypatch.setattr(ImmutableManifestStore, "publish", tracked_publish)
+    return submitted
 
 
 def test_success_publishes_exact_core_snapshot_last(
@@ -475,6 +516,154 @@ def test_every_retry_response_has_distinct_manifest_and_only_final_enters_snapsh
         "xlk-attempt-1" in manifest_id or "xlk-attempt-2" in manifest_id
         for manifest_id in snapshot["source_manifest_ids"]
     )
+
+
+def test_retry_then_exact_window_failure_uses_stable_attempt_evidence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings, session_dates = _settings(tmp_path, monkeypatch)
+    client = FakeClient(
+        session_dates[:-1],
+        retry_symbol="XLK",
+        retry_failures=1,
+    )
+    submitted = _track_source_publish_submissions(monkeypatch)
+
+    with pytest.raises(SourceRequestError, match="failed safely") as raised:
+        run_core_backfill(
+            settings,
+            CUTOFF,
+            confirm_yahoo_risk=True,
+            client_factory=lambda: client,
+            clock=AdvancingClock(),
+            sleep=lambda _seconds: None,
+            jitter_fraction=lambda: 0.0,
+        )
+
+    assert isinstance(raised.value.__cause__, SourceResponseError)
+    source_payloads = _source_manifest_payloads(settings.project.authorized_root)
+    assert len(source_payloads) == 2
+    assert {payload["status"] for payload in source_payloads} == {"INVALID"}
+    source_ids = sorted(str(payload["source_manifest_id"]) for payload in source_payloads)
+    run_id = str(source_payloads[0]["run_id"])
+    attempt_1 = f"source-{run_id}-xlk-attempt-1-invalid"
+    attempt_2 = f"source-{run_id}-xlk-attempt-2-invalid"
+    assert source_ids == [attempt_1, attempt_2]
+    assert submitted.count(attempt_1) == 1
+    assert submitted.count(attempt_2) == 1
+    runs = _run_manifest_payloads(settings.project.authorized_root)
+    assert {payload["status"] for payload in runs} == {"STARTED", "FAILED"}
+    failed = next(payload for payload in runs if payload["status"] == "FAILED")
+    assert failed["input_source_manifest_ids"] == [attempt_2]
+    summary = failed["validation_summary"]
+    assert isinstance(summary, dict)
+    assert summary["invalid_source_manifest_count"] == 1
+    assert _snapshot_files(settings.project.authorized_root) == []
+
+
+def test_retry_then_chart_failure_uses_stable_attempt_evidence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings, session_dates = _settings(tmp_path, monkeypatch)
+    client = FakeClient(
+        session_dates,
+        retry_symbol="XLK",
+        retry_failures=1,
+    )
+    sentinel = SourceResponseError("synthetic chart validation failure")
+
+    def reject_chart(*_args: object) -> None:
+        raise sentinel
+
+    monkeypatch.setattr(acquisition, "validate_yahoo_chart_v8", reject_chart)
+    submitted = _track_source_publish_submissions(monkeypatch)
+
+    with pytest.raises(SourceRequestError, match="failed safely") as raised:
+        run_core_backfill(
+            settings,
+            CUTOFF,
+            confirm_yahoo_risk=True,
+            client_factory=lambda: client,
+            clock=AdvancingClock(),
+            sleep=lambda _seconds: None,
+            jitter_fraction=lambda: 0.0,
+        )
+
+    assert raised.value.__cause__ is sentinel
+    source_payloads = _source_manifest_payloads(settings.project.authorized_root)
+    assert len(source_payloads) == 2
+    source_ids = sorted(str(payload["source_manifest_id"]) for payload in source_payloads)
+    run_id = str(source_payloads[0]["run_id"])
+    attempt_1 = f"source-{run_id}-xlk-attempt-1-invalid"
+    attempt_2 = f"source-{run_id}-xlk-attempt-2-invalid"
+    assert source_ids == [attempt_1, attempt_2]
+    assert submitted.count(attempt_1) == 1
+    assert submitted.count(attempt_2) == 1
+    runs = _run_manifest_payloads(settings.project.authorized_root)
+    failed = next(payload for payload in runs if payload["status"] == "FAILED")
+    assert failed["input_source_manifest_ids"] == [attempt_2]
+    summary = failed["validation_summary"]
+    assert isinstance(summary, dict)
+    assert summary["invalid_source_manifest_count"] == 1
+    assert _snapshot_files(settings.project.authorized_root) == []
+
+
+def test_terminal_source_evidence_failure_does_not_suppress_failed_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings, session_dates = _settings(tmp_path, monkeypatch)
+    client = FakeClient(
+        session_dates,
+        retry_symbol="XLK",
+        retry_failures=1,
+    )
+    sentinel = SourceResponseError("synthetic chart validation failure")
+
+    def reject_chart(*_args: object) -> None:
+        raise sentinel
+
+    monkeypatch.setattr(acquisition, "validate_yahoo_chart_v8", reject_chart)
+    submitted = _track_source_publish_submissions(
+        monkeypatch,
+        reject_suffix="-xlk-attempt-2-invalid",
+    )
+
+    with pytest.raises(SourceRequestError, match="failed safely") as raised:
+        run_core_backfill(
+            settings,
+            CUTOFF,
+            confirm_yahoo_risk=True,
+            client_factory=lambda: client,
+            clock=AdvancingClock(),
+            sleep=lambda _seconds: None,
+            jitter_fraction=lambda: 0.0,
+        )
+
+    assert raised.value.__cause__ is sentinel
+    assert any(
+        "Terminal source evidence could not be published safely" in note
+        for note in sentinel.__notes__
+    )
+    source_payloads = _source_manifest_payloads(settings.project.authorized_root)
+    assert len(source_payloads) == 1
+    attempt_1 = str(source_payloads[0]["source_manifest_id"])
+    run_id = str(source_payloads[0]["run_id"])
+    attempt_2 = f"source-{run_id}-xlk-attempt-2-invalid"
+    assert attempt_1 == f"source-{run_id}-xlk-attempt-1-invalid"
+    assert submitted.count(attempt_1) == 1
+    assert submitted.count(attempt_2) == 1
+    runs = _run_manifest_payloads(settings.project.authorized_root)
+    assert {payload["status"] for payload in runs} == {"STARTED", "FAILED"}
+    failed = next(payload for payload in runs if payload["status"] == "FAILED")
+    assert failed["input_source_manifest_ids"] == []
+    summary = failed["validation_summary"]
+    assert isinstance(summary, dict)
+    assert summary["invalid_source_manifest_count"] == 0
+    assert summary["failed_source_manifest_count"] == 0
+    assert _snapshot_files(settings.project.authorized_root) == []
 
 
 def test_exhausted_retries_manifest_every_received_response_without_snapshot(

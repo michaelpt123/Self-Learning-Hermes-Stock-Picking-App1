@@ -208,6 +208,16 @@ class _CompletedSymbol:
     record_count: int
 
 
+@dataclass(frozen=True, slots=True)
+class _RawAttempt:
+    """One received response with a stable future manifest timestamp."""
+
+    attempt_number: int
+    receipt: ChartReceipt
+    stored_raw: StoredPayload
+    manifest_created_at: datetime
+
+
 def _unique_payloads(payloads: list[StoredPayload]) -> tuple[StoredPayload, ...]:
     """Return one exact identity per content-addressed path, preserving receive order."""
     unique: dict[Path, StoredPayload] = {}
@@ -583,9 +593,10 @@ def _fetch_and_align_once(
     client: LiveHistoryClient,
     request: HistoryRequest,
     raw_store: ImmutablePayloadStore,
-    raw_attempts: list[tuple[int, ChartReceipt, StoredPayload]],
+    raw_attempts: list[_RawAttempt],
     attempt_counter: list[int],
     settings: Settings,
+    clock: Callable[[], datetime],
 ) -> tuple[ChartReceipt, StoredPayload, AdapterResult]:
     """Persist one exact response before invoking the aligned-parser boundary."""
     attempt_counter[0] += 1
@@ -594,7 +605,27 @@ def _fetch_and_align_once(
     receipt = _validate_receipt(pending.receipt, request)
     suffix = ".json" if receipt.content_type == "application/json" else ".bin"
     stored = raw_store.write(receipt.payload, suffix=suffix)
-    raw_attempts.append((attempt_number, receipt, stored))
+    retrieval_time = receipt.retrieval_time.astimezone(UTC)
+    try:
+        manifest_created_at = max(_now_utc(clock), retrieval_time)
+    except BaseException:
+        raw_attempts.append(
+            _RawAttempt(
+                attempt_number=attempt_number,
+                receipt=receipt,
+                stored_raw=stored,
+                manifest_created_at=retrieval_time,
+            )
+        )
+        raise
+    raw_attempts.append(
+        _RawAttempt(
+            attempt_number=attempt_number,
+            receipt=receipt,
+            stored_raw=stored,
+            manifest_created_at=manifest_created_at,
+        )
+    )
     page = pending.to_provider_page()
     aligned = _validate_aligned_page(settings, request, page)
     return receipt, stored, aligned
@@ -681,25 +712,40 @@ def _publish_invalid_raw_attempts(
     run_id: str,
     symbol: str,
     request_manifest_id: str,
-    raw_attempts: list[tuple[int, ChartReceipt, StoredPayload]],
-    clock: Callable[[], datetime],
+    raw_attempts: list[_RawAttempt],
+    published_by_attempt: dict[int, PublishedManifest],
 ) -> tuple[PublishedManifest, ...]:
-    """Bind every received retry response to its own immutable INVALID manifest."""
+    """Bind each not-yet-published response to one stable INVALID manifest."""
     publications: list[PublishedManifest] = []
-    for attempt_number, receipt, _stored in raw_attempts:
+    seen: set[int] = set()
+    for attempt in raw_attempts:
+        attempt_number = attempt.attempt_number
+        if attempt_number in seen:
+            raise SourceResponseError("The raw source attempt identity is duplicated.")
+        seen.add(attempt_number)
+        expected_id = f"source-{run_id}-{symbol.lower()}-attempt-{attempt_number}-invalid"
+        existing = published_by_attempt.get(attempt_number)
+        if existing is not None:
+            if existing.manifest_id != expected_id:
+                raise SourceResponseError(
+                    "The published raw source attempt identity is inconsistent."
+                )
+            continue
         model = _source_manifest(
             run_id=run_id,
             symbol=symbol,
             request_manifest_id=request_manifest_id,
-            receipt=receipt,
+            receipt=attempt.receipt,
             attempt_number=attempt_number,
             status=SourceManifestStatus.INVALID,
             record_count=None,
             coverage_start=None,
             coverage_end=None,
-            created_at=_now_utc(clock),
+            created_at=attempt.manifest_created_at,
         )
-        publications.append(manifest_store.publish(model))
+        publication = manifest_store.publish(model)
+        published_by_attempt[attempt_number] = publication
+        publications.append(publication)
     return tuple(publications)
 
 
@@ -988,7 +1034,8 @@ def run_core_backfill(
     active_symbol: str | None = None
     active_request_publication: PublishedManifest | None = None
     active_request_started_at: datetime | None = None
-    raw_attempts: list[tuple[int, ChartReceipt, StoredPayload]] = []
+    raw_attempts: list[_RawAttempt] = []
+    invalid_attempt_publications: dict[int, PublishedManifest] = {}
     attempt_counter = [0]
     failure: BaseException | None = None
 
@@ -1046,6 +1093,7 @@ def run_core_backfill(
         for symbol in CORE_UNIVERSE_SYMBOLS:
             active_symbol = symbol
             raw_attempts = []
+            invalid_attempt_publications = {}
             attempt_counter = [0]
             request = HistoryRequest(
                 symbol=symbol,
@@ -1071,6 +1119,7 @@ def run_core_backfill(
                     raw_attempts,
                     attempt_counter,
                     settings,
+                    clock,
                 ),
                 policy=policy,
                 sleep=sleep,
@@ -1083,10 +1132,10 @@ def run_core_backfill(
                     symbol=symbol,
                     request_manifest_id=active_request_publication.manifest_id,
                     raw_attempts=raw_attempts[:-1],
-                    clock=clock,
+                    published_by_attempt=invalid_attempt_publications,
                 )
                 received_source_publications.extend(invalid_publications)
-                received_payloads.extend(item[2] for item in raw_attempts[:-1])
+                received_payloads.extend(item.stored_raw for item in raw_attempts[:-1])
             observed_dates = tuple(record.session_date for record in result.parsed.records)
             if observed_dates != expected_dates:
                 missing = len(set(expected_dates) - set(observed_dates))
@@ -1107,18 +1156,18 @@ def run_core_backfill(
                 min_availability_time=receipt.retrieval_time,
                 max_availability_time=receipt.retrieval_time,
             )
-            created_at = _now_utc(clock)
+            final_attempt = raw_attempts[-1]
             source_model = _source_manifest(
                 run_id=run_id,
                 symbol=symbol,
                 request_manifest_id=active_request_publication.manifest_id,
                 receipt=receipt,
-                attempt_number=raw_attempts[-1][0],
+                attempt_number=final_attempt.attempt_number,
                 status=SourceManifestStatus.COMPLETE,
                 record_count=len(result.parsed.records),
                 coverage_start=window.sessions[0].close_time,
                 coverage_end=window.sessions[-1].close_time,
-                created_at=created_at,
+                created_at=final_attempt.manifest_created_at,
             )
             source_publication = manifest_store.publish(source_model)
             received_source_publications.append(source_publication)
@@ -1158,26 +1207,50 @@ def run_core_backfill(
         if not attempt_started and isinstance(failure, SourceAccessNotAuthorizedError):
             raise failure
         if attempt_started:
+            time_floor = max(
+                (
+                    started_at,
+                    active_request_started_at or started_at,
+                    *(item.source_model.created_at for item in completed),
+                    *(item.manifest_created_at for item in raw_attempts),
+                )
+            )
             try:
-                finished = _now_utc(clock)
-                failed_count = 0
-                invalid_count = 0
+                finished = max(_now_utc(clock), time_floor)
+            except (MrieError, OSError, TypeError, ValueError) as time_failure:
+                finished = time_floor
+                failure.add_note(
+                    f"The terminal evidence clock failed safely ({type(time_failure).__name__})."
+                )
+
+            failed_count = 0
+            invalid_count = 0
+            try:
                 if (
                     active_symbol is not None
                     and active_request_publication is not None
                     and raw_attempts
                 ):
+                    previously_published = set(invalid_attempt_publications)
                     invalid_publications = _publish_invalid_raw_attempts(
                         manifest_store,
                         run_id=run_id,
                         symbol=active_symbol,
                         request_manifest_id=active_request_publication.manifest_id,
                         raw_attempts=raw_attempts,
-                        clock=clock,
+                        published_by_attempt=invalid_attempt_publications,
                     )
                     received_source_publications.extend(invalid_publications)
-                    received_payloads.extend(item[2] for item in raw_attempts)
-                    terminal_source_publications.append(invalid_publications[-1])
+                    newly_published = set(invalid_attempt_publications) - previously_published
+                    received_payloads.extend(
+                        item.stored_raw
+                        for item in raw_attempts
+                        if item.attempt_number in newly_published
+                    )
+                    terminal_publication = invalid_attempt_publications[
+                        raw_attempts[-1].attempt_number
+                    ]
+                    terminal_source_publications.append(terminal_publication)
                     invalid_count = 1
                 elif (
                     active_symbol is not None
@@ -1194,21 +1267,31 @@ def run_core_backfill(
                     )
                     terminal_source_publications.append(manifest_store.publish(failed_source))
                     failed_count = 1
-                if len(completed) == len(CORE_UNIVERSE_SYMBOLS):
-                    failed_count = 0
-                    invalid_count = 0
+            except (MrieError, OSError, TypeError, ValueError) as evidence_failure:
+                failure.add_note(
+                    "Terminal source evidence could not be published safely "
+                    f"({type(evidence_failure).__name__})."
+                )
+
+            if len(completed) == len(CORE_UNIVERSE_SYMBOLS):
+                failed_count = 0
+                invalid_count = 0
+            try:
                 publish_failed_state(
                     finished=finished,
                     failed_count=failed_count,
                     invalid_count=invalid_count,
                 )
-            except (MrieError, OSError, TypeError, ValueError):
-                pass
+            except (MrieError, OSError, TypeError, ValueError) as run_failure:
+                failure.add_note(
+                    "The terminal FAILED run record could not be published safely "
+                    f"({type(run_failure).__name__})."
+                )
         if not isinstance(failure, Exception):
             raise failure
         raise SourceRequestError(
             f"The initial core backfill failed safely; run_id={run_id}."
-        ) from None
+        ) from failure
 
     finalized_at: datetime | None = None
     try:
