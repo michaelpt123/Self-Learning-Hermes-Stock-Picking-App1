@@ -1342,7 +1342,10 @@ def test_ancestor_junction_swap_after_inspection_is_rejected_before_read(
 
     monkeypatch.setattr(path_module, "_inspect_regular_file_with_identity", swap_after_inspection)
     monkeypatch.setattr(os, "read", guarded_read)
-    with pytest.raises(GovernedFileError, match="changed location") as exc_info:
+    with pytest.raises(
+        GovernedFileError,
+        match=r"changed location|linked or not a directory",
+    ) as exc_info:
         safe_read_text(governed_file, root)
     assert swapped is True
     assert read_attempted is False
@@ -1708,6 +1711,110 @@ def test_hardlinked_governed_file_is_rejected_before_content_read(tmp_path: Path
     with pytest.raises(GovernedFileError, match="unique regular file") as exc_info:
         safe_read_text(linked, root)
     assert sentinel not in str(exc_info.value)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only retained read-guard test")
+def test_safe_read_guard_denies_same_size_timestamp_restored_writer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    governed = root / "governed.txt"
+    original = b"original governed bytes"
+    replacement = b"X" * len(original)
+    assert len(original) == len(replacement)
+    governed.write_bytes(original)
+    original_stat = governed.stat()
+    real_open_guard = path_module._open_windows_file_guard
+    writer_denied = False
+    writer_succeeded = False
+
+    def attempt_writer_after_guard(path: Path) -> path_module._OwnedWindowsHandle:
+        nonlocal writer_denied, writer_succeeded
+        guard = real_open_guard(path)
+        try:
+            with path.open("r+b") as writer:
+                writer.seek(0)
+                writer.write(replacement)
+                writer.flush()
+                os.utime(
+                    path,
+                    ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns),
+                )
+            writer_succeeded = True
+        except OSError:
+            writer_denied = True
+        return guard
+
+    monkeypatch.setattr(
+        path_module,
+        "_open_windows_file_guard",
+        attempt_writer_after_guard,
+    )
+
+    assert safe_read_bytes(governed, root) == original
+    assert writer_denied is True
+    assert writer_succeeded is False
+    assert governed.read_bytes() == original
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only retained read-guard test")
+def test_preopened_writer_prevents_governed_content_read(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    governed = root / "governed.txt"
+    governed.write_bytes(b"must not load through a preopened writer")
+    original_read = os.read
+    read_attempted = False
+
+    def guarded_read(descriptor: int, length: int) -> bytes:
+        nonlocal read_attempted
+        read_attempted = True
+        return original_read(descriptor, length)
+
+    monkeypatch.setattr(os, "read", guarded_read)
+    with (
+        governed.open("r+b"),
+        pytest.raises(GovernedFileError, match="Cannot retain governed file safely"),
+    ):
+        safe_read_bytes(governed, root)
+    assert read_attempted is False
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only retained read-guard test")
+def test_safe_read_guard_close_failure_is_typed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    governed = root / "governed.txt"
+    governed.write_bytes(b"must not return after guard close failure")
+    real_open_guard = path_module._open_windows_file_guard
+    real_close = path_module._OwnedWindowsHandle.close
+    tracked: list[path_module._OwnedWindowsHandle] = []
+
+    def track_guard(path: Path) -> path_module._OwnedWindowsHandle:
+        guard = real_open_guard(path)
+        tracked.append(guard)
+        return guard
+
+    def close_then_fail(owner: path_module._OwnedWindowsHandle) -> None:
+        real_close(owner)
+        if tracked and owner is tracked[0]:
+            raise OSError("synthetic read-guard close failure")
+
+    monkeypatch.setattr(path_module, "_open_windows_file_guard", track_guard)
+    monkeypatch.setattr(path_module._OwnedWindowsHandle, "close", close_then_fail)
+
+    with pytest.raises(
+        GovernedHandleReleaseError,
+        match="Cannot release governed read guard safely",
+    ):
+        safe_read_bytes(governed, root)
+    assert len(tracked) == 1
+    assert path_module._windows_handle_is_closed(tracked[0]) is True
 
 
 def test_inaccessible_governed_file_fails_closed(

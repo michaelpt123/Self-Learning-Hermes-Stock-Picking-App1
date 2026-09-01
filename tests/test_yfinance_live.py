@@ -590,6 +590,96 @@ def test_governed_session_blocks_unapproved_egress_before_transport(
     assert calls == []
 
 
+def test_governed_session_blocks_inherited_websocket_transport(
+    live_config: LiveYFinanceClientConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inherited_calls: list[object] = []
+
+    def inherited_ws_connect(*args: object, **kwargs: object) -> object:
+        inherited_calls.append((args, kwargs))
+        pytest.fail("the governed session delegated to inherited WebSocket transport")
+
+    monkeypatch.setattr(
+        live_module.CurlSession,  # type: ignore[attr-defined]
+        "ws_connect",
+        inherited_ws_connect,
+    )
+    session = GovernedYahooSession(live_config)
+    try:
+        with pytest.raises(GovernedEgressBlockedError, match="WebSocket"):
+            session.ws_connect(
+                "wss://query2.finance.yahoo.com/socket",
+                on_message=lambda *_args: None,
+                on_error=lambda *_args: None,
+                on_open=lambda *_args: None,
+                on_close=lambda *_args: None,
+                headers={"X-Synthetic": "blocked"},
+            )
+    finally:
+        session.close()
+    assert inherited_calls == []
+
+
+@pytest.mark.parametrize("crumb", ["", "secret", 1])
+def test_non_none_crumb_is_blocked_without_consuming_period_request(
+    live_config: LiveYFinanceClientConfig,
+    history_request: HistoryRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    crumb: object,
+) -> None:
+    calls = _patch_transport(monkeypatch)
+    session = _bound_session(live_config, history_request)
+    rejected = _history_params(history_request)
+    rejected["crumb"] = crumb
+    try:
+        with pytest.raises(GovernedEgressBlockedError):
+            session.request(
+                "GET",
+                "https://query2.finance.yahoo.com/v8/finance/chart/SPY",
+                params=rejected,
+                timeout=10.0,
+            )
+        assert calls == []
+        session.request(
+            "GET",
+            "https://query2.finance.yahoo.com/v8/finance/chart/SPY",
+            params=_history_params(history_request),
+            timeout=10.0,
+        )
+        assert session.take_history_response() is not None
+    finally:
+        session.release_request()
+        session.close()
+    assert len(calls) == 1
+
+
+def test_none_crumb_is_removed_before_transport(
+    live_config: LiveYFinanceClientConfig,
+    history_request: HistoryRequest,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _patch_transport(monkeypatch)
+    session = _bound_session(live_config, history_request)
+    params = _history_params(history_request)
+    params["crumb"] = None
+    try:
+        session.request(
+            "GET",
+            "https://query2.finance.yahoo.com/v8/finance/chart/SPY",
+            params=params,
+            timeout=10.0,
+        )
+        assert session.take_history_response() is not None
+    finally:
+        session.release_request()
+        session.close()
+    assert len(calls) == 1
+    transported = calls[0]["params"]
+    assert isinstance(transported, dict)
+    assert "crumb" not in transported
+
+
 def test_blocked_endpoint_is_both_typed_and_oserror_for_yfinance_degradation() -> None:
     failure = GovernedEgressBlockedError("safe")
     assert isinstance(failure, SourceRequestError)

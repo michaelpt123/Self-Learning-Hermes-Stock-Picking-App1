@@ -34,6 +34,7 @@ from mrie.errors import (
 from mrie.paths import (
     ensure_governed_directory,
     hold_governed_directory,
+    hold_governed_directory_inventory,
     safe_read_bytes,
     safe_write_new_bytes,
     validate_project_root,
@@ -364,8 +365,18 @@ def _git_output(root: Path, git_dir: Path, *arguments: str) -> str:
 def collect_runtime_evidence(settings: Settings) -> RuntimeEvidence:
     """Require a clean committed implementation, exact lock, and Migration 1."""
     root = validate_project_root(settings.project.authorized_root)
-    git_dir = _validate_local_git_configuration(root)
-    with hold_governed_directory(root, root), hold_governed_directory(git_dir, root):
+    git_dir = root / ".git"
+    with (
+        hold_governed_directory(root, root),
+        hold_governed_directory_inventory(
+            git_dir,
+            root,
+            recursive=True,
+            hold_regular_files=True,
+        ),
+    ):
+        if _validate_local_git_configuration(root) != git_dir:
+            raise SourceConfigurationError("Git directory identity is outside the governed root.")
         if Path(_git_output(root, git_dir, "rev-parse", "--show-toplevel")) != root:
             raise SourceConfigurationError("Git worktree identity is outside the governed root.")
         if Path(_git_output(root, git_dir, "rev-parse", "--absolute-git-dir")) != git_dir:

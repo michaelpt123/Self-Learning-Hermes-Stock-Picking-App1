@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
+import os
 import subprocess
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
@@ -241,6 +242,20 @@ def _settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Settings
     )
     window = build_backfill_window(live, CUTOFF, now=NOW)
     return live, tuple(item.session_date for item in window.sessions)
+
+
+def _disable_runtime_directory_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace retained directory guards only in synthetic runtime-evidence tests."""
+    monkeypatch.setattr(
+        acquisition,
+        "hold_governed_directory",
+        lambda *_args, **_kwargs: nullcontext(),
+    )
+    monkeypatch.setattr(
+        acquisition,
+        "hold_governed_directory_inventory",
+        lambda *_args, **_kwargs: nullcontext(()),
+    )
 
 
 def _snapshot_files(root: Path) -> list[Path]:
@@ -925,11 +940,7 @@ def test_runtime_evidence_rejects_a_clean_but_unapproved_dependency_lock(
         "_validate_local_git_configuration",
         lambda _root: git_dir,
     )
-    monkeypatch.setattr(
-        acquisition,
-        "hold_governed_directory",
-        lambda *_args, **_kwargs: nullcontext(),
-    )
+    _disable_runtime_directory_guards(monkeypatch)
     monkeypatch.setattr(
         acquisition,
         "_git_output",
@@ -1105,11 +1116,7 @@ def test_collect_runtime_evidence_accepts_only_the_exact_clean_state(
     }
     monkeypatch.setattr(acquisition, "_CHECKPOINT3B_LOCK_SHA256", lock_digest)
     monkeypatch.setattr(acquisition, "_validate_local_git_configuration", lambda _root: git_dir)
-    monkeypatch.setattr(
-        acquisition,
-        "hold_governed_directory",
-        lambda *_args, **_kwargs: nullcontext(),
-    )
+    _disable_runtime_directory_guards(monkeypatch)
     monkeypatch.setattr(
         acquisition,
         "_git_output",
@@ -1129,6 +1136,82 @@ def test_collect_runtime_evidence_accepts_only_the_exact_clean_state(
     evidence = acquisition.collect_runtime_evidence(settings)
     assert evidence.code_identity == "a" * 40
     assert evidence.dependency_lock_sha256 == lock_digest
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only retained Git inventory test")
+def test_runtime_evidence_retains_git_configuration_across_git_commands(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    settings = load_settings(root=root, environment={}, expected_root=None)
+    git_dir = root / ".git"
+    (git_dir / "objects" / "info").mkdir(parents=True)
+    (git_dir / "info").mkdir()
+    config = git_dir / "config"
+    config_bytes = b"[core]\nrepositoryformatversion = 0\nbare = false\n"
+    config.write_bytes(config_bytes)
+    lock_bytes = b"synthetic exact lock\n"
+    (root / "requirements.lock").write_bytes(lock_bytes)
+    lock_digest = hashlib.sha256(lock_bytes).hexdigest().upper()
+    status_arguments = (
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=all",
+        "--ignore-submodules=all",
+    )
+    outputs = {
+        ("rev-parse", "--show-toplevel"): str(root),
+        ("rev-parse", "--absolute-git-dir"): str(git_dir),
+        ("rev-parse", "--is-inside-work-tree"): "true",
+        ("branch", "--show-current"): "main",
+        ("remote",): "",
+        status_arguments: "",
+        ("ls-files", "-v", "-z"): "H AGENTS.md\0",
+        ("ls-files", "--stage", "-z"): REGULAR_GIT_STAGE,
+        ("rev-parse", "HEAD"): "a" * 40,
+    }
+    writer_attempted = False
+    writer_denied = False
+    writer_succeeded = False
+
+    def guarded_git_output(_root: Path, _git_dir: Path, *arguments: str) -> str:
+        nonlocal writer_attempted, writer_denied, writer_succeeded
+        if not writer_attempted:
+            writer_attempted = True
+            original_stat = config.stat()
+            try:
+                with config.open("r+b") as writer:
+                    writer.write(b"X" * len(config_bytes))
+                    writer.flush()
+                    os.utime(
+                        config,
+                        ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns),
+                    )
+                writer_succeeded = True
+            except OSError:
+                writer_denied = True
+        return outputs[tuple(arguments)]
+
+    monkeypatch.setattr(acquisition, "_CHECKPOINT3B_LOCK_SHA256", lock_digest)
+    monkeypatch.setattr(acquisition, "_git_output", guarded_git_output)
+    monkeypatch.setattr(
+        acquisition,
+        "read_database_status",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            is_current=True,
+            current_version=1,
+            latest_version=1,
+        ),
+    )
+
+    evidence = acquisition.collect_runtime_evidence(settings)
+
+    assert evidence.code_identity == "a" * 40
+    assert writer_attempted is True
+    assert writer_denied is True
+    assert writer_succeeded is False
+    assert config.read_bytes() == config_bytes
 
 
 @pytest.mark.parametrize(
@@ -1192,11 +1275,7 @@ def test_collect_runtime_evidence_rejects_each_git_identity_gate(
     }
     outputs.update(overrides)
     monkeypatch.setattr(acquisition, "_validate_local_git_configuration", lambda _root: git_dir)
-    monkeypatch.setattr(
-        acquisition,
-        "hold_governed_directory",
-        lambda *_args, **_kwargs: nullcontext(),
-    )
+    _disable_runtime_directory_guards(monkeypatch)
     monkeypatch.setattr(
         acquisition,
         "_git_output",
@@ -1238,11 +1317,7 @@ def test_gitlink_mode_is_rejected_before_status_can_traverse_it(
         return outputs[key]
 
     monkeypatch.setattr(acquisition, "_validate_local_git_configuration", lambda _root: git_dir)
-    monkeypatch.setattr(
-        acquisition,
-        "hold_governed_directory",
-        lambda *_args, **_kwargs: nullcontext(),
-    )
+    _disable_runtime_directory_guards(monkeypatch)
     monkeypatch.setattr(acquisition, "_git_output", guarded_git_output)
 
     with pytest.raises(SourceConfigurationError, match="only regular tracked Git files"):
@@ -1275,11 +1350,7 @@ def test_collect_runtime_evidence_rejects_schema_and_final_state_changes(
         ("rev-parse", "HEAD"): "a" * 40,
     }
     monkeypatch.setattr(acquisition, "_validate_local_git_configuration", lambda _root: git_dir)
-    monkeypatch.setattr(
-        acquisition,
-        "hold_governed_directory",
-        lambda *_args, **_kwargs: nullcontext(),
-    )
+    _disable_runtime_directory_guards(monkeypatch)
     monkeypatch.setattr(acquisition, "safe_read_bytes", lambda *_args, **_kwargs: b"lock")
 
     monkeypatch.setattr(

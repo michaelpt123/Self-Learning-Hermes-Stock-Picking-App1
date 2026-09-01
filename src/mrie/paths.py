@@ -7,7 +7,7 @@ import hashlib
 import os
 import stat
 from collections.abc import Callable, Collection, Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PureWindowsPath
 from typing import Final, Literal, cast, overload
@@ -1238,6 +1238,83 @@ def _validate_open_file(
         raise GovernedFileError(f"Governed file identity changed during safe read: {path}")
 
 
+@contextmanager
+def _hold_windows_safe_read_guard(
+    path: Path,
+    expected: os.stat_result,
+    root: Path,
+) -> Iterator[None]:
+    """Deny concurrent Windows writes/deletes for one complete governed read."""
+    if os.name != "nt":
+        yield
+        return
+
+    guard: _OwnedWindowsHandle | None = None
+    primary_error: BaseException | None = None
+    body_started = False
+    try:
+        guard = _open_windows_file_guard(path)
+        raw_handle = _windows_handle_value(guard)
+        information = _validate_windows_output_handle(
+            raw_handle,
+            path,
+            root,
+            allow_delete_pending=False,
+        )
+        observed = os.lstat(path)
+        _validate_open_file(path, expected, observed)
+        if information.file_size != observed.st_size:
+            raise GovernedFileError(f"Governed file size changed before safe read: {path}")
+
+        body_started = True
+        body_error: BaseException | None = None
+        try:
+            yield
+        except BaseException as exc:
+            body_error = exc
+            raise
+        finally:
+            try:
+                final_information = _validate_windows_output_handle(
+                    raw_handle,
+                    path,
+                    root,
+                    expected_identity=_windows_handle_identity(information),
+                    expected_size=information.file_size,
+                    allow_delete_pending=False,
+                )
+                final_stat = os.lstat(path)
+                _validate_open_file(path, observed, final_stat)
+                if final_information.file_size != final_stat.st_size:
+                    raise GovernedFileError(f"Governed file size changed during safe read: {path}")
+            except (GovernedFileError, OSError) as exc:
+                guard_error = (
+                    exc
+                    if isinstance(exc, GovernedFileError)
+                    else GovernedFileError(f"Cannot revalidate governed read guard: {path}")
+                )
+                if guard_error is not exc:
+                    guard_error.__cause__ = exc
+                if body_error is not None:
+                    body_error.add_note(str(guard_error))
+                else:
+                    raise guard_error from exc
+    except BaseException as exc:
+        if isinstance(exc, OSError) and not body_started:
+            normalized = GovernedFileError(f"Cannot retain governed file safely: {path}")
+            primary_error = normalized
+            raise normalized from exc
+        primary_error = exc
+        raise
+    finally:
+        if guard is not None:
+            _release_windows_handles(
+                [guard],
+                failure_message=f"Cannot release governed read guard safely: {path}",
+                primary_error=primary_error,
+            )
+
+
 @overload
 def safe_read_bytes(path: str | Path, root: Path, *, required: Literal[True] = True) -> bytes: ...
 
@@ -1247,82 +1324,118 @@ def safe_read_bytes(path: str | Path, root: Path, *, required: Literal[False]) -
 
 
 def safe_read_bytes(path: str | Path, root: Path, *, required: bool = True) -> bytes | None:
-    """Read a governed file only after containment, reparse, and identity checks."""
+    """Read a governed file under retained path, identity, and mutation guards."""
     lexical_path = _governed_lexical_path(path, root)
+    inspection: tuple[Path, os.stat_result] | None = None
     try:
         inspection = _inspect_regular_file_with_identity(lexical_path, root, required=required)
+        if inspection is None:
+            return None
+        _, inspected_stat = inspection
+        directory_guard: AbstractContextManager[None] = (
+            _hold_governed_directory_chain(lexical_path.parent, root, create=False)
+            if os.name == "nt"
+            else nullcontext()
+        )
+        with directory_guard:
+            if os.name == "nt":
+                retained_inspection = _inspect_regular_file_with_identity(
+                    lexical_path,
+                    root,
+                    required=True,
+                )
+                if retained_inspection is None:
+                    raise GovernedFileError(
+                        f"Governed file disappeared before safe read: {lexical_path}"
+                    )
+                _, retained_stat = retained_inspection
+                _validate_open_file(lexical_path, inspected_stat, retained_stat)
+                inspected_stat = retained_stat
+
+            with _hold_windows_safe_read_guard(lexical_path, inspected_stat, root):
+                descriptor: int | None = None
+                primary_error: BaseException | None = None
+                result = b""
+                try:
+                    before = os.lstat(lexical_path)
+                    _validate_open_file(lexical_path, inspected_stat, before)
+                    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+                    descriptor = os.open(lexical_path, flags)
+                    opened = os.fstat(descriptor)
+                    _validate_open_file(lexical_path, before, opened)
+                    _validate_open_location(descriptor, lexical_path, root)
+
+                    path_after_open = os.lstat(lexical_path)
+                    if is_reparse_stat(path_after_open):
+                        raise GovernedFileError(
+                            f"Governed file became a reparse point: {lexical_path}"
+                        )
+                    _validate_open_file(lexical_path, opened, path_after_open)
+
+                    chunks: list[bytes] = []
+                    while chunk := os.read(descriptor, 1024 * 1024):
+                        chunks.append(chunk)
+
+                    opened_after_read = os.fstat(descriptor)
+                    path_after_read = os.lstat(lexical_path)
+                    _validate_open_file(lexical_path, opened, opened_after_read)
+                    if _content_identity(opened) != _content_identity(opened_after_read):
+                        raise GovernedFileError(
+                            f"Governed file changed while being read: {lexical_path}"
+                        )
+                    if is_reparse_stat(path_after_read):
+                        raise GovernedFileError(
+                            f"Governed file became a reparse point: {lexical_path}"
+                        )
+                    _validate_open_file(lexical_path, opened, path_after_read)
+                    result = b"".join(chunks)
+                except GovernedFileError as exc:
+                    primary_error = exc
+                    raise
+                except OSError as exc:
+                    normalized = GovernedFileError(
+                        f"Cannot read governed file safely: {lexical_path}"
+                    )
+                    primary_error = normalized
+                    raise normalized from exc
+                except BaseException as exc:
+                    primary_error = exc
+                    raise
+                finally:
+                    if descriptor is not None:
+                        try:
+                            os.close(descriptor)
+                        except BaseException as exc:
+                            if isinstance(exc, Exception):
+                                close_error: BaseException = GovernedFileError(
+                                    f"Cannot close governed file safely: {lexical_path}"
+                                )
+                                close_error.__cause__ = exc
+                            else:
+                                close_error = exc
+                            if primary_error is None:
+                                raise close_error from None
+                            if not isinstance(close_error, Exception) and isinstance(
+                                primary_error, Exception
+                            ):
+                                close_error.add_note(
+                                    "An earlier governed read also failed "
+                                    f"({type(primary_error).__name__})."
+                                )
+                                raise close_error from None
+                            if isinstance(close_error, Exception):
+                                primary_error.add_note(str(close_error))
+                            else:
+                                primary_error.add_note(
+                                    "The governed file descriptor also had a close interruption."
+                                )
+                return result
+    except GovernedFileError:
+        raise
     except PathContainmentError as exc:
+        if inspection is not None:
+            raise GovernedFileError(f"Governed file changed location: {lexical_path}") from exc
         raise GovernedFileError(f"Unsafe governed file: {lexical_path}") from exc
-    if inspection is None:
-        return None
-    _, inspected_stat = inspection
-
-    descriptor: int | None = None
-    primary_error: BaseException | None = None
-    result = b""
-    try:
-        before = os.lstat(lexical_path)
-        _validate_open_file(lexical_path, inspected_stat, before)
-        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-        descriptor = os.open(lexical_path, flags)
-        opened = os.fstat(descriptor)
-        _validate_open_file(lexical_path, before, opened)
-        _validate_open_location(descriptor, lexical_path, root)
-
-        path_after_open = os.lstat(lexical_path)
-        if is_reparse_stat(path_after_open):
-            raise GovernedFileError(f"Governed file became a reparse point: {lexical_path}")
-        _validate_open_file(lexical_path, opened, path_after_open)
-
-        chunks: list[bytes] = []
-        while chunk := os.read(descriptor, 1024 * 1024):
-            chunks.append(chunk)
-
-        opened_after_read = os.fstat(descriptor)
-        path_after_read = os.lstat(lexical_path)
-        _validate_open_file(lexical_path, opened, opened_after_read)
-        if _content_identity(opened) != _content_identity(opened_after_read):
-            raise GovernedFileError(f"Governed file changed while being read: {lexical_path}")
-        if is_reparse_stat(path_after_read):
-            raise GovernedFileError(f"Governed file became a reparse point: {lexical_path}")
-        _validate_open_file(lexical_path, opened, path_after_read)
-        result = b"".join(chunks)
-    except GovernedFileError as exc:
-        primary_error = exc
-        raise
-    except OSError as exc:
-        normalized = GovernedFileError(f"Cannot read governed file safely: {lexical_path}")
-        primary_error = normalized
-        raise normalized from exc
-    except BaseException as exc:
-        primary_error = exc
-        raise
-    finally:
-        if descriptor is not None:
-            try:
-                os.close(descriptor)
-            except BaseException as exc:
-                if isinstance(exc, Exception):
-                    close_error: BaseException = GovernedFileError(
-                        f"Cannot close governed file safely: {lexical_path}"
-                    )
-                    close_error.__cause__ = exc
-                else:
-                    close_error = exc
-                if primary_error is None:
-                    raise close_error from None
-                if not isinstance(close_error, Exception) and isinstance(primary_error, Exception):
-                    close_error.add_note(
-                        f"An earlier governed read also failed ({type(primary_error).__name__})."
-                    )
-                    raise close_error from None
-                if isinstance(close_error, Exception):
-                    primary_error.add_note(str(close_error))
-                else:
-                    primary_error.add_note(
-                        "The governed file descriptor also had a close interruption."
-                    )
-    return result
 
 
 @overload

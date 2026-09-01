@@ -21,7 +21,7 @@ from datetime import UTC, datetime, time
 from email.utils import parsedate_to_datetime
 from numbers import Integral, Real
 from pathlib import Path
-from typing import Final, Literal, cast
+from typing import Final, Literal, Never, cast
 from urllib.parse import unquote, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
@@ -421,10 +421,11 @@ def _validated_params(params: object, request: HistoryRequest) -> dict[str, obje
             "Live source parameters are outside the approved boundary."
         )
     crumb = copied.get("crumb")
-    if crumb is not None and type(crumb) is not str:
+    if crumb is not None:
         raise GovernedEgressBlockedError(
             "Live source parameters are outside the approved boundary."
         )
+    copied.pop("crumb", None)
     required = {"period1", "period2", "interval", "includePrePost", "events"}
     if not required <= set(copied):
         raise GovernedEgressBlockedError(
@@ -650,6 +651,21 @@ class GovernedYahooSession(CurlSession[Response]):
         """Forget any unclaimed raw response when a fetch leaves the boundary."""
         with self._state_lock:
             self._history_response = None
+
+    def ws_connect(
+        self,
+        url: object,
+        on_message: object = None,
+        on_error: object = None,
+        on_open: object = None,
+        on_close: object = None,
+        **kwargs: object,
+    ) -> Never:
+        """Block curl_cffi's direct WebSocket transport before any egress."""
+        del url, on_message, on_error, on_open, on_close, kwargs
+        raise GovernedEgressBlockedError(
+            "Live source WebSocket access is outside the approved boundary."
+        )
 
     def request(
         self,
