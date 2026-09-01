@@ -1,6 +1,6 @@
 # ADR 0010 — Fixed-VHDX/NTFS Sealed-Evidence Production Model
 
-**Status:** Accepted architecture selection; bounded synthetic implementation and non-reboot proof are authorized; historical activation and replication are not authorized
+**Status:** Accepted architecture selection; bounded synthetic implementation gate concluded fail-closed with Mode Run blocked before elevation or mutation; historical activation and replication are not authorized
 
 **Date:** September 1, 2026
 
@@ -164,10 +164,11 @@ continues to control operational authorization.
 ## Consequences and future gates
 
 Any future implementation must follow this model or obtain a new ADR. The next
-possible gates remain separate: production synthetic implementation
-authorization; completion of every blocking host/recovery proof; fresh
-independent review; historical sealed-replica authorization and reconciliation;
-replacement-candidate review; and explicit user acceptance.
+possible gates remain separate: new authority for the protected namespace and
+role model identified by the synthetic implementation outcome; completion of
+every blocking host/recovery proof; fresh independent review; historical
+sealed-replica authorization and reconciliation; replacement-candidate review;
+and explicit user acceptance.
 
 ## Subsequent synthetic implementation authorization
 
@@ -180,3 +181,26 @@ The authorization permits project-local production-shaped code and disposable
 synthetic VHDX/NTFS operations only. It does not activate or access historical
 evidence, complete host proof, close the hard-link P1, create a replacement
 candidate, or accept Checkpoint 3B.
+
+## Subsequent synthetic implementation outcome
+
+The authorized implementation gate concluded
+`FAIL_CLOSED / MODE_RUN_BLOCKED_BEFORE_MUTATION`. Production-shaped contracts and focused
+synthetic tests passed, but a Windows adversarial regression proved that a
+retained directory handle did not prevent same-account namespace rename through
+a Reader-controlled parent. Atomic protected child creation does not revoke the
+parent's rename or delete-child authority, and DiskPart plus the VHD/mount stack
+re-resolve pathnames outside retained handles. A post-operation identity check
+could therefore detect redirection only after privileged I/O had escaped the
+intended subtree.
+
+The `-Mode Run` regression exercised the entry point but reached only the
+controller authority preflight. Both host entry paths reject before elevation
+or mutation. Host
+containment and recovery remain `NOT_PROVEN`; the hard-link P1 remains open. A
+future synthetic host run requires separate authority for a protected
+Custodian-owned ancestor chain, control of every relevant ancestor ACL and
+surviving Reader handle, distinct authenticated roles where required, and proof
+that each privileged pathname consumer remains beneath that namespace. Exact
+evidence and exclusions are recorded in
+[`../manifests/phase3b_sealed_storage_synthetic_implementation_outcome.md`](../manifests/phase3b_sealed_storage_synthetic_implementation_outcome.md).

@@ -460,3 +460,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Generated artifacts are confined to exact run-ID subtrees under `data/quarantine/sealed-storage-synthetic/` or `reports/prototypes/phase3b-sealed-storage/`.
 - Historical raw and marker access, network use, acquisition, historical or real activation, historical replication, migration, new identities/services/tasks/drivers/features/dependencies, reboot, later checkpoints, replacement-candidate work, and acceptance claims remain unauthorized.
 - The exact authorization is recorded in `docs/manifests/phase3b_sealed_storage_synthetic_implementation_authorization.md`. Checkpoint 3B remains rejected and unaccepted; the hard-link P1 and incomplete host proof remain open.
+
+## September 1, 2026 — Synthetic ADR 0010 implementation gate concluded fail-closed
+
+- Production-shaped sealed-evidence contracts, activation, recovery, resolver, cleanup, and Windows host-harness code were implemented with deterministic synthetic tests under the bounded authorization.
+- The focused boundary-safe gate passed with 150 tests plus host `Validate`, host `SelfTest`, Ruff lint, Ruff format, and strict mypy. The final host-harness SHA-256 is `D091EA71AA42F5EA9F704FD354A3E2EE3E1ACA10AC0B48A591545E475D91964F`.
+- Executable Windows evidence disproved the remaining directory-handle containment assumption: a same-account process successfully renamed a directory while the retained guard was open. Reader-controlled ancestor authority can redirect pathname-based DiskPart or VHD/mount operations before a post-operation identity check detects substitution.
+- The `-Mode Run` regression exercised the entry point and stopped at the controller authority preflight. The controller and elevated-worker paths report `READER_CONTROLS_PREEXISTING_PATHNAME_ANCESTORS` and block before elevation or mutation; neither authorized synthetic base root was created, and host containment and recovery remain `NOT_PROVEN`.
+- No historical raw or marker enumeration, read, hash, copy, or mutation; network access; acquisition; historical activation or replication; migration; new identity, service, dependency, reboot, later checkpoint, review bundle, replacement candidate, or acceptance claim occurred.
+- The gate disposition is `FAIL_CLOSED / MODE_RUN_BLOCKED_BEFORE_MUTATION`. It does not close the hard-link P1 or accept Checkpoint 3B. A future run requires separately authorized protected-ancestor, parent-authority, distinct-role, and end-to-end pathname-containment prerequisites.
+- Exact outcome evidence is recorded in `docs/manifests/phase3b_sealed_storage_synthetic_implementation_outcome.md`.

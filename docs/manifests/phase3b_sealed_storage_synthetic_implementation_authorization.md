@@ -1,6 +1,6 @@
 # Phase 3B Sealed-Storage Synthetic Implementation Authorization
 
-**Status:** `AUTHORIZED_ACTIVE`
+**Status:** `CLOSED_FAIL_CLOSED`
 
 **Authorization date:** September 1, 2026
 
@@ -10,15 +10,21 @@
 
 **Replacement candidate:** No
 
+**Mode Run:** `ENTRYPOINT_EXERCISED / BLOCKED_BEFORE_ELEVATION_OR_MUTATION`
+
+**Outcome record:**
+[`phase3b_sealed_storage_synthetic_implementation_outcome.md`](phase3b_sealed_storage_synthetic_implementation_outcome.md)
+
 ## User decision
 
 After completion of the bounded offline reliability/governance pass, the user
 explicitly authorized the next recommended gate: a bounded, synthetic-only
 implementation of ADR 0010 and its non-reboot host/recovery tests.
 
-## Authorized implementation scope
+## Authorized implementation scope (historical)
 
-The gate may:
+The following list records what the gate permitted while active. It is not
+continuing authority for another synthetic run. While active, the gate could:
 
 - add project-local production-shaped sealed-generation contracts and source
   code under `src/mrie`;
@@ -96,3 +102,11 @@ implementation and bounded non-reboot host evidence. Any unexecuted role,
 raw-device, crash, cleanup, or reboot requirement remains blocking. A separate
 explicit authorization is required before historical replication, a replacement
 candidate, or Checkpoint 3B acceptance work.
+
+This authorization is now closed. The implementation and focused non-mutating
+verification completed, but Windows namespace evidence made Mode Run ineligible
+under the authorized existing-token boundary. Both host entry paths block it
+before elevation or mutation. Any future synthetic host run requires a new
+explicit authorization after the protected-ancestor, parent-authority,
+distinct-role, and pathname-containment prerequisites in the outcome record
+have been satisfied.
