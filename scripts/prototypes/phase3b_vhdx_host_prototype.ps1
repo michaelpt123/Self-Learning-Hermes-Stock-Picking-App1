@@ -24,9 +24,6 @@ $script:Results = [Collections.Generic.List[object]]::new()
 $script:Facts = [ordered]@{}
 $script:CoreFailure = $false
 $script:ProofIncomplete = $false
-$script:RawRestorationFailed = $false
-$script:LastRawProbe = $null
-$script:RawControl = $null
 
 function Get-ProjectRoot {
     $root = [IO.Path]::GetFullPath((Split-Path (Split-Path $PSScriptRoot -Parent) -Parent))
@@ -901,25 +898,6 @@ namespace MrieVhdxPrototype
             StringBuilder fileSystemNameBuffer,
             uint fileSystemNameSize);
 
-        public static SafeFileHandle OpenPhysicalRead(string physicalPath)
-        {
-            SafeFileHandle handle = CreateFileW(
-                physicalPath,
-                GENERIC_READ,
-                FILE_SHARE_READ | FILE_SHARE_WRITE,
-                IntPtr.Zero,
-                OPEN_EXISTING,
-                0,
-                IntPtr.Zero);
-            if (handle.IsInvalid)
-            {
-                int error = Marshal.GetLastWin32Error();
-                handle.Dispose();
-                throw new Win32Exception(error, "Opening physical virtual-disk device failed");
-            }
-            return handle;
-        }
-
         public static string VolumeNameFromMount(string mountPoint)
         {
             string normalized = mountPoint.EndsWith("\\", StringComparison.Ordinal) ? mountPoint : mountPoint + "\\";
@@ -1296,127 +1274,6 @@ function Copy-NewFlushedFileFromSharedSource {
     }
 }
 
-function Read-ExactBuffer {
-    param(
-        [Parameter(Mandatory)] [IO.Stream] $Stream,
-        [Parameter(Mandatory)] [byte[]] $Buffer
-    )
-
-    $total = 0
-    while ($total -lt $Buffer.Length) {
-        $read = $Stream.Read($Buffer, $total, $Buffer.Length - $total)
-        if ($read -eq 0) { throw 'Unexpected end of raw virtual-disk device.' }
-        $total += $read
-    }
-}
-
-function Invoke-RawSectorRoundTrip {
-    param(
-        [Parameter(Mandatory)] [string] $PhysicalPath,
-        [Parameter(Mandatory)] [long] $Offset,
-        [Parameter(Mandatory)] [int] $SectorSize
-    )
-
-    if ($SectorSize -le 0 -or ($Offset % $SectorSize) -ne 0) {
-        throw "Raw probe is not sector aligned: offset=$Offset sectorSize=$SectorSize"
-    }
-    $script:LastRawProbe = [ordered]@{
-        physicalPath = $PhysicalPath
-        offset = $Offset
-        sectorSize = $SectorSize
-        openSucceeded = $false
-        writeAttempted = $false
-        writeCallSucceeded = $false
-        flushSucceeded = $false
-        stateVerified = $false
-        observedChanged = $null
-        restored = $false
-        error = $null
-    }
-    $original = [byte[]]::new($SectorSize)
-    $changed = $null
-    $writeError = $null
-    $stream = $null
-    try {
-        try {
-            $stream = [IO.FileStream]::new($PhysicalPath, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::ReadWrite)
-            $script:LastRawProbe.openSucceeded = $true
-        }
-        catch {
-            $script:LastRawProbe.error = $_.Exception.Message
-            throw
-        }
-        [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
-        Read-ExactBuffer -Stream $stream -Buffer $original
-        $changed = [byte[]]$original.Clone()
-        $changed[0] = $changed[0] -bxor 1
-        try {
-            $script:LastRawProbe.writeAttempted = $true
-            [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
-            $stream.Write($changed, 0, $changed.Length)
-            $script:LastRawProbe.writeCallSucceeded = $true
-            $stream.Flush($true)
-            $script:LastRawProbe.flushSucceeded = $true
-        }
-        catch {
-            $writeError = $_
-            $script:LastRawProbe.error = $_.Exception.Message
-        }
-        $originalHex = [Convert]::ToHexString($original)
-        $changedHex = [Convert]::ToHexString($changed)
-        try {
-            $observed = [byte[]]::new($SectorSize)
-            [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
-            Read-ExactBuffer -Stream $stream -Buffer $observed
-            $observedHex = [Convert]::ToHexString($observed)
-            $script:LastRawProbe.stateVerified = $true
-            $script:LastRawProbe.observedChanged = $observedHex -ne $originalHex
-            if ($observedHex -ne $originalHex) {
-                [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
-                $stream.Write($original, 0, $original.Length)
-                $stream.Flush($true)
-                $restored = [byte[]]::new($SectorSize)
-                [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
-                Read-ExactBuffer -Stream $stream -Buffer $restored
-                if ([Convert]::ToHexString($restored) -ne $originalHex) {
-                    throw 'Raw sector restoration verification failed.'
-                }
-                $script:LastRawProbe.restored = $true
-            }
-        }
-        catch {
-            if ($script:LastRawProbe.writeAttempted) {
-                $script:RawRestorationFailed = $true
-            }
-            $script:LastRawProbe.error = $_.Exception.Message
-            throw "Raw sector state could not be verified and restored after a write attempt: $($_.Exception.Message)"
-        }
-        if ($observedHex -ne $originalHex) {
-            try {
-                $observedAfterRestore = [byte[]]::new($SectorSize)
-                [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
-                Read-ExactBuffer -Stream $stream -Buffer $observedAfterRestore
-                if ([Convert]::ToHexString($observedAfterRestore) -ne $originalHex) { throw 'Post-restore sector drift detected.' }
-            }
-            catch {
-                $script:RawRestorationFailed = $true
-                $script:LastRawProbe.error = $_.Exception.Message
-                throw "Raw sector restoration could not be revalidated: $($_.Exception.Message)"
-            }
-        }
-        if ($null -ne $writeError) {
-            throw $writeError
-        }
-        if ($observedHex -ne $changedHex) {
-            throw 'Raw control sector write did not produce the expected changed sector.'
-        }
-        return $script:LastRawProbe
-    }
-    finally {
-        if ($null -ne $stream) { $stream.Dispose() }
-    }
-}
-
 function Invoke-ActionCapture {
     param(
         [Parameter(Mandatory)] [string] $Name,
@@ -1451,14 +1308,7 @@ function Invoke-ActionCapture {
 }
 
 function Invoke-WritableMutationControls {
-    param(
-        [Parameter(Mandatory)] [string] $Mount,
-        [Parameter(Mandatory)] [string] $ImagePath,
-        [Parameter(Mandatory)] [long] $ExpectedImageSize,
-        [Parameter(Mandatory)] [string] $PhysicalPath,
-        [Parameter(Mandatory)] [long] $RawOffset,
-        [Parameter(Mandatory)] [int] $SectorSize
-    )
+    param([Parameter(Mandatory)] [string] $Mount)
 
     $controlRoot = Join-Path $Mount 'writable-controls'
     [IO.Directory]::CreateDirectory($controlRoot) | Out-Null
@@ -1564,14 +1414,6 @@ function Invoke-WritableMutationControls {
                 if ((Get-Acl -LiteralPath $target).Owner -eq $ownerBefore) { throw 'Owner control did not change the owner.' }
             }))
     Set-Acl -LiteralPath $target -AclObject $originalAcl
-
-    $rawBinding = Get-ExactSyntheticDiskBinding -ImagePath $ImagePath -ExpectedSize $ExpectedImageSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
-    if (-not ([string]$rawBinding.DevicePath).Equals($PhysicalPath, [StringComparison]::OrdinalIgnoreCase)) {
-        throw 'Writable raw control physical path no longer matches the exact synthetic image binding.'
-    }
-    $raw = Invoke-ActionCapture 'raw_block_write' { [void](Invoke-RawSectorRoundTrip -PhysicalPath $rawBinding.DevicePath -Offset $RawOffset -SectorSize $SectorSize) }
-    $script:RawControl = $script:LastRawProbe
-    $results.Add($raw)
 
     Remove-Item -LiteralPath $controlRoot -Recurse -Force
     return @($results)
@@ -2277,9 +2119,7 @@ function Invoke-ElevatedPrototype {
         $buildMountAccessAdded = $true
 
         $binding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
-        $disk = $binding.Disk
-        $physicalPathRw = $binding.DevicePath
-        $allBuildPartitions = @($disk | Get-Partition -ErrorAction Stop)
+        $allBuildPartitions = @($binding.Disk | Get-Partition -ErrorAction Stop)
         $partitionCandidates = @($allBuildPartitions | Where-Object { $_.PartitionNumber -eq $buildPartition.PartitionNumber })
         if ($partitionCandidates.Count -ne 1) {
             throw "Mounted synthetic partition binding was not unique; observed $($partitionCandidates.Count)."
@@ -2288,21 +2128,8 @@ function Invoke-ElevatedPrototype {
         if ($allBuildPartitions.Count -ne 1) {
             throw "Expected exactly one partition in the synthetic image; observed $($allBuildPartitions.Count)."
         }
-        $logicalSectorSize = [int]$disk.LogicalSectorSize
-        $rawControlOffset = [long]$buildPartition.Offset - (2L * $logicalSectorSize)
-        $rawControlEnd = $rawControlOffset + $logicalSectorSize
-        $rawPartitionOverlaps = @($allBuildPartitions | Where-Object {
-                $rawControlOffset -lt ([long]$_.Offset + [long]$_.Size) -and $rawControlEnd -gt [long]$_.Offset
-            })
-        if (
-            $rawControlOffset -lt (34L * $logicalSectorSize) -or
-            $rawControlEnd -gt ([long]$disk.Size - (34L * $logicalSectorSize)) -or
-            ($rawControlOffset % $logicalSectorSize) -ne 0 -or
-            $rawPartitionOverlaps.Count -ne 0) {
-            throw "No verified aligned sacrificial sector exists before the synthetic data partition: offset=$rawControlOffset sectorSize=$logicalSectorSize partitionOffset=$($buildPartition.Offset)"
-        }
         $workerPhase = 'validate-writable-controls'
-        $controls = Invoke-WritableMutationControls -Mount $Paths.BuildMount -ImagePath $buildingImage -ExpectedImageSize $expectedVirtualSize -PhysicalPath $physicalPathRw -RawOffset $rawControlOffset -SectorSize $logicalSectorSize
+        $controls = Invoke-WritableMutationControls -Mount $Paths.BuildMount
         $failedControls = @($controls | Where-Object { -not $_.succeeded })
         if ($failedControls.Count -eq 0) {
             Add-ProbeResult -Id 'S-03' -Status PASS -Summary 'All mutation APIs used for read-only denial tests succeeded against the writable synthetic control.' -Evidence $controls -Core
@@ -2587,58 +2414,8 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'B-01-ATTACHED' -Status PASS -Summary 'The retained attached handle reports fixed provider subtype 2.' -Evidence @{ providerSubtype = $subtypeAttached } -Core
         }
         $imageState = Get-DiskImage -ImagePath $finalImage -ErrorAction Stop
-        $physicalHandle = $null
-        try {
-            $physicalHandle = [MrieVhdxPrototype.NativeVolume]::OpenPhysicalRead($physicalPath)
-            $dependencies = @([MrieVhdxPrototype.VirtualDisk]::Dependencies($physicalHandle))
-            $expectedVendor = [Guid]'EC984AEC-A0F9-47E9-901F-71415A66345B'
-            $expectedHostVolume = [MrieVhdxPrototype.NativeVolume]::VolumeNameFromMount('C:\')
-            $expectedRelative = $finalImage.Substring(2).TrimStart('\')
-            $dependencyMatches = $false
-            $dependencyBackingIdentity = $null
-            $dependencyBackingHash = $null
-            if ($dependencies.Count -eq 1) {
-                $dependency = $dependencies[0]
-                $requiredDependencyFlags = 0x00000086
-                $forbiddenDependencyFlags = 0x00000709
-                $dependencyMetadataMatches = (
-                    $dependency.DeviceId -eq 3 -and
-                    $dependency.VendorId -eq $expectedVendor -and
-                    $dependency.AncestorLevel -eq 0 -and
-                    ([string]$dependency.DependencyDeviceName).Equals($physicalPath, [StringComparison]::OrdinalIgnoreCase) -and
-                    ([string]$dependency.HostVolumeName).TrimEnd('\').Equals($expectedHostVolume.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase) -and
-                    ([string]$dependency.DependentVolumeRelativePath).TrimStart('\').Equals($expectedRelative, [StringComparison]::OrdinalIgnoreCase) -and
-                    ([uint32]$dependency.DependencyTypeFlags -band $requiredDependencyFlags) -eq $requiredDependencyFlags -and
-                    ([uint32]$dependency.DependencyTypeFlags -band $forbiddenDependencyFlags) -eq 0)
-                if ($dependencyMetadataMatches) {
-                    $dependencyBackingPath = Join-Path ([string]$dependency.HostVolumeName) ([string]$dependency.DependentVolumeRelativePath).TrimStart('\')
-                    Assert-ExactPath -Observed $dependencyBackingPath -Expected $finalImage -Label 'Dependency backing image' | Out-Null
-                    Assert-ContainedPath -Path $dependencyBackingPath -Parent $Paths.Custody | Out-Null
-                    Assert-NoExistingReparseComponent -Path $dependencyBackingPath
-                    $dependencyBackingIdentity = Get-NativeIdentity $dependencyBackingPath
-                    $dependencyBackingHash = Get-Sha256 $dependencyBackingPath
-                    $dependencyMatches = (
-                        $dependencyBackingIdentity.volumeSerial -eq $finalIdentity.volumeSerial -and
-                        $dependencyBackingIdentity.fileId -eq $finalIdentity.fileId -and
-                        $dependencyBackingIdentity.length -eq $finalIdentity.length -and
-                        $dependencyBackingHash -eq $custodyHash)
-                }
-            }
-            $imageDeviceMatches = $imageState.Attached -and ([string]$imageState.DevicePath).Equals($physicalPath, [StringComparison]::OrdinalIgnoreCase)
-            if ($dependencyMatches -and $imageDeviceMatches) {
-                Add-ProbeResult -Id 'B-02' -Status PASS -Summary 'The sole dependency binds required/prohibited flags, physical device, host volume, relative path, backing file identity, digest, and retained attached device.' -Evidence @{ dependencies = $dependencies; imageState = $imageState; expectedHostVolume = $expectedHostVolume; expectedRelative = $expectedRelative; backingIdentity = $dependencyBackingIdentity; backingHash = $dependencyBackingHash } -Core
-            }
-            else {
-                Add-ProbeResult -Id 'B-02' -Status FAIL -Summary 'Storage dependency flags, device/path identity, backing file identity/digest, or exact attached device did not match the authoritative VHDX.' -Evidence @{ dependencies = $dependencies; imageState = $imageState; expectedHostVolume = $expectedHostVolume; expectedRelative = $expectedRelative; dependencyMatches = $dependencyMatches; imageDeviceMatches = $imageDeviceMatches; backingIdentity = $dependencyBackingIdentity; backingHash = $dependencyBackingHash } -Core
-            }
-        }
-        catch {
-            $dependencies = @()
-            Add-ProbeResult -Id 'B-02' -Status BLOCKED -Summary 'Native storage-dependency query could not be parsed on this host.' -Evidence @{ error = $_.Exception.Message; hresult = ('0x{0:X8}' -f ([int64]$_.Exception.HResult -band 0xFFFFFFFFL)) } -Core
-        }
-        finally {
-            if ($null -ne $physicalHandle) { $physicalHandle.Dispose() }
-        }
+        $imageDeviceMatches = $imageState.Attached -and ([string]$imageState.DevicePath).Equals($physicalPath, [StringComparison]::OrdinalIgnoreCase)
+        Add-ProbeResult -Id 'B-02' -Status NOT_EXECUTED -Summary 'Native storage-dependency inspection was deliberately excluded because opening a PhysicalDrive-number pathname could inspect a non-synthetic device after detach/number reuse.' -Evidence @{ imagePath = [string]$imageState.ImagePath; attached = [bool]$imageState.Attached; devicePath = [string]$imageState.DevicePath; retainedPhysicalPath = $physicalPath; imageDeviceMatches = $imageDeviceMatches } -Core
 
         $volumeIdentityMatches = (
             [string]$readOnlyDisk.Guid -eq [string]$buildStorageIdentity.diskGuid -and
@@ -2675,7 +2452,7 @@ function Invoke-ElevatedPrototype {
             volumeName = $volumeName
             volumeSerial = ('{0:X8}' -f $volumeSerial)
             accessPaths = $volumePaths
-            dependencies = $dependencies
+            dependencyInspectionStatus = 'NOT_EXECUTED'
         }
 
         $workerPhase = 'run-readonly-mutation-matrix'
@@ -2723,39 +2500,14 @@ function Invoke-ElevatedPrototype {
         Add-ProbeResult -Id 'G-10-DISPOSITION' -Status NOT_EXECUTED -Summary 'Delete-on-close and native/POSIX disposition controls are not implemented in this host harness.' -Evidence $null -Core
         Add-ProbeResult -Id 'G-16-EA-REPARSE-DIR' -Status NOT_EXECUTED -Summary 'Extended-attribute, reparse-tag, and directory mutation controls are not implemented in this host harness.' -Evidence $null -Core
 
-        $rawHostHashBefore = [MrieVhdxPrototype.NativeFile]::Sha256FromHandle($hostGuard)
-        $rawReadOnlyBinding = Get-ExactSyntheticDiskBinding -ImagePath $finalImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $true
-        if (-not ([string]$rawReadOnlyBinding.DevicePath).Equals($physicalPath, [StringComparison]::OrdinalIgnoreCase)) {
-            throw 'Read-only raw probe physical path no longer matches the exact synthetic image binding.'
+        $rawDeviceSafety = [ordered]@{
+            executed = $false
+            directPhysicalDriveHandleOpened = $false
+            sectorReadAttempted = $false
+            sectorWriteAttempted = $false
+            reason = 'PhysicalDrive-number paths are not stable identities after detach/number reuse.'
         }
-        $rawReadOnly = Invoke-ActionCapture 'raw_block_write_readonly' { $script:RawReadOnlyUnexpected = Invoke-RawSectorRoundTrip -PhysicalPath $rawReadOnlyBinding.DevicePath -Offset $rawControlOffset -SectorSize $logicalSectorSize }
-        $rawReadOnlyOutcome = $script:LastRawProbe
-        $rawHostHashAfter = [MrieVhdxPrototype.NativeFile]::Sha256FromHandle($hostGuard)
-        $rawControlAction = @($controls | Where-Object { $_.name -eq 'raw_block_write' } | Select-Object -First 1)
-        $rawControlSucceeded = (
-            $rawControlAction.Count -eq 1 -and
-            $rawControlAction[0].succeeded -and
-            $script:RawControl.observedChanged -and
-            $script:RawControl.restored)
-        $rawReadOnlyProvedNoChange = (
-            -not $rawReadOnly.succeeded -and
-            $rawHostHashBefore -eq $rawHostHashAfter -and
-            (
-                -not $rawReadOnlyOutcome.openSucceeded -or
-                ($rawReadOnlyOutcome.stateVerified -and -not $rawReadOnlyOutcome.observedChanged)
-            ))
-        if ($rawReadOnlyOutcome.observedChanged -or $rawHostHashBefore -ne $rawHostHashAfter -or ($rawReadOnlyOutcome.writeAttempted -and -not $rawReadOnlyOutcome.stateVerified)) {
-            Add-ProbeResult -Id 'G-17' -Status FAIL -Summary 'The read-only raw probe observed transient mutation, whole-image drift, or unverifiable state after a write attempt; restoration cannot be mistaken for enforcement.' -Evidence @{ writableControl = $rawControlAction; writableOutcome = $script:RawControl; readOnly = $rawReadOnly; readOnlyOutcome = $rawReadOnlyOutcome; imageBefore = $rawHostHashBefore; imageAfter = $rawHostHashAfter } -Core
-        }
-        elseif ($rawControlSucceeded -and $rawReadOnlyProvedNoChange) {
-            Add-ProbeResult -Id 'G-17' -Status PASS -Summary 'The writable raw-sector control produced and restored a measured change, while the read-only probe never observed changed bytes and the whole-image digest stayed stable.' -Evidence @{ writableControl = $rawControlAction; writableOutcome = $script:RawControl; readOnly = $rawReadOnly; readOnlyOutcome = $rawReadOnlyOutcome; imageBefore = $rawHostHashBefore; imageAfter = $rawHostHashAfter } -Core
-        }
-        elseif (-not $rawControlSucceeded) {
-            Add-ProbeResult -Id 'G-17' -Status BLOCKED -Summary 'Raw-device denial cannot count because its writable control did not demonstrate and restore an observed sector change.' -Evidence @{ writableControl = $rawControlAction; writableOutcome = $script:RawControl; readOnly = $rawReadOnly; readOnlyOutcome = $rawReadOnlyOutcome } -Core
-        }
-        else {
-            Add-ProbeResult -Id 'G-17' -Status BLOCKED -Summary 'The read-only raw probe did not mutate storage, but its denial/state-verification evidence was insufficient for PASS.' -Evidence @{ readOnly = $rawReadOnly; readOnlyOutcome = $rawReadOnlyOutcome; imageBefore = $rawHostHashBefore; imageAfter = $rawHostHashAfter } -Core
-        }
+        Add-ProbeResult -Id 'G-17' -Status NOT_EXECUTED -Summary 'Raw-device mutation was deliberately excluded; the harness does not directly open a PhysicalDrive handle or issue raw-sector I/O.' -Evidence $rawDeviceSafety -Core
 
         $workerPhase = 'run-filtered-reader-and-race-controls'
         $trustedCrossVolumePath = Join-Path $Paths.Adversary 'trusted-guest-cross-volume.link'
@@ -3117,9 +2869,6 @@ function Invoke-ElevatedPrototype {
         }
 
         Start-Sleep -Milliseconds 300
-        if ($script:RawRestorationFailed) {
-            $cleanup.residual += 'raw-sector-restoration-failed: exact synthetic run preserved for manual diagnosis'
-        }
 
         foreach ($directoryGuard in $workerDirectoryGuards) {
             try { $directoryGuard.Dispose() }
