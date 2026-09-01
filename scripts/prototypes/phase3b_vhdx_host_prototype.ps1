@@ -353,6 +353,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -727,13 +728,22 @@ namespace MrieVhdxPrototype
             return handle;
         }
 
-        public static void AttachReadOnlyNoDriveLetter(SafeFileHandle handle)
+        public static string AttachmentSecurityDescriptor(string readerSid)
+        {
+            if (String.IsNullOrWhiteSpace(readerSid))
+                throw new ArgumentException("Reader SID is required.", "readerSid");
+            SecurityIdentifier validatedSid = new SecurityIdentifier(readerSid);
+            return "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGX;;;" + validatedSid.Value + ")";
+        }
+
+        public static void AttachReadOnlyNoDriveLetter(SafeFileHandle handle, string readerSid)
         {
             ATTACH_PARAMETERS_V1 parameters = new ATTACH_PARAMETERS_V1 { Version = 1, Reserved = 0 };
             IntPtr descriptor;
             uint descriptorSize;
+            string attachmentSddl = AttachmentSecurityDescriptor(readerSid);
             if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                "D:P(A;;GA;;;SY)(A;;GA;;;BA)",
+                attachmentSddl,
                 1,
                 out descriptor,
                 out descriptorSize))
@@ -1521,6 +1531,48 @@ function New-SyntheticDaclMutationCandidate {
     return $candidate
 }
 
+function Get-AccessRuleFingerprint {
+    param([Parameter(Mandatory)] [Security.AccessControl.FileSystemSecurity] $Security)
+
+    $serializedRules = [Collections.Generic.List[string]]::new()
+    foreach ($rule in @($Security.GetAccessRules(
+                $true,
+                $true,
+                [Security.Principal.SecurityIdentifier]))) {
+        $record = [ordered]@{
+            sid = ([Security.Principal.SecurityIdentifier]$rule.IdentityReference).Value
+            accessControlType = [int]$rule.AccessControlType
+            fileSystemRights = [long]$rule.FileSystemRights
+            inheritanceFlags = [int]$rule.InheritanceFlags
+            propagationFlags = [int]$rule.PropagationFlags
+            isInherited = [bool]$rule.IsInherited
+        }
+        $serializedRules.Add(($record | ConvertTo-Json -Depth 4 -Compress))
+    }
+
+    $canonicalRules = [string[]]$serializedRules.ToArray()
+    [Array]::Sort($canonicalRules, [StringComparer]::Ordinal)
+    $rules = [Collections.Generic.List[object]]::new()
+    foreach ($serializedRule in $canonicalRules) {
+        $rules.Add(($serializedRule | ConvertFrom-Json))
+    }
+    return [ordered]@{
+        protected = [bool]$Security.AreAccessRulesProtected
+        rules = @($rules)
+    }
+}
+
+function Test-AccessRuleFingerprintEqual {
+    param(
+        [Parameter(Mandatory)] [Collections.IDictionary] $Left,
+        [Parameter(Mandatory)] [Collections.IDictionary] $Right
+    )
+
+    $leftJson = $Left | ConvertTo-Json -Depth 8 -Compress
+    $rightJson = $Right | ConvertTo-Json -Depth 8 -Compress
+    return $leftJson.Equals($rightJson, [StringComparison]::Ordinal)
+}
+
 function New-SyntheticOwnerMutationCandidate {
     $candidate = [Security.AccessControl.FileSecurity]::new()
     $candidate.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User)
@@ -1589,8 +1641,11 @@ function Assert-SyntheticMutationFixture {
 
     $accessSection = [Security.AccessControl.AccessControlSections]::Access
     $baselineDacl = $baselineAcl.GetSecurityDescriptorSddlForm($accessSection)
-    $requestedDacl = (New-SyntheticDaclMutationCandidate).GetSecurityDescriptorSddlForm($accessSection)
-    if ($baselineDacl -eq $requestedDacl) {
+    $baselineDaclFingerprint = Get-AccessRuleFingerprint -Security $baselineAcl
+    $requestedDaclCandidate = New-SyntheticDaclMutationCandidate
+    $requestedDacl = $requestedDaclCandidate.GetSecurityDescriptorSddlForm($accessSection)
+    $requestedDaclFingerprint = Get-AccessRuleFingerprint -Security $requestedDaclCandidate
+    if (Test-AccessRuleFingerprintEqual -Left $baselineDaclFingerprint -Right $requestedDaclFingerprint) {
         throw 'Synthetic DACL mutation candidate is idempotent against the sealed fixture.'
     }
 
@@ -1603,6 +1658,8 @@ function Assert-SyntheticMutationFixture {
         requestedOwnerSid = $requestedOwnerSid
         baselineDacl = $baselineDacl
         requestedDacl = $requestedDacl
+        baselineDaclFingerprint = $baselineDaclFingerprint
+        requestedDaclFingerprint = $requestedDaclFingerprint
     }
 }
 
@@ -1698,19 +1755,43 @@ function Invoke-WritableMutationControls {
 
     $originalAcl = Get-Acl -LiteralPath $target
     $originalSddl = $originalAcl.Sddl
-    $daclCandidate = New-SyntheticDaclMutationCandidate
     $accessSection = [Security.AccessControl.AccessControlSections]::Access
+    $originalDacl = $originalAcl.GetSecurityDescriptorSddlForm($accessSection)
+    $originalDaclFingerprint = Get-AccessRuleFingerprint -Security $originalAcl
+    $daclCandidate = New-SyntheticDaclMutationCandidate
     $requestedDacl = $daclCandidate.GetSecurityDescriptorSddlForm($accessSection)
+    $requestedDaclFingerprint = Get-AccessRuleFingerprint -Security $daclCandidate
     $daclAttempt = [ordered]@{ mutationApiReached = $false }
-    $results.Add((Invoke-ActionCapture 'dacl' {
-                Invoke-SyntheticDaclMutationApi -Path $target -Candidate $daclCandidate -AttemptState $daclAttempt
-                if (-not $daclAttempt.mutationApiReached) { throw 'DACL control did not reach the mutation API.' }
-                $observedDacl = (Get-Acl -LiteralPath $target).GetSecurityDescriptorSddlForm($accessSection)
-                if ($observedDacl -ne $requestedDacl -or (Get-Acl -LiteralPath $target).Sddl -eq $originalSddl) {
-                    throw 'DACL control did not set the exact requested descriptor change.'
-                }
-            }))
+    $daclObservation = [ordered]@{
+        originalSddl = $originalSddl
+        originalAccessSddl = $originalDacl
+        requestedAccessSddl = $requestedDacl
+        observedSddl = $null
+        observedAccessSddl = $null
+        originalFingerprint = $originalDaclFingerprint
+        requestedFingerprint = $requestedDaclFingerprint
+        observedFingerprint = $null
+    }
+    $daclResult = Invoke-ActionCapture 'dacl' {
+        Invoke-SyntheticDaclMutationApi -Path $target -Candidate $daclCandidate -AttemptState $daclAttempt
+        if (-not $daclAttempt.mutationApiReached) { throw 'DACL control did not reach the mutation API.' }
+        $observedAcl = Get-Acl -LiteralPath $target
+        $observedDacl = $observedAcl.GetSecurityDescriptorSddlForm($accessSection)
+        $observedDaclFingerprint = Get-AccessRuleFingerprint -Security $observedAcl
+        $daclObservation['observedSddl'] = $observedAcl.Sddl
+        $daclObservation['observedAccessSddl'] = $observedDacl
+        $daclObservation['observedFingerprint'] = $observedDaclFingerprint
+        if (
+            -not (Test-AccessRuleFingerprintEqual -Left $requestedDaclFingerprint -Right $observedDaclFingerprint) -or
+            (Test-AccessRuleFingerprintEqual -Left $originalDaclFingerprint -Right $observedDaclFingerprint)) {
+            throw 'DACL control did not set the exact requested access-rule change.'
+        }
+    }
     Set-Acl -LiteralPath $target -AclObject $originalAcl
+    foreach ($entry in $daclObservation.GetEnumerator()) {
+        $daclResult[$entry.Key] = $entry.Value
+    }
+    $results.Add($daclResult)
 
     $ownerBefore = (Get-Acl -LiteralPath $target).Owner
     $ownerCandidate = New-SyntheticOwnerMutationCandidate
@@ -2049,6 +2130,14 @@ function Invoke-ReaderChild {
 
         $readerPhase = 'read-and-validate-request'
         $request = Get-Content -LiteralPath $RequestPath -Raw | ConvertFrom-Json
+        Assert-RequiredRecordProperties -Record $request -Required @(
+            'evidenceRoot', 'imagePath', 'readerSid', 'hostAlias', 'crossVolumeLink',
+            'readyPath', 'raceStartSignal', 'raceEnteredPath', 'raceProgressPath',
+            'postLinearizationSignal', 'postLinearizationAck', 'raceStopSignal',
+            'resultPath') -Label 'Reader request' -Exact
+        if (-not ([string]$request.readerSid).Equals($readerSid, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Reader request SID does not match the child token SID: $($request.readerSid)"
+        }
         $evidenceRoot = Join-Path $paths.ReadOnlyMount 'MRIE_EVIDENCE'
         $hostAlias = Join-Path $paths.Adversary 'sealed-host-alias.vhdx'
         $crossVolumeLinkPath = Join-Path $paths.Adversary 'guest-cross-volume.link'
@@ -2455,6 +2544,8 @@ function Invoke-ElevatedPrototype {
         }
 
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $readerSid = $identity.User.Value
+        $attachmentSddl = [MrieVhdxPrototype.VirtualDisk]::AttachmentSecurityDescriptor($readerSid)
         $projectVolume = Get-Volume -DriveLetter C
         $projectRootAttributes = (Get-Item -LiteralPath (Get-ProjectRoot) -Force).Attributes
         $script:Facts.host = [ordered]@{
@@ -2774,7 +2865,7 @@ function Invoke-ElevatedPrototype {
         $hostGuard = [MrieVhdxPrototype.NativeFile]::OpenGuard($finalImage)
         try {
             $readOnlyHandle = [MrieVhdxPrototype.VirtualDisk]::OpenReadOnly($finalImage)
-            [MrieVhdxPrototype.VirtualDisk]::AttachReadOnlyNoDriveLetter($readOnlyHandle)
+            [MrieVhdxPrototype.VirtualDisk]::AttachReadOnlyNoDriveLetter($readOnlyHandle, $readerSid)
             $readOnlyAttached = $true
         }
         catch {
@@ -2784,7 +2875,7 @@ function Invoke-ElevatedPrototype {
             $readOnlyHandle = [MrieVhdxPrototype.VirtualDisk]::OpenReadOnly($finalImage)
             try {
                 $hostGuard = [MrieVhdxPrototype.NativeFile]::OpenGuard($finalImage)
-                [MrieVhdxPrototype.VirtualDisk]::AttachReadOnlyNoDriveLetter($readOnlyHandle)
+                [MrieVhdxPrototype.VirtualDisk]::AttachReadOnlyNoDriveLetter($readOnlyHandle, $readerSid)
                 $readOnlyAttached = $true
                 $guardOrdering = 'open-guard-attach'
             }
@@ -2898,7 +2989,7 @@ function Invoke-ElevatedPrototype {
             Add-ProbeResult -Id 'M-01' -Status FAIL -Summary 'The attached disk, partition, volume, mount, or exact image did not preserve the build-time storage identity.' -Evidence @{ build = $buildStorageIdentity; attachedDisk = $readOnlyDisk; attachedPartition = $readOnlyPartition; attachedVolume = $readOnlyVolume; physicalPath = $physicalPath; imageState = $imageState } -Core
         }
         Add-ProbeResult -Id 'M-04-M-07' -Status NOT_EXECUTED -Summary 'Junction/symlink substitution, mount swap, extra-path injection, and mount-disappearance negative tests are not implemented in this host harness.' -Evidence $null -Core
-        Add-ProbeResult -Id 'M-08' -Status NOT_EXECUTED -Summary 'A distinct Reader-principal denial probe against the custodian-only physical disk and volume device paths is not executable without the unauthorized distinct account boundary.' -Evidence @{ physicalPath = $physicalPath; volumeName = $volumeName } -Core
+        Add-ProbeResult -Id 'M-08' -Status NOT_EXECUTED -Summary 'The attachment grants GR/GX to the exact same-account Reader SID for path-based compatibility; direct volume/physical-device access and raw-read isolation were not tested.' -Evidence @{ physicalPath = $physicalPath; volumeName = $volumeName; readerSid = $readerSid; attachmentSddl = $attachmentSddl; directDeviceProbeExecuted = $false } -Core
         Add-ProbeResult -Id 'B-03-B-05' -Status NOT_EXECUTED -Summary 'Hostile differencing, VHD Set, unexpected dependency, writable attachment, and permanent-lifetime negative fixtures are not implemented in this harness.' -Evidence $null -Core
         $script:Facts.attachment = [ordered]@{
             ordering = $guardOrdering
@@ -2911,6 +3002,8 @@ function Invoke-ElevatedPrototype {
             volumeName = $volumeName
             volumeSerial = ('{0:X8}' -f $volumeSerial)
             accessPaths = $volumePaths
+            readerSid = $readerSid
+            securityDescriptor = $attachmentSddl
             dependencyInspectionStatus = 'NOT_EXECUTED'
         }
 
@@ -3001,6 +3094,7 @@ function Invoke-ElevatedPrototype {
         Write-AtomicJson -Path $Paths.ReaderRequest -Value ([ordered]@{
                 evidenceRoot = $evidenceRootRo
                 imagePath = $finalImage
+                readerSid = $readerSid
                 hostAlias = $hostAlias
                 crossVolumeLink = $crossVolumeLink
                 readyPath = $readerReady
@@ -3032,6 +3126,7 @@ function Invoke-ElevatedPrototype {
             $readerReadyRecord.ready -isnot [bool] -or -not $readerReadyRecord.ready -or
             -not ([string]$readerReadyRecord.phase).Equals('ready', [StringComparison]::Ordinal) -or
             $readerReadyRecord.isAdministrator -isnot [bool] -or $readerReadyRecord.isAdministrator -or
+            -not ([string]$readerReadyRecord.sid).Equals($readerSid, [StringComparison]::OrdinalIgnoreCase) -or
             [string]::IsNullOrWhiteSpace([string]$readerReadyRecord.identity) -or
             [string]::IsNullOrWhiteSpace([string]$readerReadyRecord.sid)) {
             throw 'Reader ready record did not prove a successful non-administrator child with complete token metadata.'
@@ -3452,6 +3547,7 @@ function Invoke-ElevatedPrototype {
             workerError = $workerError
             limitations = @(
                 'Distinct long-lived Reader and Custodian principals were not proven because account creation is unauthorized.',
+                'Attachment-level GR/GX is granted to the exact same-account Reader SID; direct volume/device raw-read isolation is not proven.',
                 'Reboot recovery was not tested because reboot authorization is excluded.',
                 'Production activation custody and full crash-injection matrices were not executed by this host-only harness.',
                 'Administrator, SYSTEM, kernel, trusted-role, physical, and offline-disk compromise remain outside the threat claim.'
