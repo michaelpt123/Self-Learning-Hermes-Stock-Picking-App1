@@ -1016,6 +1016,79 @@ function Get-Sha256 {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()
 }
 
+function Get-ExactSyntheticDiskBinding {
+    param(
+        [Parameter(Mandatory)] [string] $ImagePath,
+        [Parameter(Mandatory)] [long] $ExpectedSize,
+        [Parameter(Mandatory)] [ValidateSet('RAW', 'GPT')] [string] $ExpectedPartitionStyle,
+        [Parameter(Mandatory)] [bool] $ExpectedReadOnly
+    )
+
+    $image = Get-DiskImage -ImagePath $ImagePath -ErrorAction Stop
+    Assert-ExactPath -Observed ([string]$image.ImagePath) -Expected $ImagePath -Label 'Synthetic disk-image' | Out-Null
+    if (-not $image.Attached -or [int]$image.StorageType -ne 3 -or [long]$image.Size -ne $ExpectedSize) {
+        throw "Synthetic image is not attached as the expected $ExpectedSize-byte VHDX."
+    }
+    $devicePath = [string]$image.DevicePath
+    if ($devicePath -notmatch '^\\\\\.\\PhysicalDrive(?<number>[0-9]+)$') {
+        throw "Synthetic image has an unexpected device path: $devicePath"
+    }
+    $deviceNumber = [int]$Matches.number
+    if ([int]$image.Number -ne $deviceNumber) {
+        throw "Synthetic image Number $($image.Number) does not match device path $devicePath."
+    }
+
+    $associatedDisks = @($image | Get-Disk -ErrorAction Stop)
+    if ($associatedDisks.Count -ne 1) {
+        throw "Synthetic image has $($associatedDisks.Count) associated disks; expected exactly one."
+    }
+    $disk = $associatedDisks[0]
+    $violations = [Collections.Generic.List[string]]::new()
+    if ([int]$disk.Number -ne $deviceNumber) { $violations.Add("disk-number=$($disk.Number)") }
+    if ([long]$disk.Size -ne $ExpectedSize) { $violations.Add("disk-size=$($disk.Size)") }
+    if (-not ([string]$disk.BusType).Equals('File Backed Virtual', [StringComparison]::OrdinalIgnoreCase)) { $violations.Add("bus-type=$($disk.BusType)") }
+    if ([bool]$disk.IsReadOnly -ne $ExpectedReadOnly) { $violations.Add("read-only=$($disk.IsReadOnly)") }
+    if ([bool]$disk.IsOffline) { $violations.Add('offline=true') }
+    if ([bool]$disk.IsBoot) { $violations.Add('boot=true') }
+    if ([bool]$disk.IsSystem) { $violations.Add('system=true') }
+    if ([bool]$disk.IsClustered) { $violations.Add('clustered=true') }
+    if (-not ([string]$disk.PartitionStyle).Equals($ExpectedPartitionStyle, [StringComparison]::OrdinalIgnoreCase)) { $violations.Add("partition-style=$($disk.PartitionStyle)") }
+    if ([string]::IsNullOrWhiteSpace([string]$disk.UniqueId)) { $violations.Add('unique-id=empty') }
+    if ($violations.Count -ne 0) {
+        throw "Synthetic disk binding predicates failed: $($violations -join '; ')"
+    }
+
+    return [pscustomobject]@{
+        Image = $image
+        Disk = $disk
+        DevicePath = $devicePath
+        DiskNumber = $deviceNumber
+    }
+}
+
+function Wait-ExactSyntheticDiskBinding {
+    param(
+        [Parameter(Mandatory)] [string] $ImagePath,
+        [Parameter(Mandatory)] [long] $ExpectedSize,
+        [Parameter(Mandatory)] [ValidateSet('RAW', 'GPT')] [string] $ExpectedPartitionStyle,
+        [Parameter(Mandatory)] [bool] $ExpectedReadOnly,
+        [int] $TimeoutSeconds = 10
+    )
+
+    $lastError = $null
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+        try {
+            return Get-ExactSyntheticDiskBinding -ImagePath $ImagePath -ExpectedSize $ExpectedSize -ExpectedPartitionStyle $ExpectedPartitionStyle -ExpectedReadOnly $ExpectedReadOnly
+        }
+        catch {
+            $lastError = $_.Exception.Message
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "Exact synthetic disk binding did not become ready within $TimeoutSeconds seconds. Last error: $lastError"
+}
+
 function Write-FlushedBytes {
     param(
         [Parameter(Mandatory)] [string] $Path,
@@ -1304,6 +1377,8 @@ function Invoke-ActionCapture {
 function Invoke-WritableMutationControls {
     param(
         [Parameter(Mandatory)] [string] $Mount,
+        [Parameter(Mandatory)] [string] $ImagePath,
+        [Parameter(Mandatory)] [long] $ExpectedImageSize,
         [Parameter(Mandatory)] [string] $PhysicalPath,
         [Parameter(Mandatory)] [long] $RawOffset,
         [Parameter(Mandatory)] [int] $SectorSize
@@ -1396,7 +1471,11 @@ function Invoke-WritableMutationControls {
             }))
     Set-Acl -LiteralPath $target -AclObject $originalAcl
 
-    $raw = Invoke-ActionCapture 'raw_block_write' { [void](Invoke-RawSectorRoundTrip -PhysicalPath $PhysicalPath -Offset $RawOffset -SectorSize $SectorSize) }
+    $rawBinding = Get-ExactSyntheticDiskBinding -ImagePath $ImagePath -ExpectedSize $ExpectedImageSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
+    if (-not ([string]$rawBinding.DevicePath).Equals($PhysicalPath, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Writable raw control physical path no longer matches the exact synthetic image binding.'
+    }
+    $raw = Invoke-ActionCapture 'raw_block_write' { [void](Invoke-RawSectorRoundTrip -PhysicalPath $rawBinding.DevicePath -Offset $RawOffset -SectorSize $SectorSize) }
     $script:RawControl = $script:LastRawProbe
     $results.Add($raw)
 
@@ -1920,6 +1999,7 @@ function Invoke-ElevatedPrototype {
 
     $started = [DateTimeOffset]::UtcNow
     $buildingImage = Join-Path $Paths.Builder 'synthetic.building.vhdx'
+    $expectedVirtualSize = 128MB
     $finalImage = $null
     $mappingChildStop = $null
     $readerRaceStop = $null
@@ -2053,24 +2133,62 @@ function Invoke-ElevatedPrototype {
         }
         Add-ProbeResult -Id 'B-01' -Status PASS -Summary 'Native virtual-disk information reports provider subtype 2 (fixed VHDX).' -Evidence @{ providerSubtype = $subtype; size = $buildingItem.Length } -Core
 
-        $workerPhase = 'initialize-synthetic-filesystem'
-        $mounted = Mount-DiskImage -ImagePath $buildingImage -StorageType VHD -Access ReadWrite -NoDriveLetter -PassThru -ErrorAction Stop
+        $workerPhase = 'mount-builder-vhdx-readwrite'
+        $mountResult = Mount-DiskImage -ImagePath $buildingImage -StorageType VHDX -Access ReadWrite -NoDriveLetter -PassThru -ErrorAction Stop
         $buildingAttached = $true
-        $disk = $mounted | Get-Disk
-        $buildDiskNumber = $disk.Number
-        if ($disk.PartitionStyle -ne 'RAW') {
-            throw "New fixed image was not RAW: $($disk.PartitionStyle)"
+        $workerPhase = 'verify-builder-mount'
+        $binding = Wait-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle RAW -ExpectedReadOnly $false
+        $mountState = $binding.Image
+        $disk = $binding.Disk
+        $buildDiskNumber = $binding.DiskNumber
+        $script:Facts.builderMount = [ordered]@{
+            imagePath = [string]$mountState.ImagePath
+            storageType = [int]$mountState.StorageType
+            attached = [bool]$mountState.Attached
+            devicePath = [string]$mountState.DevicePath
+            diskNumber = $buildDiskNumber
+            diskUniqueId = [string]$disk.UniqueId
+            diskBusType = [string]$disk.BusType
+            diskSize = [long]$disk.Size
         }
-        Initialize-Disk -Number $disk.Number -PartitionStyle GPT -ErrorAction Stop | Out-Null
-        $buildPartition = New-Partition -DiskNumber $disk.Number -UseMaximumSize -GptType '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}' -ErrorAction Stop
-        Set-Partition -DiskNumber $disk.Number -PartitionNumber $buildPartition.PartitionNumber -NoDefaultDriveLetter $true -ErrorAction Stop
+        $workerPhase = 'initialize-builder-gpt'
+        $binding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle RAW -ExpectedReadOnly $false
+        $disk = Initialize-Disk -InputObject $binding.Disk -PartitionStyle GPT -PassThru -ErrorAction Stop
+        $workerPhase = 'create-builder-partition'
+        $binding = Wait-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
+        $disk = $binding.Disk
+        $buildPartition = New-Partition -InputObject $disk -UseMaximumSize -GptType '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}' -ErrorAction Stop
+        if ([int]$buildPartition.DiskNumber -ne [int]$disk.Number) {
+            throw 'New-Partition returned a partition outside the exact bound synthetic disk.'
+        }
+        $workerPhase = 'disable-builder-default-drive-letter'
+        Set-Partition -InputObject $buildPartition -NoDefaultDriveLetter $true -ErrorAction Stop
+        $workerPhase = 'format-builder-ntfs'
+        $binding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
+        $partitionCandidates = @($binding.Disk | Get-Partition -ErrorAction Stop | Where-Object { $_.PartitionNumber -eq $buildPartition.PartitionNumber })
+        if ($partitionCandidates.Count -ne 1) {
+            throw "Expected the new partition exactly once on the bound synthetic disk; observed $($partitionCandidates.Count)."
+        }
+        $buildPartition = $partitionCandidates[0]
         Format-Volume -Partition $buildPartition -FileSystem NTFS -NewFileSystemLabel 'MRIE_SYNTH_V1' -AllocationUnitSize 4096 -ShortFileNameSupport $false -Force -Confirm:$false -ErrorAction Stop | Out-Null
-        Add-PartitionAccessPath -DiskNumber $disk.Number -PartitionNumber $buildPartition.PartitionNumber -AccessPath $Paths.BuildMount -ErrorAction Stop
+        $workerPhase = 'mount-builder-folder'
+        $binding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
+        $partitionCandidates = @($binding.Disk | Get-Partition -ErrorAction Stop | Where-Object { $_.PartitionNumber -eq $buildPartition.PartitionNumber })
+        if ($partitionCandidates.Count -ne 1) {
+            throw "Formatted synthetic partition binding was not unique; observed $($partitionCandidates.Count)."
+        }
+        $buildPartition = $partitionCandidates[0]
+        Add-PartitionAccessPath -InputObject $buildPartition -AccessPath $Paths.BuildMount -ErrorAction Stop
 
-        $disk = Get-Disk -Number $disk.Number
-        $physicalPathRw = "\\.\PhysicalDrive$($disk.Number)"
-        $buildPartition = Get-Partition -DiskNumber $disk.Number -PartitionNumber $buildPartition.PartitionNumber
-        $allBuildPartitions = @(Get-Partition -DiskNumber $disk.Number)
+        $binding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
+        $disk = $binding.Disk
+        $physicalPathRw = $binding.DevicePath
+        $allBuildPartitions = @($disk | Get-Partition -ErrorAction Stop)
+        $partitionCandidates = @($allBuildPartitions | Where-Object { $_.PartitionNumber -eq $buildPartition.PartitionNumber })
+        if ($partitionCandidates.Count -ne 1) {
+            throw "Mounted synthetic partition binding was not unique; observed $($partitionCandidates.Count)."
+        }
+        $buildPartition = $partitionCandidates[0]
         if ($allBuildPartitions.Count -ne 1) {
             throw "Expected exactly one partition in the synthetic image; observed $($allBuildPartitions.Count)."
         }
@@ -2088,7 +2206,7 @@ function Invoke-ElevatedPrototype {
             throw "No verified aligned sacrificial sector exists before the synthetic data partition: offset=$rawControlOffset sectorSize=$logicalSectorSize partitionOffset=$($buildPartition.Offset)"
         }
         $workerPhase = 'validate-writable-controls'
-        $controls = Invoke-WritableMutationControls -Mount $Paths.BuildMount -PhysicalPath $physicalPathRw -RawOffset $rawControlOffset -SectorSize $logicalSectorSize
+        $controls = Invoke-WritableMutationControls -Mount $Paths.BuildMount -ImagePath $buildingImage -ExpectedImageSize $expectedVirtualSize -PhysicalPath $physicalPathRw -RawOffset $rawControlOffset -SectorSize $logicalSectorSize
         $failedControls = @($controls | Where-Object { -not $_.succeeded })
         if ($failedControls.Count -eq 0) {
             Add-ProbeResult -Id 'S-03' -Status PASS -Summary 'All mutation APIs used for read-only denial tests succeeded against the writable synthetic control.' -Evidence $controls -Core
@@ -2120,8 +2238,13 @@ function Invoke-ElevatedPrototype {
 
         $workerPhase = 'seal-builder-image'
         $volumeNameRw = [MrieVhdxPrototype.NativeVolume]::VolumeNameFromMount($Paths.BuildMount)
-        $disk = Get-Disk -Number $disk.Number
-        $buildPartition = Get-Partition -DiskNumber $disk.Number -PartitionNumber $buildPartition.PartitionNumber
+        $binding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
+        $disk = $binding.Disk
+        $partitionCandidates = @($disk | Get-Partition -ErrorAction Stop | Where-Object { $_.PartitionNumber -eq $buildPartition.PartitionNumber })
+        if ($partitionCandidates.Count -ne 1) {
+            throw "Sealing synthetic partition binding was not unique; observed $($partitionCandidates.Count)."
+        }
+        $buildPartition = $partitionCandidates[0]
         $buildVolume = $buildPartition | Get-Volume
         $buildStorageIdentity = [ordered]@{
             diskNumber = $disk.Number
@@ -2138,7 +2261,7 @@ function Invoke-ElevatedPrototype {
             fileSystemLabel = [string]$buildVolume.FileSystemLabel
         }
         $script:Facts.buildStorageIdentity = $buildStorageIdentity
-        Remove-PartitionAccessPath -DiskNumber $disk.Number -PartitionNumber $buildPartition.PartitionNumber -AccessPath $Paths.BuildMount -ErrorAction Stop
+        Remove-PartitionAccessPath -InputObject $buildPartition -AccessPath $Paths.BuildMount -ErrorAction Stop
         try {
             [MrieVhdxPrototype.NativeVolume]::LockFlushDismount($volumeNameRw)
             Add-ProbeResult -Id 'G-03' -Status PASS -Summary 'Volume lock, flush, and dismount succeeded before image detach.' -Evidence @{ volumeName = $volumeNameRw } -Core
@@ -2303,27 +2426,33 @@ function Invoke-ElevatedPrototype {
         if ($physicalPath -notmatch 'PhysicalDrive(?<number>[0-9]+)$') {
             throw "Unexpected virtual physical path: $physicalPath"
         }
-        $diskNumber = [int]$Matches.number
-        $timer = [Diagnostics.Stopwatch]::StartNew()
-        do {
-            try { $readOnlyDisk = Get-Disk -Number $diskNumber -ErrorAction Stop } catch { $readOnlyDisk = $null }
-            if ($null -eq $readOnlyDisk) { Start-Sleep -Milliseconds 100 }
-        } while ($null -eq $readOnlyDisk -and $timer.Elapsed.TotalSeconds -lt 10)
-        if ($null -eq $readOnlyDisk) { throw "Attached virtual disk $diskNumber was not visible to Storage cmdlets." }
+        $nativeDiskNumber = [int]$Matches.number
+        $readOnlyBinding = Wait-ExactSyntheticDiskBinding -ImagePath $finalImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $true
+        if (
+            [int]$readOnlyBinding.DiskNumber -ne $nativeDiskNumber -or
+            -not ([string]$readOnlyBinding.DevicePath).Equals($physicalPath, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Native attached path and exact image-to-disk association do not identify the same synthetic disk.'
+        }
+        $readOnlyDisk = $readOnlyBinding.Disk
+        $diskNumber = $readOnlyBinding.DiskNumber
         if (-not $readOnlyDisk.IsReadOnly) {
             Add-ProbeResult -Id 'G-04' -Status FAIL -Summary 'Storage reports the attached virtual disk writable.' -Evidence @{ physicalPath = $physicalPath; isReadOnly = $readOnlyDisk.IsReadOnly } -Core
             throw 'Read-only attachment was not reported read-only.'
         }
-        $basicPartitions = @(Get-Partition -DiskNumber $diskNumber | Where-Object { $_.Type -eq 'Basic' })
+        $basicPartitions = @($readOnlyDisk | Get-Partition -ErrorAction Stop | Where-Object { $_.Type -eq 'Basic' })
         if ($basicPartitions.Count -ne 1) { throw "Expected exactly one basic-data partition; observed $($basicPartitions.Count)." }
         $readOnlyPartition = $basicPartitions[0]
-        Add-PartitionAccessPath -DiskNumber $diskNumber -PartitionNumber $readOnlyPartition.PartitionNumber -AccessPath $Paths.ReadOnlyMount -ErrorAction Stop
+        Add-PartitionAccessPath -InputObject $readOnlyPartition -AccessPath $Paths.ReadOnlyMount -ErrorAction Stop
         $volumeName = [MrieVhdxPrototype.NativeVolume]::VolumeNameFromMount($Paths.ReadOnlyMount)
         $volumePaths = @([MrieVhdxPrototype.NativeVolume]::VolumePaths($volumeName))
         $volumeSerial = [MrieVhdxPrototype.NativeVolume]::VolumeSerial($volumeName)
         $volumeDiskNumbers = @([MrieVhdxPrototype.NativeVolume]::VolumeDiskNumbers($volumeName))
         $readOnlyVolume = $readOnlyPartition | Get-Volume
-        $partitionState = Get-Partition -DiskNumber $diskNumber -PartitionNumber $readOnlyPartition.PartitionNumber
+        $partitionCandidates = @($readOnlyDisk | Get-Partition -ErrorAction Stop | Where-Object { $_.PartitionNumber -eq $readOnlyPartition.PartitionNumber })
+        if ($partitionCandidates.Count -ne 1) {
+            throw "Read-only mounted partition binding was not unique; observed $($partitionCandidates.Count)."
+        }
+        $partitionState = $partitionCandidates[0]
         $partitionAccessPaths = @($partitionState.AccessPaths)
         $mountItem = Get-Item -LiteralPath $Paths.ReadOnlyMount -Force
         $driveLetters = @($volumePaths | Where-Object { $_ -match '^[A-Za-z]:\\$' })
@@ -2494,7 +2623,11 @@ function Invoke-ElevatedPrototype {
         Add-ProbeResult -Id 'G-16-EA-REPARSE-DIR' -Status NOT_EXECUTED -Summary 'Extended-attribute, reparse-tag, and directory mutation controls are not implemented in this host harness.' -Evidence $null -Core
 
         $rawHostHashBefore = [MrieVhdxPrototype.NativeFile]::Sha256FromHandle($hostGuard)
-        $rawReadOnly = Invoke-ActionCapture 'raw_block_write_readonly' { $script:RawReadOnlyUnexpected = Invoke-RawSectorRoundTrip -PhysicalPath $physicalPath -Offset $rawControlOffset -SectorSize $logicalSectorSize }
+        $rawReadOnlyBinding = Get-ExactSyntheticDiskBinding -ImagePath $finalImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $true
+        if (-not ([string]$rawReadOnlyBinding.DevicePath).Equals($physicalPath, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Read-only raw probe physical path no longer matches the exact synthetic image binding.'
+        }
+        $rawReadOnly = Invoke-ActionCapture 'raw_block_write_readonly' { $script:RawReadOnlyUnexpected = Invoke-RawSectorRoundTrip -PhysicalPath $rawReadOnlyBinding.DevicePath -Offset $rawControlOffset -SectorSize $logicalSectorSize }
         $rawReadOnlyOutcome = $script:LastRawProbe
         $rawHostHashAfter = [MrieVhdxPrototype.NativeFile]::Sha256FromHandle($hostGuard)
         $rawControlAction = @($controls | Where-Object { $_.name -eq 'raw_block_write' } | Select-Object -First 1)
@@ -2766,7 +2899,7 @@ function Invoke-ElevatedPrototype {
         if ($childJoinConfirmed) {
         try {
             if ($null -ne $readOnlyPartition -and (Test-Path -LiteralPath $Paths.ReadOnlyMount)) {
-                Remove-PartitionAccessPath -DiskNumber $readOnlyPartition.DiskNumber -PartitionNumber $readOnlyPartition.PartitionNumber -AccessPath $Paths.ReadOnlyMount -ErrorAction Stop
+                Remove-PartitionAccessPath -InputObject $readOnlyPartition -AccessPath $Paths.ReadOnlyMount -ErrorAction Stop
             }
         }
         catch {
@@ -2805,8 +2938,11 @@ function Invoke-ElevatedPrototype {
             $cleanup.residual += "readonly-detach-verification: $($_.Exception.Message)"
         }
         try {
-            if ($buildingAttached) {
-                Dismount-DiskImage -ImagePath $buildingImage -ErrorAction Stop
+            if (Test-Path -LiteralPath $buildingImage) {
+                $buildingStateForCleanup = Get-DiskImage -ImagePath $buildingImage -ErrorAction Stop
+                if ($buildingStateForCleanup.Attached) {
+                    Dismount-DiskImage -ImagePath $buildingImage -ErrorAction Stop
+                }
                 $buildingAttached = $false
             }
         }
