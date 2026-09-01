@@ -199,3 +199,11 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Reconciled the later external review against the canonical `e431677` rejection, confirmed the retry/failure-evidence P2, and rebutted the non-reproducible Ruff count allegation with exact locked-tool results.
 - Recorded the user's authorization for a bounded offline reliability and governance pass covering stable retry evidence, independent FAILED-run publication, inherited WebSocket and crumb egress closure, critical governed-read retention, recovery-state definitions, and production immutable-evidence architecture selection.
 - Preserved the hard-link P1, Checkpoint 3B rejection, historical raw/marker no-access boundary, consumed source attempt, and exclusions on network use, storage implementation, historical copying, migration, later checkpoints, and a replacement candidate.
+
+## September 1, 2026 — Sealed-evidence production architecture selected
+
+- Added ADR 0010 selecting the generation-scoped fixed-VHDX/inner-NTFS production model, uniquely linked authoritative inner evidence, content-addressed outer-container custody, read-only/no-drive-letter verification, separated authority, and protected activation event `L`.
+- Added independent lifecycle, crash, runtime-residue, artifact-retention, and eligibility state axes plus fail-closed, non-mutating recovery rules.
+- Added a tracked synthetic prototype outcome manifest with exact result identity, 31 `PASS`, zero `FAIL`, nine `BLOCKED`, ten `NOT_EXECUTED`, three `INFO`, successful cleanup, and no live residue.
+- Amended the governing Blueprint's raw layer, atomic provenance, and operational reliability sections; recorded ADR 0009 as consumed; and preserved the original rejection as non-superseded.
+- Authorized no production storage code, image, mount, identity, service, task, activation, historical raw or marker access, sealed replica, migration, source request, later checkpoint, replacement candidate, or acceptance claim. The hard-link P1 remains open.

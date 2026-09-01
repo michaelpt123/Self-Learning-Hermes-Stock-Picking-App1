@@ -434,3 +434,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - The user explicitly authorized the recommended next step: one bounded offline pass to correct retry/failure evidence, fail closed on inherited WebSocket egress and non-`None` crumbs, retain write/delete-denying guards across critical reads, define operator-visible crash/residue states, and select the production filesystem-enforced immutable-evidence architecture.
 - The exact reconciliation and authorization boundary is recorded in `docs/manifests/phase3b_external_review_reconciliation.md`.
 - Historical raw and marker access, network use, acquisition, production storage implementation or activation, historical replication, migration, new identity/service/dependency, later checkpoints, and a replacement candidate remain unauthorized. Checkpoint 3B remains rejected and unaccepted.
+
+## September 1, 2026 — Fixed-VHDX/NTFS production architecture selected
+
+- ADR 0010 accepted the generation-scoped fixed-VHDX/inner-NTFS design as MRIE's required future production model for filesystem-enforced sealed evidence.
+- Authoritative evidence is the uniquely linked inner NTFS file graph. The outer fixed VHDX is a content-addressed protected container governed by its complete byte identity and custody metadata; its host link count is diagnostic only.
+- The model requires private build and quiesce, protected sealing and custody, read-only/no-drive-letter verification, exact storage/volume/mount/inventory binding, separated Builder/Sealer/Custodian/Reader authority, and protected create-once activation event `L`.
+- Lifecycle, crash, runtime-residue, retention, and eligibility are independent operator-visible axes. Any attached image, mount, live child, or unverified identity fails closed and cannot be automatically repaired, deleted, mounted, reused, or promoted.
+- The ADR preserves the ordinary-unprivileged threat model and excludes deliberate Administrator, `SYSTEM`, kernel, trusted-role, physical, and offline compromise from its claim.
+- The selection is architecture only. The partial prototype left distinct-role, raw-device, storage-chain, crash/reboot, activation, and cleanup proof incomplete. Production implementation, activation, historical raw or marker access, a sealed replica, migration, replacement candidate, and Checkpoint 3B acceptance remain unauthorized; the hard-link P1 remains open.

@@ -48,3 +48,16 @@ The correction record claimed deterministic outer-versus-inner path-map and file
 The user supplied the rejection and instructed Codex to act on it while preserving the existing boundary: ignored raw artifacts may be inspected read-only only; no old ZIP may be used. That authorizes a bounded, offline follow-up correction of the reported findings but does not authorize raw-artifact metadata changes, a network request, acquisition rerun, marker removal, storage migration, filesystem driver or service, security-invariant downgrade, Checkpoint 3C or 3D, or any later-phase work.
 
 The input-freezing and P3 repairs can proceed within the existing boundary. The hard-link P1 cannot be represented as closed unless the user first selects and explicitly authorizes a filesystem/governance model that can continuously preserve the unique-link invariant through commit. Until then, Checkpoint 3B remains rejected and unaccepted, no replacement final-review bundle may be represented as approval-ready, and the historical acquisition remains bound to implementation `8bcd4e0039438d6a717da3b40373d56d88b7fb8a`.
+
+## Subsequent governance — non-superseding note
+
+Later work does not change this rejection verdict. The stateful-sequence and P3
+defects were corrected after the reviewed `e431677` bundle, and the user later
+selected the fixed-VHDX/inner-NTFS production direction through ADR 0010. The
+ADR 0009 synthetic prototype remained `PARTIAL / HOST_PROOF_INCOMPLETE`.
+
+Architecture selection satisfies the prerequisite to define a future solution;
+it is not implementation evidence and does not close the hard-link P1. This
+rejection remains controlling until a separately authorized implementation,
+complete host proof, any separately authorized historical replica, fresh
+independent review, and explicit user acceptance occur.

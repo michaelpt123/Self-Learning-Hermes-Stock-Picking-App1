@@ -57,3 +57,22 @@ If the existing identities cannot prove role separation, the result must be `NOT
 The prototype must bind its harness commit, command, Windows build, privilege state, fixed-image identity, storage chain, volume identity, inner inventory and hashes, individual adversarial results, image digest before and after read-only attachment, cleanup result, and every unexecuted requirement. Failure of either retained-host-guard/read-only-attach compatibility or exclusion of a pre-existing writable handle or mapped section rejects the current design.
 
 A successful bounded run would establish host feasibility only. It would not close the hard-link P1 or authorize implementation or historical copying. A failed or partial run leaves the fixed-VHDX direction unproven and requires a new design decision before any broader action.
+
+## Execution outcome and closure
+
+The one prototype authorization was consumed by final run
+`vhdx-synthetic-20260901t145747z-c544137c` on September 1, 2026. The harness
+commit was `2365eda2528b53655a7151d6c5bd1aa51545c6cb`; the exact result JSON has
+SHA-256 `566F5CCD05CD04337EAE116DED2BA5664A4322EE40D09866385A08FB1634D5E6`.
+
+The result was `PARTIAL / HOST_PROOF_INCOMPLETE`: 31 `PASS`, zero `FAIL`, nine
+`BLOCKED`, ten `NOT_EXECUTED`, and three `INFO`. Cleanup succeeded with
+`residual=[]`; no image remained attached, no transient mount remained, and no
+child remained live. Passive synthetic artifacts were intentionally preserved.
+
+This ADR's execution authorization is now consumed and closed. The result does
+not close the hard-link P1 or authorize production implementation, activation,
+historical replication, migration, or a replacement candidate. The exact
+tracked outcome is in
+[`../manifests/phase3b_vhdx_prototype_outcome.md`](../manifests/phase3b_vhdx_prototype_outcome.md).
+ADR 0010 is the later, separate architecture selection.

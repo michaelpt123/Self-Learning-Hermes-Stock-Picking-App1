@@ -1,8 +1,8 @@
 # Phase 3B Filesystem-Enforced Immutable Evidence Feasibility
 
-**Status:** `CONDITIONALLY_FEASIBLE_PENDING_HOST_PROOF`
+**Status:** `ARCHITECTURE_SELECTED_HOST_PROOF_INCOMPLETE`
 
-**Decision state:** Design recommendation only; not accepted architecture and not implementation authorization
+**Decision state:** ADR 0010 selects the production model; implementation, activation, and historical replication are not authorized
 
 **Study date:** August 31, 2026
 
@@ -10,11 +10,40 @@
 
 **Subsequent authorization:** The user later authorized one disposable synthetic-only host prototype with no historical raw access. ADR 0009 records the provisional prototype assumptions and exact exclusions. This does not change the conditional feasibility result or authorize production implementation or a historical replica.
 
+**Subsequent prototype outcome:** Final run
+`vhdx-synthetic-20260901t145747z-c544137c` completed
+`PARTIAL / HOST_PROOF_INCOMPLETE` with 31 `PASS`, zero `FAIL`, nine `BLOCKED`,
+ten `NOT_EXECUTED`, and three `INFO`. Cleanup succeeded with no live residue.
+The exact tracked outcome is
+[`manifests/phase3b_vhdx_prototype_outcome.md`](manifests/phase3b_vhdx_prototype_outcome.md).
+
+**Subsequent architecture decision:** On September 1, 2026, the user authorized
+the recommended production-model selection. ADR 0010 accepts the
+generation-scoped fixed-VHDX/inner-NTFS direction as architecture only. The
+partial prototype does not complete host proof, close the P1, or authorize
+implementation or historical replication.
+
 ## Executive conclusion
 
-A viable project-local design candidate exists that could close the remaining hard-link P1 if its Windows enforcement claims pass a separately authorized synthetic host prototype. It cannot close the P1 while the current ignored raw files remain the authoritative evidence objects on their writable host NTFS volume.
+A viable project-local architecture is now selected, but it cannot close the
+remaining hard-link P1 until its Windows enforcement claims receive complete
+host proof and a separately authorized implementation passes fresh independent
+review. The partial ADR 0009 prototype did not complete that proof. The current
+ignored raw files remain authoritative evidence objects on their writable host
+NTFS volume, so the P1 remains open for the historical snapshot.
 
-The recommended design candidate is one **generation-scoped fixed VHDX containing an NTFS evidence volume**, built privately, sealed, and attached through the Windows Virtual Disk API with the backing store and virtual disk both opened read-only. Automatic drive-letter assignment is disabled; the volume-GUID root and one exact governed mounted-folder path beneath the MRIE root are the only permitted filesystem paths. The physical-device path is custodian-only identity evidence, not a reader path. Every evidence file inside the volume must have one link, and the volume must contain no unapproved entry, alternate data stream, or reparse point. Windows documents that a read-only VHD attachment rejects writes, while NTFS hard links cannot cross volumes. Together those properties should preserve each inner evidence file's validated link count through publication, subject to the required host proof.
+The selected design is one **generation-scoped fixed VHDX containing an NTFS
+evidence volume**, built privately, sealed, and attached through the Windows
+Virtual Disk API with the backing store and virtual disk both opened read-only.
+Automatic drive-letter assignment is disabled; the volume-GUID root and one
+exact governed mounted-folder path beneath the MRIE root are the only permitted
+filesystem paths. The physical-device path is custodian-only identity evidence,
+not a reader path. Every evidence file inside the volume must have one link, and
+the volume must contain no unapproved entry, alternate data stream, or reparse
+point. Windows documents that a read-only VHD attachment rejects writes, while
+NTFS hard links cannot cross volumes. Together those properties should preserve
+each inner evidence file's validated link count through publication, subject to
+the remaining host proof.
 
 This is conditional on four explicit governance choices:
 
@@ -352,4 +381,10 @@ Migration 2, Checkpoint 3C, Checkpoint 3D, later phases, additional source acces
 
 ## Current disposition
 
-The feasibility pass identifies the fixed-VHDX/NTFS design as the preferred candidate for a future synthetic prototype, subject to the explicit governance choices and gates above. Its status is `CONDITIONALLY_FEASIBLE_PENDING_HOST_PROOF`, not proven feasible. No ADR is accepted, no code or storage implementation is authorized, the remaining hard-link P1 is still open, and Checkpoint 3B remains rejected and unaccepted.
+ADR 0010 now selects the fixed-VHDX/NTFS design as MRIE's required future
+production architecture for a filesystem-enforced sealed evidence layer. The
+host proof remains incomplete because the ADR 0009 prototype was partial and
+left blocking authority, raw-device, storage-chain, crash, reboot, activation,
+and cleanup tests unproved. No production storage code, contract, image,
+activation, historical replica, or migration is authorized. The remaining
+hard-link P1 is still open, and Checkpoint 3B remains rejected and unaccepted.

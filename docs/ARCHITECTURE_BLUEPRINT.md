@@ -4,6 +4,7 @@
 
 **Date:** August 20, 2026  
 **Status:** Approved governing architecture; implementation remains approval-gated.
+**Amendment:** ADR 0010, accepted September 1, 2026, selects the fixed-VHDX/inner-NTFS sealed-evidence production model without authorizing implementation.
 
 Architecture Blueprint v1.1 supersedes all provisional MRIE architecture drafts and Architecture Blueprint v1.0, including its prior phase numbering. This document governs architecture and research controls; it does not claim that every described technical capability has been implemented. Current operational authorization is maintained in [`CURRENT_PHASE.md`](CURRENT_PHASE.md).
 
@@ -162,6 +163,18 @@ Documentation of a choice is not implementation authorization. On August 20, 202
 ### 8.1 Raw / bronze
 
 The raw/bronze layer preserves approved source payloads or lossless source-aligned records, acquisition manifests, checksums, source identity, retrieval time, and licensing metadata. Data is immutable and partitioned in Parquet where appropriate. Corrections create new versions; they do not silently overwrite prior observations.
+
+When filesystem-enforced sealed evidence is required, ADR 0010 selects an
+append-only, generation-scoped fixed VHDX containing NTFS. The authoritative
+objects are the uniquely linked inner files; the outer VHDX is a
+content-addressed protected container governed by its complete byte identity and
+custody metadata. Verification and publication require read-only/no-drive-letter
+attachment, exact storage and volume binding, complete inner inventory
+reconciliation, separated Builder/Sealer/Custodian/Reader authority, and a
+protected create-once activation attestation. One exact registered mounted-folder
+path may be handled only by a dedicated sealed-volume resolver; ordinary path
+handling continues to reject every reparse point. This architecture amendment
+does not authorize implementation, activation, or historical replication.
 
 ### 8.2 Silver / normalized
 
@@ -364,6 +377,16 @@ Every material data build, feature build, backtest, model fit, prediction, state
 
 The manifest and outputs must become visible atomically or be marked incomplete. A partial run, missing manifest, or mismatched code/config/data/model identity cannot support a verified research claim.
 
+For a sealed evidence generation, atomic visibility occurs only at protected
+activation event `L`. The activation attestation binds the whole-image identity,
+generation manifest, exact inner evidence graph, storage/volume identities,
+read-only verification result, code/configuration identity, and activation ID.
+The host-image guard, virtual-disk handle, mounted-volume identity, and inner
+evidence guards remain live through `L`. A reader-writable database row, marker,
+or pathname cannot be publication authority. A crash before `L` never implies an
+active generation; a generation observed at or after `L` requires complete
+revalidation before consequential use.
+
 ## 25. Testing strategy
 
 MRIE's future test framework includes:
@@ -386,6 +409,19 @@ Tests must verify that Observed Flow, Estimated Flow, and Demand Proxy cannot be
 Every future pipeline must expose freshness, coverage, last successful stage, and data cutoff. Stale, partial, missing, conflicting, or schema-invalid inputs must produce a visible failure or `DATA_INSUFFICIENT`; the system must not silently publish an old result as current.
 
 Writes to datasets, manifests, model artifacts, state histories, and reports must use atomic or recoverable publication patterns. Reruns with the same frozen inputs and configuration should be idempotent. Retries must not duplicate observations or episodes.
+
+Sealed evidence operations must expose independent operator-visible state axes:
+lifecycle (`ABSENT`, `BUILDING`, `QUIESCED`, `SEALED_UNPUBLISHED`,
+`VERIFIED_READ_ONLY`, `PUBLISHING`, `ACTIVE`, `QUARANTINED`); crash state
+(`NONE`, `PRE_L_ABORT`, `LINEARIZATION_UNKNOWN`,
+`POST_L_REVALIDATION_REQUIRED`, `RECOVERED_ACTIVE`, `RECOVERY_CONFLICT`);
+runtime residue (`NONE` or explicit `ATTACHED_IMAGE`, `MOUNT_PATH`, `LIVE_CHILD`,
+`IDENTITY_UNVERIFIED` flags); retention (`REMOVED`, `PASSIVE_PRESERVED`,
+`QUARANTINED`); and eligibility (`INELIGIBLE`, `REVALIDATION_REQUIRED`,
+`ACTIVE_VERIFIED`, `DATA_INSUFFICIENT`). Passive preserved artifacts are not
+live residue. Any live or identity-unverified residue fails closed and forbids
+automatic repair, deletion, mounting, reuse, or promotion. Startup and recovery
+are non-mutating until a separately authorized, identity-bound operator action.
 
 Operational monitoring, orchestration, dashboards, alerts, and scheduled work belong to later approval-gated phases. No such capability is implemented or authorized by this Blueprint.
 
