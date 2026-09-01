@@ -191,3 +191,11 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Added ADR 0009 with provisional prototype-only assumptions for inner-file authority, outer-container digest identity, the ordinary-unprivileged threat model, and one exact mounted-folder exception.
 - Limited host mutations to the exact disposable subtree, existing identities and tokens, built-in Windows facilities, transient attach/mount/ACL probes, child-process tests, and verified cleanup.
 - Kept network and Yahoo/yfinance access, rerun, accounts, services, tasks, drivers, Windows features, dependencies, reboot, production implementation, historical replica, migration, and replacement Checkpoint 3B candidate unauthorized.
+
+## September 1, 2026 — VHDX prototype outcome and offline reliability authorization
+
+- Recorded final synthetic VHDX run `vhdx-synthetic-20260901t145747z-c544137c` at harness commit `2365eda2528b53655a7151d6c5bd1aa51545c6cb`, result SHA-256 `566F5CCD05CD04337EAE116DED2BA5664A4322EE40D09866385A08FB1634D5E6`, and disposition `PARTIAL / HOST_PROOF_INCOMPLETE`.
+- Closed ADR 0009's one-run authorization as consumed, with 31 `PASS`, zero `FAIL`, nine `BLOCKED`, ten `NOT_EXECUTED`, three `INFO`, and verified absence of live runtime residue.
+- Reconciled the later external review against the canonical `e431677` rejection, confirmed the retry/failure-evidence P2, and rebutted the non-reproducible Ruff count allegation with exact locked-tool results.
+- Recorded the user's authorization for a bounded offline reliability and governance pass covering stable retry evidence, independent FAILED-run publication, inherited WebSocket and crumb egress closure, critical governed-read retention, recovery-state definitions, and production immutable-evidence architecture selection.
+- Preserved the hard-link P1, Checkpoint 3B rejection, historical raw/marker no-access boundary, consumed source attempt, and exclusions on network use, storage implementation, historical copying, migration, later checkpoints, and a replacement candidate.

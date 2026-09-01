@@ -416,3 +416,21 @@ This file is append-only after its initial creation. Future entries may add veri
 - The bounded authorization permits one standalone harness, deterministic synthetic files, a small fixed VHDX, transient project-local formatting and mounted-folder operations, existing-token ACL and owner probes, child-process failure tests, and exact verified cleanup beneath the disposable subtree.
 - Historical raw enumeration or access, Yahoo/yfinance or other network use, rerun, marker change, account, service, task, driver, Windows feature, dependency, reboot, production implementation, contract/schema/source change, historical replica, migration, and replacement Checkpoint 3B candidate remain unauthorized.
 - Reboot recovery remains pending, and role separation that cannot be proven with existing identities must be reported as not proven. The hard-link P1 remains open and Checkpoint 3B remains rejected and unaccepted.
+
+## September 1, 2026 — Synthetic VHDX host prototype completed with partial evidence
+
+- The one ADR 0009 host-prototype authorization was used for final synthetic run `vhdx-synthetic-20260901t145747z-c544137c` at harness commit `2365eda2528b53655a7151d6c5bd1aa51545c6cb`.
+- The exact result JSON has SHA-256 `566F5CCD05CD04337EAE116DED2BA5664A4322EE40D09866385A08FB1634D5E6` and disposition `PARTIAL / HOST_PROOF_INCOMPLETE`.
+- The result contains 31 `PASS`, zero `FAIL`, nine `BLOCKED`, ten `NOT_EXECUTED`, and three `INFO` checks. It proved selected read-only attachment and inner mutation-denial properties but did not prove distinct authenticated roles, all raw-device and storage-chain exclusions, crash/reboot recovery, or production activation.
+- Runtime cleanup completed with no attached image, mounted path, live child, or other live residue. Passive synthetic result artifacts were preserved under the authorized project-local reporting subtree.
+- No historical raw or marker access, Yahoo/yfinance or other network use, acquisition, historical replica, production implementation, migration, account, service, dependency, or reboot occurred.
+- The prototype authorization is consumed and closed. The result does not close the hard-link P1, create a replacement candidate, or accept Checkpoint 3B.
+
+## September 1, 2026 — External review reconciled and bounded offline reliability pass authorized
+
+- The user supplied a separate Claude review of the Phase 3A and 3B bundles. Its Checkpoint 3B approval conclusion did not address or supersede the canonical stateful-sequence and hard-link P1 findings against the exact `e431677` bundle.
+- A new P2 was confirmed: a retry-prefix response could be published as `INVALID`, then resubmitted with different clock-derived bytes after a later exact-window or chart-validation failure, and the collision could suppress the `FAILED` run record.
+- The external claim that Ruff formatted only 40 files was rebutted by exact offline, cache-free reproductions with locked Ruff 0.16.4: 103 files at implementation `8bcd4e` and 104 files at corrective implementation `8d77d8`.
+- The user explicitly authorized the recommended next step: one bounded offline pass to correct retry/failure evidence, fail closed on inherited WebSocket egress and non-`None` crumbs, retain write/delete-denying guards across critical reads, define operator-visible crash/residue states, and select the production filesystem-enforced immutable-evidence architecture.
+- The exact reconciliation and authorization boundary is recorded in `docs/manifests/phase3b_external_review_reconciliation.md`.
+- Historical raw and marker access, network use, acquisition, production storage implementation or activation, historical replication, migration, new identity/service/dependency, later checkpoints, and a replacement candidate remain unauthorized. Checkpoint 3B remains rejected and unaccepted.
