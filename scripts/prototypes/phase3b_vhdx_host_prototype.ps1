@@ -168,6 +168,31 @@ function Wait-ForPath {
     }
 }
 
+function Wait-ForPathOrFailedResult {
+    param(
+        [Parameter(Mandatory)] [string] $Path,
+        [Parameter(Mandatory)] [string] $ResultPath,
+        [Parameter(Mandatory)] [string] $Label,
+        [int] $TimeoutSeconds = 45
+    )
+
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (-not (Test-Path -LiteralPath $Path)) {
+        if (Test-Path -LiteralPath $ResultPath) {
+            $earlyResult = Get-Content -LiteralPath $ResultPath -Raw | ConvertFrom-Json
+            $resultProperties = @($earlyResult.PSObject.Properties.Name)
+            if ('succeeded' -in $resultProperties -and -not [bool]$earlyResult.succeeded) {
+                throw "$Label failed before readiness: $($earlyResult.errorType): $($earlyResult.message)"
+            }
+            throw "$Label produced a result before its readiness signal."
+        }
+        if ($timer.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
+            throw "Timed out waiting for: $Path"
+        }
+        Start-Sleep -Milliseconds 100
+    }
+}
+
 function Wait-ForPathOrStop {
     param(
         [Parameter(Mandatory)] [string] $Path,
@@ -1713,7 +1738,7 @@ function Invoke-MappedChild {
             [IO.FileShare]'ReadWrite, Delete')
         $mapping = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateFromFile(
             $stream,
-            $null,
+            [Management.Automation.Language.NullString]::Value,
             0,
             [IO.MemoryMappedFiles.MemoryMappedFileAccess]::ReadWrite,
             [IO.HandleInheritability]::None,
@@ -2326,7 +2351,7 @@ function Invoke-ElevatedPrototype {
                 offset = $offset
                 newByte = $newByte
             })
-        Wait-ForPath -Path $mappedReady
+        Wait-ForPathOrFailedResult -Path $mappedReady -ResultPath $mappedResult -Label 'Mapped child'
         $mappedReadyRecord = Get-Content -LiteralPath $mappedReady -Raw | ConvertFrom-Json
         $mappingChildPid = [int]$mappedReadyRecord.pid
         $openWhileWriter = Invoke-ActionCapture 'guard_with_preexisting_writer' {
