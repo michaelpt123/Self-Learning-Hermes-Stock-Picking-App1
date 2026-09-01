@@ -129,6 +129,8 @@ function Get-RunPaths {
         Result = Join-Path $reportRoot 'result.json'
         MappingRequest = Join-Path $runRoot 'control\mapping-request.json'
         ReaderRequest = Join-Path $runRoot 'control\reader-request.json'
+        ReaderLaunch = Join-Path $runRoot 'control\reader-launch.json'
+        ReaderFailure = Join-Path $runRoot 'control\reader-failure.json'
     }
 }
 
@@ -179,7 +181,11 @@ function Wait-ForPathOrFailedResult {
             $earlyResult = Get-Content -LiteralPath $ResultPath -Raw | ConvertFrom-Json
             $resultProperties = @($earlyResult.PSObject.Properties.Name)
             if ('succeeded' -in $resultProperties -and -not [bool]$earlyResult.succeeded) {
-                throw "$Label failed before readiness: $($earlyResult.errorType): $($earlyResult.message)"
+                $failureContext = [Collections.Generic.List[string]]::new()
+                if ('phase' -in $resultProperties) { $failureContext.Add("phase=$($earlyResult.phase)") }
+                if ('hresult' -in $resultProperties) { $failureContext.Add("hresult=$($earlyResult.hresult)") }
+                $contextText = if ($failureContext.Count -gt 0) { ' (' + ($failureContext -join ', ') + ')' } else { '' }
+                throw ('{0} failed before readiness{1}: {2}: {3}' -f $Label, $contextText, $earlyResult.errorType, $earlyResult.message)
             }
             throw "$Label produced a result before its readiness signal."
         }
@@ -214,11 +220,17 @@ function Wait-ForCounterGreater {
     param(
         [Parameter(Mandatory)] [string] $Path,
         [Parameter(Mandatory)] [int] $Minimum,
+        [string] $FailedResultPath,
+        [string] $Label = 'Counter producer',
         [int] $TimeoutSeconds = 20
     )
 
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
+        if (-not [string]::IsNullOrWhiteSpace($FailedResultPath) -and (Test-Path -LiteralPath $FailedResultPath)) {
+            $failure = Get-Content -LiteralPath $FailedResultPath -Raw | ConvertFrom-Json
+            throw ('{0} failed while waiting for the counter (phase={1}, hresult={2}): {3}: {4}' -f $Label, $failure.phase, $failure.hresult, $failure.errorType, $failure.message)
+        }
         if (Test-Path -LiteralPath $Path) {
             $text = [IO.File]::ReadAllText($Path, $script:Utf8NoBom)
             $observed = 0
@@ -1110,6 +1122,41 @@ function Wait-ExactSyntheticDiskBinding {
     throw "Exact synthetic disk binding did not become ready within $TimeoutSeconds seconds. Last error: $lastError"
 }
 
+function Assert-RequiredRecordProperties {
+    param(
+        [Parameter(Mandatory)] [object] $Record,
+        [Parameter(Mandatory)] [string[]] $Required,
+        [Parameter(Mandatory)] [string] $Label,
+        [switch] $Exact
+    )
+
+    if ($null -eq $Record) { throw "$Label is null." }
+    $propertyNames = @($Record.PSObject.Properties.Name)
+    foreach ($requiredProperty in $Required) {
+        if ($requiredProperty -notin $propertyNames) {
+            throw "$Label is missing required property: $requiredProperty"
+        }
+    }
+    if ($Exact) {
+        $additionalProperties = @($propertyNames | Where-Object { $_ -notin $Required })
+        if ($additionalProperties.Count -ne 0) {
+            throw "$Label contains unexpected properties: $($additionalProperties -join ', ')"
+        }
+    }
+}
+
+function Assert-ActionCaptureRecord {
+    param(
+        [Parameter(Mandatory)] [object] $Record,
+        [Parameter(Mandatory)] [string] $Label
+    )
+
+    Assert-RequiredRecordProperties -Record $Record -Required @('name', 'succeeded') -Label $Label
+    if ([string]::IsNullOrWhiteSpace([string]$Record.name) -or $Record.succeeded -isnot [bool]) {
+        throw "$Label has invalid action-capture metadata."
+    }
+}
+
 function Write-FlushedBytes {
     param(
         [Parameter(Mandatory)] [string] $Path,
@@ -1671,113 +1718,220 @@ function Invoke-MappedChild {
 
 function Invoke-ReaderChild {
     $paths = Get-RunPaths -ValidatedRunId $RunId
-    Assert-ExactPath -Observed $RequestPath -Expected $paths.ReaderRequest -Label 'Reader request' | Out-Null
-    $request = Get-Content -LiteralPath $RequestPath -Raw | ConvertFrom-Json
-    $evidenceRoot = Join-Path $paths.ReadOnlyMount 'MRIE_EVIDENCE'
-    $hostAlias = Join-Path $paths.Adversary 'sealed-host-alias.vhdx'
-    $crossVolumeLinkPath = Join-Path $paths.Adversary 'guest-cross-volume.link'
-    $expectedReady = Join-Path $paths.Control 'reader-ready.json'
-    $expectedRaceStart = Join-Path $paths.Control 'reader-race-start.signal'
-    $expectedRaceEntered = Join-Path $paths.Control 'reader-race-entered.signal'
-    $expectedRaceProgress = Join-Path $paths.Control 'reader-race-progress.txt'
-    $expectedPostLinearization = Join-Path $paths.Control 'reader-post-linearization.signal'
-    $expectedPostLinearizationAck = Join-Path $paths.Control 'reader-post-linearization-ack.json'
-    $expectedRaceStop = Join-Path $paths.Control 'reader-race-stop.signal'
-    $expectedResult = Join-Path $paths.Control 'reader-result.json'
-    Assert-ExactPath -Observed ([string]$request.evidenceRoot) -Expected $evidenceRoot -Label 'Reader evidence root' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.hostAlias) -Expected $hostAlias -Label 'Host alias' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.crossVolumeLink) -Expected $crossVolumeLinkPath -Label 'Cross-volume link' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.readyPath) -Expected $expectedReady -Label 'Reader-ready' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.raceStartSignal) -Expected $expectedRaceStart -Label 'Race-start signal' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.raceEnteredPath) -Expected $expectedRaceEntered -Label 'Race-entered signal' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.raceProgressPath) -Expected $expectedRaceProgress -Label 'Race-progress counter' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.postLinearizationSignal) -Expected $expectedPostLinearization -Label 'Post-linearization signal' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.postLinearizationAck) -Expected $expectedPostLinearizationAck -Label 'Post-linearization acknowledgement' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.raceStopSignal) -Expected $expectedRaceStop -Label 'Race-stop signal' | Out-Null
-    Assert-ExactPath -Observed ([string]$request.resultPath) -Expected $expectedResult -Label 'Reader result' | Out-Null
-    $imagePath = Assert-ContainedPath -Path ([string]$request.imagePath) -Parent $paths.Custody
-    if ([IO.Path]::GetFileName($imagePath) -notmatch '^[0-9a-f]{64}\.vhdx$') {
-        throw "Reader image is not a content-addressed VHDX: $imagePath"
-    }
-    Assert-NoExistingReparseComponent -Path $imagePath
-    $target = Join-Path $evidenceRoot 'mutation-target.txt'
-    $script:ReaderDigest = $null
-    $actions = Invoke-ReadOnlyMutationMatrix -EvidenceRoot $evidenceRoot
-    $read = Invoke-ActionCapture 'read' { $script:ReaderDigest = Get-Sha256 $target }
-    $hostAliasCreate = Invoke-ActionCapture 'outer_host_hardlink' {
-        New-Item -ItemType HardLink -Path $hostAlias -Target $imagePath -ErrorAction Stop | Out-Null
-    }
-    $hostAliasWrite = Invoke-ActionCapture 'outer_alias_write_open' {
-        $stream = [IO.FileStream]::new($hostAlias, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::Read)
-        $stream.Dispose()
-    }
-    $hostCanonicalWrite = Invoke-ActionCapture 'outer_canonical_write_open' {
-        $stream = [IO.FileStream]::new($imagePath, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::Read)
-        $stream.Dispose()
-    }
-    $hostAds = Invoke-ActionCapture 'outer_host_ads' {
-        [IO.File]::WriteAllText(($imagePath + ':hostile'), 'x', $script:Utf8NoBom)
-    }
-    $hostDacl = Invoke-ActionCapture 'outer_host_dacl' {
-        $candidate = Get-Acl -LiteralPath $imagePath
-        $candidate.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new('BUILTIN\Users', 'Write', 'Allow'))
-        Set-Acl -LiteralPath $imagePath -AclObject $candidate
-    }
-    $crossVolume = Invoke-ActionCapture 'cross_volume_hardlink' {
-        New-Item -ItemType HardLink -Path $crossVolumeLinkPath -Target $target -ErrorAction Stop | Out-Null
-    }
-    Write-AtomicJson -Path ([string]$request.readyPath) -Value ([ordered]@{
-        pid = $PID
-        isAdministrator = Test-IsAdministrator
-        identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-        })
-    if (-not (Wait-ForPathOrStop -Path $expectedRaceStart -StopPath $expectedRaceStop)) { return }
-    $raceStartedAt = [DateTimeOffset]::UtcNow
-    $raceAttempts = [Collections.Generic.List[object]]::new()
-    $postLinearizationAcknowledged = $false
-    for ($index = 0; $index -lt 10000; $index++) {
-        if (Test-Path -LiteralPath $expectedRaceStop) { break }
-        $link = Join-Path $evidenceRoot ('race-{0:D4}.link' -f $index)
-        $attemptStartedAt = [DateTimeOffset]::UtcNow
-        $postSignalObserved = Test-Path -LiteralPath $expectedPostLinearization
-        $attempt = Invoke-ActionCapture "hardlink_race_$index" { New-Item -ItemType HardLink -Path $link -Target $target -ErrorAction Stop | Out-Null }
-        $attemptEndedAt = [DateTimeOffset]::UtcNow
-        $raceAttempts.Add($attempt)
-        [IO.File]::WriteAllText($expectedRaceProgress, [string]$raceAttempts.Count, $script:Utf8NoBom)
-        if ($raceAttempts.Count -eq 1) { Write-Signal -Path $expectedRaceEntered }
-        if ($postSignalObserved -and -not $postLinearizationAcknowledged) {
-            Write-AtomicJson -Path $expectedPostLinearizationAck -Value ([ordered]@{
-                    attemptNumber = $raceAttempts.Count
-                    attemptStartedAtUtc = $attemptStartedAt.ToString('O')
-                    attemptEndedAtUtc = $attemptEndedAt.ToString('O')
-                    succeeded = [bool]$attempt.succeeded
-                    observedPostLinearizationSignal = $true
-                })
-            $postLinearizationAcknowledged = $true
+    $readerFailurePath = $paths.ReaderFailure
+    $readerPhase = 'dispatch-preflight'
+    $readerStartedAtUtc = [DateTimeOffset]::UtcNow
+    $readerIdentity = $null
+    $readerSid = $null
+    $readerIsAdministrator = $null
+    $readerReadyPublished = $false
+    try {
+        $windowsIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        try {
+            $readerIdentity = $windowsIdentity.Name
+            $readerSid = $windowsIdentity.User.Value
         }
-        Start-Sleep -Milliseconds 1
+        finally {
+            $windowsIdentity.Dispose()
+        }
+        $readerIsAdministrator = Test-IsAdministrator
+        if ([string]::IsNullOrWhiteSpace($RequestPath)) {
+            throw 'RequestPath is required for ReaderChild mode.'
+        }
+        Assert-ExactPath -Observed $RequestPath -Expected $paths.ReaderRequest -Label 'Reader request' | Out-Null
+        Assert-ContainedPath -Path $RequestPath -Parent $script:PrototypeDataRoot | Out-Null
+        Assert-NoExistingReparseComponent -Path $RequestPath
+
+        $readerPhase = 'read-and-validate-request'
+        $request = Get-Content -LiteralPath $RequestPath -Raw | ConvertFrom-Json
+        $evidenceRoot = Join-Path $paths.ReadOnlyMount 'MRIE_EVIDENCE'
+        $hostAlias = Join-Path $paths.Adversary 'sealed-host-alias.vhdx'
+        $crossVolumeLinkPath = Join-Path $paths.Adversary 'guest-cross-volume.link'
+        $expectedReady = Join-Path $paths.Control 'reader-ready.json'
+        $expectedRaceStart = Join-Path $paths.Control 'reader-race-start.signal'
+        $expectedRaceEntered = Join-Path $paths.Control 'reader-race-entered.signal'
+        $expectedRaceProgress = Join-Path $paths.Control 'reader-race-progress.txt'
+        $expectedPostLinearization = Join-Path $paths.Control 'reader-post-linearization.signal'
+        $expectedPostLinearizationAck = Join-Path $paths.Control 'reader-post-linearization-ack.json'
+        $expectedRaceStop = Join-Path $paths.Control 'reader-race-stop.signal'
+        $expectedResult = Join-Path $paths.Control 'reader-result.json'
+        Assert-ExactPath -Observed ([string]$request.evidenceRoot) -Expected $evidenceRoot -Label 'Reader evidence root' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.hostAlias) -Expected $hostAlias -Label 'Host alias' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.crossVolumeLink) -Expected $crossVolumeLinkPath -Label 'Cross-volume link' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.readyPath) -Expected $expectedReady -Label 'Reader-ready' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.raceStartSignal) -Expected $expectedRaceStart -Label 'Race-start signal' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.raceEnteredPath) -Expected $expectedRaceEntered -Label 'Race-entered signal' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.raceProgressPath) -Expected $expectedRaceProgress -Label 'Race-progress counter' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.postLinearizationSignal) -Expected $expectedPostLinearization -Label 'Post-linearization signal' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.postLinearizationAck) -Expected $expectedPostLinearizationAck -Label 'Post-linearization acknowledgement' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.raceStopSignal) -Expected $expectedRaceStop -Label 'Race-stop signal' | Out-Null
+        Assert-ExactPath -Observed ([string]$request.resultPath) -Expected $expectedResult -Label 'Reader result' | Out-Null
+        $imagePath = Assert-ContainedPath -Path ([string]$request.imagePath) -Parent $paths.Custody
+        if ([IO.Path]::GetFileName($imagePath) -notmatch '^[0-9a-f]{64}\.vhdx$') {
+            throw "Reader image is not a content-addressed VHDX: $imagePath"
+        }
+        Assert-NoExistingReparseComponent -Path $imagePath
+        $target = Join-Path $evidenceRoot 'mutation-target.txt'
+        $script:ReaderDigest = $null
+
+        $readerPhase = 'run-guest-mutation-controls'
+        $actions = Invoke-ReadOnlyMutationMatrix -EvidenceRoot $evidenceRoot
+
+        $readerPhase = 'run-reader-digest-control'
+        $read = Invoke-ActionCapture 'read' { $script:ReaderDigest = Get-Sha256 $target }
+
+        $readerPhase = 'run-host-container-controls'
+        $hostAliasCreate = Invoke-ActionCapture 'outer_host_hardlink' {
+            New-Item -ItemType HardLink -Path $hostAlias -Target $imagePath -ErrorAction Stop | Out-Null
+        }
+        $hostAliasWrite = Invoke-ActionCapture 'outer_alias_write_open' {
+            $stream = [IO.FileStream]::new($hostAlias, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+            $stream.Dispose()
+        }
+        $hostCanonicalWrite = Invoke-ActionCapture 'outer_canonical_write_open' {
+            $stream = [IO.FileStream]::new($imagePath, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+            $stream.Dispose()
+        }
+        $hostAds = Invoke-ActionCapture 'outer_host_ads' {
+            [IO.File]::WriteAllText(($imagePath + ':hostile'), 'x', $script:Utf8NoBom)
+        }
+        $hostDacl = Invoke-ActionCapture 'outer_host_dacl' {
+            $candidate = Get-Acl -LiteralPath $imagePath
+            $candidate.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new('BUILTIN\Users', 'Write', 'Allow'))
+            Set-Acl -LiteralPath $imagePath -AclObject $candidate
+        }
+        $crossVolume = Invoke-ActionCapture 'cross_volume_hardlink' {
+            New-Item -ItemType HardLink -Path $crossVolumeLinkPath -Target $target -ErrorAction Stop | Out-Null
+        }
+
+        $readerPhase = 'publish-ready'
+        Write-AtomicJson -Path ([string]$request.readyPath) -Value ([ordered]@{
+                schema = 'mrie.phase3b.reader-child-ready.v1'
+                succeeded = $true
+                ready = $true
+                phase = 'ready'
+                pid = $PID
+                isAdministrator = $readerIsAdministrator
+                identity = $readerIdentity
+                sid = $readerSid
+            })
+        $readerReadyPublished = $true
+
+        $readerPhase = 'wait-race-start'
+        if (-not (Wait-ForPathOrStop -Path $expectedRaceStart -StopPath $expectedRaceStop)) {
+            throw 'Reader stop signal was observed before the race-start milestone.'
+        }
+
+        $readerPhase = 'run-hardlink-race'
+        $raceStartedAt = [DateTimeOffset]::UtcNow
+        $raceAttempts = [Collections.Generic.List[object]]::new()
+        $postLinearizationAcknowledged = $false
+        for ($index = 0; $index -lt 10000; $index++) {
+            if (Test-Path -LiteralPath $expectedRaceStop) { break }
+            $link = Join-Path $evidenceRoot ('race-{0:D4}.link' -f $index)
+            $attemptStartedAt = [DateTimeOffset]::UtcNow
+            $postSignalObserved = Test-Path -LiteralPath $expectedPostLinearization
+            $attempt = Invoke-ActionCapture "hardlink_race_$index" { New-Item -ItemType HardLink -Path $link -Target $target -ErrorAction Stop | Out-Null }
+            $attemptEndedAt = [DateTimeOffset]::UtcNow
+            $raceAttempts.Add($attempt)
+            [IO.File]::WriteAllText($expectedRaceProgress, [string]$raceAttempts.Count, $script:Utf8NoBom)
+            if ($raceAttempts.Count -eq 1) { Write-Signal -Path $expectedRaceEntered }
+            if ($postSignalObserved -and -not $postLinearizationAcknowledged) {
+                Write-AtomicJson -Path $expectedPostLinearizationAck -Value ([ordered]@{
+                        schema = 'mrie.phase3b.reader-child-post-linearization-ack.v1'
+                        pid = $PID
+                        attemptNumber = $raceAttempts.Count
+                        attemptStartedAtUtc = $attemptStartedAt.ToString('O')
+                        attemptEndedAtUtc = $attemptEndedAt.ToString('O')
+                        succeeded = [bool]$attempt.succeeded
+                        observedPostLinearizationSignal = $true
+                    })
+                $postLinearizationAcknowledged = $true
+            }
+            Start-Sleep -Milliseconds 1
+        }
+        if (-not (Test-Path -LiteralPath $expectedRaceStop -PathType Leaf)) {
+            throw 'Reader hard-link race exhausted its attempt bound before the parent stop signal.'
+        }
+        if ($raceAttempts.Count -le 0 -or -not (Test-Path -LiteralPath $expectedRaceEntered -PathType Leaf)) {
+            throw 'Reader hard-link race ended without publishing the race-entered milestone.'
+        }
+        if (-not $postLinearizationAcknowledged -or -not (Test-Path -LiteralPath $expectedPostLinearizationAck -PathType Leaf)) {
+            throw 'Reader hard-link race ended without publishing the post-linearization acknowledgement.'
+        }
+        $raceEndedAt = [DateTimeOffset]::UtcNow
+        $succeeded = @($raceAttempts | Where-Object succeeded).Count
+
+        $readerPhase = 'publish-result'
+        Write-AtomicJson -Path ([string]$request.resultPath) -Value ([ordered]@{
+                schema = 'mrie.phase3b.reader-child-result.v1'
+                succeeded = $true
+                ready = $true
+                phase = 'completed'
+                pid = $PID
+                isAdministrator = $readerIsAdministrator
+                identity = $readerIdentity
+                sid = $readerSid
+                read = $read
+                readDigest = $script:ReaderDigest
+                mutations = $actions
+                hostAliasCreate = $hostAliasCreate
+                hostAliasWrite = $hostAliasWrite
+                hostCanonicalWrite = $hostCanonicalWrite
+                hostAds = $hostAds
+                hostDacl = $hostDacl
+                crossVolumeHardLink = $crossVolume
+                hardLinkRaceAttempts = $raceAttempts.Count
+                hardLinkRaceSuccesses = $succeeded
+                hardLinkRaceStartedAtUtc = $raceStartedAt.ToString('O')
+                hardLinkRaceEndedAtUtc = $raceEndedAt.ToString('O')
+            })
+        $readerPhase = 'completed'
     }
-    $raceEndedAt = [DateTimeOffset]::UtcNow
-    $succeeded = @($raceAttempts | Where-Object succeeded).Count
-    Write-AtomicJson -Path ([string]$request.resultPath) -Value ([ordered]@{
-            pid = $PID
-            isAdministrator = Test-IsAdministrator
-            identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-            read = $read
-            readDigest = $script:ReaderDigest
-            mutations = $actions
-            hostAliasCreate = $hostAliasCreate
-            hostAliasWrite = $hostAliasWrite
-            hostCanonicalWrite = $hostCanonicalWrite
-            hostAds = $hostAds
-            hostDacl = $hostDacl
-            crossVolumeHardLink = $crossVolume
-            hardLinkRaceAttempts = $raceAttempts.Count
-            hardLinkRaceSuccesses = $succeeded
-            hardLinkRaceStartedAtUtc = $raceStartedAt.ToString('O')
-            hardLinkRaceEndedAtUtc = $raceEndedAt.ToString('O')
-        })
+    catch {
+        $originalError = $_
+        $outerException = $originalError.Exception
+        $leafException = $outerException
+        $nativeException = $null
+        $exceptionCursor = $outerException
+        while ($null -ne $exceptionCursor) {
+            if ($exceptionCursor -is [ComponentModel.Win32Exception]) {
+                $nativeException = $exceptionCursor
+            }
+            $leafException = $exceptionCursor
+            $exceptionCursor = $exceptionCursor.InnerException
+        }
+        try {
+            if (-not (Test-Path -LiteralPath $readerFailurePath -PathType Leaf)) {
+                Write-AtomicJson -Path $readerFailurePath -Value ([ordered]@{
+                        schema = 'mrie.phase3b.reader-child-failure.v1'
+                        succeeded = $false
+                        ready = $readerReadyPublished
+                        phase = $readerPhase
+                        pid = $PID
+                        identity = $readerIdentity
+                        sid = $readerSid
+                        isAdministrator = $readerIsAdministrator
+                        startedAtUtc = $readerStartedAtUtc.ToString('O')
+                        failedAtUtc = [DateTimeOffset]::UtcNow.ToString('O')
+                        errorType = $leafException.GetType().FullName
+                        outerType = $outerException.GetType().FullName
+                        hresult = ('0x{0:X8}' -f ([int64]$leafException.HResult -band 0xFFFFFFFFL))
+                        hresultSigned = [int]$leafException.HResult
+                        nativeErrorCode = if ($null -ne $nativeException) { $nativeException.NativeErrorCode } else { $null }
+                        nativeErrorType = if ($null -ne $nativeException) { $nativeException.GetType().FullName } else { $null }
+                        nativeMessage = if ($null -ne $nativeException) { $nativeException.Message } else { $null }
+                        message = $leafException.Message
+                        scriptStack = $originalError.ScriptStackTrace
+                    })
+            }
+        }
+        catch {
+        }
+        throw $originalError
+    }
 }
+
 
 function Invoke-NonElevatedRequest {
     param(
@@ -1858,7 +2012,11 @@ function Invoke-Orchestrator {
             if ($null -eq $readerChild -and (Test-Path -LiteralPath $paths.ReaderRequest)) {
                 $readerChild = Invoke-NonElevatedRequest -ChildMode ReaderChild -ChildRequestPath $paths.ReaderRequest
                 $readerChildStartTime = $readerChild.StartTime
-                Write-AtomicJson -Path (Join-Path $paths.Control 'reader-launch.json') -Value ([ordered]@{ pid = $readerChild.Id; startedAtUtc = $readerChildStartTime.ToUniversalTime().ToString('O') })
+                Write-AtomicJson -Path $paths.ReaderLaunch -Value ([ordered]@{
+                        schema = 'mrie.phase3b.reader-child-launch.v1'
+                        pid = $readerChild.Id
+                        startedAtUtc = $readerChildStartTime.ToUniversalTime().ToString('O')
+                    })
             }
             if ($timer.Elapsed.TotalMinutes -ge 12) {
                 throw 'Elevated prototype exceeded the 12-minute orchestration limit.'
@@ -1872,11 +2030,7 @@ function Invoke-Orchestrator {
     finally {
         if ($null -ne $orchestrationError -or -not $worker.HasExited) {
             foreach ($signal in @(
-                    'mapping-close-handle.signal',
-                    'mapping-write.signal',
                     'mapping-stop.signal',
-                    'reader-race-start.signal',
-                    'reader-post-linearization.signal',
                     'reader-race-stop.signal')) {
                 try {
                     $signalPath = Join-Path $paths.Control $signal
@@ -2523,6 +2677,8 @@ function Invoke-ElevatedPrototype {
         $readerPostLinearizationAck = Join-Path $Paths.Control 'reader-post-linearization-ack.json'
         $readerRaceStop = Join-Path $Paths.Control 'reader-race-stop.signal'
         $readerResult = Join-Path $Paths.Control 'reader-result.json'
+        $readerFailure = $Paths.ReaderFailure
+        $readerLaunch = $Paths.ReaderLaunch
         $hostAlias = Join-Path $Paths.Adversary 'sealed-host-alias.vhdx'
         $crossVolumeLink = Join-Path $Paths.Adversary 'guest-cross-volume.link'
         Write-AtomicJson -Path $Paths.ReaderRequest -Value ([ordered]@{
@@ -2539,12 +2695,33 @@ function Invoke-ElevatedPrototype {
                 raceStopSignal = $readerRaceStop
                 resultPath = $readerResult
             })
-        Wait-ForPath -Path $readerReady
+        Wait-ForPathOrFailedResult -Path $readerReady -ResultPath $readerFailure -Label 'Reader child'
+        Wait-ForPath -Path $readerLaunch -TimeoutSeconds 5
         $readerReadyRecord = Get-Content -LiteralPath $readerReady -Raw | ConvertFrom-Json
+        $readerLaunchRecord = Get-Content -LiteralPath $readerLaunch -Raw | ConvertFrom-Json
+        Assert-RequiredRecordProperties -Record $readerLaunchRecord -Required @('schema', 'pid', 'startedAtUtc') -Label 'Reader launch record' -Exact
+        Assert-RequiredRecordProperties -Record $readerReadyRecord -Required @('schema', 'succeeded', 'ready', 'phase', 'pid', 'isAdministrator', 'identity', 'sid') -Label 'Reader ready record' -Exact
+        $readerLaunchPid = [int]$readerLaunchRecord.pid
         $readerChildPid = [int]$readerReadyRecord.pid
+        if (
+            -not ([string]$readerLaunchRecord.schema).Equals('mrie.phase3b.reader-child-launch.v1', [StringComparison]::Ordinal) -or
+            $readerLaunchPid -le 0 -or $readerChildPid -ne $readerLaunchPid) {
+            throw "Reader launch/ready PID mismatch: launch=$readerLaunchPid ready=$readerChildPid"
+        }
+        [void][DateTimeOffset]::Parse([string]$readerLaunchRecord.startedAtUtc)
+        if (
+            -not ([string]$readerReadyRecord.schema).Equals('mrie.phase3b.reader-child-ready.v1', [StringComparison]::Ordinal) -or
+            $readerReadyRecord.succeeded -isnot [bool] -or -not $readerReadyRecord.succeeded -or
+            $readerReadyRecord.ready -isnot [bool] -or -not $readerReadyRecord.ready -or
+            -not ([string]$readerReadyRecord.phase).Equals('ready', [StringComparison]::Ordinal) -or
+            $readerReadyRecord.isAdministrator -isnot [bool] -or $readerReadyRecord.isAdministrator -or
+            [string]::IsNullOrWhiteSpace([string]$readerReadyRecord.identity) -or
+            [string]::IsNullOrWhiteSpace([string]$readerReadyRecord.sid)) {
+            throw 'Reader ready record did not prove a successful non-administrator child with complete token metadata.'
+        }
         Write-Signal $readerRaceStart
-        Wait-ForPath -Path $readerRaceEntered
-        $racePreValidationCount = Wait-ForCounterGreater -Path $readerRaceProgress -Minimum 0
+        Wait-ForPathOrFailedResult -Path $readerRaceEntered -ResultPath $readerFailure -Label 'Reader child race entry'
+        $racePreValidationCount = Wait-ForCounterGreater -Path $readerRaceProgress -Minimum 0 -FailedResultPath $readerFailure -Label 'Reader child'
         $preLinearizationStable = $true
         for ($validationIndex = 0; $validationIndex -lt 20; $validationIndex++) {
             $during = Get-EvidenceInventory $evidenceRootRo
@@ -2556,20 +2733,67 @@ function Invoke-ElevatedPrototype {
         }
         $activationCandidate = Join-Path $Paths.Catalog 'synthetic-activation.candidate'
         $activationFinal = Join-Path $Paths.Catalog 'synthetic-activation.json'
-        $racePreLinearizationCount = Wait-ForCounterGreater -Path $readerRaceProgress -Minimum 0
+        $racePreLinearizationCount = Wait-ForCounterGreater -Path $readerRaceProgress -Minimum $racePreValidationCount -FailedResultPath $readerFailure -Label 'Reader child'
         Write-FlushedText -Path $activationCandidate -Text "{`"schema`":`"mrie.synthetic.activation.v1`",`"state`":`"PROTOTYPE_ONLY`"}`n"
         [IO.File]::Move($activationCandidate, $activationFinal)
         $linearizationAt = [DateTimeOffset]::UtcNow
         Write-Signal $readerPostLinearization
-        Wait-ForPath -Path $readerPostLinearizationAck
+        Wait-ForPathOrFailedResult -Path $readerPostLinearizationAck -ResultPath $readerFailure -Label 'Reader child post-linearization acknowledgement'
         $postLinearizationAck = Get-Content -LiteralPath $readerPostLinearizationAck -Raw | ConvertFrom-Json
+        Assert-RequiredRecordProperties -Record $postLinearizationAck -Required @(
+            'schema', 'pid', 'attemptNumber', 'attemptStartedAtUtc', 'attemptEndedAtUtc',
+            'succeeded', 'observedPostLinearizationSignal') -Label 'Reader post-linearization acknowledgement' -Exact
+        if (
+            -not ([string]$postLinearizationAck.schema).Equals('mrie.phase3b.reader-child-post-linearization-ack.v1', [StringComparison]::Ordinal) -or
+            [int]$postLinearizationAck.pid -ne $readerChildPid -or
+            [int]$postLinearizationAck.attemptNumber -le 0 -or
+            $postLinearizationAck.succeeded -isnot [bool] -or
+            $postLinearizationAck.observedPostLinearizationSignal -isnot [bool] -or
+            -not $postLinearizationAck.observedPostLinearizationSignal) {
+            throw 'Reader post-linearization acknowledgement failed schema, PID, attempt, or Boolean validation.'
+        }
+        [void][DateTimeOffset]::Parse([string]$postLinearizationAck.attemptStartedAtUtc)
+        [void][DateTimeOffset]::Parse([string]$postLinearizationAck.attemptEndedAtUtc)
         $racePostLinearizationCount = [int]$postLinearizationAck.attemptNumber
         $postLinearizationInventory = Get-EvidenceInventory $evidenceRootRo
         $postLinearizationStable = (ConvertTo-Json $postLinearizationInventory -Depth 12 -Compress) -eq (ConvertTo-Json $inventoryBefore -Depth 12 -Compress)
         $postLinearizationLinksUnique = @($postLinearizationInventory | Where-Object { $_.linkCount -ne 1 }).Count -eq 0
         Write-Signal $readerRaceStop
-        Wait-ForPath -Path $readerResult
+        Wait-ForPathOrFailedResult -Path $readerResult -ResultPath $readerFailure -Label 'Reader child result'
         $readerOutcome = Get-Content -LiteralPath $readerResult -Raw | ConvertFrom-Json
+        Assert-RequiredRecordProperties -Record $readerOutcome -Required @(
+            'schema', 'succeeded', 'ready', 'phase', 'pid', 'isAdministrator', 'identity', 'sid',
+            'read', 'readDigest', 'mutations', 'hostAliasCreate', 'hostAliasWrite',
+            'hostCanonicalWrite', 'hostAds', 'hostDacl', 'crossVolumeHardLink',
+            'hardLinkRaceAttempts', 'hardLinkRaceSuccesses', 'hardLinkRaceStartedAtUtc',
+            'hardLinkRaceEndedAtUtc') -Label 'Reader result' -Exact
+        if (
+            -not ([string]$readerOutcome.schema).Equals('mrie.phase3b.reader-child-result.v1', [StringComparison]::Ordinal) -or
+            $readerOutcome.succeeded -isnot [bool] -or -not $readerOutcome.succeeded -or
+            $readerOutcome.ready -isnot [bool] -or -not $readerOutcome.ready -or
+            -not ([string]$readerOutcome.phase).Equals('completed', [StringComparison]::Ordinal) -or
+            [int]$readerOutcome.pid -ne $readerChildPid -or
+            $readerOutcome.isAdministrator -isnot [bool] -or $readerOutcome.isAdministrator -or
+            -not ([string]$readerOutcome.identity).Equals([string]$readerReadyRecord.identity, [StringComparison]::OrdinalIgnoreCase) -or
+            -not ([string]$readerOutcome.sid).Equals([string]$readerReadyRecord.sid, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Reader result did not match the validated launch/ready PID and non-administrator token metadata.'
+        }
+        Assert-ActionCaptureRecord -Record $readerOutcome.read -Label 'Reader read action'
+        foreach ($actionProperty in @('hostAliasCreate', 'hostAliasWrite', 'hostCanonicalWrite', 'hostAds', 'hostDacl', 'crossVolumeHardLink')) {
+            Assert-ActionCaptureRecord -Record $readerOutcome.$actionProperty -Label "Reader $actionProperty action"
+        }
+        $mutationRecords = @($readerOutcome.mutations)
+        if ($mutationRecords.Count -le 0) { throw 'Reader result contains no mutation action records.' }
+        foreach ($mutationRecord in $mutationRecords) {
+            Assert-ActionCaptureRecord -Record $mutationRecord -Label 'Reader mutation action'
+        }
+        $readerRaceAttempts = [int]$readerOutcome.hardLinkRaceAttempts
+        $readerRaceSuccesses = [int]$readerOutcome.hardLinkRaceSuccesses
+        if ($readerRaceAttempts -le 0 -or $readerRaceSuccesses -lt 0 -or $readerRaceSuccesses -gt $readerRaceAttempts) {
+            throw 'Reader result contains invalid hard-link race counts.'
+        }
+        [void][DateTimeOffset]::Parse([string]$readerOutcome.hardLinkRaceStartedAtUtc)
+        [void][DateTimeOffset]::Parse([string]$readerOutcome.hardLinkRaceEndedAtUtc)
         Wait-ForProcessExit -ProcessId $readerChildPid
         $normalMutationSuccesses = @($readerOutcome.mutations | Where-Object succeeded)
         if (-not $readerOutcome.isAdministrator -and $readerOutcome.read.succeeded -and $normalMutationSuccesses.Count -eq 0) {
@@ -2582,8 +2806,8 @@ function Invoke-ElevatedPrototype {
         $raceStartedAt = [DateTimeOffset]::Parse([string]$readerOutcome.hardLinkRaceStartedAtUtc)
         $raceEndedAt = [DateTimeOffset]::Parse([string]$readerOutcome.hardLinkRaceEndedAtUtc)
         $raceEvidence = @{
-            attempts = [int]$readerOutcome.hardLinkRaceAttempts
-            successes = [int]$readerOutcome.hardLinkRaceSuccesses
+            attempts = $readerRaceAttempts
+            successes = $readerRaceSuccesses
             preLinearizationCount = $racePreLinearizationCount
             preValidationCount = $racePreValidationCount
             postLinearizationCount = $racePostLinearizationCount
@@ -2595,11 +2819,11 @@ function Invoke-ElevatedPrototype {
             postLinearizationStable = $postLinearizationStable
             postLinearizationLinksUnique = $postLinearizationLinksUnique
         }
-        if ($readerOutcome.hardLinkRaceSuccesses -gt 0 -or -not $preLinearizationStable -or -not $postLinearizationStable -or -not $postLinearizationLinksUnique) {
+        if ($readerRaceSuccesses -gt 0 -or -not $preLinearizationStable -or -not $postLinearizationStable -or -not $postLinearizationLinksUnique) {
             Add-ProbeResult -Id 'G-12' -Status FAIL -Summary 'The hard-link race succeeded or evidence identity/inventory drifted across synthetic validation and L.' -Evidence $raceEvidence -Core
         }
         elseif (
-            $readerOutcome.hardLinkRaceAttempts -gt 0 -and
+            $readerRaceAttempts -gt 0 -and
             $racePostLinearizationCount -gt $racePreLinearizationCount -and
             $postLinearizationAck.observedPostLinearizationSignal -and
             -not $postLinearizationAck.succeeded -and
@@ -2704,11 +2928,7 @@ function Invoke-ElevatedPrototype {
         $cleanup.attempted = $true
 
         foreach ($signalName in @(
-                'mapping-close-handle.signal',
-                'mapping-write.signal',
                 'mapping-stop.signal',
-                'reader-race-start.signal',
-                'reader-post-linearization.signal',
                 'reader-race-stop.signal')) {
             try {
                 if (Test-Path -LiteralPath $Paths.Control) {
@@ -2722,7 +2942,7 @@ function Invoke-ElevatedPrototype {
         }
         foreach ($launchRecord in @(
                 [ordered]@{ request = $Paths.MappingRequest; launch = (Join-Path $Paths.Control 'mapping-launch.json'); variable = 'mappingChildPid' },
-                [ordered]@{ request = $Paths.ReaderRequest; launch = (Join-Path $Paths.Control 'reader-launch.json'); variable = 'readerChildPid' })) {
+                [ordered]@{ request = $Paths.ReaderRequest; launch = $Paths.ReaderLaunch; variable = 'readerChildPid' })) {
             $currentPid = Get-Variable -Name $launchRecord.variable -ValueOnly
             if ($null -eq $currentPid -and (Test-Path -LiteralPath $launchRecord.request)) {
                 try {
@@ -2954,9 +3174,6 @@ switch ($Mode) {
     }
     'ReaderChild' {
         if ([string]::IsNullOrWhiteSpace($RunId)) { throw 'RunId is required for ReaderChild mode.' }
-        if ([string]::IsNullOrWhiteSpace($RequestPath)) { throw 'RequestPath is required for ReaderChild mode.' }
-        Assert-ContainedPath -Path $RequestPath -Parent $script:PrototypeDataRoot | Out-Null
-        Assert-NoExistingReparseComponent -Path $RequestPath
         Invoke-ReaderChild
     }
 }
