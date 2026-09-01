@@ -1438,10 +1438,28 @@ function Invoke-WritableMutationControls {
 
     $streamPath = "$target`:synthetic"
     $results.Add((Invoke-ActionCapture 'ads' {
-                [IO.File]::WriteAllText($streamPath, 'stream', $script:Utf8NoBom)
-                if ([IO.File]::ReadAllText($streamPath, $script:Utf8NoBom) -ne 'stream') { throw 'ADS control did not preserve its bytes.' }
+                $baseIdentityBeforeAds = Get-NativeIdentity $target
+                try {
+                    [IO.File]::WriteAllText($streamPath, 'stream', $script:Utf8NoBom)
+                    if ([IO.File]::ReadAllText($streamPath, $script:Utf8NoBom) -ne 'stream') { throw 'ADS control did not preserve its bytes.' }
+                }
+                finally {
+                    [IO.File]::Delete($streamPath)
+                    $baseIdentityAfterAds = Get-NativeIdentity $target
+                    if (
+                        $baseIdentityAfterAds.volumeSerial -ne $baseIdentityBeforeAds.volumeSerial -or
+                        $baseIdentityAfterAds.fileId -ne $baseIdentityBeforeAds.fileId -or
+                        $baseIdentityAfterAds.length -ne $baseIdentityBeforeAds.length) {
+                        throw 'ADS cleanup changed the base-file identity or length.'
+                    }
+                    $remainingSyntheticStreams = @(Get-Item -LiteralPath $target -Stream * -Force -ErrorAction Stop | Where-Object {
+                            ([string]$_.Stream) -match '^(?::)?synthetic(?::\$DATA)?$'
+                        })
+                    if ($remainingSyntheticStreams.Count -ne 0) {
+                        throw 'ADS control cleanup left the named stream present.'
+                    }
+                }
             }))
-    Remove-Item -LiteralPath $streamPath -Force -ErrorAction SilentlyContinue
 
     $originalAttributes = [IO.File]::GetAttributes($target)
     $results.Add((Invoke-ActionCapture 'attributes' {
@@ -2009,6 +2027,7 @@ function Invoke-ElevatedPrototype {
     $hostGuard = $null
     $readOnlyAttached = $false
     $buildingAttached = $false
+    $buildMountAccessAdded = $false
     $buildPartition = $null
     $readOnlyPartition = $null
     $buildDiskNumber = $null
@@ -2179,6 +2198,7 @@ function Invoke-ElevatedPrototype {
         }
         $buildPartition = $partitionCandidates[0]
         Add-PartitionAccessPath -InputObject $buildPartition -AccessPath $Paths.BuildMount -ErrorAction Stop
+        $buildMountAccessAdded = $true
 
         $binding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
         $disk = $binding.Disk
@@ -2262,6 +2282,7 @@ function Invoke-ElevatedPrototype {
         }
         $script:Facts.buildStorageIdentity = $buildStorageIdentity
         Remove-PartitionAccessPath -InputObject $buildPartition -AccessPath $Paths.BuildMount -ErrorAction Stop
+        $buildMountAccessAdded = $false
         try {
             [MrieVhdxPrototype.NativeVolume]::LockFlushDismount($volumeNameRw)
             Add-ProbeResult -Id 'G-03' -Status PASS -Summary 'Volume lock, flush, and dismount succeeded before image detach.' -Evidence @{ volumeName = $volumeNameRw } -Core
@@ -2936,6 +2957,38 @@ function Invoke-ElevatedPrototype {
         }
         catch {
             $cleanup.residual += "readonly-detach-verification: $($_.Exception.Message)"
+        }
+        try {
+            $buildMountItemForCleanup = if (Test-Path -LiteralPath $Paths.BuildMount) {
+                Get-Item -LiteralPath $Paths.BuildMount -Force -ErrorAction Stop
+            }
+            else {
+                $null
+            }
+            $buildMountIsReparse = (
+                $null -ne $buildMountItemForCleanup -and
+                ($buildMountItemForCleanup.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)
+            if ($buildMountAccessAdded -or $buildMountIsReparse) {
+                $buildingStateForMountCleanup = Get-DiskImage -ImagePath $buildingImage -ErrorAction Stop
+                if (-not $buildingStateForMountCleanup.Attached) {
+                    throw 'The exact builder mount remains registered after its synthetic VHDX detached.'
+                }
+                $cleanupBinding = Get-ExactSyntheticDiskBinding -ImagePath $buildingImage -ExpectedSize $expectedVirtualSize -ExpectedPartitionStyle GPT -ExpectedReadOnly $false
+                $normalizedBuildMount = $Paths.BuildMount.TrimEnd('\')
+                $cleanupPartitions = @($cleanupBinding.Disk | Get-Partition -ErrorAction Stop | Where-Object {
+                        @($_.AccessPaths | Where-Object {
+                                ([string]$_).TrimEnd('\').Equals($normalizedBuildMount, [StringComparison]::OrdinalIgnoreCase)
+                            }).Count -eq 1
+                    })
+                if ($cleanupPartitions.Count -ne 1) {
+                    throw "The exact builder mount resolves to $($cleanupPartitions.Count) partitions on the bound synthetic disk; expected one."
+                }
+                Remove-PartitionAccessPath -InputObject $cleanupPartitions[0] -AccessPath $Paths.BuildMount -ErrorAction Stop
+                $buildMountAccessAdded = $false
+            }
+        }
+        catch {
+            $cleanup.residual += "build-mount-removal: $($_.Exception.Message)"
         }
         try {
             if (Test-Path -LiteralPath $buildingImage) {
