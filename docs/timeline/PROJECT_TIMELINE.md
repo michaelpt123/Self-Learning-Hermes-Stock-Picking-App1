@@ -443,3 +443,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - Lifecycle, crash, runtime-residue, retention, and eligibility are independent operator-visible axes. Any attached image, mount, live child, or unverified identity fails closed and cannot be automatically repaired, deleted, mounted, reused, or promoted.
 - The ADR preserves the ordinary-unprivileged threat model and excludes deliberate Administrator, `SYSTEM`, kernel, trusted-role, physical, and offline compromise from its claim.
 - The selection is architecture only. The partial prototype left distinct-role, raw-device, storage-chain, crash/reboot, activation, and cleanup proof incomplete. Production implementation, activation, historical raw or marker access, a sealed replica, migration, replacement candidate, and Checkpoint 3B acceptance remain unauthorized; the hard-link P1 remains open.
+
+## September 1, 2026 — Bounded offline reliability and governance pass completed
+
+- Final tested identity `b2b40d9d49d312263bfbe7b8e7b54ff8f41cc990` corrects stable per-attempt retry evidence, independent terminal `FAILED` publication, inherited WebSocket egress, non-`None` crumb handling, full-duration Windows governed reads, and full-duration `.git` preflight retention.
+- Deterministic synthetic regressions cover duplicate and inconsistent attempt identities, primary-versus-close-failure precedence, exact request-parameter shapes, receipt/page identity reconciliation, native writer denial, pre-opened writers, guard close behavior, and retained Git configuration.
+- The clean boundary-safe gate collected 726 tests: 710 passed, seven documented tests skipped, and nine exact live-root doctor/data-scope tests were deselected because running them would enumerate the prohibited historical raw subtree. Statement, branch, and combined coverage were 94.47%, 90.04%, and 93.42%.
+- Dependency integrity, Ruff, strict mypy, module/console identity, Migration 1, clean main/no-remote/one-worktree topology, exact lock hash, tracked-artifact policy, tracked/history secret signatures, runtime-import policy, and final real runtime evidence passed.
+- The exact completion evidence and no-raw rationale are recorded in `docs/manifests/phase3b_offline_reliability_corrections.md`.
+- The pass made no historical raw or marker access, network request, acquisition, storage implementation or activation, historical replication, migration, or later-checkpoint change. It does not close the hard-link P1, complete host proof, create a replacement candidate, or accept Checkpoint 3B.
