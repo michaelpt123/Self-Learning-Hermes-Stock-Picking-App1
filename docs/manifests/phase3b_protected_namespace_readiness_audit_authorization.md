@@ -1,11 +1,11 @@
 # Phase 3B Protected-Namespace Readiness Audit — Stage A Authorization
 
-**Status:** `AUTHORIZED / ONE STAGE-A HOST-METADATA ATTEMPT UNCONSUMED / STAGE B NOT AUTHORIZED`
+**Status:** `AUTHORIZED / CORRECTED STAGE-A HOST-METADATA ATTEMPT UNCONSUMED / STAGE B NOT AUTHORIZED`
 **Authorization date:** `2026-09-02`
-**Audit ID:** `namespace-readiness-20260902t162935z-beed6386`
-**Implementation freeze commit:** `a08a9559fbde1c70fded9ad441b15a875fcade17`
-**Audit source SHA-256:** `BEED6386F295F3D39B93425B37BFE9DDA2BCB455F6512C67EF8AF348990AD5C8`
-**Focused test SHA-256:** `F5A3EECC3308D784FAA6184CFF15395298C80B6AA8212F26A5AD4863BFA6424A`
+**Audit ID:** `namespace-readiness-20260902t164951z-6275a373`
+**Implementation freeze commit:** `164a4831a306ef874873baa806bf471a10f39182`
+**Audit source SHA-256:** `6275A3735A6E36540E07AE2D9D3B60122B72836007C1E1425D708C1BC5510EE2`
+**Focused test SHA-256:** `76CC247E678EEFB7D09F4B1797679522C5503E91FBFCD0D5EC5813086899FD19`
 **Proposal SHA-256:** `3B5DD481AF9FF1BD99F011ABC1FEAD16C0C2EEA58ED026549BEAE41C93C637AA`
 
 ## Controlling user authorization
@@ -34,12 +34,19 @@ The planned Reader screen covers only a future standard local interactive, conso
 
 ## Frozen implementation and offline verification
 
-- Source: `scripts/prototypes/phase3b_protected_namespace_readiness_audit.py`, 68,385 bytes.
-- Focused tests: `tests/test_phase3b_protected_namespace_readiness_audit.py`, 36,693 bytes.
+- Source: `scripts/prototypes/phase3b_protected_namespace_readiness_audit.py`, 69,125 bytes.
+- Focused tests: `tests/test_phase3b_protected_namespace_readiness_audit.py`, 37,653 bytes.
 - The implementation freeze commit and SHA-256 values are recorded above.
-- The focused synthetic gate passed with 50 tests; Ruff formatting, Ruff lint, implementation-only mypy, `validate`, and in-memory `self-test` passed.
+- The corrected focused synthetic gate passed with 51 tests; Ruff formatting, Ruff lint, implementation-only mypy, `validate`, and in-memory `self-test` passed.
+- A current-token-only, no-filesystem preflight confirmed a non-elevated, medium-or-lower token after the correction.
 - Two independent static reviews reported no remaining P1, P2, or P3 finding against the exact frozen source and test hashes.
 - No reviewer invoked `run`, inspected a host path, or accessed historical raw evidence or the consumed marker.
+
+### Preserved pre-host invocation
+
+The initially frozen command for audit ID `namespace-readiness-20260902t162935z-beed6386` ran once at implementation `a08a9559fbde1c70fded9ad441b15a875fcade17`. It returned canonical `DATA_INSUFFICIENT` before any host-path open because a zero-length `TokenElevation` sizing call returned a valid required length of four bytes with Windows error 24, while the implementation accepted only error 122. The result contains zero observations and is preserved at `reports/prototypes/phase3b-protected-namespace-readiness/namespace-readiness-20260902t162935z-beed6386/result.json`, 2,858 bytes, SHA-256 `7F794DD014075973A3F970662F22F73DC2E6CC506818EDA79B7CB3AE963B06DC`, body SHA-256 `891CE50F33E36A0EB0FE4729FAF807CB7AE93577EB6C0E86C3192434E121779E`.
+
+Current-token-only diagnostics reproduced that `TokenUser`, `TokenGroups`, and `TokenIntegrityLevel` zero-length probes returned error 122, while fixed-size `TokenElevation` reported required length four with error 24. Corrective implementation `164a4831a306ef874873baa806bf471a10f39182` now queries only fixed-size `TokenElevation` directly into its documented DWORD buffer, requires success and exact returned length, and leaves every variable-length two-call query unchanged. Because the failure occurred before `CreateFileW` or any other host-path open, the authorized host-metadata attempt was not consumed. The initial result and its controlling Git history remain immutable.
 
 ## Execution and evidence terminality
 
@@ -47,8 +54,8 @@ Run mode is deliberately stdout-only. It performs no `mkdir`, file open for outp
 
 Frozen evidence locations are:
 
-- report directory: `reports/prototypes/phase3b-protected-namespace-readiness/namespace-readiness-20260902t162935z-beed6386/`;
-- canonical result: `reports/prototypes/phase3b-protected-namespace-readiness/namespace-readiness-20260902t162935z-beed6386/result.json`;
+- report directory: `reports/prototypes/phase3b-protected-namespace-readiness/namespace-readiness-20260902t164951z-6275a373/`;
+- canonical result: `reports/prototypes/phase3b-protected-namespace-readiness/namespace-readiness-20260902t164951z-6275a373/result.json`;
 - human outcome: `docs/manifests/phase3b_protected_namespace_readiness_audit_outcome.md`; and
 - execution freeze: `docs/manifests/phase3b_protected_namespace_readiness_audit_execution_freeze.md`.
 
