@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / DEDICATED LOCAL FIXED-NTFS VOLUME ACCEPTED AT R0 / DESIGN ONLY`
+**Status:** `CONDITIONALLY_FEASIBLE / R0 ACCEPTED / BOUNDED READ-ONLY CANDIDATE DISCOVERY AUTHORIZED`
 
 **Design date:** September 2, 2026
 
@@ -8,9 +8,11 @@
 
 **Current authorized root:** `C:\Projects\Market Rotation Intelligence Engine`
 
-**Exact destination:** Not selected, inspected, created, or authorized
+**Exact destination:** Selection pending the authorized read-only discovery pass; no destination is authoritative or authorized for mutation
 
-**R0 acceptance:** Target class accepted September 2, 2026; existing-volume availability not declared
+**R0 acceptance:** Target class accepted September 2, 2026
+
+**Discovery authorization:** One bounded non-mutating candidate-volume discovery, selection, declaration, and R2 readiness evaluation authorized September 2, 2026
 
 **Checkpoint status:** Checkpoint 3B remains rejected and unaccepted
 
@@ -591,3 +593,20 @@ The next required user declaration is one of:
 
 That declaration supplies planning context only. R1 still requires a separate
 exact authorization and governance update before any outside-root inspection.
+
+## Superseding bounded discovery authorization
+
+Later on September 2, 2026, the user explicitly asked Codex to inspect the
+drives, choose the best path, and continue after choosing. The narrow authority
+recorded in
+[`manifests/phase3b_candidate_volume_discovery_authorization.md`](manifests/phase3b_candidate_volume_discovery_authorization.md)
+supersedes only R0's prohibition on host discovery and the need for the user to
+supply a known identifier. It authorizes one non-mutating metadata discovery,
+one exact non-authoritative candidate declaration, and R2 read-only readiness
+evaluation when evidence is sufficient.
+
+It does not authorize child enumeration, outside-root content access,
+historical raw/marker or private-artifact access, elevation, provisioning,
+formatting, ACL/owner changes, new identities, roles, VHDX operations,
+migration, cutover, network access, Stage B, later checkpoints, or replacement-
+candidate work. The current root remains the sole authority.

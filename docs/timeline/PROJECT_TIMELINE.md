@@ -519,3 +519,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - R0 acceptance does not select or authorize a device, backing target, extent, volume, GUID, drive letter, path, size, alias, candidate-root exception, outside-root inspection, R2 audit, provisioning, formatting, ACL/owner change, account/role action, VHDX operation, migration, cutover, network access, or historical raw/marker access.
 - The current root remains the sole authorized and authoritative MRIE root. Checkpoint 3B remains rejected and unaccepted; the hard-link P1 and containment/recovery proof remain open.
 - The user also requested an America/New_York date/time stamp and a task-calibrated model/reasoning-effort recommendation in every user-facing reply. That preference is recorded in `AGENTS.md` and project memory.
+
+## September 2, 2026 — Bounded candidate-volume discovery authorized
+
+- At approximately `15:01 EDT`, the user explicitly asked Codex to inspect the local drives, choose the best path, and continue after choosing while operating with GPT-5.6 Sol at ultra effort.
+- One bounded non-mutating pass is authorized over visible local disk, partition, volume, volume-root, system-role, storage-management, and root-security metadata. It may select and exactly declare one non-authoritative candidate and continue through R2 read-only readiness evaluation when evidence is sufficient.
+- The pass may not enumerate children, read outside-root file content, access historical raw evidence, the consumed marker, private artifacts, or another project, elevate, mutate any host object, provision storage, use the network, migrate, cut over, run Stage B, or create a replacement candidate.
+- The current MRIE root remains the sole authorized and authoritative root. R3 and all later relocation stages remain separately authorization-gated.
