@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / R0 ACCEPTED / BOUNDED READ-ONLY CANDIDATE DISCOVERY AUTHORIZED`
+**Status:** `CONDITIONALLY_FEASIBLE / NO ELIGIBLE VOLUME VISIBLE IN AUTHORIZED SCOPE / NEW DEDICATED INTERNAL SSD SELECTED`
 
 **Design date:** September 2, 2026
 
@@ -8,11 +8,11 @@
 
 **Current authorized root:** `C:\Projects\Market Rotation Intelligence Engine`
 
-**Exact destination:** Selection pending the authorized read-only discovery pass; no destination is authoritative or authorized for mutation
+**Exact destination:** New physically separate internal SSD selected as the path; exact device absent, unbound, and unauthorized for mutation
 
 **R0 acceptance:** Target class accepted September 2, 2026
 
-**Discovery authorization:** One bounded non-mutating candidate-volume discovery, selection, declaration, and R2 readiness evaluation authorized September 2, 2026
+**Discovery outcome:** Complete; `DATA_INSUFFICIENT / CANDIDATE_DEVICE_ABSENT`; further inspection requires fresh authorization after device installation
 
 **Checkpoint status:** Checkpoint 3B remains rejected and unaccepted
 
@@ -610,3 +610,25 @@ historical raw/marker or private-artifact access, elevation, provisioning,
 formatting, ACL/owner changes, new identities, roles, VHDX operations,
 migration, cutover, network access, Stage B, later checkpoints, or replacement-
 candidate work. The current root remains the sole authority.
+
+## Candidate-volume discovery outcome
+
+The authorized read-only discovery completed on September 2, 2026. No eligible
+volume was visible to the current non-elevated session within the authorized
+scope. The only observed internal fixed disk is the fully allocated Windows
+boot/system disk containing `C:`, the EFI System partition, and the Windows
+Recovery partition. The other observed physical disk is a removable FAT32 USB
+device with used space. The remaining observed drive letter is optical.
+
+The selected path is a new physically separate internal SSD dedicated in full
+to MRIE, preferably 1 TB. The provisional operational alias is `M:`, but no
+letter or name is reserved and security will bind the future volume GUID/native
+identity rather than the alias. Because the physical device does not yet exist,
+R1 cannot bind an exact candidate and R2 cannot prove target safety. The
+fail-closed disposition is `DATA_INSUFFICIENT / CANDIDATE_DEVICE_ABSENT`.
+
+Exact observed evidence and rejection reasons are recorded in
+[`manifests/phase3b_candidate_volume_discovery_outcome.md`](manifests/phase3b_candidate_volume_discovery_outcome.md).
+The bounded discovery authority is consumed. A fresh read-only authorization is
+required after the device is installed. No existing disk or volume may be
+shrunk, repartitioned, reformatted, or repurposed under this decision.

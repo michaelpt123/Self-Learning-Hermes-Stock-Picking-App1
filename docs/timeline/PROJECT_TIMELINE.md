@@ -526,3 +526,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - One bounded non-mutating pass is authorized over visible local disk, partition, volume, volume-root, system-role, storage-management, and root-security metadata. It may select and exactly declare one non-authoritative candidate and continue through R2 read-only readiness evaluation when evidence is sufficient.
 - The pass may not enumerate children, read outside-root file content, access historical raw evidence, the consumed marker, private artifacts, or another project, elevate, mutate any host object, provision storage, use the network, migrate, cut over, run Stage B, or create a replacement candidate.
 - The current MRIE root remains the sole authorized and authoritative root. R3 and all later relocation stages remain separately authorization-gated.
+
+## September 2, 2026 — No eligible volume visible in authorized scope; new internal SSD selected
+
+- At `15:05:01 EDT`, the bounded non-elevated read-only discovery observed one internal SATA SSD, one removable USB drive, one optical drive, and no other local fixed candidate.
+- Disk 0 is the fully allocated live Windows boot/system disk containing `C:`, EFI System, Microsoft Reserved, and Windows Recovery partitions. `C:` carries the pagefile and crash-dump target, Windows reports hibernation as available, and the disk has zero unallocated extent. It is rejected; no shrink or repartition is permitted.
+- Disk 1 / `E:` is a 62 GB removable FAT32 USB device with 926,023,680 bytes of used space and an unprotected non-NTFS root. It is rejected without child enumeration or content access. `D:` is optical and ineligible.
+- The selected safest path is a new physically separate internal SSD dedicated in full to MRIE, preferably 1 TB, with a 512 GB planning floor. The provisional future alias is `M:`, but no name, letter, identity, purchase, or mutation is reserved or authorized.
+- Because the new physical device is absent, R1 cannot bind exact identity and R2 concludes `DATA_INSUFFICIENT / CANDIDATE_DEVICE_ABSENT`. The discovery authority is consumed; a fresh read-only authorization is required after installation.
+- The exact 6,165-byte outcome record has SHA-256 `156338233057991F1389218D56D9F69716AA029B8F02DA1094F006F0851F1540`.
+- No historical raw evidence, consumed marker, private artifact, outside-root file content, or directory child was accessed. No host object was changed, and the current MRIE root remains the sole authority.
