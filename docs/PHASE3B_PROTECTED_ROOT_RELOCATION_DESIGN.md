@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / NO ELIGIBLE VOLUME VISIBLE IN AUTHORIZED SCOPE / NEW DEDICATED INTERNAL SSD SELECTED`
+**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK PARTITION ALTERNATIVE UNDER AUTHORIZED READ-ONLY FEASIBILITY REVIEW`
 
 **Design date:** September 2, 2026
 
@@ -8,7 +8,7 @@
 
 **Current authorized root:** `C:\Projects\Market Rotation Intelligence Engine`
 
-**Exact destination:** New physically separate internal SSD selected as the path; exact device absent, unbound, and unauthorized for mutation
+**Exact destination:** No exact destination selected; separate-internal-SSD direction remains governing while the Disk 0 same-disk partition alternative is assessed read-only
 
 **R0 acceptance:** Target class accepted September 2, 2026
 
@@ -632,3 +632,25 @@ Exact observed evidence and rejection reasons are recorded in
 The bounded discovery authority is consumed. A fresh read-only authorization is
 required after the device is installed. No existing disk or volume may be
 shrunk, repartitioned, reformatted, or repurposed under this decision.
+
+## Authorized same-disk feasibility exception assessment
+
+Later on September 2, 2026, the user declared that the entire computer is
+dedicated to MRIE and accepted sharing the Windows disk as an operational
+tradeoff. That declaration is `USER_DECLARED`; it is not proof of exclusive
+use, recoverability, or storage safety. The user authorized one design-only,
+non-mutating feasibility pass for a possible new dedicated NTFS partition on
+Disk 0 created through a separately authorized future shrink of `C:`.
+
+The exact current authority is
+[`manifests/phase3b_same_disk_partition_feasibility_authorization.md`](manifests/phase3b_same_disk_partition_feasibility_authorization.md).
+It permits read-only inspection of storage, shrink-capability, recovery,
+encryption, and security metadata with the current token. It does not amend the
+architecture, authorize elevation, or permit a shrink, partition/volume
+creation, format, drive-letter assignment, ACL/owner change, VHDX operation,
+migration, historical/private access, network use, or any other mutation.
+
+The assessment must separately distinguish steady-state namespace feasibility
+from destructive provisioning risk and shared physical failure risk. Until its
+outcome is preserved and a later reviewed governance decision expressly
+amends this design, the separate-internal-SSD direction remains governing.

@@ -536,3 +536,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - Because the new physical device is absent, R1 cannot bind exact identity and R2 concludes `DATA_INSUFFICIENT / CANDIDATE_DEVICE_ABSENT`. The discovery authority is consumed; a fresh read-only authorization is required after installation.
 - The exact 6,165-byte outcome record has SHA-256 `156338233057991F1389218D56D9F69716AA029B8F02DA1094F006F0851F1540`.
 - No historical raw evidence, consumed marker, private artifact, outside-root file content, or directory child was accessed. No host object was changed, and the current MRIE root remains the sole authority.
+
+## September 2, 2026 — Same-disk partition feasibility pass authorized
+
+- At approximately `16:10 EDT`, the user declared that the entire computer is dedicated to MRIE and accepted a same-physical-disk partition as an operational option. The exclusivity statement is recorded as `USER_DECLARED`, not independently verified.
+- The user explicitly authorized one design-only, non-mutating feasibility pass for exact Disk 0 and `C:`. It may inspect storage, supported-size/shrink-capability, recovery, encryption, and security metadata read-only with the current non-elevated token.
+- No shrinking, resizing, partition or volume creation, formatting, drive-letter assignment, ACL/owner or system-configuration change, elevation, child/content access, historical raw/marker/private access, VHDX operation, network access, migration, cutover, Stage B, or other host mutation is authorized.
+- The pass may assess whether a separate partition can provide the required namespace boundary and document a possible architecture amendment. The separate-internal-SSD direction remains governing until a later reviewed decision expressly replaces it.
