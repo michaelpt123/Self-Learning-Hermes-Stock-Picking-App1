@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK PARTITION ALTERNATIVE UNDER AUTHORIZED READ-ONLY FEASIBILITY REVIEW`
+**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK STEADY STATE VIABLE / SHRINK READINESS DATA INSUFFICIENT`
 
 **Design date:** September 2, 2026
 
@@ -8,7 +8,7 @@
 
 **Current authorized root:** `C:\Projects\Market Rotation Intelligence Engine`
 
-**Exact destination:** No exact destination selected; separate-internal-SSD direction remains governing while the Disk 0 same-disk partition alternative is assessed read-only
+**Exact destination:** No exact destination selected; same-disk alternative requires elevated read-only preflight and a later reviewed amendment
 
 **R0 acceptance:** Target class accepted September 2, 2026
 
@@ -654,3 +654,24 @@ The assessment must separately distinguish steady-state namespace feasibility
 from destructive provisioning risk and shared physical failure risk. Until its
 outcome is preserved and a later reviewed governance decision expressly
 amends this design, the separate-internal-SSD direction remains governing.
+
+## Same-disk feasibility outcome
+
+The pass completed with disposition
+`CONDITIONALLY_FEASIBLE_STEADY_STATE / DATA_INSUFFICIENT_FOR_SHRINK_READINESS / ELEVATED_READ_ONLY_PREFLIGHT_REQUIRED`.
+A new Disk 0 partition would be a distinct NTFS namespace, prevent cross-volume
+hard links from `C:`, and remove `C:\` and `C:\Projects` from the new volume
+root's pathname-ancestor chain. The user accepts the shared physical failure
+domain as `USER_DECLARED` context.
+
+The non-elevated token could not retrieve the exact supported shrink range,
+BitLocker/device-encryption state, Windows Recovery configuration, NTFS dirty
+bit, VSS allocation, or usable BCD/recovery binding. Those unknowns block an
+exact size, target-safety disposition, architecture amendment, or mutation.
+The pass authority is consumed. Exact evidence, requirements for a narrow
+same-disk amendment, and the unchanged-host assertion are in
+[`manifests/phase3b_same_disk_partition_feasibility_outcome.md`](manifests/phase3b_same_disk_partition_feasibility_outcome.md).
+
+The smallest next step is a separately authorized elevated read-only preflight.
+The separate-internal-SSD direction remains governing until a later reviewed
+decision explicitly adopts the same-disk exception.
