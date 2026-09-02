@@ -791,6 +791,30 @@ def _token_information_bytes(
     return buffer
 
 
+def _token_elevation_value(native: NativeBindings, token: int) -> bool:
+    """Query fixed-size TOKEN_ELEVATION without a zero-length probe.
+
+    Current Windows builds can return ``ERROR_BAD_LENGTH`` while still
+    reporting the required four-byte size for a zero-length TokenElevation
+    query. Variable-length token classes retain the stricter two-call contract
+    above; this fixed-size class is queried directly into its DWORD buffer.
+    """
+
+    elevation = wintypes.DWORD()
+    returned = wintypes.DWORD()
+    if not native.get_token_information(
+        token,
+        TOKEN_ELEVATION_CLASS,
+        ctypes.byref(elevation),
+        ctypes.sizeof(elevation),
+        ctypes.byref(returned),
+    ):
+        raise native.last_error("TOKEN_ELEVATION_QUERY_FAILED")
+    if returned.value != ctypes.sizeof(elevation):
+        raise AuditError("TOKEN_ELEVATION_LENGTH_INVALID")
+    return bool(elevation.value)
+
+
 def _integrity_rid_from_sid(sid: str) -> int:
     try:
         return int(sid.rsplit("-", 1)[1])
@@ -826,12 +850,7 @@ def _open_controller_context(native: NativeBindings) -> ControllerContext:
             token_sids.add(sid)
             group_records.append(f"{sid}|{entry.attributes:08X}")
 
-        elevation_buffer = _token_information_bytes(
-            native, process_token_value, TOKEN_ELEVATION_CLASS
-        )
-        elevated = bool(
-            ctypes.cast(elevation_buffer, ctypes.POINTER(wintypes.DWORD)).contents.value
-        )
+        elevated = _token_elevation_value(native, process_token_value)
 
         integrity_buffer = _token_information_bytes(
             native, process_token_value, TOKEN_INTEGRITY_LEVEL_CLASS

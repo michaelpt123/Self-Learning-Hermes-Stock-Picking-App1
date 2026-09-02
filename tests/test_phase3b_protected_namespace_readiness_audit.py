@@ -911,6 +911,39 @@ def test_elevated_context_refusal_is_not_packaged_as_an_authorized_attempt(
     assert raised.value.reason_code == "ELEVATED_OR_HIGH_INTEGRITY_TOKEN_REFUSED"
 
 
+def test_token_elevation_uses_one_fixed_size_query_without_a_probe() -> None:
+    calls: list[tuple[int, int, bool]] = []
+
+    class FakeNative:
+        @staticmethod
+        def get_token_information(
+            token: int,
+            information_class: int,
+            output: object,
+            output_length: int,
+            returned: object,
+        ) -> bool:
+            calls.append((information_class, output_length, output is not None))
+            audit.ctypes.cast(output, audit.ctypes.POINTER(audit.wintypes.DWORD)).contents.value = 1
+            audit.ctypes.cast(
+                returned, audit.ctypes.POINTER(audit.wintypes.DWORD)
+            ).contents.value = audit.ctypes.sizeof(audit.wintypes.DWORD())
+            return True
+
+        @staticmethod
+        def last_error(reason_code: str) -> audit.AuditError:
+            return audit.AuditError(reason_code)
+
+    assert audit._token_elevation_value(cast(audit.NativeBindings, FakeNative()), 123) is True
+    assert calls == [
+        (
+            audit.TOKEN_ELEVATION_CLASS,
+            audit.ctypes.sizeof(audit.wintypes.DWORD()),
+            True,
+        )
+    ]
+
+
 def test_real_controller_context_preserves_elevated_refusal_through_close_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -920,11 +953,6 @@ def test_real_controller_context_preserves_elevated_refusal_through_close_failur
 
     groups_buffer = audit.ctypes.create_string_buffer(audit.ctypes.sizeof(audit.wintypes.DWORD))
     audit.ctypes.cast(groups_buffer, audit.ctypes.POINTER(audit.wintypes.DWORD)).contents.value = 0
-
-    elevation_buffer = audit.ctypes.create_string_buffer(audit.ctypes.sizeof(audit.wintypes.DWORD))
-    audit.ctypes.cast(
-        elevation_buffer, audit.ctypes.POINTER(audit.wintypes.DWORD)
-    ).contents.value = 1
 
     integrity_buffer = audit.ctypes.create_string_buffer(
         audit.ctypes.sizeof(audit.TokenMandatoryLabel)
@@ -937,7 +965,6 @@ def test_real_controller_context_preserves_elevated_refusal_through_close_failur
     buffers = {
         audit.TOKEN_USER_CLASS: user_buffer,
         audit.TOKEN_GROUPS_CLASS: groups_buffer,
-        audit.TOKEN_ELEVATION_CLASS: elevation_buffer,
         audit.TOKEN_INTEGRITY_LEVEL_CLASS: integrity_buffer,
     }
     monkeypatch.setattr(
@@ -945,6 +972,7 @@ def test_real_controller_context_preserves_elevated_refusal_through_close_failur
         "_token_information_bytes",
         lambda native, token, information_class: buffers[information_class],
     )
+    monkeypatch.setattr(audit, "_token_elevation_value", lambda native, token: True)
     monkeypatch.setattr(
         audit,
         "_sid_pointer_to_string",
