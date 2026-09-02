@@ -1,6 +1,6 @@
 # Phase 3B Protected-Namespace Readiness Audit — Stage A Execution Freeze
 
-**Status:** `CORRECTED FROZEN / HOST-METADATA QUERY NOT YET RUN / ONE ATTEMPT UNCONSUMED`
+**Status:** `CONSUMED / NOT_READY / NO RERUN AUTHORIZED`
 **Audit ID:** `namespace-readiness-20260902t164951z-6275a373`
 **Implementation freeze commit:** `164a4831a306ef874873baa806bf471a10f39182`
 **Authorization commit:** `531d3451ef01d3a850ca98ff0eb142ee81f8b734`
@@ -57,3 +57,11 @@ Any failure before the first authorized host-path open leaves the host attempt u
 The audit's controller result is explicitly OWNER+DACL-only. It does not inspect the object SACL/mandatory label and does not prove a future create. It screens a local interactive/console/batch broad-principal Reader shape, not an exact future Reader or Custodian token. Exact role tokens, actual opens, a synthetic child, protected creation, surviving-handle behavior, VHDX operations, activation, and recovery are Stage B matters and remain unauthorized.
 
 No child enumeration, content access, other path, sibling-project inspection, ACL/owner/SACL change, account creation, elevation, VHDX action, network access, historical raw or marker access, acquisition, replication, migration, later checkpoint, replacement candidate, or acceptance action is included.
+
+## Execution outcome
+
+The exact corrected command ran once and consumed the Stage A host-metadata attempt. It returned canonical `NOT_READY` with reason `BROAD_PRINCIPAL_DANGEROUS_ALLOW`, nine `PASS` checks, one `BLOCKING` prospective-Reader check, and three exact stable observations. The 10,540-byte canonical result has SHA-256 `6E5F4168FB82ED0AC7406B92D655B3C794227BDC6255A9C5E24741ECE10D84DF` and body SHA-256 `571E7961E082D63D65E1D9FB5E326C37F6F2DED63350CF91D90014D900357F88`.
+
+One P3 wording defect is preserved: `PROSPECTIVE-READER-01.summary` states the pass predicate while the check status is `BLOCKING`. The reason code and detailed grant evidence are authoritative and consistent with `NOT_READY`; the immutable result is not rewritten.
+
+Stage A is closed. This record authorizes no rerun, remediation, role bootstrap, Stage B action, or later work.

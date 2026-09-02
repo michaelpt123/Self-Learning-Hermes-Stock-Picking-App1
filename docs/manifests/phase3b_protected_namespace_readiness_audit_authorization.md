@@ -1,6 +1,6 @@
 # Phase 3B Protected-Namespace Readiness Audit — Stage A Authorization
 
-**Status:** `AUTHORIZED / CORRECTED STAGE-A HOST-METADATA ATTEMPT UNCONSUMED / STAGE B NOT AUTHORIZED`
+**Status:** `CONSUMED / STAGE A NOT_READY / STAGE B NOT AUTHORIZED`
 **Authorization date:** `2026-09-02`
 **Audit ID:** `namespace-readiness-20260902t164951z-6275a373`
 **Implementation freeze commit:** `164a4831a306ef874873baa806bf471a10f39182`
@@ -68,3 +68,11 @@ An elevated or above-medium-integrity token is refused before any host path is o
 This authorization permits no child enumeration; file-content access; inspection of a sibling project or another path; historical raw or marker enumeration, read, hash, copy, or mutation; owner, DACL, SACL, attribute, reparse, pathname, or content change to an audited object; account, group, credential, logon, service, task, driver, feature, or dependency creation; UAC elevation; VHDX, disk, volume, format, attach, mount, activation, recovery, or cleanup operation; network or Yahoo/yfinance access; acquisition or rerun; historical replication; migration; later checkpoint; replacement candidate; or acceptance claim.
 
 Stage A can only decide whether the read-only prerequisites justify a separately authorized Stage B role bootstrap. It cannot close the hard-link P1, prove host containment or recovery, create a sealed evidence generation, or accept Checkpoint 3B.
+
+## Consumed outcome
+
+The corrected literal command ran once. Its first `CreateFileW` request consumed the host-metadata attempt. The canonical result disposition is `NOT_READY` with reason `BROAD_PRINCIPAL_DANGEROUS_ALLOW`: broad-principal permissions grant `ADD_SUBDIRECTORY_OR_APPEND_DATA` on `C:\` and grant add-file, add-subdirectory, delete, write-attributes, and write-EA implications on both `C:\Projects` and the MRIE root. Nine checks passed and the prospective-Reader check blocked. Exact evidence is in `phase3b_protected_namespace_readiness_audit_outcome.md` and the canonical result path frozen above.
+
+The immutable result has one recorded P3 wording defect: the blocking prospective-Reader check's summary states its pass predicate even though its status, reason code, and detailed grants correctly establish the blocker. The result remains unchanged, and the defect does not alter `NOT_READY` or authorize a rerun.
+
+No rerun, remediation, role creation, Stage B action, or expansion is authorized by this result.
