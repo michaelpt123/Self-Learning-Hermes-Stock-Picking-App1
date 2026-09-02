@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / DEDICATED LOCAL FIXED-NTFS VOLUME RECOMMENDED / DESIGN ONLY`
+**Status:** `CONDITIONALLY_FEASIBLE / DEDICATED LOCAL FIXED-NTFS VOLUME ACCEPTED AT R0 / DESIGN ONLY`
 
 **Design date:** September 2, 2026
 
@@ -9,6 +9,8 @@
 **Current authorized root:** `C:\Projects\Market Rotation Intelligence Engine`
 
 **Exact destination:** Not selected, inspected, created, or authorized
+
+**R0 acceptance:** Target class accepted September 2, 2026; existing-volume availability not declared
 
 **Checkpoint status:** Checkpoint 3B remains rejected and unaccepted
 
@@ -565,7 +567,27 @@ created or updated to preserve this pass, no executable source, runtime
 configuration, dependency, ACL, account, VHDX, volume, mount, destination, or
 host security/storage object was changed.
 
-The smallest next decision is **R0 only**: accept or amend the dedicated local
-fixed-NTFS target class and identify whether an existing MRIE-dedicated local
-volume is available. No audit, discovery, provisioning, or relocation is
-implied by that decision.
+## R0 acceptance record
+
+On September 2, 2026, the user explicitly accepted the dedicated local fixed-
+NTFS volume direction. This completes R0's target-class decision. The user did
+not state whether an existing MRIE-dedicated local drive/volume is available,
+so the existing-volume versus create-new branch remains unresolved.
+
+R0 acceptance does not select an exact device, disk, backing target, extent,
+volume, GUID, drive letter, path, size, alias, or security descriptor. It does
+not authorize host discovery, candidate inspection, the R1 outside-root
+governance exception, R2 audit, provisioning, formatting, ACL/owner changes,
+accounts, roles, VHDX operations, migration, cutover, network access, or
+historical raw/marker access. The current root remains the sole authorized and
+authoritative MRIE root.
+
+The next required user declaration is one of:
+
+- an existing local drive/volume is available and intended to become dedicated
+  to MRIE, with its known drive letter or other user-known identifier; or
+- no existing dedicated drive/volume is available and a create-new backing-
+  target path must be designed later.
+
+That declaration supplies planning context only. R1 still requires a separate
+exact authorization and governance update before any outside-root inspection.

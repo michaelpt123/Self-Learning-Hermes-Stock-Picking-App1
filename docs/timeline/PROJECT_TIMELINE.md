@@ -510,3 +510,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - Exact trustee, device, volume, path, size, alias, and migration facts remain deliberately unresolved pending later authorization.
 - No destination or host security metadata was inspected. Apart from the project-local governance records preserving the pass, no ACL, owner, account, VHDX, volume, mount, destination, executable source, runtime configuration, dependency, or host security/storage object was changed, and no historical raw evidence or marker was enumerated, read, hashed, copied, or mutated.
 - The exact design is `docs/PHASE3B_PROTECTED_ROOT_RELOCATION_DESIGN.md`. The current root remains the sole authorized MRIE root. R0 acceptance, destination inspection/provisioning, Stage B, migration, cutover, historical access, later checkpoints, replacement-candidate work, and Checkpoint 3B acceptance remain unauthorized.
+
+## September 2, 2026 — R0 dedicated-volume target class accepted
+
+- At approximately `14:49 EDT`, the user explicitly accepted the design's whole-project MRIE-dedicated local fixed-NTFS volume direction.
+- This completes the R0 target-class decision only. The user did not state whether an existing dedicated local drive/volume is available, so the existing-volume versus create-new branch remains unresolved.
+- No host discovery may be used to infer availability. The user must either provide a known existing drive/volume identifier intended for MRIE dedication or state that no such volume is available.
+- R0 acceptance does not select or authorize a device, backing target, extent, volume, GUID, drive letter, path, size, alias, candidate-root exception, outside-root inspection, R2 audit, provisioning, formatting, ACL/owner change, account/role action, VHDX operation, migration, cutover, network access, or historical raw/marker access.
+- The current root remains the sole authorized and authoritative MRIE root. Checkpoint 3B remains rejected and unaccepted; the hard-link P1 and containment/recovery proof remain open.
+- The user also requested an America/New_York date/time stamp and a task-calibrated model/reasoning-effort recommendation in every user-facing reply. That preference is recorded in `AGENTS.md` and project memory.
