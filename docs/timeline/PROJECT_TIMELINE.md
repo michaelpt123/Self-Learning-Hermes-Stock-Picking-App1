@@ -470,3 +470,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - No historical raw or marker enumeration, read, hash, copy, or mutation; network access; acquisition; historical activation or replication; migration; new identity, service, dependency, reboot, later checkpoint, review bundle, replacement candidate, or acceptance claim occurred.
 - The gate disposition is `FAIL_CLOSED / MODE_RUN_BLOCKED_BEFORE_MUTATION`. It does not close the hard-link P1 or accept Checkpoint 3B. A future run requires separately authorized protected-ancestor, parent-authority, distinct-role, and end-to-end pathname-containment prerequisites.
 - Exact outcome evidence is recorded in `docs/manifests/phase3b_sealed_storage_synthetic_implementation_outcome.md`.
+
+## September 2, 2026 — Stage A protected-namespace readiness audit authorized and implementation frozen
+
+- The user explicitly authorized Stage A only under `phase3b_protected_namespace_role_gate_proposal.md`: implement and run a non-mutating readiness audit limited to security metadata for exactly `C:\`, `C:\Projects`, and `C:\Projects\Market Rotation Intelligence Engine`.
+- The audit may not enumerate children, access file content, change an ACL, owner, path, attribute, or other host object, create an account, elevate, perform a VHDX operation, use the network, or access historical raw evidence or the consumed marker.
+- Source and focused tests are frozen at implementation commit `a08a9559fbde1c70fded9ad441b15a875fcade17`, with SHA-256 `BEED6386F295F3D39B93425B37BFE9DDA2BCB455F6512C67EF8AF348990AD5C8` and `F5A3EECC3308D784FAA6184CFF15395298C80B6AA8212F26A5AD4863BFA6424A`.
+- The offline gate passed 50 focused synthetic tests, Ruff formatting and lint, implementation-only mypy, validation, and in-memory self-test. Two independent static reviews found no remaining P1, P2, or P3 issue and did not invoke host run mode.
+- Run mode emits only one canonical JSON envelope to stdout and performs no filesystem output. An elevated or above-medium-integrity token is refused before any host path opens. Post-preflight metadata failures yield canonical `DATA_INSUFFICIENT` evidence.
+- The exact authorization is `docs/manifests/phase3b_protected_namespace_readiness_audit_authorization.md`. Audit ID `namespace-readiness-20260902t162935z-beed6386` has one unconsumed host-metadata attempt. Stage B, Checkpoint 3B acceptance, and all other excluded actions remain unauthorized.
