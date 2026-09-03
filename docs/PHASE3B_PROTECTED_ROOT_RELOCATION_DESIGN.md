@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK ELEVATED READ-ONLY PREFLIGHT AUTHORIZED`
+**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK PREFLIGHT ARMED / AUTHORITY_CONSUMED`
 
 **Design date:** September 2, 2026
 
@@ -699,3 +699,10 @@ format, drive-letter assignment, ACL/configuration change, secret access,
 historical/private access, network action, or other mutation. The user's belief
 that restore points are sufficient is `BELIEVED`, not `VERIFIED`, and does not
 replace a later backup/recovery gate.
+
+The reviewed implementation is frozen at commit
+`7f5f30553758c216951da65721a7b85155215486`. The separate
+[`manifests/phase3b_same_disk_elevated_readonly_preflight_execution_freeze.md`](manifests/phase3b_same_disk_elevated_readonly_preflight_execution_freeze.md)
+records attempt `ed5d5af6ced54450af7e69b529959504` as
+`ARMED / AUTHORITY_CONSUMED` before UAC. Only the exact verified-memory
+invocation may now proceed, and no outcome restores retry authority.
