@@ -725,3 +725,13 @@ frozen at commit `d4d74fdd7987b36803025cdccaf734d312064fe7`; the attempt-specifi
 consumes the replacement authority before UAC. Only that exact one-read,
 hash-verified, in-memory invocation may proceed once. It permits no mutation,
 architecture amendment, or retry under any outcome.
+
+That replacement invocation also returned `NOT_EXECUTED / UAC_CANCELLED /
+NO_QUERY / AUTHORITY_CONSUMED`: Windows cancelled elevated process creation,
+no child or authenticated frame existed, and no elevated payload or Disk 0/`C:`
+storage, recovery, encryption, health, VSS, or layout query ran. The
+exact attempt-specific outcome is
+[`manifests/phase3b_same_disk_elevated_readonly_preflight_attempt_11c41546728a42e5943169585340559f_outcome.md`](manifests/phase3b_same_disk_elevated_readonly_preflight_attempt_11c41546728a42e5943169585340559f_outcome.md).
+The earlier `DATA_INSUFFICIENT_FOR_SHRINK_READINESS` conclusion remains. Both
+attempts are closed; no retry, further inspection, architecture amendment, or
+mutation is authorized.
