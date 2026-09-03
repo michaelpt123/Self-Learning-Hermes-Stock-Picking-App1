@@ -567,3 +567,14 @@ This file is append-only after its initial creation. Future entries may add veri
 - Implementation-freeze commit `7f5f30553758c216951da65721a7b85155215486` binds the 117,914-byte payload SHA-256 `48FEC9F1FC5547EB1F5EF3222F419A400139F2A111177501914F4B3A57A06951`, 21,469-byte launcher SHA-256 `44AD8410ED77F9AFE352A750958D3DB4E6F0A2330CCC2FFFD1A7166CB4B4FFE5`, and 11,415-byte authorization SHA-256 `8307F14092524323DE4B95057832B0607E5E9C60865FC1732A78B64333EC9B9A`.
 - Execution-freeze record [`../manifests/phase3b_same_disk_elevated_readonly_preflight_execution_freeze.md`](../manifests/phase3b_same_disk_elevated_readonly_preflight_execution_freeze.md) sets attempt `ed5d5af6ced54450af7e69b529959504` to `ARMED / AUTHORITY_CONSUMED` before UAC. Only the exact verified-memory invocation may proceed; cancellation, launch failure, timeout, or incomplete evidence cannot restore retry authority.
 - No UAC prompt, elevated child, Disk 0 or `C:` metadata query, historical/private access, network action, or host mutation occurred before this execution freeze.
+
+## September 2, 2026 — Elevated read-only preflight closed without a query
+
+- The preceding entry's statement that the verified-memory invocation could
+  proceed records only the execution-freeze state. This later outcome
+  supersedes it operationally and supplies no current authority.
+- At `20:18:10 EDT`, Windows returned an operation-cancelled error while the verified in-memory launcher attempted UAC-approved process creation. The frozen Windows PowerShell child did not start.
+- The launcher failure record reported `child_started = false`, no child process identifier or exit code, zero authenticated frames, `query_start_authenticated = false`, and `NO_RETRY_AUTHORITY_CONSUMED`.
+- Because no elevated child existed, the payload did not execute and no Disk 0, `C:`, supported-size, encryption, Windows Recovery, BCD, dirty-bit, filesystem-health, VSS, or identity/layout query ran. The pass produced no new shrink-readiness evidence.
+- Disposition is `NOT_EXECUTED / UAC_CANCELLED / NO_QUERY / AUTHORITY_CONSUMED`. Exact evidence is in [`../manifests/phase3b_same_disk_elevated_readonly_preflight_outcome.md`](../manifests/phase3b_same_disk_elevated_readonly_preflight_outcome.md). The attempt is closed, no retry is authorized, and the earlier `DATA_INSUFFICIENT_FOR_SHRINK_READINESS` conclusion remains.
+- No intentional or in-scope host mutation command was issued or performed. Incidental UAC, process-creation, security-audit, telemetry, cache, prefetch, or cancellation records were not evaluated. No historical/private, network, VHDX, migration, Stage B, later-checkpoint, or replacement-candidate action occurred.

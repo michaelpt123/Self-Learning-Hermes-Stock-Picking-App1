@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK PREFLIGHT ARMED / AUTHORITY_CONSUMED`
+**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK PREFLIGHT NO QUERY / AUTHORITY CONSUMED`
 
 **Design date:** September 2, 2026
 
@@ -704,5 +704,14 @@ The reviewed implementation is frozen at commit
 `7f5f30553758c216951da65721a7b85155215486`. The separate
 [`manifests/phase3b_same_disk_elevated_readonly_preflight_execution_freeze.md`](manifests/phase3b_same_disk_elevated_readonly_preflight_execution_freeze.md)
 records attempt `ed5d5af6ced54450af7e69b529959504` as
-`ARMED / AUTHORITY_CONSUMED` before UAC. Only the exact verified-memory
-invocation may now proceed, and no outcome restores retry authority.
+`ARMED / AUTHORITY_CONSUMED` before UAC. At that freeze point, only the exact
+verified-memory invocation was permitted to proceed; no outcome could restore
+retry authority.
+
+That one invocation returned `NOT_EXECUTED / UAC_CANCELLED / NO_QUERY /
+AUTHORITY_CONSUMED`: Windows cancelled elevated process creation, no child
+started, and no authenticated query-start frame existed. The exact outcome is
+[`manifests/phase3b_same_disk_elevated_readonly_preflight_outcome.md`](manifests/phase3b_same_disk_elevated_readonly_preflight_outcome.md).
+The previous `DATA_INSUFFICIENT_FOR_SHRINK_READINESS` conclusion remains. No
+retry, additional inspection, architecture amendment, or mutation is
+authorized.
