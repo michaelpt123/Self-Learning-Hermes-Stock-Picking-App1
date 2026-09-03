@@ -14,13 +14,13 @@ $authorizationPath = [IO.Path]::Combine(
     $projectRoot,
     "docs",
     "manifests",
-    "phase3b_same_disk_elevated_readonly_preflight_authorization.md"
+    "phase3b_same_disk_elevated_readonly_preflight_attempt_11c41546728a42e5943169585340559f_authorization.md"
 )
 $expectedPayloadSha256 = "48FEC9F1FC5547EB1F5EF3222F419A400139F2A111177501914F4B3A57A06951"
 $expectedPayloadLength = [long]117914
-$expectedAuthorizationSha256 = "8307F14092524323DE4B95057832B0607E5E9C60865FC1732A78B64333EC9B9A"
-$expectedAuthorizationLength = [long]11415
-$attemptId = "ed5d5af6ced54450af7e69b529959504"
+$expectedAuthorizationSha256 = "463B3C19E225F3BB0C474C5D45678AF12B4954371A1C4ECE68CBBC6C31C4FB5B"
+$expectedAuthorizationLength = [long]10727
+$attemptId = "11c41546728a42e5943169585340559f"
 $childDeadlineMilliseconds = 300000
 $parentDeadlineMilliseconds = 330000
 $overallChildDeadlineMilliseconds = 375000
