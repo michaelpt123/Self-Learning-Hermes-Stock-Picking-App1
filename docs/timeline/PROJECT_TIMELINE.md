@@ -553,3 +553,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - Disposition is `CONDITIONALLY_FEASIBLE_STEADY_STATE / DATA_INSUFFICIENT_FOR_SHRINK_READINESS / ELEVATED_READ_ONLY_PREFLIGHT_REQUIRED`. No shrink size, architecture amendment, target-safety approval, or mutation is authorized.
 - The exact 9,990-byte feasibility outcome has SHA-256 `05D19AFEADDA3F658282A90537D5E775EA02D03AB86815FA563E74F6DE6637C5`.
 - No intentional or in-scope mutation command was issued or performed. Incidental operating-system logging, telemetry, cache, prefetch, or audit effects were not evaluated. No child/content, historical raw/marker, private artifact, network, acquisition, migration, cutover, Stage B, or replacement-candidate action occurred.
+
+## September 2, 2026 — Elevated read-only same-disk preflight authorized
+
+- At approximately `16:23 EDT`, the user broadly expressed willingness to permit disk changes, then supplied a precise controlling authorization for one elevated read-only preflight of exact Disk 0 and `C:`. The precise scope controls; no mutation is authorized in this pass.
+- One UAC-approved, committed, hash-frozen in-memory payload may inspect supported shrink size, BitLocker/device encryption, Windows Recovery, BCD, dirty-bit, non-repair filesystem health, VSS, and exact identity/layout metadata. One ephemeral current-user-only pipe delivers length- and hash-verified payload bytes and a second returns HMAC-authenticated evidence; the elevated child may not load a project-local script path or write a persistent evidence file.
+- Shrinking, repair, optimization, partition/volume creation, formatting, drive-letter assignment, ACL/configuration change, secret access, historical/private access, network use, VHDX operation, migration, cutover, Stage B, later checkpoints, and every other host mutation remain prohibited.
+- The user's belief that restore points would correct unintended results is recorded as `BELIEVED`, not `VERIFIED`. Restore points do not satisfy the future backup/recovery gate for partition-table damage, complete disk failure, or every MRIE data class.

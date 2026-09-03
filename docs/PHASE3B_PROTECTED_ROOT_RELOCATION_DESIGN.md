@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK STEADY STATE VIABLE / SHRINK READINESS DATA INSUFFICIENT`
+**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK ELEVATED READ-ONLY PREFLIGHT AUTHORIZED`
 
 **Design date:** September 2, 2026
 
@@ -675,3 +675,27 @@ same-disk amendment, and the unchanged-host assertion are in
 The smallest next step is a separately authorized elevated read-only preflight.
 The separate-internal-SSD direction remains governing until a later reviewed
 decision explicitly adopts the same-disk exception.
+
+## Elevated read-only preflight authorization
+
+The user subsequently authorized the missing elevated read-only preflight for
+exact Disk 0 and `C:`. The exact controlling authority is
+[`manifests/phase3b_same_disk_elevated_readonly_preflight_authorization.md`](manifests/phase3b_same_disk_elevated_readonly_preflight_authorization.md).
+One committed, hash-frozen payload may run after UAC consent using two
+distinct ephemeral current-user-only named pipes: one one-way pipe delivers
+the hash-verified payload bytes to the elevated child, and one authenticated
+one-way pipe returns status and normalized evidence to the launcher. The
+elevated process may not resolve or execute a project-local script path or
+write a persistent evidence file.
+
+The bounded BCD inspection may query only the boot manager, current loader,
+one referenced recovery loader, and that loader's exact standard ramdisk-
+options object. Complete evidence requires the boot manager to bind Disk 0
+partition 1, the current loader to bind `C:`, and both the recovery WIM and its
+`boot.sdi` ramdisk dependency to bind Disk 0 partition 4.
+
+The pass authorizes no shrink, repair, optimization, partition/volume creation,
+format, drive-letter assignment, ACL/configuration change, secret access,
+historical/private access, network action, or other mutation. The user's belief
+that restore points are sufficient is `BELIEVED`, not `VERIFIED`, and does not
+replace a later backup/recovery gate.
