@@ -715,3 +715,13 @@ started, and no authenticated query-start frame existed. The exact outcome is
 The previous `DATA_INSUFFICIENT_FOR_SHRINK_READINESS` conclusion remains. No
 retry, additional inspection, architecture amendment, or mutation is
 authorized.
+
+The user later created separate fresh authority for replacement attempt
+`11c41546728a42e5943169585340559f` and expressly added read-only Disk 0
+physical-disk health and storage-reliability metadata. This does not revive the
+prior attempt. The byte-identical payload and minimally rebound launcher are
+frozen at commit `d4d74fdd7987b36803025cdccaf734d312064fe7`; the attempt-specific
+[`manifests/phase3b_same_disk_elevated_readonly_preflight_attempt_11c41546728a42e5943169585340559f_execution_freeze.md`](manifests/phase3b_same_disk_elevated_readonly_preflight_attempt_11c41546728a42e5943169585340559f_execution_freeze.md)
+consumes the replacement authority before UAC. Only that exact one-read,
+hash-verified, in-memory invocation may proceed once. It permits no mutation,
+architecture amendment, or retry under any outcome.
