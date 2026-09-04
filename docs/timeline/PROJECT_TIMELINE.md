@@ -610,3 +610,11 @@ This file is append-only after its initial creation. Future entries may add veri
 - Exact-commit review found no P1, P2, or P3 issue at implementation `693b57ce44d2cfdc6bc19aeb33dc15cdb49911a4`; the 24,700-byte binder SHA-256 is `9277949BF6021615C9E9F81A5EC5E0DAAF6008624A831C88A9B38D790A9C20CE`.
 - R1A attempt `899834234d66425eaa7d56ee2c024e88` is `ARMED / AUTHORITY_CONSUMED` before its only exact verified-memory Windows PowerShell 5.1 invocation. Cancellation, preflight/hash/provider failure, incomplete evidence, or any other result cannot restore retry authority.
 - R1A is identity-only and non-elevated. It cannot perform substantive R2 inspection or any R3 initialization/security mutation. A successful identity result must be canonically frozen and independently reviewed before R2.
+
+## September 4, 2026 — R1A stopped before every storage query
+
+- At `19:00:16 EDT`, the frozen invocation positively observed a non-Administrator, non-SYSTEM, Medium-integrity (`S-1-16-8192`) effective token, then returned `DATA_INSUFFICIENT / TOKEN_ADMIN_STATE_MISSING` before its first storage-provider query.
+- Root cause is a script defect: the token observation was an ordered dictionary, while `Get-RequiredProperty` looked only for adapted object properties and therefore did not recognize the present `administrator_effective=false` key.
+- The result reported `query_started=false`, null identity barriers, zero mutation commands, and no raw-sector/content read. No `Get-Disk`, physical-disk, Win32 disk-drive, PnP disk-device, partition, volume, or storage-management query ran; exact SSD identity remains unbound.
+- The controlling execution freeze pre-consumed the attempt, so its internal pre-query `authority_consumed=false` does not restore authority. Disposition is `NOT_EXECUTED / TOKEN_GATE_IMPLEMENTATION_DEFECT / NO_STORAGE_QUERY / AUTHORITY_CONSUMED`; attempt `899834234d66425eaa7d56ee2c024e88` is closed with no retry.
+- Offline correction/testing/review may proceed. Any replacement identity query requires fresh exact user authority and a new execution freeze. R2, R3 initialization/security work, and all later stages remain unauthorized.
