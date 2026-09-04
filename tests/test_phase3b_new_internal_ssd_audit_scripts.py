@@ -162,6 +162,15 @@ try {
                 approved_non_elevated_integrity = $false
             })
         }
+        "ordered_non_elevated_token" {
+            Assert-NonElevatedToken -Observation ([ordered]@{
+                administrator_effective = $false
+                system_effective = $false
+                high_integrity_observed = $false
+                approved_non_elevated_integrity = $true
+            })
+            [ordered]@{ status = "PASS"; reason = $null } | ConvertTo-Json -Compress
+        }
         "zero_cardinality" {
             [void](Get-RequiredSingleton -Items @() -ReasonCode "ZERO_ITEMS" -Message "zero")
         }
@@ -215,6 +224,7 @@ def test_identity_binder_parses_and_uses_only_frozen_read_only_commands() -> Non
     methods = {str(method).casefold() for method in parsed["methods"]}
     assert methods <= {
         "add",
+        "contains",
         "computehash",
         "create",
         "dispose",
@@ -255,6 +265,7 @@ def test_identity_binder_parses_and_uses_only_frozen_read_only_commands() -> Non
         "[UInt64]::TryParse",
         "$_.Exception::GetType",
         "$expectedFriendlyName::ToUpperInvariant",
+        "$InputObject::Contains",
         "$integritySids::Add",
         "$principal::IsInRole",
         "$reasonCodes::Add",
@@ -356,6 +367,11 @@ def test_identity_binder_synthetic_elevated_token_fails_closed() -> None:
     result = _powershell_behavior("elevated_token")
     assert result["status"] == "BLOCKED"
     assert result["reason"] == "ELEVATED_TOKEN_PROHIBITED"
+
+
+def test_identity_binder_accepts_ordered_dictionary_non_elevated_token() -> None:
+    result = _powershell_behavior("ordered_non_elevated_token")
+    assert result == {"status": "PASS", "reason": None}
 
 
 def test_identity_binder_synthetic_provider_cardinality_fails_closed() -> None:

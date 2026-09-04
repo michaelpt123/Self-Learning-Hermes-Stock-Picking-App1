@@ -108,9 +108,16 @@ function Get-RequiredProperty {
         [Parameter(Mandatory = $true)][string]$ReasonCode
     )
 
+    if ($InputObject -is [Collections.IDictionary]) {
+        if (-not $InputObject.Contains($Name) -or $null -eq $InputObject[$Name]) {
+            Stop-IdentityBinding $ReasonCode "Required dictionary key '$Name' was unavailable."
+        }
+        return $InputObject[$Name]
+    }
+
     $property = $InputObject.PSObject.Properties[$Name]
     if ($null -eq $property -or $null -eq $property.Value) {
-        Stop-IdentityBinding $ReasonCode "Required property '$Name' was unavailable."
+        Stop-IdentityBinding $ReasonCode "Required object property '$Name' was unavailable."
     }
     return $property.Value
 }
