@@ -625,3 +625,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - The exact 24,992-byte binder SHA-256 is `D0B1982692E0542984BEF1E7502C391694883DDD85FA0002CECDA60210EAC8D7`. The only new method surface is read-only `$InputObject.Contains(...)`, bound by exact AST method and receiver allowlists.
 - Eleven focused tests passed, including an ordered-dictionary regression matching the failed token-observation shape. Ruff, formatting, diff checks, and a DefineOnly current-token validation also passed; the latter observed Medium non-elevated state and executed no storage query.
 - Two fresh independent reviews found no P1, P2, or P3 issue. The correction does not reopen the consumed attempt and grants no replacement execution. Fresh exact user authority, a new attempt ID, pre-consumed freeze, and final review remain required before any SSD identity query.
+
+## September 4, 2026 — Fresh corrected R1A replacement authorized
+
+- At approximately `19:14 EDT`, the user supplied exact fresh authority for one non-elevated identity-only R1A replacement using corrected commit `89ad1a618b57fdb0bb770a5ed364b98f3c0a5f9c` and, on success only after canonical exact-identity preservation and independent review, the already-scoped non-elevated read-only R2 readiness audit.
+- New attempt `1049e1bfbf8748229d1fa376ee45c8fb` is bound to the 24,992-byte corrected binder SHA-256 `D0B1982692E0542984BEF1E7502C391694883DDD85FA0002CECDA60210EAC8D7`, the frozen preliminary selector, current-token non-elevated execution, a new pre-consumed one-shot freeze, and no retry. The prior closed attempt remains unchanged.
+- R1A is identity-only. Conditional R2 must receive its own reviewed implementation and freeze and may inspect only the exact R1B-bound device against `TARGET-SAFETY-01`.
+- The user expressly withheld initialization, partitioning, formatting, drive-letter assignment, security change, elevation, content access, network access, and migration. R3 and every later stage remain separately authorization-gated.
