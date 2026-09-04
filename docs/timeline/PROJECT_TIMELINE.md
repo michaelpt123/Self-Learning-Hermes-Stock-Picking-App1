@@ -632,3 +632,11 @@ This file is append-only after its initial creation. Future entries may add veri
 - New attempt `1049e1bfbf8748229d1fa376ee45c8fb` is bound to the 24,992-byte corrected binder SHA-256 `D0B1982692E0542984BEF1E7502C391694883DDD85FA0002CECDA60210EAC8D7`, the frozen preliminary selector, current-token non-elevated execution, a new pre-consumed one-shot freeze, and no retry. The prior closed attempt remains unchanged.
 - R1A is identity-only. Conditional R2 must receive its own reviewed implementation and freeze and may inspect only the exact R1B-bound device against `TARGET-SAFETY-01`.
 - The user expressly withheld initialization, partitioning, formatting, drive-letter assignment, security change, elevation, content access, network access, and migration. R3 and every later stage remain separately authorization-gated.
+
+## September 4, 2026 — Corrected R1A replacement frozen and pre-consumed
+
+- Replacement attempt `1049e1bfbf8748229d1fa376ee45c8fb` is frozen `ARMED / AUTHORITY_CONSUMED` before invocation under authorization commit `03eb716721e54b81653c2edb054f84faacb205ca`.
+- The freeze binds corrected implementation `89ad1a618b57fdb0bb770a5ed364b98f3c0a5f9c`, the exact 24,992-byte binder SHA-256 `D0B1982692E0542984BEF1E7502C391694883DDD85FA0002CECDA60210EAC8D7`, Windows PowerShell `5.1.26100.9168`, and one strict one-read verified-memory invocation.
+- Eleven focused tests and Ruff checks passed. Two fresh independent reviews found no P1, P2, or P3 issue in the authorization/governance or exact corrected binder identity.
+- No cancellation, loader/preflight/token/provider failure, incomplete evidence, or other result restores retry authority. R1A is identity-only; it cannot execute R2 in the same invocation or perform any R3 action or mutation.
+- Only a successful `READY_FOR_R1B_FREEZE` result may permit canonical exact-identity preservation and independent review. R2 remains blocked until those gates are complete and it receives its own reviewed script and execution freeze.
