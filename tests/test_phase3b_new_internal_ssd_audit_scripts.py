@@ -40,11 +40,18 @@ $methods = @(
         $true
     ) | ForEach-Object { $_.Member.Value }
 )
+$methodSignatures = @(
+    $ast.FindAll(
+        { param($node) $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] },
+        $true
+    ) | ForEach-Object { $_.Expression.Extent.Text + "::" + $_.Member.Value }
+)
 [ordered]@{
     errors = @($errors | ForEach-Object { $_.Message })
     commands = @($commands)
     functions = @($functions)
     methods = @($methods)
+    method_signatures = @($methodSignatures)
 } | ConvertTo-Json -Depth 4 -Compress
 """
     completed = subprocess.run(
@@ -152,6 +159,7 @@ try {
                 administrator_effective = $true
                 system_effective = $false
                 high_integrity_observed = $true
+                approved_non_elevated_integrity = $false
             })
         }
         "zero_cardinality" {
@@ -192,6 +200,7 @@ def test_identity_binder_parses_and_uses_only_frozen_read_only_commands() -> Non
     functions = {str(function).casefold() for function in parsed["functions"] if function}
     commands -= functions
     assert commands <= {
+        "c:\\windows\\system32\\whoami.exe",
         "cimcmdlets\\get-ciminstance",
         "foreach-object",
         "microsoft.powershell.utility\\convertto-json",
@@ -213,6 +222,7 @@ def test_identity_binder_parses_and_uses_only_frozen_read_only_commands() -> Non
         "getcurrent",
         "gettype",
         "isinrole",
+        "matches",
         "new",
         "replace",
         "sort",
@@ -222,6 +232,38 @@ def test_identity_binder_parses_and_uses_only_frozen_read_only_commands() -> Non
         "trim",
         "tryparse",
         "writeline",
+    }
+    assert all(signature for signature in parsed["method_signatures"])
+    signatures = {str(signature) for signature in parsed["method_signatures"]}
+    assert signatures <= {
+        "([BitConverter]::ToString($digest))::Replace",
+        "([string]$Value)::Trim",
+        "([string]$Value).Trim()::Trim",
+        "[Array]::Sort",
+        "[BitConverter]::ToString",
+        "[Console]::Out::WriteLine",
+        "[DateTime]::UtcNow::ToString",
+        "[InvalidOperationException]::new",
+        "[Security.Principal.WindowsIdentity]::GetCurrent",
+        "[Security.Principal.WindowsPrincipal]::new",
+        "[System.Collections.Generic.HashSet[string]]::new",
+        "[System.Collections.Generic.List[string]]::new",
+        "[System.Security.Cryptography.SHA256]::Create",
+        "[System.Text.Encoding]::UTF8::GetBytes",
+        "[System.Text.RegularExpressions.Regex]::Matches",
+        "[System.Text.RegularExpressions.Regex]::Replace",
+        "[UInt64]::TryParse",
+        "$_.Exception::GetType",
+        "$expectedFriendlyName::ToUpperInvariant",
+        "$integritySids::Add",
+        "$principal::IsInRole",
+        "$reasonCodes::Add",
+        "$sha::ComputeHash",
+        "$sha::Dispose",
+        "$text::ToUpperInvariant",
+        "$unique::Add",
+        "$values::Add",
+        "$values::ToArray",
     }
 
 

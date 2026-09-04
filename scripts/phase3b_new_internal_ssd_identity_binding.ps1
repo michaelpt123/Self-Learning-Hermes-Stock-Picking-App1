@@ -172,25 +172,34 @@ function Get-EffectiveTokenObservation {
     $isAdministrator = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $userSid = $identity.User.Value
     $isSystem = $userSid -eq "S-1-5-18"
-    $integritySids = @(
-        @($identity.Groups) |
-            ForEach-Object { $_.Value } |
-            Where-Object { $_ -match "^S-1-16-[0-9]+$" } |
-            Select-Object -Unique
+    $whoamiOutput = @(C:\Windows\System32\whoami.exe /groups /fo csv /nh 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        Stop-IdentityBinding "TOKEN_INTEGRITY_QUERY_FAILED" "The trusted whoami integrity query failed."
+    }
+    $integrityMatches = [System.Text.RegularExpressions.Regex]::Matches(
+        ($whoamiOutput -join "`n"),
+        "S-1-16-[0-9]+"
     )
-    $highIntegrityObserved = @(
-        $integritySids | Where-Object {
-            $ridText = ($_ -split "-")[-1]
-            [int]$ridText -ge 12288
-        }
-    ).Count -gt 0
+    $integritySids = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($match in $integrityMatches) {
+        [void]$integritySids.Add($match.Value)
+    }
+    if ($integritySids.Count -ne 1) {
+        Stop-IdentityBinding "TOKEN_INTEGRITY_CARDINALITY_INVALID" "Exactly one mandatory-integrity SID was not observed."
+    }
+    $integritySid = @($integritySids)[0]
+    $integrityRid = [int](($integritySid -split "-")[-1])
+    $highIntegrityObserved = $integrityRid -ge 12288
+    $approvedNonElevatedIntegrity = $integrityRid -le 8192
 
     return [ordered]@{
-        user_sid_reference       = "SID_SHA256:" + (Get-Sha256Hex -Text $userSid)
-        administrator_effective = [bool]$isAdministrator
-        system_effective        = [bool]$isSystem
-        high_integrity_observed = [bool]$highIntegrityObserved
-        integrity_sids_observed = @($integritySids)
+        user_sid_reference             = "SID_SHA256:" + (Get-Sha256Hex -Text $userSid)
+        administrator_effective       = [bool]$isAdministrator
+        system_effective              = [bool]$isSystem
+        high_integrity_observed       = [bool]$highIntegrityObserved
+        integrity_sid_observed        = $integritySid
+        integrity_rid_observed        = $integrityRid
+        approved_non_elevated_integrity = [bool]$approvedNonElevatedIntegrity
     }
 }
 
@@ -451,7 +460,8 @@ function Assert-NonElevatedToken {
     $administrator = Get-RequiredBoolean -InputObject $Observation -Name "administrator_effective" -ReasonCode "TOKEN_ADMIN_STATE_MISSING"
     $system = Get-RequiredBoolean -InputObject $Observation -Name "system_effective" -ReasonCode "TOKEN_SYSTEM_STATE_MISSING"
     $highIntegrity = Get-RequiredBoolean -InputObject $Observation -Name "high_integrity_observed" -ReasonCode "TOKEN_INTEGRITY_STATE_MISSING"
-    if ($administrator -or $system -or $highIntegrity) {
+    $approvedIntegrity = Get-RequiredBoolean -InputObject $Observation -Name "approved_non_elevated_integrity" -ReasonCode "TOKEN_INTEGRITY_APPROVAL_MISSING"
+    if ($administrator -or $system -or $highIntegrity -or -not $approvedIntegrity) {
         Stop-IdentityBinding "ELEVATED_TOKEN_PROHIBITED" "R1A requires a non-elevated, non-SYSTEM effective token."
     }
 }
