@@ -640,3 +640,12 @@ This file is append-only after its initial creation. Future entries may add veri
 - Eleven focused tests and Ruff checks passed. Two fresh independent reviews found no P1, P2, or P3 issue in the authorization/governance or exact corrected binder identity.
 - No cancellation, loader/preflight/token/provider failure, incomplete evidence, or other result restores retry authority. R1A is identity-only; it cannot execute R2 in the same invocation or perform any R3 action or mutation.
 - Only a successful `READY_FOR_R1B_FREEZE` result may permit canonical exact-identity preservation and independent review. R2 remains blocked until those gates are complete and it receives its own reviewed script and execution freeze.
+
+## September 4, 2026 — Corrected R1A replacement closed with identity unbound
+
+- At `19:40:24 EDT`, the one exact verified-memory invocation passed the non-elevated token gate and began the authorized R1A identity-only storage-metadata query.
+- Windows returned no PnP location path for the prospective device. The binder stopped fail-closed before its first identity barrier with `DATA_INSUFFICIENT / PNP_LOCATION_PATH_MISSING`; both identity barriers are null and no exact SSD identity is bound.
+- The result reports `query_started=true`, `authority_consumed=true`, `substantive_r2_queries_issued=false`, and zero host-mutation commands. No storage-layout, namespace, security, configuration, raw-sector, or content change occurred.
+- Disposition is `DATA_INSUFFICIENT / PNP_LOCATION_PATH_MISSING / IDENTITY_UNBOUND / AUTHORITY_CONSUMED`. Exact evidence is in [`../manifests/phase3b_new_internal_ssd_r1a_replacement_attempt_1049e1bfbf8748229d1fa376ee45c8fb_outcome.md`](../manifests/phase3b_new_internal_ssd_r1a_replacement_attempt_1049e1bfbf8748229d1fa376ee45c8fb_outcome.md).
+- Two fresh independent static reviews found no P1, P2, or P3 issue in the exact outcome evidence or canonical authority reconciliation; neither review ran a binder or storage query.
+- Attempt `1049e1bfbf8748229d1fa376ee45c8fb` is permanently closed. R1A did not succeed, so the conditional R2 authority did not become operative. No retry, alternate identity query, R2, R3, or mutation is authorized.
