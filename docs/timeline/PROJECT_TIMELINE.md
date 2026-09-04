@@ -618,3 +618,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - The result reported `query_started=false`, null identity barriers, zero mutation commands, and no raw-sector/content read. No `Get-Disk`, physical-disk, Win32 disk-drive, PnP disk-device, partition, volume, or storage-management query ran; exact SSD identity remains unbound.
 - The controlling execution freeze pre-consumed the attempt, so its internal pre-query `authority_consumed=false` does not restore authority. Disposition is `NOT_EXECUTED / TOKEN_GATE_IMPLEMENTATION_DEFECT / NO_STORAGE_QUERY / AUTHORITY_CONSUMED`; attempt `899834234d66425eaa7d56ee2c024e88` is closed with no retry.
 - Offline correction/testing/review may proceed. Any replacement identity query requires fresh exact user authority and a new execution freeze. R2, R3 initialization/security work, and all later stages remain unauthorized.
+
+## September 4, 2026 — R1A token-evidence defect corrected offline
+
+- Corrected implementation `89ad1a618b57fdb0bb770a5ed364b98f3c0a5f9c` teaches `Get-RequiredProperty` to retrieve exact non-null `IDictionary` keys before adapted object properties while retaining strict Boolean validation.
+- The exact 24,992-byte binder SHA-256 is `D0B1982692E0542984BEF1E7502C391694883DDD85FA0002CECDA60210EAC8D7`. The only new method surface is read-only `$InputObject.Contains(...)`, bound by exact AST method and receiver allowlists.
+- Eleven focused tests passed, including an ordered-dictionary regression matching the failed token-observation shape. Ruff, formatting, diff checks, and a DefineOnly current-token validation also passed; the latter observed Medium non-elevated state and executed no storage query.
+- Two fresh independent reviews found no P1, P2, or P3 issue. The correction does not reopen the consumed attempt and grants no replacement execution. Fresh exact user authority, a new attempt ID, pre-consumed freeze, and final review remain required before any SSD identity query.
