@@ -664,3 +664,13 @@ This file is append-only after its initial creation. Future entries may add veri
 - Disk 0 is the distinct SATA GPT Windows boot/system disk; Disk 2 is the distinct PNY USB device. Both remain forbidden targets. `M:`, `MRIE_SECURE`, and `M:\Market Rotation Intelligence Engine` are absent.
 - PnP location is blank but optional. The non-elevated reliability-counter and global BitLocker queries were unavailable; reliability is supplemental, and BitLocker is not applicable to the raw zero-volume target. Both will be retried after elevation or provisioning where relevant.
 - Disposition is `READY_TO_PROVISION_NEW`. The audits were metadata-only and changed no disk, filesystem, namespace, security, configuration, or content.
+
+## September 5, 2026 — Replacement provisioning stopped safely after GPT initialization
+
+- The user explicitly authorized one replacement elevated run of frozen 39,753-byte script SHA-256 `7EA566F330F679B735C4F6F3D2D5EDFB77F6082DA95B3D51D983D12CFCACCABF` after fresh read-only proof that the prior timed-out UAC handoff changed nothing.
+- UAC succeeded, all exact identity/safety barriers passed, and the workflow completed only `INITIALIZE_GPT`. Windows automatically created its standard Microsoft Reserved partition, after which the guard stopped because it incorrectly expected zero partitions.
+- Post-stop evidence bound Samsung disk GUID `{95efed31-6b17-4f6c-b270-d16290a97db1}` and the sole no-letter/no-volume MSR partition GUID `{f26c9e13-2b4b-4ec3-ab8f-d57eb0ae658c}`, offset `17408`, size `16759808`. No data partition, format, label, `M:`, ACL/root, marker, migration, or forbidden-disk mutation occurred.
+- The 7,279-byte runtime result SHA-256 is `82FB19582647F40605EEA844F904304DC724B2C27B9D2C47E39AFEA2A44FC7A6`. Disposition is `PARTIAL_MUTATION_REQUIRES_REVIEW / SAFE_STOP_AFTER_INITIALIZE / CONTINUATION_REQUIRED`.
+- A recovery-safe continuation removes `Initialize-Disk`, freezes the exact disk/MSR/prior-result identities, preserves the original runtime result, handles Windows' NUL no-letter representation, and begins only with exact-ID data-partition creation.
+- The continuation is frozen at commit `f0fd3811b027571d858ac858951e27ed2dbb898a`, 45,162 bytes, SHA-256 `9D1F282C5353CC59921E767365C4D79859B7EF9A5D07FE636C23C5A3D7AD3D82`. Thirteen focused tests, exact-state Plan, Ruff, parsing, volume-GUID-path compatibility, and independent review passed with no P1/P2 finding.
+- State is `FROZEN / NOT_AUTHORIZED_FOR_EXECUTION`; the consumed replacement authority does not authorize this new hash.
