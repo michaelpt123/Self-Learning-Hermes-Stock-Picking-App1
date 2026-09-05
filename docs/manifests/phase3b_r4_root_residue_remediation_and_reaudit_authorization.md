@@ -66,6 +66,19 @@ Before any host mutation, this authorization permits:
 Only metadata needed to select a prevention boundary may be observed. No
 network use or vendor documentation retrieval is authorized.
 
+The required live NTFS non-propagation proof is bounded implementation testing,
+not target-host remediation. One exact attempt-specific scratch tree may be
+created only beneath the project-local ignored directory
+`C:\Projects\Market Rotation Intelligence Engine\reports\phase3b_r4_root_residue_fixture\`.
+Its full new path must be frozen before creation and absent beforehand. The
+fixture may create only its own new parent/child directories, apply only its
+frozen synthetic ACLs, and remove only objects the same fixture just created
+after capturing evidence; it may not open or alter a pre-existing child. It
+must include a positive tree and an independent negative control proving the
+harness detects real child-inheritance propagation. This exact
+create/configure/cleanup exception authorizes no other host security mutation
+or deletion and may never target `M:`.
+
 ## Stage R4R-B — Conditional exact remediation
 
 One non-elevated remediation may execute only after its exact implementation,
@@ -97,11 +110,15 @@ It may:
    the recorded same-SID trust model; freeze exact before/after root raw DACL
    bytes, normalized SDDL, and the exact observable owner+primary-group+DACL+
    control representation and hash—without claiming an unavailable SACL was
-   read or hashed; the required disposable fixture must begin with the current
-   root's inheritable OI/CI ACL shape, contain both a protected explicit child
-   and an unprotected inheriting child, apply the exact proposed handle-bound
-   operation, and prove each child's native identity, raw DACL bytes, and
-   control bytes are unchanged; separately prove the live candidate root's
+   read or hashed; the required disposable positive fixture must begin with the
+   current root's inheritable OI/CI ACL shape, contain both a protected explicit
+   child and an unprotected genuinely inheriting child, freeze exact
+   desired-access/share flags, apply the exact proposed handle-bound operation,
+   and prove each child's native identity, raw DACL bytes, and control bytes are
+   unchanged; its independent negative-control tree must use a known
+   propagating operation and prove the same harness detects the resulting
+   inherited-child DACL/control change, so a vacuous fixture cannot pass;
+   separately prove the live candidate root's
    native identity, owner, primary group, DACL bytes, control flags, and
    metadata-open access are identical before and after; rely only on the
    DACL-only security-information mask—not full-descriptor equality—for the
@@ -111,12 +128,24 @@ It may:
 2. retain a no-follow, identity-bound handle to the exact 56-byte target before
    the first prevention mutation, fail closed on identity/path/type/size/link-
    count/reparse/security drift, and delete only that bound entry;
-3. prove before mutation that every safely observable process handle directly
-   referencing the exact volume-root or candidate identities is closed or lacks
-   top-level create authority; any matching, unknown, uninspectable, or
-   unreconciled source-process handle is a pre-mutation
-   `DATA_INSUFFICIENT`/`USER_CHOICE_REQUIRED` stop because an already-granted
-   handle can survive a later DACL change; and
+3. freeze the desired access and share flags for every root, candidate, and
+   target handle; prove with the same exact NTFS fixture that the retained
+   restrictive-share root and target handles reject second-handle top-level
+   create/write and target write/rename/delete operations with the expected
+   sharing violation, rather than merely assuming root share mode governs child
+   creation; perform a final native-identity barrier and exact
+   process/service/token/scoped-handle scan immediately before the root-DACL
+   mutation; retain the proven barrier handles through the DACL operation;
+   repeat and reconcile the exact process/service/token/scoped-handle scan after
+   the DACL changes and immediately before deletion; and prove at both scans
+   that every safely observable process handle directly referencing the exact
+   volume-root or candidate identities is closed or lacks top-level create
+   authority; any matching, changed, restarted, PID-reused, unknown,
+   uninspectable, or unreconciled source-process handle is a pre-DACL
+   `DATA_INSUFFICIENT`/`USER_CHOICE_REQUIRED` stop or, after the DACL change, a
+   safe `PARTIAL_MUTATION` stop before deletion, because an already-granted
+   handle can survive the DACL change; absence from process-name or Restart
+   Manager results alone is never proof of zero mutation-capable handles; and
 4. verify the target name is absent, the candidate root and marker name still
    exist, the allowed volume-root entry set contains no unapproved residue, the
    reviewed volume-root DACL is exact, the current ordinary token cannot create
@@ -160,6 +189,18 @@ After the first mutation, stop without expanding scope on any failed postcheck.
 Do not delete, rename, overwrite, quarantine, or inspect another object to make
 the run pass.
 
+The remediation and its conditional fresh R4 are one frozen,
+authority-consuming attempt. The execution-freeze record must bind the exact
+script/helper/test and authorization hashes and sizes, unique attempt ID, exact
+64-bit Windows PowerShell 5.1 one-read/hash-verified in-memory invocation,
+result framing, and conditional audit handoff. It is committed as
+`ARMED / AUTHORITY_CONSUMED` before the first fixture
+create/configure/cleanup operation or live target/source query, whichever
+occurs first. Cancellation, fixture failure, a precheck stop, an implementation
+defect, partial mutation, evidence failure, or R4 result never restores replay
+authority; the fresh R4
+cannot be invoked separately from this frozen attempt.
+
 ## Explicit exclusions
 
 This authorization permits no:
@@ -173,8 +214,10 @@ This authorization permits no:
   databases, unrelated executables/files, current project data, historical raw
   or historical marker data, private data, secrets, or credentials, except for
   the exact candidate marker during the conditional fresh R4 audit;
-- deletion or rename of any object except the single identity-bound
-  `M:\.dropbox.device` target;
+- deletion or rename of any host/destination object except the single
+  identity-bound `M:\.dropbox.device` target; the only additional cleanup is
+  removal of the exact newly created project-local synthetic fixture objects
+  by the same frozen fixture after their evidence is captured;
 - network, Yahoo/yfinance/provider access, acquisition, R5 runtime construction,
   migration, source quarantine, cutover, Stage B, later checkpoint,
   replacement-candidate work, or Checkpoint 3B acceptance.
