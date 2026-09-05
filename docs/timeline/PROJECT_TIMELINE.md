@@ -649,3 +649,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - Disposition is `DATA_INSUFFICIENT / PNP_LOCATION_PATH_MISSING / IDENTITY_UNBOUND / AUTHORITY_CONSUMED`. Exact evidence is in [`../manifests/phase3b_new_internal_ssd_r1a_replacement_attempt_1049e1bfbf8748229d1fa376ee45c8fb_outcome.md`](../manifests/phase3b_new_internal_ssd_r1a_replacement_attempt_1049e1bfbf8748229d1fa376ee45c8fb_outcome.md).
 - Two fresh independent static reviews found no P1, P2, or P3 issue in the exact outcome evidence or canonical authority reconciliation; neither review ran a binder or storage query.
 - Attempt `1049e1bfbf8748229d1fa376ee45c8fb` is permanently closed. R1A did not succeed, so the conditional R2 authority did not become operative. No retry, alternate identity query, R2, R3, or mutation is authorized.
+
+## September 4, 2026 — Practical SSD provisioning completion authorized
+
+- Frustrated by two fail-closed attempts and their reasoning cost, the user broadly authorized completion of the installed-SSD phase without further conversational permission requests and accepted destructive risk on the new dedicated drive.
+- The operational interpretation is bounded to identifying, provisioning, securing, and verifying only the unique internal Samsung 990 PRO 1 TB NVMe SSD. PnP location is optional corroboration and read-only metadata checks may be repeated as needed.
+- After exact target reconciliation, one guarded elevated workflow may create GPT, one maximum-size NTFS/4 KiB partition, `MRIE_SECURE`, `M:`, and protected non-authoritative candidate root `M:\Market Rotation Intelligence Engine`, followed by post-provision verification.
+- Disk 0/`C:`, removable/USB and optical devices are forbidden targets. The current root remains authoritative. No current-project or historical/private content access, migration, cutover, network use, later checkpoint, or Checkpoint 3B acceptance is included.
