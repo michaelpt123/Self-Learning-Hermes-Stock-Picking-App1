@@ -743,3 +743,10 @@ This file is append-only after its initial creation. Future entries may add veri
 - Attempt `942560f44ffa4187ba8d5feff5fef278` is committed `ARMED / AUTHORITY_CONSUMED` before the first disposable-fixture operation or live target/source query. Its exact immutable result is bound to `reports\phase3b_r4_root_residue_remediation_942560f44ffa4187ba8d5feff5fef278_runtime_result.json`.
 - Only one exact current-token, non-elevated frozen invocation may proceed. It may perform the reviewed disposable fixture, narrow metadata-only source attribution, at most one exact handle-bound volume-root DACL application, deletion only of the retained exact 56-byte `M:\.dropbox.device`, postchecks, and conditional fresh read-only R4. No outcome restores retry authority.
 - As of the freeze, no live `M:`/storage or source-process/service query, fixture operation, DACL change, deletion, or fresh R4 had occurred; the exact result and fixture paths were absent. This freeze and its later outcome are governance/evidence records, not a Checkpoint 3B replacement candidate.
+
+## September 5, 2026 — Root-residue remediation stopped before controller startup
+
+- The single exact frozen non-elevated invocation ran once. The launcher rebound and matched the exact committed controller, retained its no-follow handle through child exit, and started the sanitized child.
+- Required controller startup attestation was invalid. The child exited with code `3`; the launcher recorded `CONTROLLER_RESULT_ABSENT / MRIE_CONTROLLER_START_NOT_ATTESTED`, `executed_in_memory=false`, and an absent bound runtime result before and after the child.
+- Consequently, no project-local fixture operation, live Samsung/`M:` or source process/service query, volume-root DACL application, target deletion, post-remediation check, or conditional fresh R4 occurred.
+- Attempt `942560f44ffa4187ba8d5feff5fef278` is permanently closed and authority-consumed. No retry or corrected invocation is authorized. Prior R4 remains `NOT_READY / UNAPPROVED_VOLUME_ROOT_ENTRY / EARLY_STOP`; the `C:` root remains sole authority; and no Checkpoint 3B replacement candidate exists.
