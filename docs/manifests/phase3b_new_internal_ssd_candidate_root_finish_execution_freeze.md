@@ -5,7 +5,12 @@
 **Prior outcome:**
 [`phase3b_new_internal_ssd_provisioning_continuation_outcome.md`](phase3b_new_internal_ssd_provisioning_continuation_outcome.md)
 
-**State:** `FROZEN / NOT_AUTHORIZED_FOR_EXECUTION`
+**Authorization:**
+[`phase3b_new_internal_ssd_candidate_root_finish_authorization.md`](phase3b_new_internal_ssd_candidate_root_finish_authorization.md)
+
+**Attempt ID:** `052edb2935aa4ee690a8c28cc1c42bfa`
+
+**State:** `ARMED / AUTHORITY_CONSUMED`
 
 ## Frozen completion
 
@@ -101,15 +106,17 @@ or copied and no migration or cutover is performed.
 ## Authorization boundary
 
 The previously authorized continuation attempt
-`fc897a12891e4a48a6abbd3565409cb5` is consumed. Its authorization names a
-different script hash and does not authorize this completion.
+`fc897a12891e4a48a6abbd3565409cb5` remains consumed. Its authorization names
+a different script hash.
 
-Execution requires a fresh explicit user authorization naming the exact
-47,792-byte SHA-256 above and one non-elevated `Run` invocation. If authorized,
-the attempt must be pre-consumed before invocation. A cancellation, stop,
-blocked precheck, partial result, or completed result cannot authorize a retry.
+The user separately authorized the exact 47,792-byte SHA-256 above in
+authorization commit `23fdbbe20875d72b4b5878b0b7e4ac366d4ba62b`. Attempt
+`052edb2935aa4ee690a8c28cc1c42bfa` is pre-consumed before invocation. Only the
+exact current-token, non-elevated, one-read, hash-verified in-memory `Run`
+invocation may proceed once. A cancellation, stop, blocked precheck, partial
+result, completed result, or verification result cannot authorize a retry.
 
-This freeze authorizes no execution. It authorizes no elevation, storage-level
-mutation, access to current project content or historical raw/marker/private
-artifacts, network use, migration, cutover, Stage B, later checkpoint, or
-Checkpoint 3B replacement-candidate or acceptance work.
+No elevation, storage-level mutation, access to current project content or
+historical raw/marker/private artifacts, network use, migration, cutover,
+Stage B, later checkpoint, or Checkpoint 3B replacement-candidate or acceptance
+work is authorized.
