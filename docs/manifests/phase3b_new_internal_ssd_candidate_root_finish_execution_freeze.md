@@ -10,7 +10,10 @@
 
 **Attempt ID:** `052edb2935aa4ee690a8c28cc1c42bfa`
 
-**State:** `ARMED / AUTHORITY_CONSUMED`
+**Outcome:**
+[`phase3b_new_internal_ssd_candidate_root_finish_outcome.md`](phase3b_new_internal_ssd_candidate_root_finish_outcome.md)
+
+**State:** `CLOSED / COMPLETED / AUTHORITY_CONSUMED`
 
 ## Frozen completion
 
@@ -115,6 +118,12 @@ authorization commit `23fdbbe20875d72b4b5878b0b7e4ac366d4ba62b`. Attempt
 exact current-token, non-elevated, one-read, hash-verified in-memory `Run`
 invocation may proceed once. A cancellation, stop, blocked precheck, partial
 result, completed result, or verification result cannot authorize a retry.
+
+That exact invocation completed successfully. The immutable 13,908-byte
+runtime result has SHA-256
+`008C1A73C2A8043477DDDA7620300DC8999D1C87EB7E422EAA5106BBF36E77DA` and
+records all three permitted operations as attempted and completed, followed by
+`CANDIDATE_ROOT_FINISHED_AND_VERIFIED`. The attempt is permanently closed.
 
 No elevation, storage-level mutation, access to current project content or
 historical raw/marker/private artifacts, network use, migration, cutover,
