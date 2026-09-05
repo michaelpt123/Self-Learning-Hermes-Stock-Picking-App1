@@ -17,6 +17,11 @@ $ExpectedPhysicalSectorSize = [UInt32]4096
 $ExpectedPath = '\\?\scsi#disk&ven_nvme&prod_samsung_ssd_990#5&e9e4346&0&000000#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}'
 $ExpectedLocation = 'Integrated : Bus 1 : Device 0 : Function 0 : Adapter 1'
 $ExpectedPnpId = 'SCSI\DISK&VEN_NVME&PROD_SAMSUNG_SSD_990\5&E9E4346&0&000000'
+$ExpectedDiskGuid = '{95efed31-6b17-4f6c-b270-d16290a97db1}'
+$ExpectedMsrPartitionGuid = '{f26c9e13-2b4b-4ec3-ab8f-d57eb0ae658c}'
+$ExpectedMsrOffset = [UInt64]17408
+$ExpectedMsrSize = [UInt64]16759808
+$ExpectedRecoveryAllocatedSize = [UInt64]17522688
 $ExpectedSystemSerial = 'TY251022A1E0255'
 $ExpectedSystemName = 'Timetec 30TT253X2-1T'
 $ExpectedUsbSerial = '017E19C250C0'
@@ -27,7 +32,10 @@ $CandidateRoot = 'M:\Market Rotation Intelligence Engine'
 $CandidateMarker = 'M:\Market Rotation Intelligence Engine\NONAUTHORITATIVE_CANDIDATE.json'
 $BasicDataGuid = '{EBD0A0A2-B9E5-4433-87C0-68B6B72699C7}'
 $MsrGuid = '{E3C9E316-0B5C-4DB8-817D-F92DF00215AE}'
-$RuntimeResultPath = 'C:\Projects\Market Rotation Intelligence Engine\reports\phase3b_new_internal_ssd_provisioning_runtime_result.json'
+$PriorRuntimeResultPath = 'C:\Projects\Market Rotation Intelligence Engine\reports\phase3b_new_internal_ssd_provisioning_runtime_result.json'
+$ExpectedPriorRuntimeLength = [UInt64]7279
+$ExpectedPriorRuntimeHash = '82FB19582647F40605EEA844F904304DC724B2C27B9D2C47E39AFEA2A44FC7A6'
+$RuntimeResultPath = 'C:\Projects\Market Rotation Intelligence Engine\reports\phase3b_new_internal_ssd_provisioning_continuation_runtime_result.json'
 
 $CurrentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $CurrentPrincipal = [Security.Principal.WindowsPrincipal]::new($CurrentIdentity)
@@ -38,7 +46,7 @@ $SystemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
 $AdministratorsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 
 $State = [ordered]@{
-    schema_version = 'mrie.phase3b.new_internal_ssd.provisioning.v1'
+    schema_version = 'mrie.phase3b.new_internal_ssd.provisioning_continuation.v1'
     mode = $Mode
     started_at_utc = [DateTime]::UtcNow.ToString('o')
     completed_at_utc = $null
@@ -56,6 +64,7 @@ $State = [ordered]@{
         location = $ExpectedLocation
         pnp_device_id = $ExpectedPnpId
     }
+    prior_partial_result = $null
     precheck = $null
     mutation_attempted = $false
     mutation_attempts = [Collections.Generic.List[string]]::new()
@@ -104,6 +113,8 @@ function Get-DiskSummary {
         logical_sector_size = [UInt32]$Disk.LogicalSectorSize
         physical_sector_size = [UInt32]$Disk.PhysicalSectorSize
         guid = [string]$Disk.Guid
+        allocated_size = [UInt64]$Disk.AllocatedSize
+        largest_free_extent = [UInt64]$Disk.LargestFreeExtent
     }
 }
 
@@ -123,6 +134,8 @@ function Resolve-ExactTarget {
 
     Assert-Condition ($Matches.Count -eq 1) 'The exact frozen Samsung identity did not resolve to exactly one disk.'
     $Target = $Matches[0]
+
+    Assert-Condition ([string]$Target.Guid -ieq $ExpectedDiskGuid) 'The frozen Samsung disk GUID drifted from the reconciled recovery state.'
 
     Assert-Condition (-not [bool]$Target.IsBoot) 'The frozen target unexpectedly has the boot role.'
     Assert-Condition (-not [bool]$Target.IsSystem) 'The frozen target unexpectedly has the system role.'
@@ -220,16 +233,95 @@ function Get-SupplementalReliability {
     }
 }
 
+function Test-PartitionHasNoDriveLetter {
+    param([Parameter(Mandatory)]$Partition)
+
+    if ($null -eq $Partition.DriveLetter) {
+        return $true
+    }
+
+    $Value = [string]$Partition.DriveLetter
+    return (
+        [string]::IsNullOrEmpty($Value) -or
+        ($Value.Length -eq 1 -and [int][char]$Value[0] -eq 0)
+    )
+}
+
+function Get-FrozenMsrPartition {
+    param(
+        [Parameter(Mandatory)]$BoundDisk,
+        [switch]$RequireOnlyPartition
+    )
+
+    $Partitions = @(Get-ExactTargetPartitions $BoundDisk)
+    if ($RequireOnlyPartition) {
+        Assert-Condition ($Partitions.Count -eq 1) 'The recovery target does not contain exactly one partition.'
+    }
+
+    $Matches = @($Partitions | Where-Object {
+        [string]$_.Guid -ieq $ExpectedMsrPartitionGuid -and
+        [string]$_.GptType -ieq $MsrGuid -and
+        [string]$_.Type -ceq 'Reserved' -and
+        [UInt64]$_.Offset -eq $ExpectedMsrOffset -and
+        [UInt64]$_.Size -eq $ExpectedMsrSize
+    })
+    Assert-Condition ($Matches.Count -eq 1) 'The exact Windows-created Microsoft Reserved partition did not reconcile.'
+    $Msr = $Matches[0]
+    Assert-Condition (Test-PartitionHasNoDriveLetter $Msr) 'The Microsoft Reserved partition acquired a drive letter.'
+
+    $NonEmptyAccessPaths = @($Msr.AccessPaths | Where-Object {
+        -not [string]::IsNullOrWhiteSpace([string]$_)
+    })
+    Assert-Condition ($NonEmptyAccessPaths.Count -eq 0) 'The Microsoft Reserved partition acquired a mount path.'
+
+    $MsrVolumes = @(Get-Volume -Partition $Msr -ErrorAction Stop)
+    Assert-Condition ($MsrVolumes.Count -eq 0) 'The Microsoft Reserved partition unexpectedly resolves to a volume.'
+    return $Msr
+}
+
+function Get-PriorPartialResultEvidence {
+    Assert-Condition ([IO.File]::Exists($PriorRuntimeResultPath)) 'The frozen prior partial-result file is missing.'
+    $Item = Get-Item -LiteralPath $PriorRuntimeResultPath -ErrorAction Stop
+    Assert-Condition ([UInt64]$Item.Length -eq $ExpectedPriorRuntimeLength) 'The frozen prior partial-result length changed.'
+
+    $Hash = (Get-FileHash -LiteralPath $PriorRuntimeResultPath -Algorithm SHA256 -ErrorAction Stop).Hash
+    Assert-Condition ([string]$Hash -ceq $ExpectedPriorRuntimeHash) 'The frozen prior partial-result hash changed.'
+
+    $Record = Get-Content -LiteralPath $PriorRuntimeResultPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    Assert-Condition ([string]$Record.schema_version -ceq 'mrie.phase3b.new_internal_ssd.provisioning.v1') 'The prior result schema is unexpected.'
+    Assert-Condition ([string]$Record.mode -ceq 'Run') 'The prior result is not a Run result.'
+    Assert-Condition ([string]$Record.status -ceq 'PARTIAL_MUTATION_REQUIRES_REVIEW') 'The prior result is not the frozen partial result.'
+    Assert-Condition ([string]$Record.stage -ceq 'CREATE_DATA_PARTITION') 'The prior result stopped at a different stage.'
+    Assert-Condition ([bool]$Record.administrator_effective) 'The prior result did not record an elevated Administrator token.'
+    Assert-Condition ([string]$Record.frozen_target.serial_number -ceq $ExpectedSerial) 'The prior result records a different disk serial.'
+    Assert-Condition ([string]$Record.frozen_target.unique_id -ceq $ExpectedUniqueId) 'The prior result records a different disk unique ID.'
+
+    $Attempts = @($Record.mutation_attempts)
+    $Completed = @($Record.mutations_completed)
+    Assert-Condition ($Attempts.Count -eq 1 -and [string]$Attempts[0] -ceq 'INITIALIZE_GPT') 'The prior mutation-attempt ledger is unexpected.'
+    Assert-Condition ($Completed.Count -eq 1 -and [string]$Completed[0] -ceq 'INITIALIZE_GPT') 'The prior completed-mutation ledger is unexpected.'
+    Assert-Condition ([string]$Record.error.message -ceq 'A partition appeared before the guarded partition creation.') 'The prior stop reason is unexpected.'
+
+    [ordered]@{
+        path = $PriorRuntimeResultPath
+        length = [UInt64]$Item.Length
+        sha256 = [string]$Hash
+        status = [string]$Record.status
+        stage = [string]$Record.stage
+        sole_attempted_mutation = [string]$Attempts[0]
+        sole_completed_mutation = [string]$Completed[0]
+    }
+}
+
 function Invoke-PreMutationCheck {
+    $State.prior_partial_result = Get-PriorPartialResultEvidence
     $Resolved = Resolve-ExactTarget
     $Target = $Resolved.Disk
 
-    Assert-Condition ([string]$Target.PartitionStyle -ceq 'RAW') 'The target is no longer RAW.'
-    Assert-Condition ([int]$Target.NumberOfPartitions -eq 0) 'The target no longer has zero partitions.'
-
-    $AllPartitions = @(Get-Partition -ErrorAction Stop)
-    $TargetPartitions = @($AllPartitions | Where-Object { [int]$_.DiskNumber -eq [int]$Target.Number })
-    Assert-Condition ($TargetPartitions.Count -eq 0) 'A target partition exists.'
+    Assert-Condition ([string]$Target.PartitionStyle -ceq 'GPT') 'The recovery target is not GPT.'
+    Assert-Condition ([int]$Target.NumberOfPartitions -eq 1) 'The recovery target does not report exactly one partition.'
+    Assert-Condition ([UInt64]$Target.AllocatedSize -eq $ExpectedRecoveryAllocatedSize) 'The recovery target allocated size drifted.'
+    $Msr = Get-FrozenMsrPartition -BoundDisk $Target -RequireOnlyPartition
 
     $AllVolumes = @(Get-Volume -ErrorAction Stop)
     $LetterVolumes = @($AllVolumes | Where-Object { [string]$_.DriveLetter -ceq $DriveLetter })
@@ -268,13 +360,26 @@ function Invoke-PreMutationCheck {
 
     $ResolvedAgain = Resolve-ExactTarget
     Assert-Condition ([int]$ResolvedAgain.Disk.Number -eq [int]$Target.Number) 'The target disk-number alias drifted during the precheck.'
-    Assert-Condition ([string]$ResolvedAgain.Disk.PartitionStyle -ceq 'RAW') 'The target changed from RAW during the precheck.'
-    Assert-Condition ([int]$ResolvedAgain.Disk.NumberOfPartitions -eq 0) 'A partition appeared during the precheck.'
+    Assert-Condition ([string]$ResolvedAgain.Disk.PartitionStyle -ceq 'GPT') 'The recovery target changed from GPT during the precheck.'
+    Assert-Condition ([int]$ResolvedAgain.Disk.NumberOfPartitions -eq 1) 'The recovery target partition count changed during the precheck.'
+    Assert-Condition ([UInt64]$ResolvedAgain.Disk.AllocatedSize -eq $ExpectedRecoveryAllocatedSize) 'The recovery target allocated size changed during the precheck.'
+    $MsrAgain = Get-FrozenMsrPartition -BoundDisk $ResolvedAgain.Disk -RequireOnlyPartition
+    Assert-Condition ([string]$MsrAgain.Guid -ieq [string]$Msr.Guid) 'The Microsoft Reserved partition identity drifted during the precheck.'
 
     [ordered]@{
-        disposition = 'READY_TO_PROVISION_NEW'
+        disposition = 'READY_TO_CONTINUE_AFTER_INITIALIZE'
         first_identity = Get-DiskSummary $Target
         second_identity = Get-DiskSummary $ResolvedAgain.Disk
+        msr_partition = [ordered]@{
+            guid = [string]$Msr.Guid
+            gpt_type = [string]$Msr.GptType
+            type = [string]$Msr.Type
+            offset = [UInt64]$Msr.Offset
+            size = [UInt64]$Msr.Size
+            drive_letter_absent = $true
+            access_path_absent = $true
+            volume_absent = $true
+        }
         physical_object_id = [string]$Resolved.PhysicalDisk.ObjectId
         pnp_device_id = [string]$Resolved.PnpDisk.InstanceId
         win32_device_id = [string]$Resolved.Win32Disk.DeviceID
@@ -364,7 +469,7 @@ function Resolve-ProvisionedBinding {
         Assert-Condition ([string]$AliasVolumes[0].ObjectId -ieq $VolumeObjectId) 'M: resolves to a different volume object ID.'
     }
     else {
-        Assert-Condition ([string]::IsNullOrWhiteSpace([string]$Partition.DriveLetter)) 'The exact target partition acquired a drive letter before the guarded assignment.'
+        Assert-Condition (Test-PartitionHasNoDriveLetter $Partition) 'The exact target partition acquired a drive letter before the guarded assignment.'
     }
 
     [pscustomobject]@{
@@ -485,20 +590,21 @@ function Invoke-PostProvisionCheck {
     $DataPartition = $BasicDataPartitions[0]
     Assert-Condition ([string]$DataPartition.DriveLetter -ceq $DriveLetter) 'The exact Microsoft Basic Data partition does not own M:.'
 
-    $MsrPartitions = @($Partitions | Where-Object { [string]$_.GptType -ieq $MsrGuid })
-    Assert-Condition ($MsrPartitions.Count -le 1) 'More than one Microsoft Reserved partition exists.'
+    $MsrPartition = Get-FrozenMsrPartition -BoundDisk $Target
+    Assert-Condition ($Partitions.Count -eq 2) 'The provisioned target does not contain exactly the frozen reserved partition and one data partition.'
 
     $UnexpectedPartitions = @($Partitions | Where-Object {
         [string]$_.GptType -ine $BasicDataGuid -and [string]$_.GptType -ine $MsrGuid
     })
     Assert-Condition ($UnexpectedPartitions.Count -eq 0) 'An unexpected partition type exists on the provisioned target.'
-    Assert-Condition ($Partitions.Count -eq ($BasicDataPartitions.Count + $MsrPartitions.Count)) 'The target partition set did not reconcile exactly.'
+    Assert-Condition ($Partitions.Count -eq 2) 'The target partition set did not reconcile exactly.'
+    Assert-Condition ([string]$MsrPartition.Guid -ieq $ExpectedMsrPartitionGuid) 'The frozen Microsoft Reserved partition identity changed.'
 
     $Volume = Get-ExactPartitionVolume $DataPartition
     $AliasVolumes = @(Get-Volume -DriveLetter $DriveLetter -ErrorAction Stop)
     Assert-Condition ($AliasVolumes.Count -eq 1) 'Exactly one M: alias was not found.'
-    Assert-Condition ([string]$AliasVolumes[0].UniqueId -ceq [string]$Volume.UniqueId) 'M: does not resolve to the exact target volume identity.'
-    Assert-Condition ([string]$AliasVolumes[0].ObjectId -ceq [string]$Volume.ObjectId) 'M: does not resolve to the exact target volume object.'
+    Assert-Condition ([string]$AliasVolumes[0].UniqueId -ieq [string]$Volume.UniqueId) 'M: does not resolve to the exact target volume identity.'
+    Assert-Condition ([string]$AliasVolumes[0].ObjectId -ieq [string]$Volume.ObjectId) 'M: does not resolve to the exact target volume object.'
     Assert-Condition ([string]$Volume.FileSystemLabel -ceq $VolumeLabel) 'The M: label is not MRIE_SECURE.'
     Assert-Condition ([string]$Volume.FileSystemType -ceq 'NTFS') 'The M: filesystem is not NTFS.'
     Assert-Condition ([UInt32]$Volume.AllocationUnitSize -eq 4096) 'The M: allocation unit is not 4096 bytes.'
@@ -604,7 +710,7 @@ try {
     $State.precheck = Invoke-PreMutationCheck
 
     if ($Mode -eq 'Plan') {
-        $State.status = 'READY_TO_PROVISION_NEW'
+        $State.status = 'READY_TO_CONTINUE_AFTER_INITIALIZE'
         $State.stage = 'COMPLETE'
         Publish-State $false
         exit 0
@@ -615,20 +721,12 @@ try {
 
     $State.stage = 'FINAL_IDENTITY_BARRIER'
     $FinalTarget = Assert-TargetStillExact $TargetNumber
-    Assert-Condition ([string]$FinalTarget.PartitionStyle -ceq 'RAW') 'The final target is not RAW.'
-    Assert-Condition ([int]$FinalTarget.NumberOfPartitions -eq 0) 'The final target has a partition.'
-
-    $State.stage = 'INITIALIZE_GPT'
-    Register-MutationAttempt 'INITIALIZE_GPT'
-    $InitializedDisks = @(Initialize-Disk -UniqueId $ExpectedUniqueId -PartitionStyle GPT -PassThru -Confirm:$false -ErrorAction Stop)
-    Assert-Condition ($InitializedDisks.Count -eq 1) 'Initialize-Disk did not return exactly one disk.'
-    Assert-Condition ([string]$InitializedDisks[0].UniqueId -ceq $ExpectedUniqueId) 'Initialize-Disk returned a different disk identity.'
-    $State.mutations_completed.Add('INITIALIZE_GPT')
+    Assert-Condition ([string]$FinalTarget.PartitionStyle -ceq 'GPT') 'The final recovery target is not GPT.'
+    Assert-Condition ([int]$FinalTarget.NumberOfPartitions -eq 1) 'The final recovery target does not contain exactly one partition.'
+    Assert-Condition ([UInt64]$FinalTarget.AllocatedSize -eq $ExpectedRecoveryAllocatedSize) 'The final recovery target allocated size drifted.'
+    [void](Get-FrozenMsrPartition -BoundDisk $FinalTarget -RequireOnlyPartition)
 
     $State.stage = 'CREATE_DATA_PARTITION'
-    $AfterInitialize = Assert-TargetStillExact $TargetNumber
-    Assert-Condition ([string]$AfterInitialize.PartitionStyle -ceq 'GPT') 'The target did not become GPT.'
-    Assert-Condition ([int]$AfterInitialize.NumberOfPartitions -eq 0) 'A partition appeared before the guarded partition creation.'
     Register-MutationAttempt 'CREATE_DATA_PARTITION'
     $CreatedPartitions = @(New-Partition -DiskId $ExpectedUniqueId -UseMaximumSize -GptType $BasicDataGuid -AssignDriveLetter:$false -ErrorAction Stop)
     Assert-Condition ($CreatedPartitions.Count -eq 1) 'New-Partition did not return exactly one partition.'
@@ -645,7 +743,7 @@ try {
     })
     Assert-Condition ($CreatedPartitionMatches.Count -eq 1) 'The newly created partition did not rebind uniquely to the exact Samsung disk.'
     $BoundPartition = $CreatedPartitionMatches[0]
-    Assert-Condition ([string]::IsNullOrWhiteSpace([string]$BoundPartition.DriveLetter)) 'The created partition unexpectedly acquired a drive letter.'
+    Assert-Condition (Test-PartitionHasNoDriveLetter $BoundPartition) 'The created partition unexpectedly acquired a drive letter.'
     Register-MutationAttempt 'FORMAT_NTFS_4096_MRIE_SECURE'
     $FormattedVolumes = @(Format-Volume -Partition $BoundPartition -FileSystem NTFS -NewFileSystemLabel $VolumeLabel -AllocationUnitSize 4096 -Confirm:$false -Force -ErrorAction Stop)
     Assert-Condition ($FormattedVolumes.Count -eq 1) 'Format-Volume did not return exactly one volume.'
