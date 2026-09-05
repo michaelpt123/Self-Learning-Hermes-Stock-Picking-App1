@@ -5,7 +5,7 @@
 **Prior outcome:**
 [`phase3b_new_internal_ssd_provisioning_replacement_outcome.md`](phase3b_new_internal_ssd_provisioning_replacement_outcome.md)
 
-**State:** `FROZEN / NOT_AUTHORIZED_FOR_EXECUTION`
+**State:** `ARMED / AUTHORITY_CONSUMED`
 
 ## Frozen continuation
 
@@ -80,10 +80,12 @@ written separately to:
 
 ## Authorization boundary
 
-The prior replacement authority was consumed by the partial run. This freeze
-does not authorize execution. The exact hash above requires fresh user
-authorization before one elevated invocation. No cancellation, stop, or result
-would implicitly authorize another invocation.
+The prior replacement authority was consumed by the partial run. The user then
+explicitly authorized one elevated invocation of the exact continuation hash
+above in
+[`phase3b_new_internal_ssd_provisioning_continuation_authorization.md`](phase3b_new_internal_ssd_provisioning_continuation_authorization.md).
+Attempt `fc897a12891e4a48a6abbd3565409cb5` is pre-consumed before UAC. No
+cancellation, stop, or result implicitly authorizes another invocation.
 
 The continuation does not access or migrate current project content,
 historical raw evidence, consumed markers, private data, or credentials; it
