@@ -71,9 +71,17 @@ not target-host remediation. One exact attempt-specific scratch tree may be
 created only beneath the project-local ignored directory
 `C:\Projects\Market Rotation Intelligence Engine\reports\phase3b_r4_root_residue_fixture\`.
 Its full new path must be frozen before creation and absent beforehand. The
-fixture may create only its own new parent/child directories, apply only its
-frozen synthetic ACLs, and remove only objects the same fixture just created
-after capturing evidence; it may not open or alter a pre-existing child. It
+fixture may create only its own new parent/child directories plus one exact
+newly created zero-byte regular file at
+`C:\Projects\Market Rotation Intelligence Engine\reports\phase3b_r4_root_residue_fixture\barrier_target.bin`.
+That file exists only to prove the retained target-handle share and deletion
+semantics and must be created with no-replace/`CreateNew` behavior. The fixture
+may apply only its frozen synthetic ACLs and remove only objects the same
+fixture just created after capturing evidence; cleanup must rebind every
+created native identity and
+remove exact leaves in non-recursive order, never use recursive deletion, and
+leave the fixture intact on any unexpected entry, identity drift, or nonempty
+directory; it may not open or alter a pre-existing child. It
 must include a positive tree and an independent negative control proving the
 harness detects real child-inheritance propagation. This exact
 create/configure/cleanup exception authorizes no other host security mutation
@@ -130,10 +138,19 @@ It may:
    count/reparse/security drift, and delete only that bound entry;
 3. freeze the desired access and share flags for every root, candidate, and
    target handle; prove with the same exact NTFS fixture that the retained
-   restrictive-share root and target handles reject second-handle top-level
-   create/write and target write/rename/delete operations with the expected
-   sharing violation, rather than merely assuming root share mode governs child
-   creation; perform a final native-identity barrier and exact
+   restrictive-share root handle rejects second handles to that exact directory
+   requesting `FILE_ADD_FILE` or `FILE_ADD_SUBDIRECTORY`, and that the retained
+   target handle rejects second target write/delete handles, all with the
+   expected sharing violation; make no sharing-violation claim for
+   `FILE_DELETE_CHILD`; instead, govern it through the exact post-DACL
+   owner+DACL/current-token effective-access check and both selected-process
+   dangerous-handle scans, which must treat any retained handle granting
+   `FILE_DELETE_CHILD` on a protected directory identity as mutation-capable;
+   do not
+   claim that directory-handle sharing itself blocks a path-based child-create
+   operation without a surviving parent handle—the exact post-DACL
+   owner+DACL/current-token access check and before/after bounded root snapshots
+   govern that case; perform a final native-identity barrier and exact
    process/service/token/scoped-handle scan immediately before the root-DACL
    mutation; retain the proven barrier handles through the DACL operation;
    repeat and reconcile the exact process/service/token/scoped-handle scan after
@@ -201,6 +218,19 @@ defect, partial mutation, evidence failure, or R4 result never restores replay
 authority; the fresh R4
 cannot be invoked separately from this frozen attempt.
 
+The freeze must also bind one exact attempt-specific result path of the form
+`C:\Projects\Market Rotation Intelligence Engine\reports\phase3b_r4_root_residue_remediation_<attempt_id>_runtime_result.json`.
+That path must be absent before the attempt and atomically reserved with
+`CreateNew` before the first fixture operation or live query. The result may be
+written exactly once, must be durably flushed, and may never be overwritten or
+deleted by this task. After the integrated run completes or stops, its exact
+byte size and SHA-256 must be validated against the bytes written; the frozen
+launcher must independently revalidate and preserve that size and hash after
+process exit. This authorizes reading only those exact newly created
+attempt-specific runtime-result bytes, and only for framing, size, SHA-256,
+and outcome-preservation validation; it authorizes no other current-project
+content read.
+
 ## Explicit exclusions
 
 This authorization permits no:
@@ -213,11 +243,15 @@ This authorization permits no:
 - content read of `.dropbox.device`, its streams, Dropbox configuration or
   databases, unrelated executables/files, current project data, historical raw
   or historical marker data, private data, secrets, or credentials, except for
-  the exact candidate marker during the conditional fresh R4 audit;
+  the exact candidate marker during the conditional fresh R4 audit and the
+  exact newly created attempt-specific runtime-result bytes solely for the
+  framing, size, SHA-256, and outcome-preservation validation required above;
 - deletion or rename of any host/destination object except the single
   identity-bound `M:\.dropbox.device` target; the only additional cleanup is
-  removal of the exact newly created project-local synthetic fixture objects
-  by the same frozen fixture after their evidence is captured;
+  removal of the exact newly created project-local synthetic fixture
+  directories and zero-byte `barrier_target.bin` by the same frozen fixture
+  after their evidence is captured; the attempt-specific runtime-result file
+  may not be deleted or replaced;
 - network, Yahoo/yfinance/provider access, acquisition, R5 runtime construction,
   migration, source quarantine, cutover, Stage B, later checkpoint,
   replacement-candidate work, or Checkpoint 3B acceptance.
