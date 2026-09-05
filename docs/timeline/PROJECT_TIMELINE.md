@@ -709,3 +709,11 @@ This file is append-only after its initial creation. Future entries may add veri
 - The immutable 13,908-byte finish runtime result has SHA-256 `008C1A73C2A8043477DDDA7620300DC8999D1C87EB7E422EAA5106BBF36E77DA`, `administrator_effective=false`, `runtime_result_write_error=null`, and `error=null`.
 - Exact outcome is `COMPLETED / CANDIDATE_ROOT_FINISHED_AND_VERIFIED / NONAUTHORITATIVE` in `docs/manifests/phase3b_new_internal_ssd_candidate_root_finish_outcome.md`. Attempt `052edb2935aa4ee690a8c28cc1c42bfa` is permanently consumed and closed; no retry is authorized or needed.
 - This completes only the dedicated SSD's destination provisioning and practical candidate-root security. The `C:` project root remains authoritative. No project content was accessed or copied, no migration or cutover occurred, and the later protected-runtime proof, historical hard-link P1 closure, Stage B, replacement-candidate work, Checkpoint 3B acceptance, and later checkpoints remain separately gated.
+
+## September 5, 2026 — R4 read-only post-provision audit authorized
+
+- The user instructed Codex to continue with the immediately recommended next step. The controlling interpretation activates only R4, the fresh post-provision protected-root readiness audit; it does not authorize R5 or a mutation.
+- R4 is bound to the exact Samsung disk, GPT/MSR/data-partition, permanent `MRIE_SECURE` volume, `M:` alias, protected non-authoritative candidate root, candidate marker, and frozen Custodian SID established by the completed R3 evidence.
+- It permits project-local audit implementation, tests, review, and result preservation plus current-token non-elevated, non-mutating identity, alias, filesystem, security-metadata, immediate-child metadata, exact marker, access-implication, and narrowly scoped referencing-state observations. It may read no other outside-root content.
+- It explicitly prohibits elevation, privilege enablement, remediation, any host/storage/security/namespace mutation, historical/private content access, R5 runtime or dependency construction, roles, network use, migration, cutover, Stage B, later checkpoints, and replacement-candidate or acceptance work.
+- Allowed dispositions are `READY_FOR_R5_DECISION`, `NOT_READY`, and `DATA_INSUFFICIENT`. Even readiness would authorize no R5 action.
