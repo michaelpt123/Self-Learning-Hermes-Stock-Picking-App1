@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import shutil
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -320,6 +321,8 @@ def test_state_machine_entry_reset_hysteresis_exit_and_cutoff() -> None:
     assert episode.termination_reason == "EXIT_RULE_SUSTAINED"
     assert episode.end_index == 11 and episode.weakening_onset_index == 7
     assert episode.duration_sessions == 8
+    assert len(episode.states) == episode.duration_sessions
+    assert episode.states[-1][1] == EXITED
     # A weakening run interrupted by a non-exit rank returns to LEADING.
     recovered = [*leading[:9], _session(9, _ranks({"XLK": 2}, 9))]
     evaluation = evaluate_states(recovered, policy)
@@ -342,6 +345,14 @@ def test_state_machine_gap_reset_co_leadership_and_handoffs() -> None:
     assert xlk_states[3].reported_state == NOT_EVALUATED
     assert xlk_states[3].underlying_state == NEUTRAL
     assert xlk_states[4].underlying_state == EMERGING and xlk_states[4].run_length == 1
+
+    gapped_neutral = [_session(index, _ranks({"XLK": 1}, index)) for index in range(3)]
+    gapped_neutral.append(_session(3, None))
+    gapped_neutral.append(_session(4, _ranks({"XLK": 4}, 4)))
+    evaluation = evaluate_states(gapped_neutral, policy)
+    xlk_after_gap = [state for state in evaluation.states if state.symbol == "XLK"][-1]
+    assert xlk_after_gap.underlying_state == NEUTRAL
+    assert xlk_after_gap.first_observed_session_date is None
 
     # Two leaders inside the band are CO_LEADING; a leader outside stays LEADING.
     close_composites = {symbol: 0.0 for symbol in SECTORS}
@@ -368,6 +379,9 @@ def test_state_machine_gap_reset_co_leadership_and_handoffs() -> None:
     evaluation = evaluate_states(weakening, policy)
     xlk_last = [state for state in evaluation.states if state.symbol == "XLK"][-1]
     assert xlk_last.underlying_state == LEADING and xlk_last.episode_id is not None
+    xlk_episode = next(episode for episode in evaluation.episodes if episode.symbol == "XLK")
+    assert len(xlk_episode.states) == xlk_episode.duration_sessions
+    assert xlk_episode.states[-1][1] == NOT_EVALUATED
 
     # Handoffs: XLK exits while XLE emerges and confirms within the window.
     sequence: list[SessionInput] = []
@@ -383,10 +397,38 @@ def test_state_machine_gap_reset_co_leadership_and_handoffs() -> None:
     assert len(evaluation.handoffs) == 1
     handoff = evaluation.handoffs[0]
     assert handoff.predecessor_symbol == "XLK" and handoff.successor_symbol == "XLE"
-    assert handoff.lag_sessions == 0 and handoff.overlap_sessions == 1
+    assert handoff.lag_sessions == 0 and handoff.overlap_sessions == 0
     assert handoff.predecessor_reference == "EXIT_CONFIRMED"
     with pytest.raises(ValueError, match="strictly increasing"):
         evaluate_states([_session(1, _ranks({})), _session(1, _ranks({}))], policy)
+
+
+@pytest.mark.parametrize("invalid_volume_symbol", ["XLK", "SPY"])
+def test_ranking_abstains_when_required_volume_is_insufficient(
+    synthetic_root: tuple[Path, str], invalid_volume_symbol: str
+) -> None:
+    root, silver_id = synthetic_root
+    policy, _ = load_phase4_policy(root, expected_sha256=None)
+    inputs = load_gold_inputs(root, Path("data/silver"), silver_id, policy)
+    volumes = dict(inputs.volumes)
+    volumes[invalid_volume_symbol] = tuple(0.0 for _ in volumes[invalid_volume_symbol])
+
+    baseline = compute_baseline(replace(inputs, volumes=volumes), policy)
+    first_evaluable = policy.measures.warm_up.first_evaluable_session_index
+    ranks = [row for row in baseline.ranks if row["session_index"] == first_evaluable]
+    states = [row for row in baseline.states if row["session_index"] == first_evaluable]
+    participation = next(
+        row
+        for row in baseline.measures
+        if row["session_index"] == first_evaluable
+        and row["symbol"] == invalid_volume_symbol
+        and row["measure"] == "volume.participation"
+    )
+
+    assert participation["status"] == "DATA_INSUFFICIENT"
+    assert {row["status"] for row in ranks} == {"DATA_INSUFFICIENT"}
+    assert all(row["rank"] is None for row in ranks)
+    assert {row["reported_state"] for row in states} == {NOT_EVALUATED}
 
 
 def test_build_gold_run_publishes_verifiable_deterministic_artifacts(
@@ -509,8 +551,6 @@ def test_temporal_integrity_future_bars_do_not_change_the_past(
         )
         for symbol, series in inputs.volumes.items()
     }
-    from dataclasses import replace
-
     perturbed = compute_baseline(
         replace(inputs, prices=perturbed_prices, volumes=perturbed_volumes), policy
     )

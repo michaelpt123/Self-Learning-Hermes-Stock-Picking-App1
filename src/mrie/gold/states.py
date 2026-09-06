@@ -203,7 +203,7 @@ def _close_episode(
             end_session_date=session.session_date,
             weakening_onset_index=tracker.weakening_onset_index,
             termination_reason=reason,
-            states=partial.states,
+            states=(*partial.states, (session.session_date, reason_state)),
         )
     )
     tracker.episode_id = None
@@ -228,11 +228,23 @@ def evaluate_states(sessions: Sequence[SessionInput], policy: Phase4Policy) -> S
             # A session without a ranking resets persistence and never closes an episode.
             for tracker in trackers.values():
                 if tracker.state in {EMERGING, WEAKENING}:
+                    was_emerging = tracker.state == EMERGING
                     tracker.state = LEADING if tracker.state == WEAKENING else NEUTRAL
                     tracker.weakening_onset_index = None
+                    if was_emerging:
+                        tracker.run_start = None
+                        tracker.first_observed_index = None
                 tracker.run_length = 0
                 if tracker.state == EXITED:
                     tracker.state = NEUTRAL
+                episode = open_episodes.get(tracker.symbol)
+                if episode is not None:
+                    open_episodes[tracker.symbol] = replace(
+                        episode,
+                        end_index=session.session_index,
+                        end_session_date=session.session_date,
+                        states=(*episode.states, (session.session_date, NOT_EVALUATED)),
+                    )
                 states.append(
                     SectorSessionState(
                         session.session_index,
@@ -375,9 +387,17 @@ def derive_handoffs(episodes: Sequence[Episode], policy: Phase4Policy) -> tuple[
                     best = (label, gap)
             if best is None:
                 continue
-            overlap_start = max(predecessor.confirmed_index, successor.confirmed_index)
-            overlap_end = min(predecessor.end_index, successor.end_index)
-            overlap = max(0, overlap_end - overlap_start + 1)
+            predecessor_leading_dates = {
+                session_date
+                for session_date, state in predecessor.states
+                if state in {LEADING, CO_LEADING}
+            }
+            successor_leading_dates = {
+                session_date
+                for session_date, state in successor.states
+                if state in {LEADING, CO_LEADING}
+            }
+            overlap = len(predecessor_leading_dates & successor_leading_dates)
             lag = (
                 successor.confirmed_index - predecessor.end_index
                 if predecessor.termination_reason == policy.leadership.exit_termination_reason

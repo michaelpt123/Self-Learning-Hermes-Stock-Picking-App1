@@ -185,11 +185,16 @@ def compute_baseline(inputs: GoldInputs, policy: Phase4Policy) -> BaselineTables
                 )
             )
 
-        rankable = index >= warm_up and all(
+        price_ready = all(
             rs_by_sector[symbol][lookback].value is not None
             for symbol in sectors
             for lookback in lookbacks
         )
+        volume_ready = all(
+            participation_by_session[(index, symbol)] is not None
+            for symbol in (*sectors, benchmark)
+        )
+        rankable = index >= warm_up and price_ready and volume_ready
         composites: dict[str, float] = {}
         if rankable:
             z_by_lookback: dict[int, dict[str, float]] = {}

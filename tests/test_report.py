@@ -20,6 +20,7 @@ from mrie.report.rotation import (
     REPORT_VERSION,
     GoldRunData,
     ReportError,
+    _inclusive_window_start,
     build_rotation_report,
     load_gold_run,
     render_rotation_report,
@@ -110,6 +111,8 @@ def test_report_renders_every_mandatory_section_deterministically(
     ):
         assert required in body, required
     assert "Generated" not in body
+    assert "Persistence run length" in body
+    assert "persistence counter 0; zero means no entry or exit streak" in body
     manifest = json.loads(first.manifest_path.read_text(encoding="utf-8"))
     assert manifest["schema_version"] == REPORT_MANIFEST_VERSION
     assert manifest["report_version"] == REPORT_VERSION
@@ -143,6 +146,13 @@ def test_report_renders_every_mandatory_section_deterministically(
             settings, gold_run_id, code_identity="r", clock=Clock(datetime(2026, 9, 8, tzinfo=UTC))
         )
     shutil.rmtree(second.directory)
+
+
+def test_recent_handoff_window_is_exactly_inclusive() -> None:
+    assert _inclusive_window_start(399, 20) == 380
+    assert _inclusive_window_start(10, 20) == 0
+    with pytest.raises(ValueError, match="positive"):
+        _inclusive_window_start(399, 0)
 
 
 def test_report_refuses_unverified_or_foreign_gold_runs(gold_root: tuple[Path, str]) -> None:

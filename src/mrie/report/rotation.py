@@ -189,6 +189,13 @@ def _sector_row(
     ]
 
 
+def _inclusive_window_start(last_index: int, session_count: int) -> int:
+    """Return the first index in an inclusive trailing-session window."""
+    if session_count < 1:
+        raise ValueError("session count must be positive")
+    return max(0, last_index - session_count + 1)
+
+
 def _lead_block(
     symbol: str,
     state: dict[str, object],
@@ -212,7 +219,8 @@ def _lead_block(
     )
     reason = (
         f"composite relative-strength rank {state['rank']} at the as-of session with reported state "
-        f"`{state['reported_state']}` (run length {state['run_length']})"
+        f"`{state['reported_state']}` (persistence counter {state['run_length']}; zero means no "
+        "entry or exit streak is currently accumulating)"
     )
     return [
         f"### Research lead: `{symbol}` ({SECTOR_NAMES.get(symbol, 'sector')})",
@@ -286,7 +294,7 @@ def render_rotation_report(data: GoldRunData, policy: Phase4Policy) -> str:
         "Vol. participation",
         "Vol. confirms",
         "State",
-        "Run",
+        "Persistence run length",
         "Confirmed",
         "Claim",
     ]
@@ -380,7 +388,7 @@ def render_rotation_report(data: GoldRunData, policy: Phase4Policy) -> str:
     for symbol in strengthening:
         lines.extend(_lead_block(symbol, as_of_states[symbol], index, policy, as_of))
 
-    recent_cutoff = last_index - RECENT_HANDOFF_SESSIONS
+    recent_cutoff = _inclusive_window_start(last_index, RECENT_HANDOFF_SESSIONS)
     episode_index = {str(item["episode_id"]): item for item in data.episodes}
     session_by_date = {
         str(row["session_date"]): int(str(row["session_index"]))
