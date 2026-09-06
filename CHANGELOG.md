@@ -255,3 +255,8 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Corrected the two share-mode comments in `src/mrie/paths.py` (lines 697 and 905).
 - First passing full gate since September 1: 719 passed, 7 documented skips; statement 94.57%, branch 90.23%; Ruff, format, strict mypy, doctor 34 `PASS` / 0 `FAIL`, and security/secret checks passed.
 - Recorded the user's confirmation that the exposed brokerage credential was rotated (`USER_DECLARED`), and the user's direction that the evidence backup go to `M:` (ADR 0011 Decision 7 amendment) with its Tier 1 authorization record `docs/manifests/backup_m_evidence_copy_authorization.md`; no `M:` contact has occurred.
+
+## September 6, 2026 — Tier 1 evidence backup completed on `M:`
+
+- Added `scripts/backup_evidence.ps1` (Rehearse/Run copy-once backup with volume, partition, disk, and marker identity gating, per-file and aggregate SHA-256 verification, Git bundle with recovery clone, replica manifest, and result JSON) and `tests/test_backup_evidence.py` (9 executed and static tests under Windows PowerShell 5.1).
+- Rehearsed twice in-root, reviewed independently (`FIX_THEN_RUN`, all findings applied), confirmed (`APPROVE_RUN`), then executed once: `evidence-backup-20260906T133112Z-0a49b40` on `M:\Market Rotation Intelligence Engine\backups\` — 75 files / 5,123,692 bytes hash-verified, 62-file raw aggregate `E7D60135…` reconciled on source and destination, Git bundle of `0a49b40` verified and recovery-cloned. Outcome in `docs/manifests/backup_m_evidence_copy_outcome.md`; the authorization is consumed.

@@ -288,7 +288,11 @@ def test_run_mode_refuses_private_scope(synthetic_root: Path) -> None:
     )
     assert completed.returncode == 1
     assert "Run mode excludes data\\private" in completed.stdout
-    assert '"destination_identity":  null' in completed.stdout
+    results = list((synthetic_root / "reports").glob("backup_evidence-backup-*_result.json"))
+    assert len(results) == 1
+    result = json.loads(results[0].read_text(encoding="utf-8"))
+    assert result["status"] == "STOPPED_BEFORE_WRITE"
+    assert result["destination_identity"] is None
 
 
 def test_run_mode_refuses_supplied_run_id(synthetic_root: Path) -> None:
