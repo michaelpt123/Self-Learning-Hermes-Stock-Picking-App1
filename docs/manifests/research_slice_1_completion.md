@@ -81,7 +81,7 @@ A second vintage or incremental retrieval; Checkpoint 3C; Migration 2 or DuckDB 
 
 ## Review bundle
 
-To be recorded in the closure entry of `docs/timeline/PROJECT_TIMELINE.md` after the bundle is produced from the closure commit.
+`research_slice_1_final_review_bundle_684958e.zip` (under the Git-ignored `reports/review/`), produced with `git archive --format=zip HEAD` at closure commit `684958e7a8e5d0f254027276388742d6c82aaa44`: 313 entries representing 263 tracked files plus 50 directories, 1,403,402 bytes, SHA-256 `9076B4BF4280D4AC9771C812518FBDCDDDCC86A01CC52DA4F825FB59D932313E`. The bundle reconciles byte-for-byte to that commit's tracked tree; silver, gold, and report outputs are Git-ignored and are verified through the identities above and the `verify` commands.
 
 ## Acceptance
 
