@@ -24,7 +24,7 @@ The Checkpoint 3B run used ordered universe `mrie.core19.v1`, exactly 400 XNYS s
 | --- | --- | --- | ---: | --- |
 | 2 — Requirements and sources | Requirements → contracts → source/licensing comparison → source plan | Approved source plan and data contracts | 1–2 weeks | Cadence, budget, source approval |
 | 3 — Market-data pipeline | Adapter foundation → core 19-instrument acquisition → point-in-time breadth inputs → normalization, quality, and reproduction | Governed dataset that explicitly separates latest-revised inputs from genuinely point-in-time evidence | 3–5 weeks after source approval | Provider access and each Phase 3 checkpoint authorization |
-| 4 — Rotation baseline | Transparent components → leadership rules → leakage tests → diagnostics | Explainable sector baseline | 2–3 weeks | Indicator definitions and thresholds |
+| 4 — Rotation baseline | Transparent components → leadership rules → leakage tests → diagnostics | Explainable sector baseline | 2–3 weeks | Indicator definitions and thresholds — pre-registered September 6, 2026 as `mrie.phase4_baseline.v1` ([`PHASE_4_SPECIFICATION.md`](PHASE_4_SPECIFICATION.md)) |
 | 5 — Six-month reconstruction | Episodes → transition ledger → before/during/after analysis → report | First traceable research report | 1–2 weeks | Review transition definitions |
 | 6 — Rotation Score v1 | Normalization → weights → sensitivity → attribution | Explainable 0–100 sector score | 2–3 weeks | Approve scoring specification |
 | 7 — Probability baselines | Labels → walk-forward design → baselines → calibration | 5/10/20/60-day probability study | 3–5 weeks | Approve targets and evaluation rules |

@@ -166,6 +166,7 @@ MRIE permanently distinguishes **Observed Flow**, **Estimated Flow**, and **Dema
 - [`docs/PHASE_1_EXECUTION_PLAN.md`](docs/PHASE_1_EXECUTION_PLAN.md) — internal Phase 1 checkpoint plan
 - [`docs/PHASE_2_EXECUTION_PLAN.md`](docs/PHASE_2_EXECUTION_PLAN.md) — authorized Phase 2 checkpoints and boundaries
 - [`docs/PHASE_2_REQUIREMENTS.md`](docs/PHASE_2_REQUIREMENTS.md) — end-of-day research and output requirements
+- [`docs/PHASE_4_SPECIFICATION.md`](docs/PHASE_4_SPECIFICATION.md) — pre-registered Phase 4 price/volume-only baseline policy `mrie.phase4_baseline.v1` (frozen values in `config/research/phase4_baseline.v1.yaml`)
 - [`docs/PROJECT_COMPLETION_PLAN.md`](docs/PROJECT_COMPLETION_PLAN.md) — planning estimates and remaining decision gates
 - [`docs/references/FORM4_CONVICTION_WATCH_SHARED_CHAT.md`](docs/references/FORM4_CONVICTION_WATCH_SHARED_CHAT.md) — governed provenance record for the user-supplied Form 4 chat
 - [`docs/experiments/SEC_INSIDER_CONVICTION_CANDIDATE.md`](docs/experiments/SEC_INSIDER_CONVICTION_CANDIDATE.md) — deferred, unauthorized Phase 9 experiment specification

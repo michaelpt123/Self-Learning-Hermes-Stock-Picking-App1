@@ -1,0 +1,137 @@
+# MRIE Phase 4 price/volume-only baseline — pre-registered policy mrie.phase4_baseline.v1
+#
+# Frozen on September 6, 2026 under ADR 0011 Decision 6 before any adjusted-close or
+# volume value of the admitted snapshot was inspected by the author or by project code
+# beyond byte hashing. The SHA-256 of this file is bound into every Phase 4 gold run
+# manifest. Any change after a result has been inspected creates policy v2; v1 is never
+# tuned. The controlling prose is docs/PHASE_4_SPECIFICATION.md.
+
+policy:
+  id: mrie.phase4_baseline.v1
+  experiment_id: exp-phase4-baseline-v1
+  registered_on: '2026-09-06'
+  kind: deterministic_demand_proxy_reconstruction
+  claim_ceiling: INFERRED
+
+inputs:
+  raw_snapshot_id: snapshot-c3b-20260828-20260831t023624z-8bcd4e003943
+  raw_snapshot_manifest_sha256: 4CD1702FD4236B70A29104C7367BD82FF84947630D0D00C32AD97C63AEE61CA1
+  silver_transformation_version: mrie.silver.yfinance.v1
+  silver_record_version: mrie.observation.v1
+  price_field: price.adjusted_close
+  price_basis: TOTAL_RETURN_ADJUSTED
+  volume_field: volume.shares
+  history_basis: LATEST_REVISED_HISTORY
+  availability_rule: availability_time_equals_retrieval_time
+  admission_labels:
+    - UNSEALED_HISTORICAL_EVIDENCE
+    - LATEST_REVISED_HISTORY
+    - AVAILABILITY_INFERRED
+    - REVISION_UNKNOWN
+    - LICENSING_UNKNOWN
+    - CAPITAL_GAINS_DATA_INSUFFICIENT
+    - PUBLICATION_NOT_PROVEN_LINEARIZABLE
+
+calendar:
+  id: mrie.calendar.xnys.exchange_calendars.4.13.2.v1
+  first_session: '2025-01-27'
+  last_session: '2026-08-28'
+  session_count: 400
+  decision_time_local: '21:00:00'
+  decision_timezone: America/New_York
+  close_time_local: '16:00:00'
+  feature_lag_sessions: 0
+
+universe:
+  version_id: mrie.core19.v1
+  benchmark: SPY
+  ranked_sectors:
+    - XLK
+    - XLF
+    - XLI
+    - XLE
+    - XLV
+    - XLY
+    - XLP
+    - XLU
+    - XLB
+    - XLRE
+    - XLC
+  context_instruments:
+    - QQQ
+    - IWM
+    - GDX
+    - GLD
+    - TLT
+    - HYG
+    - UUP
+  tie_break: universe_order
+
+measures:
+  lookbacks_sessions: [20, 60, 120]
+  log_return:
+    formula: ln(adjusted_close[T]) - ln(adjusted_close[T - L])
+  relative_strength:
+    formula: log_return(sector, L, T) - log_return(SPY, L, T)
+  volume_participation:
+    numerator: mean daily volume over the 20 sessions ending at T inclusive
+    denominator: median daily volume over the 120 sessions ending at T inclusive
+    numerator_sessions: 20
+    denominator_sessions: 120
+    confirmation_threshold: 1.0
+  cross_sectional_standardization:
+    population: ranked_sectors
+    statistic: sample_standard_deviation
+    zero_dispersion_rule: z_equals_zero
+  composite:
+    formula: mean of the three relative-strength z-scores (lookbacks 20, 60, 120)
+    weights: [1, 1, 1]
+  warm_up:
+    first_evaluable_session_index: 120
+    state: NOT_EVALUATED
+
+leadership:
+  rank_direction: descending_composite
+  entry_rank_max: 3
+  exit_rank_min: 6
+  persistence_sessions: 5
+  co_leadership_band_standard_deviations: 0.25
+  states:
+    - NOT_EVALUATED
+    - NEUTRAL
+    - EMERGING
+    - LEADING
+    - CO_LEADING
+    - WEAKENING
+    - EXITED
+  gap_rule: NOT_EVALUATED session resets persistence counters and never terminates an open episode
+  open_at_cutoff_termination_reason: OPEN_AT_CUTOFF
+  exit_termination_reason: EXIT_RULE_SUSTAINED
+
+handoffs:
+  window_sessions: 10
+  dollar_movement_claim: prohibited
+
+report_classification:
+  strengthening_states: [EMERGING, LEADING, CO_LEADING]
+  strengthening_rank_max: 3
+  weakening_states: [WEAKENING, EXITED]
+  weakening_rank_min: 9
+  breadth_sub_score: DATA_INSUFFICIENT
+  flow_sub_score: DATA_INSUFFICIENT
+  regime_context: NOT_EVALUATED
+  narrative_sub_score: NOT_EVALUATED
+
+missing_data:
+  required_valid_sectors_for_ranking: 11
+  benchmark_required: true
+  sector_measure_status_when_input_missing: DATA_INSUFFICIENT
+  session_state_when_ranking_impossible: NOT_EVALUATED
+  zero_or_missing_volume_median: DATA_INSUFFICIENT
+
+invalidation:
+  - any feature at session T reads an observation with event_time after the session-T close
+  - silver input hash differs from the silver snapshot manifest
+  - run manifest missing, incomplete, or mismatched code, configuration, lock, or snapshot identity
+  - silver quality state FAIL
+  - any v1 parameter changed after inspection of results without a new policy version
