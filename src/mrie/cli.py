@@ -33,7 +33,12 @@ evidence_app = typer.Typer(
 )
 app.add_typer(warehouse_app, name="warehouse")
 app.add_typer(source_app, name="source")
+silver_app = typer.Typer(
+    help="Checkpoint 3D-minimal silver normalization of the admitted raw snapshot.",
+    no_args_is_help=True,
+)
 app.add_typer(evidence_app, name="evidence")
+app.add_typer(silver_app, name="silver")
 
 
 @app.callback()
@@ -196,6 +201,70 @@ def evidence_verify(
         raise typer.Exit(code=2) from exc
     typer.echo(report.to_json() if json_output else render_verification(report))
     if report.status in {"FAIL", "ABSENT"}:
+        raise typer.Exit(code=1)
+
+
+@silver_app.command("build")
+def silver_build(
+    snapshot: Annotated[
+        str,
+        typer.Option("--snapshot", help="Raw snapshot identity to normalize once."),
+    ],
+) -> None:
+    """Normalize one admitted raw snapshot into a create-once silver snapshot."""
+    # Lazy import keeps help, version, doctor, and warehouse commands free of the
+    # calendar, Parquet, and pandas dependencies that silver normalization needs.
+    from mrie.silver.publish import build_silver_snapshot, code_identity_from_git
+
+    try:
+        settings = load_settings()
+        code_identity = code_identity_from_git(settings.project.authorized_root)
+        result = build_silver_snapshot(settings, snapshot, code_identity=code_identity)
+    except MrieError as exc:
+        typer.echo(f"MRIE silver build failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        "Silver snapshot complete: "
+        f"snapshot={result.snapshot_id}; parent={result.parent_snapshot_id}; "
+        f"run={result.run_id}; records={result.record_count}; quality={result.quality_state}; "
+        f"partition_sha256={result.partition_sha256}; "
+        f"manifest_sha256={result.snapshot_manifest_sha256}."
+    )
+
+
+@silver_app.command("verify")
+def silver_verify(
+    snapshot: Annotated[
+        str,
+        typer.Option("--snapshot", help="Raw or silver snapshot identity to re-verify."),
+    ],
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Emit the stable machine-readable verification report."),
+    ] = False,
+) -> None:
+    """Re-hash every partition of one silver snapshot against its manifest."""
+    from mrie.silver.publish import silver_snapshot_id, verify_silver_snapshot
+
+    try:
+        settings = load_settings()
+    except MrieError as exc:
+        typer.echo(f"MRIE silver verification failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    identity = snapshot if snapshot.startswith("silver-") else silver_snapshot_id(snapshot)
+    report = verify_silver_snapshot(
+        settings.project.authorized_root, settings.paths.silver, identity
+    )
+    if json_output:
+        typer.echo(json.dumps(report.as_dict(), indent=2, ensure_ascii=False))
+    else:
+        typer.echo(
+            f"MRIE silver verify: {report.status}; snapshot={report.snapshot_id}; "
+            f"partitions={report.partition_count}; records={report.record_count}."
+        )
+        for finding in report.findings:
+            typer.echo(f"[FINDING] {finding}")
+    if report.status != "PASS":
         raise typer.Exit(code=1)
 
 

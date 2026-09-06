@@ -37,12 +37,19 @@ from mrie.paths import (
     validate_project_root,
 )
 from mrie.settings import Settings, load_settings
+from mrie.silver.manifests import (
+    MANIFEST_DIRECTORY_NAME,
+    SNAPSHOT_MANIFEST_NAME,
+    load_silver_snapshot_manifest,
+)
 from mrie.sources.adapter import installed_yfinance_version
 from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
 from mrie.sources.verification import verify_raw_inventory
 from mrie.warehouse import WarehouseStatus, read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = "Checkpoint 3B — Initial Core EOD Backfill"
+CURRENT_CHECKPOINT: Final[str] = "Research Slice 1 — Checkpoint 3D-minimal Silver Normalization"
+CURRENT_PHASE_SUBSTRING: Final[str] = "Research Slice 1"
+DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
 SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".git",
@@ -275,11 +282,39 @@ def scan_project_tree(root: Path) -> ProjectScan:
     return scan
 
 
+def _authorized_silver_artifacts(root: Path, silver_root: Path) -> frozenset[str]:
+    """Return manifested silver partitions whose bytes re-hash to their recorded identity."""
+    authorized: set[str] = set()
+    try:
+        if is_reparse_stat(os.lstat(silver_root)) or not silver_root.is_dir():
+            return frozenset()
+        candidates = sorted(os.scandir(silver_root), key=lambda entry: entry.name)
+    except OSError:
+        return frozenset()
+    for entry in candidates:
+        try:
+            if is_reparse_stat(entry.stat(follow_symlinks=False)) or not entry.is_dir(
+                follow_symlinks=False
+            ):
+                continue
+            manifest_path = Path(entry.path) / MANIFEST_DIRECTORY_NAME / SNAPSHOT_MANIFEST_NAME
+            manifest, _ = load_silver_snapshot_manifest(manifest_path, root)
+            for partition in manifest.partitions:
+                partition_path = resolve_project_path(partition.path, root, require_exists=True)
+                digest = hashlib.sha256(safe_read_bytes(partition_path, root)).hexdigest()
+                if digest.upper() == partition.sha256:
+                    authorized.add(os.path.normcase(os.path.abspath(partition_path)))
+        except (MrieError, OSError):
+            continue
+    return frozenset(authorized)
+
+
 def _build_project_scope_checks(
     project_scan: ProjectScan,
     warehouse: WarehouseStatus | None,
     warehouse_failure: str,
     intended_database: Path,
+    authorized_artifacts: frozenset[str] = frozenset(),
 ) -> tuple[DoctorCheck, ...]:
     """Build project-scan and data-scope checks from retained immutable evidence."""
     unexpected_artifacts = tuple(
@@ -287,6 +322,7 @@ def _build_project_scope_checks(
         for artifact in project_scan.artifacts
         if os.path.normcase(os.path.abspath(artifact))
         != os.path.normcase(os.path.abspath(intended_database))
+        and os.path.normcase(os.path.abspath(artifact)) not in authorized_artifacts
     )
     data_scope_valid = (
         warehouse is not None
@@ -330,7 +366,8 @@ def _build_project_scope_checks(
         _result(
             "data.scope",
             data_scope_valid,
-            "Only the governed DuckDB warehouse exists; no columnar or WAL artifact exists.",
+            "Only the governed DuckDB warehouse and manifested silver partitions exist; "
+            "no unmanifested columnar or WAL artifact exists.",
             data_scope_failure,
         ),
     )
@@ -340,6 +377,7 @@ def _collect_project_scope_checks(
     root: Path,
     intended_database: Path,
     initial_scan: ProjectScan,
+    silver_root: Path = DEFAULT_SILVER_PATH,
 ) -> tuple[DoctorCheck, ...]:
     """Retain project-tree provenance through warehouse and data-scope evaluation."""
     try:
@@ -365,6 +403,7 @@ def _collect_project_scope_checks(
                 warehouse,
                 warehouse_failure,
                 intended_database,
+                _authorized_silver_artifacts(root, root / silver_root),
             )
     except (GovernedFileError, OSError) as exc:
         failed_scan = _merge_project_scans(
@@ -781,6 +820,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             root,
             intended_database,
             scan_project_tree(root),
+            DEFAULT_SILVER_PATH if settings is None else settings.paths.silver,
         )
     )
     checks.append(_raw_inventory_check(root, settings))
@@ -821,8 +861,10 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     )
 
     try:
-        phase_current = "Checkpoint 3B" in safe_read_text(root / "docs/CURRENT_PHASE.md", root)
-        phase_failure = "CURRENT_PHASE.md does not identify Checkpoint 3B."
+        phase_current = CURRENT_PHASE_SUBSTRING in safe_read_text(
+            root / "docs/CURRENT_PHASE.md", root
+        )
+        phase_failure = f"CURRENT_PHASE.md does not identify {CURRENT_PHASE_SUBSTRING}."
     except GovernedFileError:
         phase_current = False
         phase_failure = "CURRENT_PHASE.md could not be read safely."
@@ -830,7 +872,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _result(
             "phase.current",
             phase_current,
-            "CURRENT_PHASE.md identifies Checkpoint 3B.",
+            f"CURRENT_PHASE.md identifies {CURRENT_PHASE_SUBSTRING}.",
             phase_failure,
         )
     )

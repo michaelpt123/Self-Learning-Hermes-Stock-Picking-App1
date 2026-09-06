@@ -1,4 +1,4 @@
-"""Strict offline validation of exact Yahoo chart-v8 response bytes."""
+"""Strict offline validation and parsing of exact Yahoo chart-v8 response bytes."""
 
 from __future__ import annotations
 
@@ -56,6 +56,26 @@ class YahooChartV8Metadata:
     capital_gain_event_count: int
     content_sha256: str
     byte_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class _PriceRow:
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    adjusted_close: Decimal
+    volume: int
+
+
+@dataclass(frozen=True, slots=True)
+class _ChartActions:
+    dividends: dict[date, Decimal]
+    splits: dict[date, Decimal]
+    capital_gains: dict[date, Decimal]
+    dividend_event_count: int
+    split_event_count: int
+    capital_gain_event_count: int
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -147,16 +167,31 @@ def _session_date(timestamp: int) -> date:
         ) from None
 
 
+def _validated_request(request: object) -> HistoryRequest:
+    if type(request) is not HistoryRequest:
+        raise YahooChartValidationError("Yahoo chart comparison models have invalid types.")
+    try:
+        return HistoryRequest.model_validate(
+            request.model_dump(mode="python", warnings=False), strict=True
+        )
+    except (
+        AttributeError,
+        PydanticSerializationError,
+        TypeError,
+        ValidationError,
+        ValueError,
+    ):
+        raise YahooChartValidationError("Yahoo chart comparison models are invalid.") from None
+
+
 def _validated_models(
     request: object,
     parsed: object,
 ) -> tuple[HistoryRequest, ParsedHistory]:
     if type(request) is not HistoryRequest or type(parsed) is not ParsedHistory:
         raise YahooChartValidationError("Yahoo chart comparison models have invalid types.")
+    validated_request = _validated_request(request)
     try:
-        validated_request = HistoryRequest.model_validate(
-            request.model_dump(mode="python", warnings=False), strict=True
-        )
         validated_parsed = ParsedHistory.model_validate(
             parsed.model_dump(mode="python", warnings=False), strict=True
         )
@@ -189,10 +224,9 @@ def _validate_meta(result: dict[str, object], symbol: str) -> dict[str, object]:
     return meta
 
 
-def _validate_timestamps(
+def _parse_timestamps(
     result: dict[str, object],
     request: HistoryRequest,
-    records: tuple[SourceRecord, ...],
 ) -> tuple[tuple[int, ...], tuple[date, ...]]:
     raw_timestamps = _array(result.get("timestamp"), field="timestamps")
     if not raw_timestamps:
@@ -205,16 +239,21 @@ def _validate_timestamps(
         raise YahooChartValidationError("Yahoo chart timestamps contain duplicate session dates.")
     if any(session_date < request.start or session_date >= request.end for session_date in dates):
         raise YahooChartValidationError("Yahoo chart timestamp exceeded the requested window.")
+    return timestamps, dates
+
+
+def _validate_timestamps(
+    result: dict[str, object],
+    request: HistoryRequest,
+    records: tuple[SourceRecord, ...],
+) -> tuple[tuple[int, ...], tuple[date, ...]]:
+    timestamps, dates = _parse_timestamps(result, request)
     if dates != tuple(record.session_date for record in records):
         raise YahooChartValidationError("Yahoo chart session dates disagree with parsed history.")
     return timestamps, dates
 
 
-def _validate_price_arrays(
-    result: dict[str, object],
-    records: tuple[SourceRecord, ...],
-    count: int,
-) -> None:
+def _extract_price_rows(result: dict[str, object], count: int) -> tuple[_PriceRow, ...]:
     indicators = _object(result.get("indicators"), field="indicators")
     if set(indicators) != {"quote", "adjclose"}:
         raise YahooChartValidationError("Yahoo chart indicator schema is invalid.")
@@ -232,7 +271,8 @@ def _validate_price_arrays(
     if any(len(values) != count for values in arrays.values()):
         raise YahooChartValidationError("Yahoo chart price arrays are not timestamp-aligned.")
 
-    for index, record in enumerate(records):
+    rows: list[_PriceRow] = []
+    for index in range(count):
         open_value = _decimal_number(arrays["open"][index], field="open", positive=True)
         high_value = _decimal_number(arrays["high"][index], field="high", positive=True)
         low_value = _decimal_number(arrays["low"][index], field="low", positive=True)
@@ -249,13 +289,26 @@ def _validate_price_arrays(
             raise YahooChartValidationError("Yahoo chart high is below an OHLC component.")
         if low_value > min(open_value, high_value, close_value):
             raise YahooChartValidationError("Yahoo chart low is above an OHLC component.")
+        rows.append(
+            _PriceRow(open_value, high_value, low_value, close_value, adjusted_value, volume_value)
+        )
+    return tuple(rows)
+
+
+def _validate_price_arrays(
+    result: dict[str, object],
+    records: tuple[SourceRecord, ...],
+    count: int,
+) -> None:
+    rows = _extract_price_rows(result, count)
+    for row, record in zip(rows, records, strict=True):
         if (
-            open_value != record.open
-            or high_value != record.high
-            or low_value != record.low
-            or close_value != record.close
-            or adjusted_value != record.adjusted_close
-            or volume_value != record.volume
+            row.open != record.open
+            or row.high != record.high
+            or row.low != record.low
+            or row.close != record.close
+            or row.adjusted_close != record.adjusted_close
+            or row.volume != record.volume
         ):
             raise YahooChartValidationError(
                 "Yahoo chart numeric values disagree with parsed history."
@@ -298,11 +351,7 @@ def _parse_split_ratio(value: object) -> tuple[Decimal, Decimal]:
     return numerator, denominator
 
 
-def _validate_actions(
-    result: dict[str, object],
-    records: tuple[SourceRecord, ...],
-    dates: tuple[date, ...],
-) -> tuple[int, int, int]:
+def _extract_actions(result: dict[str, object], dates: tuple[date, ...]) -> _ChartActions:
     raw_events = result.get("events", {})
     events = _object(raw_events, field="events")
     if not set(events) <= _ACTION_FIELDS:
@@ -346,12 +395,28 @@ def _validate_actions(
         amount = _decimal_number(event.get("amount"), field="capital-gains amount", positive=True)
         capital_gains[session_date] = capital_gains.get(session_date, Decimal(0)) + amount
 
+    return _ChartActions(
+        dividends,
+        splits,
+        capital_gains,
+        len(dividend_events),
+        len(split_events),
+        len(capital_events),
+    )
+
+
+def _validate_actions(
+    result: dict[str, object],
+    records: tuple[SourceRecord, ...],
+    dates: tuple[date, ...],
+) -> tuple[int, int, int]:
+    actions = _extract_actions(result, dates)
     for record in records:
-        if record.cash_distribution != dividends.get(record.session_date, Decimal(0)):
+        if record.cash_distribution != actions.dividends.get(record.session_date, Decimal(0)):
             raise YahooChartValidationError("Yahoo chart dividends disagree with parsed history.")
-        if record.split_factor != splits.get(record.session_date, Decimal(0)):
+        if record.split_factor != actions.splits.get(record.session_date, Decimal(0)):
             raise YahooChartValidationError("Yahoo chart splits disagree with parsed history.")
-        raw_capital_gain = capital_gains.get(record.session_date)
+        raw_capital_gain = actions.capital_gains.get(record.session_date)
         if raw_capital_gain is None:
             if record.capital_gains not in (None, Decimal(0)):
                 raise YahooChartValidationError(
@@ -361,14 +426,14 @@ def _validate_actions(
             raise YahooChartValidationError(
                 "Yahoo chart capital gains disagree with parsed history."
             )
-    return len(dividend_events), len(split_events), len(capital_events)
+    return (
+        actions.dividend_event_count,
+        actions.split_event_count,
+        actions.capital_gain_event_count,
+    )
 
 
-def _validate_chart(
-    payload: bytes,
-    request: HistoryRequest,
-    parsed: ParsedHistory,
-) -> YahooChartV8Metadata:
+def _chart_result(payload: bytes) -> dict[str, object]:
     document = _decode_payload(payload)
     if set(document) != {"chart"}:
         raise YahooChartValidationError("Yahoo chart top-level schema is invalid.")
@@ -380,7 +445,15 @@ def _validate_chart(
     results = _array(chart.get("result"), field="results")
     if len(results) != 1:
         raise YahooChartValidationError("Yahoo chart requires exactly one result.")
-    result = _object(results[0], field="result")
+    return _object(results[0], field="result")
+
+
+def _validate_chart(
+    payload: bytes,
+    request: HistoryRequest,
+    parsed: ParsedHistory,
+) -> YahooChartV8Metadata:
+    result = _chart_result(payload)
     _validate_meta(result, request.symbol)
     timestamps, dates = _validate_timestamps(result, request, parsed.records)
     _validate_price_arrays(result, parsed.records, len(timestamps))
@@ -402,6 +475,54 @@ def _validate_chart(
         content_sha256=hashlib.sha256(payload).hexdigest().upper(),
         byte_count=len(payload),
     )
+
+
+def _parse_chart(payload: bytes, request: HistoryRequest) -> ParsedHistory:
+    result = _chart_result(payload)
+    _validate_meta(result, request.symbol)
+    timestamps, dates = _parse_timestamps(result, request)
+    rows = _extract_price_rows(result, len(timestamps))
+    actions = _extract_actions(result, dates)
+    try:
+        records = tuple(
+            SourceRecord(
+                session_date=session_date,
+                open=row.open,
+                high=row.high,
+                low=row.low,
+                close=row.close,
+                adjusted_close=row.adjusted_close,
+                volume=row.volume,
+                cash_distribution=actions.dividends.get(session_date, Decimal(0)),
+                split_factor=actions.splits.get(session_date, Decimal(0)),
+                capital_gains=actions.capital_gains.get(session_date),
+            )
+            for session_date, row in zip(dates, rows, strict=True)
+        )
+        parsed = ParsedHistory(
+            symbol=request.symbol,
+            history_basis="LATEST_REVISED_HISTORY",
+            records=records,
+        )
+    except (ValidationError, ValueError):
+        raise YahooChartValidationError("Yahoo chart rows cannot form source records.") from None
+    # The validator re-checks the freshly parsed history against the same bytes so the
+    # parser can never accept a payload the validator would reject.
+    _validate_chart(payload, request, parsed)
+    return parsed
+
+
+def parse_yahoo_chart_v8(payload: object, request: object) -> ParsedHistory:
+    """Parse exact chart-v8 bytes into validated source-aligned history for one request."""
+    if type(payload) is not bytes:
+        raise YahooChartValidationError("Yahoo chart payload must be exact bytes.")
+    validated_request = _validated_request(request)
+    try:
+        return _parse_chart(payload, validated_request)
+    except YahooChartValidationError:
+        raise
+    except Exception:
+        raise YahooChartValidationError("Yahoo chart payload failed parsing.") from None
 
 
 def validate_yahoo_chart_v8(

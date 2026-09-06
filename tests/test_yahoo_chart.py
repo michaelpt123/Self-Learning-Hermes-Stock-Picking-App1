@@ -592,3 +592,77 @@ def test_chart_validator_rejects_hostile_bytes_and_never_leaks_content() -> None
     assert sentinel not in "".join(
         traceback.format_exception(malformed.type, malformed.value, malformed.tb)
     )
+
+
+def test_parse_yahoo_chart_v8_reconstructs_validated_history() -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    parsed = parse_yahoo_chart_v8(_payload(), _request())
+    expected = _parsed(records=_records(first_capital_gain=None))
+    # Absent capital-gain events parse as None, which the validator treats as zero.
+    assert parsed == expected.model_copy(
+        update={
+            "records": tuple(
+                record.model_copy(update={"capital_gains": None}) for record in expected.records
+            )
+        }
+    )
+    assert validate_yahoo_chart_v8(_payload(), _request(), parsed).record_count == 2
+
+    document = _document()
+    result = _result(document)
+    result["events"] = {
+        "splits": {
+            str(FIRST_TIMESTAMP): {
+                "date": FIRST_TIMESTAMP,
+                "numerator": 3,
+                "denominator": 1,
+                "splitRatio": "3:1",
+            }
+        },
+        "capitalGains": {str(SECOND_TIMESTAMP): {"amount": 0.5, "date": SECOND_TIMESTAMP}},
+    }
+    with_actions = parse_yahoo_chart_v8(_payload(document), _request())
+    assert with_actions.records[0].split_factor == Decimal(3)
+    assert with_actions.records[0].capital_gains is None
+    assert with_actions.records[1].capital_gains == Decimal("0.5")
+    assert with_actions.records[1].cash_distribution == Decimal(0)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda result: result["indicators"]["quote"][0]["high"].__setitem__(0, 1.0),
+        lambda result: result["indicators"]["quote"][0]["volume"].__setitem__(0, -1),
+        lambda result: result["meta"].__setitem__("symbol", "QQQ"),
+        lambda result: result.__setitem__("timestamp", [SECOND_TIMESTAMP, FIRST_TIMESTAMP]),
+    ],
+)
+def test_parse_yahoo_chart_v8_rejects_invalid_documents(mutate: object) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    document = _document()
+    assert callable(mutate)
+    mutate(_result(document))
+    with pytest.raises(YahooChartValidationError):
+        parse_yahoo_chart_v8(_payload(document), _request())
+    with pytest.raises(YahooChartValidationError, match="exact bytes"):
+        parse_yahoo_chart_v8("text", _request())
+    with pytest.raises(YahooChartValidationError, match="invalid types"):
+        parse_yahoo_chart_v8(_payload(), object())
+    with pytest.raises(YahooChartValidationError, match="not strict JSON"):
+        parse_yahoo_chart_v8(b"{not json", _request())
+
+
+def test_parse_yahoo_chart_v8_never_leaks_unexpected_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    def explode(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("provider content must not leak")
+
+    monkeypatch.setattr(yahoo_chart_module, "_extract_actions", explode)
+    with pytest.raises(YahooChartValidationError, match="failed parsing") as exc_info:
+        parse_yahoo_chart_v8(_payload(), _request())
+    assert "provider content" not in "".join(traceback.format_exception(exc_info.value))

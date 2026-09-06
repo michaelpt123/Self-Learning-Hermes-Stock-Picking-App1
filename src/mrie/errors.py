@@ -91,3 +91,15 @@ class SourcePaginationError(SourceResponseError):
 
 class ImmutableWriteError(SourceError):
     """Raised when immutable project-local source content cannot be stored safely."""
+
+
+class SilverError(MrieError):
+    """Base class for governed silver-normalization failures."""
+
+
+class SilverEvidenceError(SilverError):
+    """Raised when admitted raw evidence cannot be loaded, verified, or aligned."""
+
+
+class SilverPublicationError(SilverError):
+    """Raised when a silver snapshot cannot be published create-once."""

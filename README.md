@@ -65,6 +65,8 @@ python -m mrie warehouse status --json
 python -m mrie source acquire-core --help
 python -m mrie evidence verify
 python -m mrie evidence verify --json
+python -m mrie silver build --snapshot <raw-snapshot-id>
+python -m mrie silver verify --snapshot <raw-snapshot-id> [--json]
 mrie --help
 mrie version
 mrie doctor
@@ -75,9 +77,11 @@ mrie warehouse status --json
 mrie source acquire-core --help
 mrie evidence verify
 mrie evidence verify --json
+mrie silver build --snapshot <raw-snapshot-id>
+mrie silver verify --snapshot <raw-snapshot-id> [--json]
 ```
 
-The version command reports `0.1.0a0`. Doctor performs 36 fixed read-only checks covering the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, absence of unauthorized columnar or WAL artifacts, and reconciliation of the admitted raw-evidence inventory by re-hashing (`raw.inventory`, informational when no raw evidence is present). `mrie evidence verify` runs the same reconciliation on demand and reports link counts other than one as warnings. At the Research Slice 1 evidence-verification commit it reported 35 `PASS`, 0 `WARN`, 0 `FAIL`, and 1 `INFO` for Git status. Doctor never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+The version command reports `0.1.0a0`. Doctor performs 36 fixed read-only checks covering the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, absence of unmanifested columnar or WAL artifacts (a `.parquet` file is permitted only when a silver snapshot manifest under `data/silver/<snapshot>/manifests/snapshot.json` lists it and its bytes re-hash to the recorded identity), and reconciliation of the admitted raw-evidence inventory by re-hashing (`raw.inventory`, informational when no raw evidence is present). `mrie evidence verify` runs the same reconciliation on demand and reports link counts other than one as warnings. `mrie silver build --snapshot <id>` normalizes the admitted raw snapshot once into `mrie.observation.v1` Parquet under `data/silver/silver-<id>/` with quality, run, and silver snapshot manifests bound to the parent raw snapshot; `mrie silver verify` re-hashes the partitions against that manifest. Doctor reports the current checkpoint as `Research Slice 1 — Checkpoint 3D-minimal Silver Normalization`. At the Research Slice 1 evidence-verification commit it reported 35 `PASS`, 0 `WARN`, 0 `FAIL`, and 1 `INFO` for Git status. Doctor never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
 
 ## Checkpoint 3B one-shot runbook — consumed historical invocation
 

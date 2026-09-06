@@ -67,7 +67,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "Checkpoint 3B — Initial Core EOD Backfill\n",
+        "Research Slice 1 — Checkpoint 3D-minimal Silver Normalization\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -88,7 +88,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert report.exit_code == 0
     assert len(report.checks) == 36
     assert payload["tool_version"] == "0.1.0a0"
-    assert "Checkpoint 3B" in payload["current_checkpoint"]
+    assert "Research Slice 1" in payload["current_checkpoint"]
     assert payload["overall_status"] == "PASS"
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {
@@ -161,7 +161,14 @@ def test_doctor_does_not_change_database_or_create_other_data_artifact() -> None
     before = scan_project_tree(ROOT)
     run_doctor()
     after = scan_project_tree(ROOT)
-    assert before.artifacts == after.artifacts == (ROOT / "data/warehouse/mrie.duckdb",)
+    assert before.artifacts == after.artifacts
+    assert ROOT / "data/warehouse/mrie.duckdb" in after.artifacts
+    # Besides the warehouse, only manifested silver partitions may exist (ADR 0011 6b).
+    for artifact in after.artifacts:
+        if artifact != ROOT / "data/warehouse/mrie.duckdb":
+            assert artifact.suffix == ".parquet"
+            assert artifact.parent.parent == ROOT / "data/silver"
+            assert (artifact.parent / "manifests" / "snapshot.json").is_file()
     assert before.errors == after.errors == ()
 
 
