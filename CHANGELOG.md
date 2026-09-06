@@ -299,3 +299,12 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 ## September 6, 2026 — Research Slice 1 completion candidate
 
 - Added `docs/manifests/research_slice_1_completion.md`: scope-versus-delivery table for stages 1–4 and the pre-registration, the raw → silver → gold → report evidence chain with every identity and hash, the gate history, the acceptance criteria as changed by ADR 0011 (review brief), reproduction commands, carried limitations, non-authorizations, and the acceptance rule. Status `COMPLETION_CANDIDATE`; the review bundle identity is recorded in the timeline closure entry once produced.
+
+## September 6, 2026 — Research Slice 1 independent-review corrections
+
+- Recorded rejection of the original completion candidate for three P2 analytical defects and two P3 report defects in `docs/manifests/research_slice_1_review_corrections.md`.
+- Required valid volume participation for all ranked sectors and `SPY` before ranking; cleared abandoned emerging-state provenance across a non-evaluable gap.
+- Reconciled episode duration, coverage, and state sequences through gaps and exit confirmation; restricted handoff overlap to sessions where both sectors are `LEADING` or `CO_LEADING`.
+- Fixed the inclusive 20-session recent-handoff boundary and clarified that the report's displayed run length is an entry/exit persistence counter.
+- Added regression tests for every finding. Corrective implementation `d7d6212` passed 782 tests with eight documented skips, 94.94% statement coverage, 90.40% branch coverage, and all project health/security checks.
+- Rebuilt only derived evidence from the unchanged verified silver snapshot: corrected gold run `gold-exp-phase4-baseline-v1-20260906t200430z` and corrected report `report-rotation-20260906t200451z`. The corrected candidate awaits a replacement bundle, fresh independent review, and explicit user acceptance.
