@@ -164,17 +164,26 @@ Documentation of a choice is not implementation authorization. On August 20, 202
 
 The raw/bronze layer preserves approved source payloads or lossless source-aligned records, acquisition manifests, checksums, source identity, retrieval time, and licensing metadata. Data is immutable and partitioned in Parquet where appropriate. Corrections create new versions; they do not silently overwrite prior observations.
 
-When filesystem-enforced sealed evidence is required, ADR 0010 selects an
-append-only, generation-scoped fixed VHDX containing NTFS. The authoritative
-objects are the uniquely linked inner files; the outer VHDX is a
-content-addressed protected container governed by its complete byte identity and
-custody metadata. Verification and publication require read-only/no-drive-letter
-attachment, exact storage and volume binding, complete inner inventory
-reconciliation, separated Builder/Sealer/Custodian/Reader authority, and a
-protected create-once activation attestation. One exact registered mounted-folder
-path may be handled only by a dedicated sealed-volume resolver; ordinary path
-handling continues to reject every reparse point. This architecture amendment
-does not authorize implementation, activation, or historical replication.
+Under ADR 0011 (September 6, 2026), the operative raw-evidence integrity
+invariant for the authorized root is content-addressed byte identity: SHA-256
+content addressing, create-once writes, retained-handle identity and size checks,
+and read-time hash verification of every payload and manifest before use. Link
+count is retained as a point-in-time fail-closed check and diagnostic, not as a
+continuously enforced publication invariant; the residual same-account
+hard-link alias window is an accepted, labeled limitation (`BELIEVED`, not
+`VERIFIED`).
+
+An optional filesystem-enforced sealed-evidence layer remains available as a
+future design under ADR 0010: an append-only, generation-scoped fixed VHDX
+containing NTFS, uniquely linked inner files as the authoritative objects, a
+content-addressed outer container, read-only/no-drive-letter verification, exact
+storage and volume binding, separated Builder/Sealer/Custodian/Reader authority,
+and a protected create-once activation attestation, with one exact registered
+mounted-folder path handled only by a dedicated resolver. That layer is not a
+prerequisite for any checkpoint and may be re-entered only by a later explicit
+decision after the first Phase 5 report exists and a second governed source
+vintage is authorized. Neither ADR authorizes implementation, activation, or
+historical replication by itself.
 
 ### 8.2 Silver / normalized
 
@@ -377,15 +386,22 @@ Every material data build, feature build, backtest, model fit, prediction, state
 
 The manifest and outputs must become visible atomically or be marked incomplete. A partial run, missing manifest, or mismatched code/config/data/model identity cannot support a verified research claim.
 
-For a sealed evidence generation, atomic visibility occurs only at protected
-activation event `L`. The activation attestation binds the whole-image identity,
-generation manifest, exact inner evidence graph, storage/volume identities,
-read-only verification result, code/configuration identity, and activation ID.
-The host-image guard, virtual-disk handle, mounted-volume identity, and inner
-evidence guards remain live through `L`. A reader-writable database row, marker,
-or pathname cannot be publication authority. A crash before `L` never implies an
-active generation; a generation observed at or after `L` requires complete
-revalidation before consequential use.
+At the authorized root, atomic visibility of a snapshot is achieved by
+create-once publication of the snapshot manifest after every referenced payload
+and prerequisite manifest has been re-verified by content hash; a reader-writable
+database row, marker, or pathname is never publication authority. Under ADR 0011
+the residual same-account hard-link alias window between final validation and
+commit is an accepted, labeled limitation.
+
+If an optional sealed evidence generation under ADR 0010 is ever implemented,
+atomic visibility occurs only at protected activation event `L`. The activation
+attestation binds the whole-image identity, generation manifest, exact inner
+evidence graph, storage/volume identities, read-only verification result,
+code/configuration identity, and activation ID. The host-image guard,
+virtual-disk handle, mounted-volume identity, and inner evidence guards remain
+live through `L`. A crash before `L` never implies an active generation; a
+generation observed at or after `L` requires complete revalidation before
+consequential use.
 
 ## 25. Testing strategy
 

@@ -61,3 +61,21 @@ it is not implementation evidence and does not close the hard-link P1. This
 rejection remains controlling until a separately authorized implementation,
 complete host proof, any separately authorized historical replica, fresh
 independent review, and explicit user acceptance occur.
+
+## Subsequent governance — ADR 0011 non-superseding note (September 6, 2026)
+
+This verdict is unchanged: corrective implementation
+`8d77d8930cad447fc11dcf1c42cacbc5f0b80aff` remains rejected as a Checkpoint 3B
+implementation candidate, and no replacement candidate was created. On
+September 6, 2026 the user exercised the "separate explicit governance
+decision" named in the hard-link finding above through
+[`../adr/0011-content-hash-evidence-invariant-and-tiered-authority.md`](../adr/0011-content-hash-evidence-invariant-and-tiered-authority.md):
+for the authorized root the unique-link invariant is re-scoped from a
+continuously enforced publication precondition to a point-in-time fail-closed
+validation plus content-hash verification; the residual same-account alias
+window is accepted as a labeled `BELIEVED` / `NOT_VERIFIED` limitation; and the
+historical `COMPLETE` snapshot is admitted as labeled research input
+(`UNSEALED_HISTORICAL_EVIDENCE`). The condition in "Disposition and boundary"
+assumed a model that preserves the invariant; ADR 0011 instead redefines it.
+The historical publication remains not retroactively provable as linearizable.
+Checkpoint 3B is closed as "candidate rejected, evidence admitted."

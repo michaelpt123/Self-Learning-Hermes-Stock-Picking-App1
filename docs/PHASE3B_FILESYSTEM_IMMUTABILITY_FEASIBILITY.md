@@ -1,8 +1,8 @@
 # Phase 3B Filesystem-Enforced Immutable Evidence Feasibility
 
-**Status:** `ARCHITECTURE_SELECTED_HOST_PROOF_INCOMPLETE`
+**Status:** `PARKED BY ADR 0011 (September 6, 2026)` — historical result `ARCHITECTURE_SELECTED_HOST_PROOF_INCOMPLETE`
 
-**Decision state:** ADR 0010 selects the production model; implementation, activation, and historical replication are not authorized
+**Decision state:** ADR 0010 is narrowed by [`ADR 0011`](adr/0011-content-hash-evidence-invariant-and-tiered-authority.md) to an optional future sealed layer; for the authorized root the operative invariant is content-addressed byte identity with read-time hash verification, and the hard-link finding is disposed of by governance decision. Implementation, activation, and historical replication remain unauthorized; the storage track may be re-entered only by a new ADR after the first Phase 5 report exists and a second governed source vintage is authorized
 
 **Study date:** August 31, 2026
 
@@ -388,3 +388,10 @@ left blocking authority, raw-device, storage-chain, crash, reboot, activation,
 and cleanup tests unproved. No production storage code, contract, image,
 activation, historical replica, or migration is authorized. The remaining
 hard-link P1 is still open, and Checkpoint 3B remains rejected and unaccepted.
+
+*September 6, 2026 note:* ADR 0011 subsequently parked this track. The hard-link
+finding is disposed of for the authorized root by governance decision (byte
+identity plus read-time hash verification, with the residual alias window
+accepted as a labeled `BELIEVED` / `NOT_VERIFIED` limitation), and Checkpoint 3B
+is closed as "candidate rejected, evidence admitted." The analysis above remains
+valid for any future sealed layer.

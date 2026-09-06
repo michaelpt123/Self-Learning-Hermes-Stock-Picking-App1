@@ -4,7 +4,7 @@
 
 This roadmap describes a sequence, not current authorization. Each phase begins only after explicit user approval, has its own acceptance criteria, and ends with a documented handoff. A later phase must not be pulled forward implicitly.
 
-Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained only in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). As of August 30, 2026, Phases 1 and 2 and Checkpoint 3A are complete and accepted. Checkpoint 3B's authorized one-shot backfill completed successfully and is an unaccepted completion candidate; the attempt is consumed and no implementation checkpoint is active. Checkpoints 3C–3D and Phases 4–11 remain unauthorized.
+Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including its prior phase numbering. The sequence below is canonical. Current operational authorization is maintained only in [`CURRENT_PHASE.md`](CURRENT_PHASE.md). As of September 6, 2026, Phases 1 and 2 and Checkpoint 3A are complete and accepted. Checkpoint 3B's implementation candidates were rejected twice on independent review; its one-shot backfill completed and is consumed, and under [`ADR 0011`](adr/0011-content-hash-evidence-invariant-and-tiered-authority.md) the resulting `COMPLETE` snapshot is admitted as labeled research input (`UNSEALED_HISTORICAL_EVIDENCE / LATEST_REVISED_HISTORY`). Research Slice 1 — Checkpoint 3D-minimal silver normalization, the Phase 4 price/volume-only deterministic baseline, and the Phase 5 Markdown report — is authorized as one sequenced checkpoint; the storage/relocation track is parked. Checkpoint 3C, incremental retrieval, and Phases 6–11 remain unauthorized.
 
 ## Phase 0 — Governance Foundation
 
@@ -64,7 +64,7 @@ Architecture Blueprint v1.1 supersedes Architecture Blueprint v1.0, including it
 
 **Goal:** Acquire and validate the smallest approved dataset needed for transparent baseline research.
 
-**Current authorization:** Checkpoint 3A is complete, accepted, and closed. Checkpoint 3B implementation and its single governed Yahoo/yfinance initial backfill of `mrie.core19.v1` are complete as an unaccepted candidate awaiting independent review and explicit user acceptance. The one-shot attempt is consumed. No rerun, incremental retrieval, additional Yahoo access, Checkpoint 3C or 3D, canonical normalization, or later analytical or operational capability is authorized. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) controls the exact boundary.
+**Current authorization:** Checkpoint 3A is complete, accepted, and closed. Checkpoint 3B's implementation candidates are rejected; its single governed Yahoo/yfinance initial backfill of `mrie.core19.v1` is consumed, and its `COMPLETE` snapshot is admitted as labeled research input by ADR 0011 ("candidate rejected, evidence admitted"). Research Slice 1 authorizes Checkpoint 3D-minimal normalization of that snapshot to silver Parquet with manifests, followed by the Phase 4 price/volume-only baseline and the Phase 5 report, under the tiered operating model. No rerun, incremental retrieval, additional Yahoo access, Checkpoint 3C, or Migration 2 is authorized. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) controls the exact boundary.
 
 **Candidate work, subject to approval:**
 

@@ -224,3 +224,25 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Required exact five-axis operator state, create-once synthetic activation event `L`, append-only lineage, non-mutating startup, idempotent recovery, and identity-bound fail-closed cleanup.
 - Preserved prohibitions on historical raw or marker access, network use, acquisition, historical or real activation, historical replication, migration, new accounts/services/tasks/drivers/features/dependencies, reboot, later checkpoints, replacement-candidate work, and acceptance claims.
 - Checkpoint 3B remains rejected and unaccepted; the hard-link P1 and incomplete host proof remain open; no implementation checkpoint is active.
+
+## September 1–2, 2026 — Synthetic gate fail-closed; protected-namespace audit; relocation design
+
+- The synthetic ADR 0010 implementation gate concluded `FAIL_CLOSED / MODE_RUN_BLOCKED_BEFORE_MUTATION`: a retained directory handle did not prevent same-account ancestor rename; host containment and recovery remained `NOT_PROVEN`. Added `src/mrie/sealed_evidence` (production-shaped contracts, activation, recovery, resolver, cleanup) and its synthetic tests.
+- Stage A protected-namespace readiness audit closed `NOT_READY / BROAD_PRINCIPAL_DANGEROUS_ALLOW` after one preflight tooling failure and one consumed host-metadata attempt.
+- Added the design-only protected-root relocation design (`CONDITIONALLY_FEASIBLE`), R0 target-class acceptance, candidate-volume discovery (`CANDIDATE_DEVICE_ABSENT`), and the same-disk partition feasibility pass (`CONDITIONALLY_FEASIBLE_STEADY_STATE / DATA_INSUFFICIENT_FOR_SHRINK_READINESS`).
+
+## September 2–3, 2026 — Elevated read-only preflights cancelled
+
+- Two frozen elevated read-only same-disk preflight attempts (`ed5d5af6…`, `11c41546…`) were cancelled during elevated process creation; both closed `NOT_EXECUTED / UAC_CANCELLED / NO_QUERY / AUTHORITY_CONSUMED` with no query and no mutation.
+
+## September 4–5, 2026 — Dedicated SSD provisioned; R4 not ready; remediation stopped
+
+- After the user installed a Samsung 990 PRO 1 TB NVMe SSD, two R1A identity-binding attempts closed on a binder defect and a missing PnP location path; the user's completion authority then permitted repeated practical readiness checks (`READY_TO_PROVISION_NEW`) and guarded elevated provisioning.
+- Provisioning completed across three attempts: GPT initialization (safe stop on Windows' automatic MSR partition), data partition / NTFS 4 KiB / `MRIE_SECURE` / protected volume-root ACL / `M:` (stop on a provider child-creation quirk), and the non-elevated candidate-root finish `COMPLETED / CANDIDATE_ROOT_FINISHED_AND_VERIFIED / NONAUTHORITATIVE`.
+- R4 post-provision readiness audit stopped `NOT_READY / UNAPPROVED_VOLUME_ROOT_ENTRY / EARLY_STOP` on an unapproved 56-byte `M:\.dropbox.device` file. The reviewed one-shot residue remediation and fresh-R4 attempt `942560f4…` (controller, native helpers, launcher, bootstrap, and three compiled DLLs added under `scripts/`) stopped before controller attestation: `CONTROLLER_RESULT_ABSENT / MRIE_CONTROLLER_START_NOT_ATTESTED / AUTHORITY_CONSUMED`. Nothing on `M:` was queried or changed.
+
+## September 6, 2026 — ADR 0011 research restart
+
+- Added `docs/adr/0011-content-hash-evidence-invariant-and-tiered-authority.md` and `docs/OPERATING_MODEL.md`: content-addressed byte identity with read-time hash verification is the raw-evidence invariant for the authorized root; `nlink == 1` becomes point-in-time detection; the historical `COMPLETE` snapshot is admitted as labeled research input; Checkpoint 3B closed as "candidate rejected, evidence admitted"; ADR 0010 narrowed to an optional future layer; storage track parked; three-tier operational authority replaces per-attempt one-shot consumption for local reversible work.
+- Authorized Research Slice 1 (evidence verification, Checkpoint 3D-minimal silver, Phase 4 price/volume-only baseline with pre-registered parameters, Phase 5 Markdown report, one review at closure) and a hash-verified backup with recovery test to a user-named external disk.
+- Collapsed `AGENTS.md` section 13 to a current-state block (narrative preserved under `docs/history/`), rewrote the `CURRENT_PHASE.md` header, updated `PROJECT_MEMORY.md`, corrected stale status lines across the tier-2 documents, preserved the September 5 handoff under `docs/history/`, and generalized the reply-format model rule. Documentation only; no code, host, `M:`, network, or data change.

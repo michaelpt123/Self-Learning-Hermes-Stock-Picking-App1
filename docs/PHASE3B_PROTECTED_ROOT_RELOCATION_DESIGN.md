@@ -1,6 +1,6 @@
 # Phase 3B Protected-Root Relocation Design
 
-**Status:** `CONDITIONALLY_FEASIBLE / SAME-DISK PREFLIGHT NO QUERY / AUTHORITY CONSUMED`
+**Status:** `PARKED BY ADR 0011 (September 6, 2026)` — design remains `CONDITIONALLY_FEASIBLE`; the dedicated SSD was later installed, provisioned as `MRIE_SECURE` at `M:`, and given a non-authoritative candidate root, after which the R4 readiness audit returned `NOT_READY / UNAPPROVED_VOLUME_ROOT_ENTRY / EARLY_STOP` and the one-shot residue remediation stopped before controller attestation; R5–R11 and Stage B are parked with re-entry only by a new ADR
 
 **Design date:** September 2, 2026
 
@@ -8,15 +8,15 @@
 
 **Current authorized root:** `C:\Projects\Market Rotation Intelligence Engine`
 
-**Exact destination:** No exact destination selected; same-disk alternative requires elevated read-only preflight and a later reviewed amendment
+**Exact destination:** Historical at design time: none selected. Later: Samsung 990 PRO 1 TB NVMe (unique ID `eui.0025384561419547`), volume `MRIE_SECURE` GUID `{73d9852e-d279-4337-8375-6da66d762103}`, alias `M:`, candidate root `M:\Market Rotation Intelligence Engine` (`NONAUTHORITATIVE`); the same-disk alternative was closed after two `UAC_CANCELLED` preflights
 
 **R0 acceptance:** Target class accepted September 2, 2026
 
-**Discovery outcome:** Complete; `DATA_INSUFFICIENT / CANDIDATE_DEVICE_ABSENT`; further inspection requires fresh authorization after device installation
+**Discovery outcome:** Complete; `DATA_INSUFFICIENT / CANDIDATE_DEVICE_ABSENT` at design time; the device was subsequently installed and provisioned (see `manifests/phase3b_new_internal_ssd_*` and `manifests/phase3b_r4_*`)
 
-**Checkpoint status:** Checkpoint 3B remains rejected and unaccepted
+**Checkpoint status:** Checkpoint 3B closed as "candidate rejected, evidence admitted" under ADR 0011; Research Slice 1 proceeds at the `C:` root
 
-**Governing evidence architecture:** ADR 0010 remains in force
+**Governing evidence architecture:** ADR 0010 narrowed by ADR 0011 to an optional future sealed layer; the `C:` root remains sole authority
 
 **Historical evidence and consumed marker:** Not accessed; access remains prohibited
 

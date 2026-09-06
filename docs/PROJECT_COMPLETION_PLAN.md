@@ -10,11 +10,13 @@ This plan translates the canonical roadmap into visible work packages and decisi
 - Phase 0: complete and accepted.
 - Phase 1: complete and accepted.
 - Phase 2: Checkpoints 2A, 2B, 2C, and 2D complete and accepted; Phase 2 accepted and closed.
-- Phase 3: Checkpoint 3A complete, accepted, and closed; Checkpoint 3B implementation and its one governed Yahoo/yfinance initial backfill complete as an unaccepted candidate awaiting independent review and explicit user acceptance. The attempt is consumed.
-- Checkpoints 3C–3D and Phases 4–11: unauthorized.
+- Phase 3: Checkpoint 3A complete, accepted, and closed; Checkpoint 3B closed as "candidate rejected, evidence admitted" under ADR 0011 (September 6, 2026) — both implementation candidates were rejected on independent review, the one governed Yahoo/yfinance initial backfill is consumed, and its `COMPLETE` snapshot is admitted as labeled research input.
+- Research Slice 1 (Checkpoint 3D-minimal silver, Phase 4 price/volume-only baseline, Phase 5 Markdown report): authorized as one sequenced checkpoint.
+- Storage/relocation track (ADR 0010, `M:` candidate, Stage B, R5–R11): parked.
+- Checkpoint 3C, incremental retrieval, and Phases 6–11: unauthorized.
 - Automated market tasks and scheduled research reports: not implemented.
 
-The Checkpoint 3B run used ordered universe `mrie.core19.v1`, exactly 400 XNYS sessions ending `2026-08-28`, and one explicit command invocation. The complete acquisition-level raw snapshot is labeled `LATEST_REVISED_HISTORY` with quality state `WARN`. That command must not be run again. Additional Yahoo access, incremental retrieval, canonical normalized publication, scheduling, and analytical work remain unauthorized.
+The Checkpoint 3B run used ordered universe `mrie.core19.v1`, exactly 400 XNYS sessions ending `2026-08-28`, and one explicit command invocation. The complete acquisition-level raw snapshot is labeled `LATEST_REVISED_HISTORY` with quality state `WARN`, and every derived artifact carries the ADR 0011 admission labels. That command must not be run again. Additional Yahoo access and incremental retrieval remain unauthorized; the first research artifacts are descriptive revised-history reconstructions until a second governed vintage exists.
 
 ## Remaining timeline
 

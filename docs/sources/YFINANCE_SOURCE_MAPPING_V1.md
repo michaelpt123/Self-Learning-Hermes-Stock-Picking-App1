@@ -6,7 +6,7 @@
 
 **Client compatibility:** exactly `yfinance==1.7.0`
 
-**Checkpoint status:** Checkpoint 3A's synthetic foundation is accepted and closed; Checkpoint 3B's one governed initial backfill is complete as an unaccepted candidate awaiting independent review and explicit user acceptance
+**Checkpoint status:** Checkpoint 3A's synthetic foundation is accepted and closed; Checkpoint 3B is closed as "candidate rejected, evidence admitted" under ADR 0011 (September 6, 2026) — its one governed initial backfill's `COMPLETE` snapshot is admitted as labeled research input and is to be normalized under Research Slice 1
 
 **Access state:** The authorized one-shot command succeeded and is consumed; no rerun, incremental retrieval, or additional Yahoo access is authorized
 

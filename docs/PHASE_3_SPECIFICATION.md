@@ -3,7 +3,7 @@
 **Specification version:** `mrie.phase3_spec.v1-candidate`
 **Prepared:** August 28, 2026
 **Governing contracts:** `mrie.contracts.v1` and `mrie.quality.v1`
-**Status:** Accepted planning baseline. Current operational overlay: Checkpoint 3A is complete, accepted, and closed; Checkpoint 3B implementation and its one governed initial backfill are complete as an unaccepted candidate awaiting independent review and explicit user acceptance. The one-shot attempt is consumed. Checkpoints 3C–3D remain unauthorized.
+**Status:** Accepted planning baseline. Current operational overlay (September 6, 2026): Checkpoint 3A is complete, accepted, and closed; Checkpoint 3B's implementation candidates were rejected on independent review, its one governed initial backfill is consumed, and its `COMPLETE` snapshot is admitted as labeled research input under [`ADR 0011`](adr/0011-content-hash-evidence-invariant-and-tiered-authority.md). Checkpoint 3D-minimal (silver Parquet with manifests, no Migration 2) is authorized within Research Slice 1; Checkpoint 3C remains unauthorized.
 
 The later user-accepted [`ADR 0008`](adr/0008-yfinance-provisional-core-eod-risk-exception.md) replaces the written-rights entry gate below only for Yahoo/yfinance's provisional core EOD role. [`CURRENT_PHASE.md`](CURRENT_PHASE.md) is the controlling operational authorization and narrows this planning specification wherever they differ. Checkpoint 3B consumed its one initial-backfill authorization; the controlled incremental retrieval contemplated by the original plan remains deferred and unauthorized.
 

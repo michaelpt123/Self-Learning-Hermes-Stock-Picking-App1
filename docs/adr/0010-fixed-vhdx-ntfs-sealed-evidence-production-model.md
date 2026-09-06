@@ -1,6 +1,6 @@
 # ADR 0010 — Fixed-VHDX/NTFS Sealed-Evidence Production Model
 
-**Status:** Accepted architecture selection; bounded synthetic implementation gate concluded fail-closed with Mode Run blocked before elevation or mutation; historical activation and replication are not authorized
+**Status:** Accepted architecture selection, narrowed by ADR 0011 (September 6, 2026) to an optional future sealed-evidence layer that is not a prerequisite for any checkpoint; bounded synthetic implementation gate concluded fail-closed with Mode Run blocked before elevation or mutation; storage track parked; historical activation and replication are not authorized
 
 **Date:** September 1, 2026
 
@@ -161,6 +161,10 @@ The hard-link P1 remains open until a separately authorized implementation and
 complete host evidence pass fresh independent review. `docs/CURRENT_PHASE.md`
 continues to control operational authorization.
 
+*September 6, 2026 note:* ADR 0011 disposed of that P1 for the authorized root by
+governance decision rather than by implementation; see "Narrowing by ADR 0011"
+below.
+
 ## Consequences and future gates
 
 Any future implementation must follow this model or obtain a new ADR. The next
@@ -204,3 +208,20 @@ surviving Reader handle, distinct authenticated roles where required, and proof
 that each privileged pathname consumer remains beneath that namespace. Exact
 evidence and exclusions are recorded in
 [`../manifests/phase3b_sealed_storage_synthetic_implementation_outcome.md`](../manifests/phase3b_sealed_storage_synthetic_implementation_outcome.md).
+
+## Narrowing by ADR 0011
+
+On September 6, 2026, [`0011-content-hash-evidence-invariant-and-tiered-authority.md`](0011-content-hash-evidence-invariant-and-tiered-authority.md)
+narrowed this ADR. The generation-scoped fixed-VHDX/inner-NTFS model remains the
+selected design **if** a filesystem-enforced sealed-evidence layer is ever built,
+but it is no longer a required production model and is not a prerequisite for
+Checkpoint 3B disposition, Checkpoint 3D, Phase 4, or Phase 5. Mandatory property 1
+(continuous unique link) applies only inside a sealed generation; for the
+authorized root the operative invariant is content-addressed byte identity with
+point-in-time link-count validation. The `M:` candidate volume remains
+`NONAUTHORITATIVE`; Stage B roles, host proof, R5–R11, and the residue-remediation
+rerun are parked with re-entry only by a new ADR after the first Phase 5 report
+exists and a second governed source vintage is authorized. The historical
+snapshot was admitted as labeled research input; no `SEALED_REPLICA` was created.
+The `src/mrie/sealed_evidence` package is retained as the recorded implementation
+surface of the synthetic gate and is not wired into any runtime path.
