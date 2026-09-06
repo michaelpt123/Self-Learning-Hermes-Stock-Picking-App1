@@ -295,3 +295,7 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Added `tests/test_report.py` (mandatory sections and statements, determinism across runs, manifest binding, refusal of unverified or foreign-policy gold runs, CLI paths).
 - First report from committed code `2d1b580` on gold run `gold-exp-phase4-baseline-v1-20260906t182842z`: `report-rotation-20260906t184138z` — `reports/report-rotation-20260906t184138z/rotation_report.md`, 17,691 bytes, SHA-256 `108C8BD1D2148FECC21F5E3C6700D26B3BA0E3C7CFF70DEF1B22DABE14403B9A`; manifest SHA-256 `E1F7188998470E10407A80908597B9CDD648E290E30F4B60508BDBBC854AEA24`; as-of session 2026-08-28.
 - Gate: 779 passed, 8 documented skips, statement coverage 94.93%, branch coverage 90.37%, combined 93.91%; Ruff check and format clean; strict mypy clean; doctor 35 `PASS` / 0 `WARN` / 0 `FAIL` / 1 `INFO`; `scripts/security_check.ps1` passed with 262 tracked files.
+
+## September 6, 2026 — Research Slice 1 completion candidate
+
+- Added `docs/manifests/research_slice_1_completion.md`: scope-versus-delivery table for stages 1–4 and the pre-registration, the raw → silver → gold → report evidence chain with every identity and hash, the gate history, the acceptance criteria as changed by ADR 0011 (review brief), reproduction commands, carried limitations, non-authorizations, and the acceptance rule. Status `COMPLETION_CANDIDATE`; the review bundle identity is recorded in the timeline closure entry once produced.
