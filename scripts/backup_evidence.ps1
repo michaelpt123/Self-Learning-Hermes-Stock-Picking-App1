@@ -173,6 +173,7 @@ $result = [ordered]@{
     authority        = 'docs/manifests/backup_m_evidence_copy_authorization.md'
     started_at_utc   = $startedAt.ToString('o')
     project_root     = $null
+    host             = $null
     head             = $null
     worktree_clean   = $null
     run_id           = $null
@@ -205,14 +206,29 @@ try {
     $clean = ($status.Count -eq 0)
     $result.head = $head
     $result.worktree_clean = $clean
-    if ([string]::IsNullOrWhiteSpace($RunId)) {
+    $runIdSupplied = -not [string]::IsNullOrWhiteSpace($RunId)
+    if (-not $runIdSupplied) {
         $RunId = 'evidence-backup-{0}-{1}' -f $startedAt.ToString('yyyyMMddTHHmmssZ'), $head.Substring(0, 7)
     }
     if ($RunId -notmatch '^[A-Za-z0-9._-]{1,120}$') { throw "Invalid run id: $RunId" }
     $result.run_id = $RunId
     $reportsDir = Join-Path $root 'reports'
-    $resultPath = Join-Path $reportsDir ("backup_{0}_result.json" -f $RunId)
-    if (Test-Path -LiteralPath $resultPath) { throw "Result file already exists: $resultPath" }
+    $candidateResult = Join-Path $reportsDir ("backup_{0}_result.json" -f $RunId)
+    if (Test-Path -LiteralPath $candidateResult) {
+        throw "Result file already exists and will not be overwritten: $candidateResult"
+    }
+    $resultPath = $candidateResult
+    $result.host = [ordered]@{
+        ps_version = $PSVersionTable.PSVersion.ToString()
+        ps_edition = [string]$PSVersionTable.PSEdition
+        git        = ((Invoke-Git $root @('--version')) -join '').Trim()
+    }
+    if ($Mode -eq 'Run' -and $IncludePrivate) {
+        throw 'Run mode excludes data\private under the authorization record.'
+    }
+    if ($Mode -eq 'Run' -and $runIdSupplied) {
+        throw 'Run mode generates its own run id; do not supply -RunId.'
+    }
     if ($Mode -eq 'Run' -and $root -ne $AuthorizedRoot) {
         throw "Run mode requires the exact authorized root $AuthorizedRoot"
     }
@@ -272,6 +288,10 @@ try {
         if ($destinationRoot -ne $AuthorizedRunDestination) {
             throw "Run mode destination must be exactly $AuthorizedRunDestination"
         }
+        $principal = New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())
+        if ($principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'Run mode refuses an elevated token.'
+        }
         Import-Module Storage -ErrorAction Stop
         $volume = Get-Volume -DriveLetter 'M'
         $identity = [ordered]@{
@@ -284,6 +304,7 @@ try {
         }
         if ($identity.file_system -ne 'NTFS') { throw "M: file system is '$($identity.file_system)', expected NTFS" }
         if ($identity.label -ne $ExpectedVolumeLabel) { throw "M: label is '$($identity.label)', expected $ExpectedVolumeLabel" }
+        if ($identity.health -ne 'Healthy') { throw "M: health is '$($identity.health)', expected Healthy" }
         if ($identity.unique_id.ToLowerInvariant() -notlike ('*' + $ExpectedVolumeGuid.ToLowerInvariant() + '*')) {
             throw "M: volume unique id '$($identity.unique_id)' does not carry $ExpectedVolumeGuid"
         }
@@ -335,10 +356,11 @@ try {
     $backupsDir = Join-Path $destinationRoot 'backups'
     $runDir = Join-Path $backupsDir $RunId
     if (Test-Path -LiteralPath $runDir) { throw "Run directory already exists and will not be reused: $runDir" }
-    if (-not (Test-Path -LiteralPath $backupsDir)) { New-Item -ItemType Directory -Path $backupsDir | Out-Null }
-    New-Item -ItemType Directory -Path $runDir | Out-Null
+    # Consumption point: the first write on the destination follows this line.
     $result.write_started = $true
     $result.run_directory = $runDir
+    if (-not (Test-Path -LiteralPath $backupsDir)) { New-Item -ItemType Directory -Path $backupsDir | Out-Null }
+    New-Item -ItemType Directory -Path $runDir | Out-Null
     Write-Log "Run directory created: $runDir"
 
     # ---- 5. Copy and verify ---------------------------------------------------------------
@@ -374,7 +396,7 @@ try {
     if (-not (Test-Path -LiteralPath $scratchBase)) { New-Item -ItemType Directory -Path $scratchBase | Out-Null }
     $scratch = Join-Path $scratchBase ("restore-{0}" -f $RunId)
     if (Test-Path -LiteralPath $scratch) { throw "Scratch restore directory already exists: $scratch" }
-    Invoke-Git $root @('clone', '--quiet', $bundlePath, $scratch) | Out-Null
+    Invoke-Git $root @('-c', 'core.longpaths=true', 'clone', '--quiet', $bundlePath, $scratch) | Out-Null
     $restoredHead = ((Invoke-Git $scratch @('rev-parse', 'HEAD')) -join '').Trim()
     if ($restoredHead -ne $head) { throw "Recovery clone HEAD $restoredHead does not match $head" }
     $restoredRaw = Get-TreeInventory $runDir 'data\raw\yahoo'
