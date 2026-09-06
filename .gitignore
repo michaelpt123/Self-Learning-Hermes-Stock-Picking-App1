@@ -76,3 +76,6 @@ backups/
 *.swo
 Thumbs.db
 .DS_Store
+
+# Archived compiled helpers of the parked Phase 3B storage tooling (sources retained)
+archive/**/*.dll

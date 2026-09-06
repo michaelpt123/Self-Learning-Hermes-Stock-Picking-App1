@@ -694,7 +694,7 @@ def _open_windows_file_for_delete(path: Path) -> _OwnedWindowsHandle | None:
         create_file(
             str(path),
             0x80000000 | 0x00010000 | 0x0080,  # GENERIC_READ | DELETE | READ_ATTRIBUTES
-            0,  # deny every concurrent open, replacement, rename, and hardlink operation
+            0,  # deny concurrent open, replacement, and rename; does not exclude new hard links
             None,
             3,  # OPEN_EXISTING
             0x00200000,  # FILE_FLAG_OPEN_REPARSE_POINT
@@ -902,7 +902,7 @@ def _create_new_windows_file_handle(path: Path) -> _OwnedCreatedFileHandle:
             # created file through this same exclusive handle.
             0x80000000 | 0x40000000 | 0x00010000 | 0x0080,
             # GENERIC_READ | GENERIC_WRITE | DELETE | READ_ATTRIBUTES
-            0,  # exclusive sharing prevents rename, replacement, or concurrent hardlink races
+            0,  # exclusive sharing prevents rename and replacement; link count is checked point-in-time
             None,
             1,  # CREATE_NEW
             0x0080,  # FILE_ATTRIBUTE_NORMAL; owner arms a clearable delete disposition

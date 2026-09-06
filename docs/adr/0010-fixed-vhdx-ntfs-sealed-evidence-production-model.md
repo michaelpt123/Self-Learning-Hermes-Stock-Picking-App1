@@ -223,5 +223,8 @@ point-in-time link-count validation. The `M:` candidate volume remains
 rerun are parked with re-entry only by a new ADR after the first Phase 5 report
 exists and a second governed source vintage is authorized. The historical
 snapshot was admitted as labeled research input; no `SEALED_REPLICA` was created.
-The `src/mrie/sealed_evidence` package is retained as the recorded implementation
-surface of the synthetic gate and is not wired into any runtime path.
+The `src/mrie/sealed_evidence` package — the recorded implementation surface of
+the synthetic gate, never wired into any runtime path — is preserved together
+with its five tests under `archive/phase3b_storage_tooling/`, moved on
+September 6, 2026 after the first full gate run measured it below the coverage
+gate.
