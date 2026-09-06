@@ -5,7 +5,7 @@
 **Reviewed bundle:** `research_slice_1_final_review_bundle_684958e.zip`, SHA-256 `9076B4BF4280D4AC9771C812518FBDCDDDCC86A01CC52DA4F825FB59D932313E`
 **Review verdict:** `REJECTED / THREE_P2 / TWO_P3`
 **Corrective implementation:** `d7d6212eda297ac43c8275100d83b53bfaf6049c`
-**Current status:** corrected replacement completion candidate awaiting a fresh independent review and explicit user acceptance
+**Current status:** corrected replacement bundle produced; awaiting a fresh independent review and explicit user acceptance
 
 ## Independent reconciliation
 
@@ -63,4 +63,4 @@ The as-of leaders remain Health Care (`XLV`), Financials (`XLF`), Energy (`XLE`)
 
 The correction was entirely Tier 2/3 under the active Research Slice 1 checkpoint. It used the existing project-local silver snapshot and wrote new create-once gold/report directories. It made no network or source request; did not access `M:` or `data/private`; did not read or mutate raw evidence, the one-shot marker, or the warehouse; and did not change policy `mrie.phase4_baseline.v1`, authorize a second vintage, Checkpoint 3C, Migration 2, Phase 6, scheduling, brokerage connectivity, or trading.
 
-The rejected candidate and its ignored derived artifacts remain preserved. The correction author cannot independently approve the replacement. A new review bundle, fresh independent review, and explicit user acceptance are still required.
+The rejected candidate and its ignored derived artifacts remain preserved. Corrected bundle `research_slice_1_corrected_final_review_bundle_2a138e7.zip` was produced from closure commit `2a138e70b035e55e2dfd84c32be77c410d5c774e`: 314 entries, 1,409,813 bytes, SHA-256 `17E4A98EA9AC4D5A771BE92FB94C52922B818BFF9BB681FC77CDA0C4F3780FE3`. Its 264 file-entry paths reconcile exactly to the commit's tracked tree. The correction author cannot independently approve the replacement; fresh independent review and explicit user acceptance are still required.
