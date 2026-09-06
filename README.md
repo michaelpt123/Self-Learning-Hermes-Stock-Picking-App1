@@ -63,6 +63,8 @@ python -m mrie warehouse migrate
 python -m mrie warehouse status
 python -m mrie warehouse status --json
 python -m mrie source acquire-core --help
+python -m mrie evidence verify
+python -m mrie evidence verify --json
 mrie --help
 mrie version
 mrie doctor
@@ -71,9 +73,11 @@ mrie warehouse migrate
 mrie warehouse status
 mrie warehouse status --json
 mrie source acquire-core --help
+mrie evidence verify
+mrie evidence verify --json
 ```
 
-The version command reports `0.1.0a0`. Doctor performs 35 fixed read-only checks covering the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, and absence of unauthorized columnar or WAL artifacts. At the clean Checkpoint 3B corrective implementation it reported 34 `PASS`, 0 `WARN`, 0 `FAIL`, and 1 `INFO` for clean Git status. Doctor never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
+The version command reports `0.1.0a0`. Doctor performs 36 fixed read-only checks covering the authorized root, governed-file safe reads, Python environment, Git topology, dependency lock, configuration containment, reparse-safe project scanning, ignore rules, current checkpoint, governed warehouse identity, checksum-valid migration status, absence of unauthorized columnar or WAL artifacts, and reconciliation of the admitted raw-evidence inventory by re-hashing (`raw.inventory`, informational when no raw evidence is present). `mrie evidence verify` runs the same reconciliation on demand and reports link counts other than one as warnings. At the Research Slice 1 evidence-verification commit it reported 35 `PASS`, 0 `WARN`, 0 `FAIL`, and 1 `INFO` for Git status. Doctor never repairs state, follows a link or junction during recursive inspection, creates or migrates the database, queries research data, or uses the network. A dirty working tree is reported as information during development; any `FAIL` produces exit code 1.
 
 ## Checkpoint 3B one-shot runbook — consumed historical invocation
 

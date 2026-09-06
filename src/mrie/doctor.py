@@ -36,9 +36,10 @@ from mrie.paths import (
     safe_read_text,
     validate_project_root,
 )
-from mrie.settings import load_settings
+from mrie.settings import Settings, load_settings
 from mrie.sources.adapter import installed_yfinance_version
 from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
+from mrie.sources.verification import verify_raw_inventory
 from mrie.warehouse import WarehouseStatus, read_database_status
 
 CURRENT_CHECKPOINT: Final[str] = "Checkpoint 3B — Initial Core EOD Backfill"
@@ -179,6 +180,45 @@ def _git_output(root: Path, *arguments: str) -> tuple[bool, str]:
 
 def _is_root_reparse(root: Path) -> bool:
     return is_reparse_stat(os.lstat(root))
+
+
+DEFAULT_RAW_PATH: Final[Path] = Path("data/raw/yahoo")
+"""Governed raw path used by ``raw.inventory`` when configuration does not validate."""
+
+
+def _raw_inventory_check(root: Path, settings: Settings | None) -> DoctorCheck:
+    """Reconcile the admitted raw inventory by re-hashing; absence is informational."""
+    identifier = "raw.inventory"
+    raw_path = DEFAULT_RAW_PATH if settings is None else settings.source.raw_path
+    try:
+        report = verify_raw_inventory(root, raw_path)
+    except (MrieError, OSError) as exc:
+        return DoctorCheck(
+            identifier,
+            CheckStatus.FAIL,
+            f"Raw inventory could not be evaluated safely ({type(exc).__name__}).",
+        )
+    if report.status == "ABSENT":
+        return DoctorCheck(identifier, CheckStatus.INFO, "No raw evidence inventory is present.")
+    if report.status == "PASS":
+        return DoctorCheck(
+            identifier,
+            CheckStatus.PASS,
+            f"Raw inventory reconciles: {report.file_count} files, {report.byte_total} bytes, "
+            f"aggregate {report.aggregate_sha256}.",
+        )
+    if report.status == "WARN":
+        return DoctorCheck(
+            identifier,
+            CheckStatus.WARN,
+            f"Raw inventory reconciles but {len(report.warnings)} entry(ies) have a link count "
+            "other than one.",
+        )
+    return DoctorCheck(
+        identifier,
+        CheckStatus.FAIL,
+        f"Raw inventory does not reconcile: {report.findings[0]}",
+    )
 
 
 def _manifest_lock_hash(root: Path) -> str:
@@ -743,6 +783,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             scan_project_tree(root),
         )
     )
+    checks.append(_raw_inventory_check(root, settings))
     required_directories = (
         "config",
         "data",

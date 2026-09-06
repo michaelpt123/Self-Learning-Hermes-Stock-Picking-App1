@@ -86,7 +86,7 @@ def test_doctor_success_and_json_schema() -> None:
     report = run_doctor()
     payload = json.loads(report.to_json())
     assert report.exit_code == 0
-    assert len(report.checks) == 35
+    assert len(report.checks) == 36
     assert payload["tool_version"] == "0.1.0a0"
     assert "Checkpoint 3B" in payload["current_checkpoint"]
     assert payload["overall_status"] == "PASS"
@@ -110,6 +110,7 @@ def test_doctor_success_and_json_schema() -> None:
         "source.mapping",
         "source.client_version",
         "source.network_default_off",
+        "raw.inventory",
     } <= identifiers
 
 
@@ -137,7 +138,7 @@ def test_doctor_failure_inventory_is_stable(tmp_path: Path) -> None:
     )
     (tmp_path / "unexpected.duckdb").write_bytes(b"not a database")
     report = build_report(collect_checks(tmp_path))
-    assert len(report.checks) == 35
+    assert len(report.checks) == 36
     assert report.exit_code == 1
     assert report.counts["FAIL"] >= 20
     assert [check.identifier for check in report.checks][-1] == "config.runtime_paths"

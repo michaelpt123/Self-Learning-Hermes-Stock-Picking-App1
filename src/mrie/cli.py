@@ -11,6 +11,7 @@ from mrie import __version__
 from mrie.doctor import render_human, run_doctor
 from mrie.errors import DoctorError, MrieError
 from mrie.settings import load_settings
+from mrie.sources.verification import render_verification, verify_raw_inventory
 from mrie.warehouse import WarehouseStatus, migrate_database, read_database_status
 
 app = typer.Typer(
@@ -26,8 +27,13 @@ source_app = typer.Typer(
     help="Explicit governed market-source acquisition commands.",
     no_args_is_help=True,
 )
+evidence_app = typer.Typer(
+    help="Read-only verification of the admitted raw evidence.",
+    no_args_is_help=True,
+)
 app.add_typer(warehouse_app, name="warehouse")
 app.add_typer(source_app, name="source")
+app.add_typer(evidence_app, name="evidence")
 
 
 @app.callback()
@@ -172,6 +178,25 @@ def source_acquire_core(
         f"records={result.total_record_count}; quality={result.quality_state}; "
         f"sha256={result.snapshot_sha256}."
     )
+
+
+@evidence_app.command("verify")
+def evidence_verify(
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Emit the stable machine-readable verification report."),
+    ] = False,
+) -> None:
+    """Re-hash the admitted raw-evidence inventory against its recorded identities."""
+    try:
+        settings = load_settings()
+        report = verify_raw_inventory(settings.project.authorized_root, settings.source.raw_path)
+    except MrieError as exc:
+        typer.echo(f"MRIE evidence verification failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(report.to_json() if json_output else render_verification(report))
+    if report.status in {"FAIL", "ABSENT"}:
+        raise typer.Exit(code=1)
 
 
 @app.command()
