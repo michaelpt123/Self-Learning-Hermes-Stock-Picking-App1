@@ -23,6 +23,7 @@ from mrie.errors import (
     PathContainmentError,
     ProjectRootError,
 )
+from mrie.gold.manifests import GOLD_MANIFEST_NAME, load_gold_manifest
 from mrie.paths import (
     AUTHORIZED_ROOT,
     GOVERNED_MARKERS,
@@ -50,6 +51,7 @@ from mrie.warehouse import WarehouseStatus, read_database_status
 CURRENT_CHECKPOINT: Final[str] = "Research Slice 1 — Checkpoint 3D-minimal Silver Normalization"
 CURRENT_PHASE_SUBSTRING: Final[str] = "Research Slice 1"
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
+DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
 SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".git",
@@ -282,30 +284,41 @@ def scan_project_tree(root: Path) -> ProjectScan:
     return scan
 
 
-def _authorized_silver_artifacts(root: Path, silver_root: Path) -> frozenset[str]:
-    """Return manifested silver partitions whose bytes re-hash to their recorded identity."""
+def _manifested_paths(root: Path, manifest_path: Path) -> tuple[tuple[str, str], ...]:
+    """Return (project-relative path, sha256) pairs listed by a silver or gold manifest."""
+    if manifest_path.name == GOLD_MANIFEST_NAME:
+        gold, _ = load_gold_manifest(manifest_path, root)
+        return tuple((artifact.path, artifact.sha256) for artifact in gold.artifacts)
+    silver, _ = load_silver_snapshot_manifest(manifest_path, root)
+    return tuple((partition.path, partition.sha256) for partition in silver.partitions)
+
+
+def _authorized_manifested_artifacts(
+    root: Path, layers: tuple[tuple[Path, str], ...]
+) -> frozenset[str]:
+    """Return manifested silver/gold artifacts whose bytes re-hash to their recorded identity."""
     authorized: set[str] = set()
-    try:
-        if is_reparse_stat(os.lstat(silver_root)) or not silver_root.is_dir():
-            return frozenset()
-        candidates = sorted(os.scandir(silver_root), key=lambda entry: entry.name)
-    except OSError:
-        return frozenset()
-    for entry in candidates:
+    for layer_root, manifest_name in layers:
         try:
-            if is_reparse_stat(entry.stat(follow_symlinks=False)) or not entry.is_dir(
-                follow_symlinks=False
-            ):
+            if is_reparse_stat(os.lstat(layer_root)) or not layer_root.is_dir():
                 continue
-            manifest_path = Path(entry.path) / MANIFEST_DIRECTORY_NAME / SNAPSHOT_MANIFEST_NAME
-            manifest, _ = load_silver_snapshot_manifest(manifest_path, root)
-            for partition in manifest.partitions:
-                partition_path = resolve_project_path(partition.path, root, require_exists=True)
-                digest = hashlib.sha256(safe_read_bytes(partition_path, root)).hexdigest()
-                if digest.upper() == partition.sha256:
-                    authorized.add(os.path.normcase(os.path.abspath(partition_path)))
-        except (MrieError, OSError):
+            candidates = sorted(os.scandir(layer_root), key=lambda entry: entry.name)
+        except OSError:
             continue
+        for entry in candidates:
+            try:
+                if is_reparse_stat(entry.stat(follow_symlinks=False)) or not entry.is_dir(
+                    follow_symlinks=False
+                ):
+                    continue
+                manifest_path = Path(entry.path) / MANIFEST_DIRECTORY_NAME / manifest_name
+                for relative, sha256 in _manifested_paths(root, manifest_path):
+                    artifact_path = resolve_project_path(relative, root, require_exists=True)
+                    digest = hashlib.sha256(safe_read_bytes(artifact_path, root)).hexdigest()
+                    if digest.upper() == sha256:
+                        authorized.add(os.path.normcase(os.path.abspath(artifact_path)))
+            except (MrieError, OSError):
+                continue
     return frozenset(authorized)
 
 
@@ -366,7 +379,7 @@ def _build_project_scope_checks(
         _result(
             "data.scope",
             data_scope_valid,
-            "Only the governed DuckDB warehouse and manifested silver partitions exist; "
+            "Only the governed DuckDB warehouse and manifested silver or gold artifacts exist; "
             "no unmanifested columnar or WAL artifact exists.",
             data_scope_failure,
         ),
@@ -378,6 +391,7 @@ def _collect_project_scope_checks(
     intended_database: Path,
     initial_scan: ProjectScan,
     silver_root: Path = DEFAULT_SILVER_PATH,
+    gold_root: Path = DEFAULT_GOLD_PATH,
 ) -> tuple[DoctorCheck, ...]:
     """Retain project-tree provenance through warehouse and data-scope evaluation."""
     try:
@@ -403,7 +417,13 @@ def _collect_project_scope_checks(
                 warehouse,
                 warehouse_failure,
                 intended_database,
-                _authorized_silver_artifacts(root, root / silver_root),
+                _authorized_manifested_artifacts(
+                    root,
+                    (
+                        (root / silver_root, SNAPSHOT_MANIFEST_NAME),
+                        (root / gold_root, GOLD_MANIFEST_NAME),
+                    ),
+                ),
             )
     except (GovernedFileError, OSError) as exc:
         failed_scan = _merge_project_scans(
@@ -821,6 +841,7 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             intended_database,
             scan_project_tree(root),
             DEFAULT_SILVER_PATH if settings is None else settings.paths.silver,
+            DEFAULT_GOLD_PATH if settings is None else settings.paths.gold,
         )
     )
     checks.append(_raw_inventory_check(root, settings))

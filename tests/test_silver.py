@@ -42,6 +42,7 @@ from mrie.silver.publish import (
 )
 from mrie.silver.quality import build_silver_quality_manifest
 from mrie.silver.reader import load_raw_snapshot, manifest_identity_path
+from mrie.sources.calendar import xnys_sessions
 from mrie.sources.manifests import (
     DispositionCounts,
     ImmutableManifestStore,
@@ -83,7 +84,11 @@ def _bar_timestamp(session_date: date) -> int:
 
 
 def _close(session_date: date) -> datetime:
-    return datetime(session_date.year, session_date.month, session_date.day, 20, 0, tzinfo=UTC)
+    """Official XNYS close of one session in UTC (handles standard time and early closes)."""
+    sessions = xnys_sessions(session_date, session_date)
+    if len(sessions) != 1:
+        raise AssertionError(f"{session_date} is not an XNYS session")
+    return sessions[0].close_time
 
 
 def chart_document(
@@ -94,9 +99,13 @@ def chart_document(
     split_on: date | None = None,
     capital_gain_on: date | None = None,
     price_offset: float = 0.0,
+    growth: float = 0.0,
+    volume_scale: int = 1,
 ) -> dict[str, object]:
     count = len(session_dates)
-    opens = [100.0 + index + price_offset for index in range(count)]
+    opens = [
+        round((100.0 + index + price_offset) * (1.0 + growth) ** index, 6) for index in range(count)
+    ]
     events: dict[str, object] = {}
     if dividend_on is not None:
         stamp = _bar_timestamp(dividend_on)
@@ -125,7 +134,7 @@ def chart_document(
                     "high": [value + 2.0 for value in opens],
                     "low": [value - 1.0 for value in opens],
                     "close": [value + 1.0 for value in opens],
-                    "volume": [1_000_000 + index for index in range(count)],
+                    "volume": [(1_000_000 + index) * volume_scale for index in range(count)],
                 }
             ],
             "adjclose": [{"adjclose": [value + 0.5 for value in opens]}],

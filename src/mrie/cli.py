@@ -38,7 +38,12 @@ silver_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(evidence_app, name="evidence")
+gold_app = typer.Typer(
+    help="Phase 4 price/volume-only deterministic baseline (policy mrie.phase4_baseline.v1).",
+    no_args_is_help=True,
+)
 app.add_typer(silver_app, name="silver")
+app.add_typer(gold_app, name="gold")
 
 
 @app.callback()
@@ -261,6 +266,63 @@ def silver_verify(
         typer.echo(
             f"MRIE silver verify: {report.status}; snapshot={report.snapshot_id}; "
             f"partitions={report.partition_count}; records={report.record_count}."
+        )
+        for finding in report.findings:
+            typer.echo(f"[FINDING] {finding}")
+    if report.status != "PASS":
+        raise typer.Exit(code=1)
+
+
+@gold_app.command("build")
+def gold_build(
+    silver: Annotated[
+        str,
+        typer.Option("--silver", help="Silver snapshot identity to compute the baseline from."),
+    ],
+) -> None:
+    """Compute the frozen Phase 4 baseline from one verified silver snapshot, once."""
+    from mrie.gold.publish import build_gold_run
+    from mrie.silver.publish import code_identity_from_git
+
+    try:
+        settings = load_settings()
+        code_identity = code_identity_from_git(settings.project.authorized_root)
+        result = build_gold_run(settings, silver, code_identity=code_identity)
+    except MrieError as exc:
+        typer.echo(f"MRIE gold build failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        "Gold run complete: "
+        f"run={result.run_id}; silver={result.silver_snapshot_id}; policy={result.policy_id}; "
+        f"sessions={result.session_count}; evaluable={result.evaluable_session_count}; "
+        f"episodes={result.episode_count}; handoffs={result.handoff_count}; "
+        f"manifest_sha256={result.manifest_sha256}."
+    )
+
+
+@gold_app.command("verify")
+def gold_verify(
+    run: Annotated[str, typer.Option("--run", help="Gold run identity to re-verify.")],
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Emit the stable machine-readable verification report."),
+    ] = False,
+) -> None:
+    """Re-hash every artifact of one gold run against its manifest."""
+    from mrie.gold.publish import verify_gold_run
+
+    try:
+        settings = load_settings()
+    except MrieError as exc:
+        typer.echo(f"MRIE gold verification failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    report = verify_gold_run(settings.project.authorized_root, settings.paths.gold, run)
+    if json_output:
+        typer.echo(json.dumps(report.as_dict(), indent=2, ensure_ascii=False))
+    else:
+        typer.echo(
+            f"MRIE gold verify: {report.status}; run={report.run_id}; "
+            f"artifacts={report.artifact_count}."
         )
         for finding in report.findings:
             typer.echo(f"[FINDING] {finding}")

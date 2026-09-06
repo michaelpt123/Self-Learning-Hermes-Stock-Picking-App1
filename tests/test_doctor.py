@@ -163,12 +163,14 @@ def test_doctor_does_not_change_database_or_create_other_data_artifact() -> None
     after = scan_project_tree(ROOT)
     assert before.artifacts == after.artifacts
     assert ROOT / "data/warehouse/mrie.duckdb" in after.artifacts
-    # Besides the warehouse, only manifested silver partitions may exist (ADR 0011 6b).
+    # Besides the warehouse, only manifested silver or gold artifacts may exist (ADR 0011 6b/6c).
     for artifact in after.artifacts:
         if artifact != ROOT / "data/warehouse/mrie.duckdb":
             assert artifact.suffix == ".parquet"
-            assert artifact.parent.parent == ROOT / "data/silver"
-            assert (artifact.parent / "manifests" / "snapshot.json").is_file()
+            layer = artifact.parent.parent
+            assert layer in {ROOT / "data/silver", ROOT / "data/gold"}
+            manifest_name = "snapshot.json" if layer == ROOT / "data/silver" else "gold.json"
+            assert (artifact.parent / "manifests" / manifest_name).is_file()
     assert before.errors == after.errors == ()
 
 

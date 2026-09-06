@@ -228,12 +228,14 @@ def test_env_example_contains_no_obvious_secret_or_sensitive_field() -> None:
 def test_only_governed_duckdb_artifact_exists() -> None:
     scan = scan_project_tree(ROOT)
     assert ROOT / "data/warehouse/mrie.duckdb" in scan.artifacts
-    # Besides the warehouse, only manifested silver partitions may exist (ADR 0011 6b).
+    # Besides the warehouse, only manifested silver or gold artifacts may exist (ADR 0011 6b/6c).
     for artifact in scan.artifacts:
         if artifact != ROOT / "data/warehouse/mrie.duckdb":
             assert artifact.suffix == ".parquet"
-            assert artifact.parent.parent == ROOT / "data/silver"
-            assert (artifact.parent / "manifests" / "snapshot.json").is_file()
+            layer = artifact.parent.parent
+            assert layer in {ROOT / "data/silver", ROOT / "data/gold"}
+            manifest_name = "snapshot.json" if layer == ROOT / "data/silver" else "gold.json"
+            assert (artifact.parent / "manifests" / manifest_name).is_file()
     assert scan.errors == ()
 
 
