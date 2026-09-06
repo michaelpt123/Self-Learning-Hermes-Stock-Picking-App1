@@ -43,7 +43,12 @@ gold_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(silver_app, name="silver")
+report_app = typer.Typer(
+    help="Phase 5 Markdown transition report produced on demand from one gold run.",
+    no_args_is_help=True,
+)
 app.add_typer(gold_app, name="gold")
+app.add_typer(report_app, name="report")
 
 
 @app.callback()
@@ -328,6 +333,32 @@ def gold_verify(
             typer.echo(f"[FINDING] {finding}")
     if report.status != "PASS":
         raise typer.Exit(code=1)
+
+
+@report_app.command("rotation")
+def report_rotation(
+    gold_run: Annotated[
+        str,
+        typer.Option("--gold-run", help="Gold run identity to report from."),
+    ],
+) -> None:
+    """Render the Markdown rotation report for one verified gold run, once."""
+    from mrie.report.rotation import build_rotation_report
+    from mrie.silver.publish import code_identity_from_git
+
+    try:
+        settings = load_settings()
+        code_identity = code_identity_from_git(settings.project.authorized_root)
+        result = build_rotation_report(settings, gold_run, code_identity=code_identity)
+    except MrieError as exc:
+        typer.echo(f"MRIE report failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        "Rotation report complete: "
+        f"run={result.run_id}; gold_run={result.gold_run_id}; as_of={result.as_of_session}; "
+        f"report={result.report_path}; report_sha256={result.report_sha256}; "
+        f"manifest_sha256={result.manifest_sha256}."
+    )
 
 
 @app.command()
