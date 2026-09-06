@@ -70,8 +70,9 @@ def _aggregate(root: Path, tree: str) -> tuple[str, int, int]:
     for file in sorted(p for p in base.rglob("*") if p.is_file()):
         relative = file.relative_to(root).as_posix()
         entries.append((relative, file.stat().st_size, _sha256(file)))
-    # Documented rule: SHA-256 over sorted UTF-8 lines "FILE_SHA256  BYTE_COUNT  PATH\n" (line-sorted, upper hex).
-    lines = sorted(f"{sha}  {size}  {relative}\n" for relative, size, sha in entries)
+    # Recorded convention: lines "FILE_SHA256  BYTE_COUNT  PATH\n" in ordinal path order, upper hex.
+    entries.sort(key=lambda item: item[0])
+    lines = [f"{sha}  {size}  {relative}\n" for relative, size, sha in entries]
     return (
         hashlib.sha256("".join(lines).encode("utf-8")).hexdigest().upper(),
         len(entries),
@@ -108,6 +109,7 @@ def test_script_static_boundaries() -> None:
     assert "M:\\Market Rotation Intelligence Engine" in text
     assert "MRIE_SECURE" in text
     assert "{73d9852e-d279-4337-8375-6da66d762103}" in text
+    assert "{95efed31-6b17-4f6c-b270-d16290a97db1}" in text
     assert "A460052B34FB257E42327E5788FA9888BB9F47E14ED81BECED117157236A2E18" in text
     assert "E7D601353F536044D35693E5ACB3EB74F5001BF8CBA1D98F9D5B73C3CD2DE59B" in text
     # Never enumerate the M: volume root and never delete on the destination.
@@ -151,7 +153,7 @@ def test_rehearsal_copies_verifies_and_recovers(synthetic_root: Path) -> None:
     assert result["mode"] == "Rehearse"
     assert result["write_started"] is True
     assert result["raw_inventory"]["aggregate_sha256"] == aggregate
-    assert result["raw_inventory"]["aggregate_rule"] == "line-sorted-upper"
+    assert result["raw_inventory"]["aggregate_rule"] == "path-sorted-upper"
     assert result["raw_inventory"]["copied_aggregate_sha256"] == aggregate
     assert result["recovery_test"]["passed"] is True
     assert result["recovery_test"]["scratch_removed"] is True

@@ -44,6 +44,7 @@ $AuthorizedRunDestination = 'M:\Market Rotation Intelligence Engine'
 $ExpectedVolumeLabel = 'MRIE_SECURE'
 $ExpectedVolumeGuid = '{73d9852e-d279-4337-8375-6da66d762103}'
 $ExpectedDiskUniqueIdFragment = '0025384561419547'
+$ExpectedDiskGuid = '{95efed31-6b17-4f6c-b270-d16290a97db1}'
 $ExpectedMarkerName = 'NONAUTHORITATIVE_CANDIDATE.json'
 $ExpectedMarkerBytes = 1133
 $ExpectedMarkerSha256 = 'A460052B34FB257E42327E5788FA9888BB9F47E14ED81BECED117157236A2E18'
@@ -127,7 +128,8 @@ function Get-AggregateDigest($Entries, [string]$Rule) {
     return (Get-Sha256OfText ($lines -join ''))
 }
 
-$AggregateRules = @('line-sorted-upper', 'path-sorted-upper', 'line-sorted-lower', 'path-sorted-lower')
+# The recorded aggregate E7D60135... reconciles under 'path-sorted-upper' (verified September 6, 2026).
+$AggregateRules = @('path-sorted-upper', 'line-sorted-upper', 'path-sorted-lower', 'line-sorted-lower')
 
 function Resolve-AggregateRule($Entries, [string]$Expected) {
     # Returns the rule variant whose digest equals $Expected, or the default when no expectation is given.
@@ -288,12 +290,21 @@ try {
         try {
             $partition = Get-Partition -DriveLetter 'M'
             $disk = Get-Disk -Number $partition.DiskNumber
+            $identity.disk_number = [int]$partition.DiskNumber
+            $identity.disk_guid = [string]$disk.Guid
             $identity.disk_unique_id = [string]$disk.UniqueId
-            if ($identity.disk_unique_id -and ($identity.disk_unique_id -notlike ('*' + $ExpectedDiskUniqueIdFragment + '*'))) {
-                throw "Disk unique id '$($identity.disk_unique_id)' does not carry $ExpectedDiskUniqueIdFragment"
-            }
+            $identity.partition_guid = [string]$partition.Guid
         } catch {
-            throw "Disk identity could not be reconciled: $($_.Exception.Message)"
+            throw "Disk identity could not be read: $($_.Exception.Message)"
+        }
+        if ($identity.disk_guid.ToLowerInvariant() -ne $ExpectedDiskGuid.ToLowerInvariant()) {
+            throw "Disk GPT guid '$($identity.disk_guid)' does not match $ExpectedDiskGuid"
+        }
+        if ($identity.partition_guid.ToLowerInvariant() -ne $ExpectedVolumeGuid.ToLowerInvariant()) {
+            throw "Partition guid '$($identity.partition_guid)' does not match $ExpectedVolumeGuid"
+        }
+        if ($identity.disk_unique_id -notlike ('*' + $ExpectedDiskUniqueIdFragment + '*')) {
+            Write-Log "Note: disk UniqueId '$($identity.disk_unique_id)' does not carry the EUI fragment; GPT disk and partition GUIDs reconciled instead"
         }
         $candidate = Get-Item -LiteralPath $destinationRoot
         if (-not $candidate.PSIsContainer) { throw 'Candidate root is not a directory.' }
