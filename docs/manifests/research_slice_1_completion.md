@@ -4,7 +4,7 @@
 **Authorization date:** September 6, 2026 (ADR 0011, commit `ef48039`)
 **Completion-candidate date:** September 6, 2026 (America/New_York)
 **Implementation commits on `main`:** `954bea7` (stage 1), `7d92c9b` (Phase 4 pre-registration), `e4a1f98` (stage 2), `d5bf664` (original stage 3), `2d1b580` (original stage 4), `d7d6212` (first independent-review corrections), `97a7337` (record-level provenance correction); record commits `5c2918e`, `313712e`, `d8d7b86`, `2a138e7`, `5f9b1ba`
-**Status:** `SECOND_CORRECTED_COMPLETION_CANDIDATE` — the original candidate was rejected for three P2 and two P3 findings; the first corrected candidate was rejected for one P2 record-level provenance omission. All six findings are corrected under the unchanged frozen policy, the gold/report evidence was rebuilt create-once, and a replacement bundle, fresh independent review, and explicit user acceptance remain required. Nothing in this record is a `VERIFIED` research claim.
+**Status:** `INDEPENDENTLY_APPROVED_AWAITING_USER_ACCEPTANCE` — the original candidate was rejected for three P2 and two P3 findings; the first corrected candidate was rejected for one P2 record-level provenance omission. All six findings are corrected under the unchanged frozen policy. A fresh independent review of the second corrected bundle found no P1, P2, or P3 issue and returned `APPROVE`; explicit user acceptance remains required. Nothing in this record is a `VERIFIED` research claim.
 
 ## Authorized scope and what was delivered
 
@@ -87,4 +87,4 @@ The original bundle `research_slice_1_final_review_bundle_684958e.zip` (SHA-256 
 
 ## Acceptance
 
-Research Slice 1 closes when the user, after receiving the independent review, explicitly accepts this record. The next decisions after acceptance, named in `docs/PROJECT_MEMORY.md`, are the incremental-refresh design checkpoint (the only path to a second vintage and to promoting conclusions), Checkpoint 3C, and whether the parked storage track is re-entered or closed.
+Fresh independent review of the second corrected candidate returned `APPROVE` with no P1, P2, or P3 findings. Research Slice 1 closes when the user explicitly accepts this record. The next decisions after acceptance, named in `docs/PROJECT_MEMORY.md`, are the incremental-refresh design checkpoint (the only path to a second vintage and to promoting conclusions), Checkpoint 3C, and whether the parked storage track is re-entered or closed.
