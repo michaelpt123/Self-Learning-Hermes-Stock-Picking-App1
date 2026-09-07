@@ -6,7 +6,7 @@
 **Review verdict:** `REJECTED / THREE_P2 / TWO_P3`
 **First corrective implementation:** `d7d6212eda297ac43c8275100d83b53bfaf6049c`
 **Second corrective implementation:** `97a733771125a90accb367a82becc93e5404ba80`
-**Current status:** second corrected bundle independently approved with no P1/P2/P3 findings; explicit user acceptance remains
+**Current status:** second corrected bundle independently approved with no P1/P2/P3 findings and explicitly accepted by the user on September 6, 2026; Research Slice 1 complete and closed
 
 ## Independent reconciliation
 
@@ -92,4 +92,4 @@ A different fresh Codex reviewer returned `APPROVE` with no P1, P2, or P3 findin
 
 The reviewer found zero admission-label, claim-label, or availability-basis mismatches; confirmed those fields are non-nullable in all three Parquet schemas; independently reproduced all six historical corrections; recomputed every episode return and mean-participation statistic; reconciled all 30 handoff relationships, overlaps, lags, and reference windows; verified deterministic in-memory recomputation and future-bar temporal isolation; confirmed abstention behavior and all report obligations; and passed focused pure regressions, Ruff, formatting, and strict mypy. The complete `scripts/check.ps1` gate was not rerun because it intentionally writes a temporary coverage file and filesystem fixtures, conflicting with that review's exact read-only boundary; the recorded 782-test gate was supplemented by the decisive direct audits.
 
-The reviewer changed no file and made no network, `M:`, private-data, raw-content, warehouse, derived-artifact, policy, or later-phase contact. Independent approval is review evidence only. Explicit user acceptance remains required before Research Slice 1 can close.
+The reviewer changed no file and made no network, `M:`, private-data, raw-content, warehouse, derived-artifact, policy, or later-phase contact. The user subsequently explicitly accepted the independently approved candidate on September 6, 2026. [`research_slice_1_acceptance.md`](research_slice_1_acceptance.md) records the resulting complete, accepted, and closed disposition.

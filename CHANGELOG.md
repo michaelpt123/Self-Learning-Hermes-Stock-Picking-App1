@@ -317,3 +317,9 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Rebuilt only create-once derived evidence from the unchanged silver snapshot: gold run `gold-exp-phase4-baseline-v1-20260907t005504z` (manifest `8A00294A…`) and report `report-rotation-20260907t005617z` (SHA-256 `495F37D6…`). All 86,051 gold records passed an exact metadata audit. A replacement bundle, fresh review, and explicit user acceptance remain.
 - Froze `research_slice_1_second_corrected_final_review_bundle_5f9b1ba.zip` from closure commit `5f9b1ba15381dd6e1dd2f8c940449c7b91aacb18`: 314 entries, 1,413,282 bytes, SHA-256 `6DC366222399835965C382E6122B61891D183076A47AE03FDDA7BECCAC8C9000`; fresh independent review and explicit user acceptance remain.
 - A different fresh Codex reviewer independently reconciled every bundle byte, all gold/silver records and identities, all six corrections, determinism, temporal integrity, calculations, abstention, and report obligations and returned `APPROVE` with no P1/P2/P3 findings. Explicit user acceptance remains the only closure gate.
+
+## September 6, 2026 — Research Slice 1 accepted and closed
+
+- The user explicitly accepted the independently approved Research Slice 1 completion candidate and authorized recording completion.
+- Added `docs/manifests/research_slice_1_acceptance.md` and updated the controlling status, memory, roadmap, completion plan, README, doctor display, and timeline to `COMPLETE / ACCEPTED / CLOSED` with no active implementation checkpoint.
+- Acceptance grants no second vintage, incremental retrieval, network or source access, Checkpoint 3C, Migration 2, Phase 6+, scheduling, `M:` access, storage re-entry, brokerage connectivity, recommendation, order, or trading authority.

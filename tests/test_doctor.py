@@ -67,7 +67,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "Research Slice 1 — Checkpoint 3D-minimal Silver Normalization\n",
+        "No active implementation checkpoint — Research Slice 1 complete, accepted, and closed\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -88,7 +88,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert report.exit_code == 0
     assert len(report.checks) == 36
     assert payload["tool_version"] == "0.1.0a0"
-    assert "Research Slice 1" in payload["current_checkpoint"]
+    assert payload["current_checkpoint"].startswith("No active implementation checkpoint")
     assert payload["overall_status"] == "PASS"
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {

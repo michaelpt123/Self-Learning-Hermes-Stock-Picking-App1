@@ -272,7 +272,7 @@ def test_cli_doctor_human_output() -> None:
     result = RUNNER.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.output
     assert "Overall: PASS" in result.stdout
-    assert "Research Slice 1" in result.stdout
+    assert "No active implementation checkpoint" in result.stdout
 
 
 def test_cli_doctor_json_output() -> None:

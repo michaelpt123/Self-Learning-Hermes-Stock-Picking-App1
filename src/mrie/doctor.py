@@ -48,8 +48,10 @@ from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
 from mrie.sources.verification import verify_raw_inventory
 from mrie.warehouse import WarehouseStatus, read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = "Research Slice 1 — Checkpoint 3D-minimal Silver Normalization"
-CURRENT_PHASE_SUBSTRING: Final[str] = "Research Slice 1"
+CURRENT_CHECKPOINT: Final[str] = (
+    "No active implementation checkpoint — Research Slice 1 complete, accepted, and closed"
+)
+CURRENT_PHASE_SUBSTRING: Final[str] = "No active implementation checkpoint"
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
