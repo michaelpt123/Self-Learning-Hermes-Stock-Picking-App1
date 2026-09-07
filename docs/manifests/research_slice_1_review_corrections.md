@@ -4,8 +4,9 @@
 **Reviewed candidate:** `929fdf38236f6d2ef12e04af0f0c175d28473aa4`
 **Reviewed bundle:** `research_slice_1_final_review_bundle_684958e.zip`, SHA-256 `9076B4BF4280D4AC9771C812518FBDCDDDCC86A01CC52DA4F825FB59D932313E`
 **Review verdict:** `REJECTED / THREE_P2 / TWO_P3`
-**Corrective implementation:** `d7d6212eda297ac43c8275100d83b53bfaf6049c`
-**Current status:** corrected replacement bundle produced; awaiting a fresh independent review and explicit user acceptance
+**First corrective implementation:** `d7d6212eda297ac43c8275100d83b53bfaf6049c`
+**Second corrective implementation:** `97a733771125a90accb367a82becc93e5404ba80`
+**Current status:** second corrected completion candidate; replacement bundle, fresh independent review, and explicit user acceptance remain
 
 ## Independent reconciliation
 
@@ -64,3 +65,23 @@ The as-of leaders remain Health Care (`XLV`), Financials (`XLF`), Energy (`XLE`)
 The correction was entirely Tier 2/3 under the active Research Slice 1 checkpoint. It used the existing project-local silver snapshot and wrote new create-once gold/report directories. It made no network or source request; did not access `M:` or `data/private`; did not read or mutate raw evidence, the one-shot marker, or the warehouse; and did not change policy `mrie.phase4_baseline.v1`, authorize a second vintage, Checkpoint 3C, Migration 2, Phase 6, scheduling, brokerage connectivity, or trading.
 
 The rejected candidate and its ignored derived artifacts remain preserved. Corrected bundle `research_slice_1_corrected_final_review_bundle_2a138e7.zip` was produced from closure commit `2a138e70b035e55e2dfd84c32be77c410d5c774e`: 314 entries, 1,409,813 bytes, SHA-256 `17E4A98EA9AC4D5A771BE92FB94C52922B818BFF9BB681FC77CDA0C4F3780FE3`. Its 264 file-entry paths reconcile exactly to the commit's tracked tree. The correction author cannot independently approve the replacement; fresh independent review and explicit user acceptance are still required.
+
+## Fresh review of the first corrected bundle
+
+The user authorized a fresh independent Codex review of `research_slice_1_corrected_final_review_bundle_2a138e7.zip`. The review reconciled its SHA-256, size, 314 entries, Git archive comment, paths, and every archived file byte to closure commit `2a138e70b035e55e2dfd84c32be77c410d5c774e`; reconciled the corrected report and upstream bindings; passed the evidence, silver, and gold verifiers; passed 19 focused gold/report tests, Ruff, formatting, strict mypy, doctor, and the security/history scan; and independently confirmed all five original findings were corrected. It found no P1 or P3 issue.
+
+The review rejected that candidate for one new P2: most persisted gold records did not carry the per-record provenance and claim fields required by ADR 0011, `PHASE_4_SPECIFICATION.md`, and this candidate's acceptance criteria. All 77,200 measure rows lacked `admission_labels` and `claim_label`; all 4,400 rank rows lacked `admission_labels`, `claim_label`, and `availability_basis`; all 4,400 state rows lacked `admission_labels`; and all 30 handoff rows lacked `admission_labels` and `availability_basis`. The 21 episode rows were complete. Run-level fields in `gold.json` did not satisfy the explicit every-derived-record requirement. Two full-gate review invocations exceeded that review shell's 124- and 304-second limits without reporting a test failure; this timeout did not alter the P2 evidence or approve the candidate.
+
+## Second correction and replacement derived evidence
+
+Implementation `97a733771125a90accb367a82becc93e5404ba80` adds the exact frozen seven-label set, `claim_label: INFERRED`, and `availability_basis: REVISED_HISTORY_SIMULATION` to every measure, rank, state, episode, and handoff record. The measures, ranks, and states Parquet schemas make the new fields non-nullable; JSON handoff construction carries the same fields; episode construction was already correct. Regression assertions inspect every persisted record type and a non-empty handoff fixture.
+
+The full gate passed before publication: 782 passed, eight documented skips, statement coverage 94.98%, branch coverage 90.45%, combined coverage 93.96%; Ruff, formatting, strict mypy, doctor 35 `PASS` / one `INFO`, security, secret, and Git-history checks all passed. No threshold, omit rule, or policy value changed.
+
+- Silver input unchanged: `silver-snapshot-c3b-20260828-20260831t023624z-8bcd4e003943`, manifest SHA-256 `0BB08F58D8799FFB693661DEE3DF8709AA85BFD537ECFFD07A23EC49BDDEA986`.
+- Second corrected gold run: `gold-exp-phase4-baseline-v1-20260907t005504z`, manifest SHA-256 `8A00294AF9F0131E8A13CA726D52CA7D4902E95B9A4767D851508F929BF6C7AD`, 400 sessions, 280 evaluable, 21 episodes, 30 handoffs; `mrie gold verify` returned `PASS`.
+- Artifact SHA-256 values: measures `F1247E0FADDE7DE55002D6514477D5818796285F7749861F4A811ECB4B6A7630`; ranks `B9EF812EF2B72C77F7CE8D370F866AEFDF7E20A547C9F9B9CD5DADE34C559F46`; states `1EB3CC65CE66F83708262A4B88698E9DBECA77E8BB907D986033D708CE139E90`; episodes `93944E937BB7D6579847559B168094D14B8B31DD9AA5D25CCD3355220CBE095F`; handoffs `BA402FAD108040425A09F053A6A945859AFCAC75A44FA5AC42F83F322DF5E71F`.
+- A row-by-row persisted-artifact audit found zero incorrect or missing admission-label, claim-label, or availability-basis values across 77,200 measures, 4,400 ranks, 4,400 states, 21 episodes, and 30 handoffs: 86,051 total gold records.
+- Second corrected report: `reports/report-rotation-20260907t005617z/rotation_report.md`, 18,032 bytes, SHA-256 `495F37D6028EBE30FCAFD58C60D4A5B1599312CEF552F034550BA00A58DA132B`; manifest SHA-256 `CDBA64755468FAD6478C219AAB23D5F90D617A32F0A7D1CD02D52CC8BCD1DF9`.
+
+The first two rejected candidates and all ignored derived artifacts remain preserved. This second correction read the unchanged silver snapshot and wrote only new create-once gold/report directories. It made no network or source request; did not access `M:` or `data/private`; did not read or mutate raw evidence, the marker, warehouse, or silver; and did not change the frozen policy or authorize later work. A new frozen bundle, fresh independent review, and explicit user acceptance are still required.

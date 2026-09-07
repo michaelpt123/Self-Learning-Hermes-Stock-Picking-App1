@@ -308,3 +308,10 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Fixed the inclusive 20-session recent-handoff boundary and clarified that the report's displayed run length is an entry/exit persistence counter.
 - Added regression tests for every finding. Corrective implementation `d7d6212` passed 782 tests with eight documented skips, 94.94% statement coverage, 90.40% branch coverage, and all project health/security checks.
 - Rebuilt only derived evidence from the unchanged verified silver snapshot: corrected gold run `gold-exp-phase4-baseline-v1-20260906t200430z` and corrected report `report-rotation-20260906t200451z`. The corrected candidate awaits a replacement bundle, fresh independent review, and explicit user acceptance.
+
+## September 6, 2026 — Research Slice 1 second independent-review correction
+
+- A fresh independent Codex review confirmed all five earlier corrections and every frozen bundle/upstream identity, found no P1 or P3 issue, and rejected the first corrected candidate for one P2: most persisted gold rows omitted the record-level admission labels and/or claim/availability fields required by ADR 0011.
+- Corrective implementation `97a7337` makes those fields non-nullable in all Parquet record schemas, emits them on every gold record type, and tests every persisted table plus a non-empty handoff.
+- Full gate: 782 passed, 8 documented skips, statement 94.98%, branch 90.45%, combined 93.96%; all formatting, typing, doctor, security, secret, and history checks passed.
+- Rebuilt only create-once derived evidence from the unchanged silver snapshot: gold run `gold-exp-phase4-baseline-v1-20260907t005504z` (manifest `8A00294A…`) and report `report-rotation-20260907t005617z` (SHA-256 `495F37D6…`). All 86,051 gold records passed an exact metadata audit. A replacement bundle, fresh review, and explicit user acceptance remain.
