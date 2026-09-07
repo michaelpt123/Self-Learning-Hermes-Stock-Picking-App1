@@ -38,6 +38,15 @@ class GovernedDirectoryEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class _GovernedDirectoryInventory:
+    """One parent name-set plus metadata for only its non-opaque children."""
+
+    names: tuple[str, ...]
+    entries: tuple[GovernedDirectoryEntry, ...]
+    excluded_child_names: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
 class _WindowsHandleInformation:
     """Security-relevant metadata obtained from one bound Windows handle."""
 
@@ -1075,32 +1084,49 @@ def _directory_entry_identity(stat_result: os.stat_result) -> tuple[int, int, in
     return (*_file_identity(stat_result), is_reparse_stat(stat_result))
 
 
-def _read_directory_inventory(path: Path) -> tuple[GovernedDirectoryEntry, ...]:
-    """Capture one sorted immediate-child inventory without following entries."""
-    return tuple(
+def _read_directory_inventory(
+    path: Path,
+    *,
+    excluded_child_names: Collection[str] = (),
+) -> _GovernedDirectoryInventory:
+    """Capture a name-stable child inventory without inspecting opaque children."""
+    excluded = frozenset(name.casefold() for name in excluded_child_names)
+    names = tuple(sorted(os.listdir(path)))
+    entries = tuple(
         GovernedDirectoryEntry(name=name, path=path / name, stat_result=os.lstat(path / name))
-        for name in sorted(os.listdir(path))
+        for name in names
+        if name.casefold() not in excluded
+    )
+    return _GovernedDirectoryInventory(
+        names=names,
+        entries=entries,
+        excluded_child_names=excluded,
     )
 
 
 def _revalidate_directory_inventories(
-    inventories: dict[Path, tuple[GovernedDirectoryEntry, ...]],
+    inventories: dict[Path, _GovernedDirectoryInventory],
 ) -> None:
     """Require every retained directory inventory to remain identity-stable."""
-    for directory, expected_entries in inventories.items():
-        observed_entries = _read_directory_inventory(directory)
-        if tuple(entry.name for entry in observed_entries) != tuple(
-            entry.name for entry in expected_entries
-        ):
+    for directory, expected in inventories.items():
+        observed = _read_directory_inventory(
+            directory,
+            excluded_child_names=expected.excluded_child_names,
+        )
+        if observed.names != expected.names:
             raise GovernedFileError(
                 f"Governed directory inventory changed during inspection: {directory}"
             )
-        for expected, observed in zip(expected_entries, observed_entries, strict=True):
-            if _directory_entry_identity(expected.stat_result) != _directory_entry_identity(
-                observed.stat_result
+        for expected_entry, observed_entry in zip(
+            expected.entries,
+            observed.entries,
+            strict=True,
+        ):
+            if _directory_entry_identity(expected_entry.stat_result) != _directory_entry_identity(
+                observed_entry.stat_result
             ):
                 raise GovernedFileError(
-                    f"Governed directory entry changed during inspection: {expected.path}"
+                    f"Governed directory entry changed during inspection: {expected_entry.path}"
                 )
 
 
@@ -1111,6 +1137,8 @@ def hold_governed_directory_inventory(
     *,
     recursive: bool = False,
     skip_root_directory_names: Collection[str] = (),
+    skip_relative_directory_paths: Collection[str] = (),
+    skip_relative_file_paths: Collection[str] = (),
     hold_regular_files: bool = False,
     revalidate_on_exit: bool = True,
 ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
@@ -1120,6 +1148,13 @@ def hold_governed_directory_inventory(
     the outer context exits. A recursive inventory retains the complete tree at once,
     so a previously scanned subtree cannot be replaced; default exit revalidation
     also detects namespace membership changes, including later additions.
+    Explicit relative-directory exclusions remain visible only in their parent's
+    name-set. They are never statted, materialized as entries, opened, or descended
+    into, while parent-name revalidation still detects their insertion, removal, or
+    rename.
+    Explicit relative-file exclusions remain inventoried and namespace-revalidated,
+    but are not retained as unique-file handles. They are reserved for callers that
+    separately authenticate a narrowly enumerated legacy alias exception.
     When ``hold_regular_files`` is true, every regular file is additionally retained
     with write/delete sharing denied. Exact files and inventories are revalidated
     before release unless a caller explicitly selects retention-only mode after an
@@ -1132,10 +1167,26 @@ def hold_governed_directory_inventory(
     lexical_path = _governed_lexical_path(path, root)
     lexical_root = Path(os.path.abspath(root))
     skipped_root_names = frozenset(skip_root_directory_names)
+    skipped_relative_parts: set[tuple[str, ...]] = set()
+    for raw_relative in skip_relative_directory_paths:
+        if not isinstance(raw_relative, str) or not raw_relative:
+            raise GovernedFileError("Governed inventory excluded path is invalid.")
+        relative = PurePath(raw_relative.replace("\\", "/"))
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise GovernedFileError("Governed inventory excluded path is invalid.")
+        skipped_relative_parts.add(tuple(part.casefold() for part in relative.parts))
+    skipped_file_parts: set[tuple[str, ...]] = set()
+    for raw_relative in skip_relative_file_paths:
+        if not isinstance(raw_relative, str) or not raw_relative:
+            raise GovernedFileError("Governed inventory excluded file path is invalid.")
+        relative = PurePath(raw_relative.replace("\\", "/"))
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise GovernedFileError("Governed inventory excluded file path is invalid.")
+        skipped_file_parts.add(tuple(part.casefold() for part in relative.parts))
     directory_handles: list[int | _OwnedWindowsHandle] = []
     file_handles: list[int | _OwnedWindowsHandle] = []
     file_guards: list[_GovernedFileGuard] = []
-    inventories: dict[Path, tuple[GovernedDirectoryEntry, ...]] = {}
+    inventories: dict[Path, _GovernedDirectoryInventory] = {}
     entries: list[GovernedDirectoryEntry] = []
     body_started = False
     primary_error: BaseException | None = None
@@ -1145,12 +1196,34 @@ def hold_governed_directory_inventory(
             pending = [lexical_path]
             while pending:
                 current = pending.pop()
-                current_entries = _read_directory_inventory(current)
-                inventories[current] = current_entries
+                current_relative_parts = tuple(
+                    part.casefold() for part in current.relative_to(lexical_path).parts
+                )
+                excluded_child_names = frozenset(
+                    prefix[-1]
+                    for prefix in skipped_relative_parts
+                    if len(prefix) == len(current_relative_parts) + 1
+                    and prefix[:-1] == current_relative_parts
+                )
+                current_inventory = _read_directory_inventory(
+                    current,
+                    excluded_child_names=excluded_child_names,
+                )
+                inventories[current] = current_inventory
+                current_entries = current_inventory.entries
                 entries.extend(current_entries)
                 for entry in current_entries:
+                    relative_parts = tuple(
+                        part.casefold() for part in entry.path.relative_to(lexical_path).parts
+                    )
+                    excluded = any(
+                        relative_parts[: len(prefix)] == prefix for prefix in skipped_relative_parts
+                    )
+                    if excluded:
+                        continue
                     if (
                         hold_regular_files
+                        and relative_parts not in skipped_file_parts
                         and not is_reparse_stat(entry.stat_result)
                         and stat.S_ISREG(entry.stat_result.st_mode)
                     ):
@@ -1795,13 +1868,8 @@ def _validate_markers(root: Path, markers: Sequence[str]) -> None:
         raise ProjectRootError(f"Project root is missing governed markers: {', '.join(missing)}")
 
 
-def resolve_project_path(
-    value: str | Path,
-    root: Path,
-    *,
-    require_exists: bool = False,
-) -> Path:
-    """Resolve a relative or in-root absolute path without permitting an escape."""
+def resolve_project_path_lexically(value: str | Path, root: Path) -> Path:
+    """Return a contained absolute path without inspecting filesystem components."""
     raw = str(value)
     windows_path = PureWindowsPath(raw)
     if windows_path.anchor.startswith("\\\\"):
@@ -1815,6 +1883,18 @@ def resolve_project_path(
     candidate = Path(os.path.abspath(candidate))
     if not _is_within(candidate, root):
         raise PathContainmentError(f"Path escapes the project root: {value}")
+
+    return candidate
+
+
+def resolve_project_path(
+    value: str | Path,
+    root: Path,
+    *,
+    require_exists: bool = False,
+) -> Path:
+    """Resolve a relative or in-root absolute path without permitting an escape."""
+    candidate = resolve_project_path_lexically(value, root)
 
     inspect_existing_components(candidate, root)
     resolved = candidate.resolve(strict=False)

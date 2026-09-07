@@ -1,3 +1,8 @@
+[CmdletBinding()]
+param(
+    [switch]$IrI1OfflineVerification
+)
+
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
@@ -8,6 +13,12 @@ $venvRuff = Join-Path $projectRoot ".venv\Scripts\ruff.exe"
 $venvMrie = Join-Path $projectRoot ".venv\Scripts\mrie.exe"
 $coverageJson = Join-Path $projectRoot ".coverage.check.json"
 $securityScript = Join-Path $projectRoot "scripts\security_check.ps1"
+$doctorBoundaryArgs = @()
+$pytestBoundaryArgs = @()
+if ($IrI1OfflineVerification) {
+    $doctorBoundaryArgs = @("--offline-no-protected-data")
+    $pytestBoundaryArgs = @("-m", "not live_raw")
+}
 
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
@@ -31,7 +42,7 @@ try {
     & $venvPython -m pip check
     if ($LASTEXITCODE -ne 0) { throw "pip check failed." }
 
-    & $venvPython -m pytest --cov=mrie --cov-branch --cov-report=term-missing `
+    & $venvPython -m pytest @pytestBoundaryArgs --cov=mrie --cov-branch --cov-report=term-missing `
         --cov-report="json:$coverageJson" --cov-fail-under=90
     if ($LASTEXITCODE -ne 0) { throw "pytest or the coverage gate failed." }
 
@@ -60,7 +71,7 @@ try {
     & $venvPython -m mrie --help
     if ($LASTEXITCODE -ne 0) { throw "Module help command failed." }
 
-    & $venvPython -m mrie doctor
+    & $venvPython -m mrie doctor @doctorBoundaryArgs
     if ($LASTEXITCODE -ne 0) { throw "Module doctor command failed." }
 
     $moduleWarehouseJson = & $venvPython -m mrie warehouse status --json
@@ -71,11 +82,11 @@ try {
         throw "Module warehouse status reported the wrong migration version."
     }
 
-    $moduleDoctorJson = & $venvPython -m mrie doctor --json
+    $moduleDoctorJson = & $venvPython -m mrie doctor --json @doctorBoundaryArgs
     if ($LASTEXITCODE -ne 0) { throw "Module doctor JSON command failed." }
     $moduleDoctor = $moduleDoctorJson | ConvertFrom-Json
     if ($moduleDoctor.counts.FAIL -ne 0) { throw "Module doctor JSON reported a failed check." }
-    if ($moduleDoctor.current_checkpoint -notlike "No active implementation checkpoint*") {
+    if ($moduleDoctor.current_checkpoint -notlike "IR-I1 — Incremental Refresh Offline Implementation*") {
         throw "Module doctor JSON reported the wrong checkpoint."
     }
     if ($moduleDoctor.tool_version -cne "0.1.0a0") {
@@ -103,7 +114,7 @@ try {
     & $venvMrie --help
     if ($LASTEXITCODE -ne 0) { throw "Console help command failed." }
 
-    & $venvMrie doctor
+    & $venvMrie doctor @doctorBoundaryArgs
     if ($LASTEXITCODE -ne 0) { throw "Console doctor command failed." }
 
     $consoleWarehouseJson = & $venvMrie warehouse status --json
@@ -114,7 +125,7 @@ try {
         throw "Console warehouse status reported the wrong migration version."
     }
 
-    $consoleDoctorJson = & $venvMrie doctor --json
+    $consoleDoctorJson = & $venvMrie doctor --json @doctorBoundaryArgs
     if ($LASTEXITCODE -ne 0) { throw "Console doctor JSON command failed." }
     $consoleDoctor = $consoleDoctorJson | ConvertFrom-Json
     if ($consoleDoctor.counts.FAIL -ne 0) { throw "Console doctor JSON reported a failed check." }
@@ -129,7 +140,8 @@ try {
     }
 
     $allowReproductionBackup = $env:MRIE_PHASE1D_REPRODUCTION -eq "1"
-    & $securityScript -AllowReproductionBackup:$allowReproductionBackup
+    & $securityScript -AllowReproductionBackup:$allowReproductionBackup `
+        -IrI1OfflineVerification:$IrI1OfflineVerification
     if ($LASTEXITCODE -ne 0) { throw "Security and secret checks failed." }
 }
 finally {

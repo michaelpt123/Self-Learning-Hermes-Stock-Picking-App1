@@ -1,0 +1,2772 @@
+"""Isolated, source-only launcher for the future one-shot IR-R1 live action.
+
+This file is executed directly by the reviewed PowerShell command.  It imports
+only the standard library until it has verified the committed MRIE source tree,
+rejected importable extension shadows, and installed an exact in-memory source
+finder for every ``mrie`` module.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import ctypes.wintypes
+import hashlib
+import importlib.abc
+import importlib.machinery
+import importlib.util
+import json
+import math
+import os
+import re
+import stat
+import subprocess
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path, PurePosixPath
+from types import CodeType, MappingProxyType, ModuleType
+from typing import Any, Final, NoReturn, cast
+
+EXPECTED_ROOT: Final[Path] = Path(r"C:\Projects\Market Rotation Intelligence Engine")
+LAUNCHER_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath("scripts/ir_r1_run.py")
+AUTHORITY_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(
+    "docs/manifests/ir_r1_runtime_authority.json"
+)
+REVIEW_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(
+    "docs/manifests/ir_r1_independent_review.json"
+)
+USER_AUTHORIZATION_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(
+    "docs/manifests/ir_r1_user_authorization.json"
+)
+CURRENT_PHASE_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath("docs/CURRENT_PHASE.md")
+GIT_EXECUTABLE: Final[Path] = Path(r"C:\Program Files\Git\cmd\git.exe")
+SOURCE_ONLY_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v1"
+DEPENDENCY_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_dependency_runtime.v1"
+PYTHON_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_python_runtime.v1"
+PYTHON_EXECUTABLE_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(".venv/Scripts/python.exe")
+PYVENV_CONFIG_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(".venv/pyvenv.cfg")
+SITE_PACKAGES_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(".venv/Lib/site-packages")
+VENV_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(".venv")
+_REPARSE_ATTRIBUTE: Final[int] = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+_IMPORTABLE_EXTENSION_SUFFIXES: Final[tuple[str, ...]] = tuple(
+    suffix.casefold() for suffix in importlib.machinery.EXTENSION_SUFFIXES
+)
+_BYTECODE_SUFFIXES: Final[tuple[str, ...]] = tuple(
+    {*(suffix.casefold() for suffix in importlib.machinery.BYTECODE_SUFFIXES), ".pyo"}
+)
+_SHA256_HEX: Final[frozenset[str]] = frozenset("0123456789ABCDEF")
+_COMMIT_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[a-f0-9]{40}$")
+_RUN_ID_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_ACTIVE_CHECKPOINT_PREFIX: Final[str] = "**Active checkpoint:**"
+_ACTIVE_CHECKPOINT_LINE_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Active checkpoint:\*\*[ \t]+`(?P<identity>[^`\r\n]+)`\.(?:[ \t].*)?$"
+)
+_ACTIVE_IR_R1_CHECKPOINT_IDENTITY: Final[str] = (
+    "IR-R1 — Governed Incremental Refresh Live Retrieval"
+)
+_CURRENT_PHASE_BYTES_LIMIT: Final[int] = 256 * 1024
+_CORE_SYMBOLS: Final[tuple[str, ...]] = (
+    "XLK",
+    "XLF",
+    "XLI",
+    "XLE",
+    "XLV",
+    "XLY",
+    "XLP",
+    "XLU",
+    "XLB",
+    "XLRE",
+    "XLC",
+    "SPY",
+    "QQQ",
+    "IWM",
+    "GDX",
+    "GLD",
+    "TLT",
+    "HYG",
+    "UUP",
+)
+_AUTHORITY_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "schema_version",
+        "checkpoint_id",
+        "state",
+        "action_count",
+        "accepted_design_commit",
+        "implementation_commit",
+        "implementation_surface_sha256",
+        "current_phase_sha256",
+        "clean_worktree_required",
+        "execution_scope_sha256",
+        "authorization_record_path",
+        "independent_review_record_path",
+        "authorization_record_sha256",
+        "independent_review_record_sha256",
+        "command_identity",
+        "launcher_relative_path",
+        "launcher_sha256",
+        "source_import_policy",
+        "dependency_runtime_schema_version",
+        "python_executable_sha256",
+        "dependency_runtime_inventory_sha256",
+        "python_runtime_identity_sha256",
+        "configuration_fingerprint",
+        "dependency_lock_sha256",
+        "run_id",
+        "snapshot_id",
+        "quality_manifest_id",
+        "plan_sha256",
+        "mode",
+        "destination",
+        "inventory_destination",
+        "provider_id",
+        "client_library",
+        "client_version",
+        "source_mapping_version",
+        "source_schema_version",
+        "history_basis",
+        "licensing_status",
+        "universe_version_id",
+        "universe_sha256",
+        "ordered_symbols",
+        "first_session",
+        "cutoff",
+        "request_end",
+        "xnys_session_count",
+        "allowed_hosts",
+        "allowed_path_prefixes",
+        "logical_request_count",
+        "max_adapter_attempts_per_symbol",
+        "max_adapter_attempts_total",
+        "max_http_egresses_total",
+        "authority_consumption_hook",
+        "read_timeout_seconds",
+        "max_response_bytes",
+        "max_requests_per_minute",
+        "retry_policy",
+        "disk_cache_policy",
+        "parent_snapshot_id",
+        "parent_snapshot_manifest_sha256",
+        "parent_inventory_id",
+        "parent_inventory_aggregate_sha256",
+        "request_manifest_ids",
+        "authorized_at",
+    }
+)
+_REVIEW_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "schema_version",
+        "checkpoint_id",
+        "review_type",
+        "decision",
+        "accepted_design_commit",
+        "implementation_commit",
+        "implementation_surface_sha256",
+        "execution_scope_sha256",
+        "complete_gate",
+        "fixture_rehearsal",
+        "p1_findings",
+        "p2_findings",
+        "p3_findings",
+        "reviewed_at",
+    }
+)
+_USER_AUTHORIZATION_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "schema_version",
+        "checkpoint_id",
+        "decision",
+        "state",
+        "action_count",
+        "execution_scope_sha256",
+        "authority_consumption_hook",
+        "authorized_at",
+    }
+)
+_MUTABLE_GOVERNANCE_PATHS: Final[frozenset[str]] = frozenset(
+    {
+        "AGENTS.md",
+        "docs/CURRENT_PHASE.md",
+        "docs/PROJECT_MEMORY.md",
+        "docs/timeline/PROJECT_TIMELINE.md",
+        str(AUTHORITY_RELATIVE_PATH),
+        str(REVIEW_RELATIVE_PATH),
+        str(USER_AUTHORIZATION_RELATIVE_PATH),
+    }
+)
+_EXECUTION_SCOPE_FIELDS: Final[tuple[str, ...]] = (
+    "checkpoint_id",
+    "action_count",
+    "current_phase_sha256",
+    "command_identity",
+    "launcher_relative_path",
+    "launcher_sha256",
+    "source_import_policy",
+    "dependency_runtime_schema_version",
+    "python_executable_sha256",
+    "dependency_runtime_inventory_sha256",
+    "python_runtime_identity_sha256",
+    "configuration_fingerprint",
+    "run_id",
+    "snapshot_id",
+    "quality_manifest_id",
+    "plan_sha256",
+    "mode",
+    "destination",
+    "inventory_destination",
+    "provider_id",
+    "client_library",
+    "client_version",
+    "source_mapping_version",
+    "source_schema_version",
+    "history_basis",
+    "licensing_status",
+    "universe_version_id",
+    "universe_sha256",
+    "ordered_symbols",
+    "first_session",
+    "cutoff",
+    "request_end",
+    "xnys_session_count",
+    "allowed_hosts",
+    "allowed_path_prefixes",
+    "logical_request_count",
+    "max_adapter_attempts_per_symbol",
+    "max_adapter_attempts_total",
+    "max_http_egresses_total",
+    "authority_consumption_hook",
+    "read_timeout_seconds",
+    "max_response_bytes",
+    "max_requests_per_minute",
+    "retry_policy",
+    "disk_cache_policy",
+    "parent_snapshot_id",
+    "parent_snapshot_manifest_sha256",
+    "parent_inventory_id",
+    "parent_inventory_aggregate_sha256",
+    "request_manifest_ids",
+)
+_AUTHORITY_HOOK: Final[str] = "GovernedYahooSession.request:egress-reservation-before-super.request"
+_ACCEPTED_DESIGN_COMMIT: Final[str] = "5d2252f4e6bfe5b84bece5adacf66037b34b914a"
+_UNIVERSE_SHA256: Final[str] = "9E0F16DF488EC7122927D73BE21F1176BC1869FA04067B9BF27B842CF2278C0B"
+_PARENT_SNAPSHOT_ID: Final[str] = "snapshot-c3b-20260828-20260831t023624z-8bcd4e003943"
+_PARENT_SNAPSHOT_SHA256: Final[str] = (
+    "4CD1702FD4236B70A29104C7367BD82FF84947630D0D00C32AD97C63AEE61CA1"
+)
+_PARENT_INVENTORY_ID: Final[str] = (
+    "raw-inventory-snapshot-c3b-20260828-20260831t023624z-8bcd4e003943"
+)
+_PARENT_AGGREGATE_SHA256: Final[str] = (
+    "E7D601353F536044D35693E5ACB3EB74F5001BF8CBA1D98F9D5B73C3CD2DE59B"
+)
+_HISTORY_START: Final[date] = date(2025, 1, 27)
+_IN_MEMORY_BOOTSTRAP: Final[str] = (
+    "import sys;"
+    "p=sys.argv.pop(1);"
+    "b=sys.stdin.buffer.read();"
+    "g={'__name__':'__main__','__file__':p,'__package__':None,'__cached__':None,"
+    "'__launcher_byte_count__':len(b)};"
+    "exec(compile(b,p,'exec',dont_inherit=True),g,g)"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DependencyRuntimeAttestation:
+    """Exact project-local executable dependency bytes and interpreter identity."""
+
+    schema_version: str
+    inventory: tuple[tuple[str, int, str], ...]
+    inventory_sha256: str
+    python_executable_sha256: str
+    python_identity_sha256: str
+    guard: DependencyRuntimeGuard | None = field(default=None, compare=False, repr=False)
+
+    def close(self) -> None:
+        """Release retained namespace handles after the one process ends."""
+        if self.guard is not None:
+            self.guard.close()
+
+
+@dataclass(slots=True)
+class _RetainedRuntimeHandle:
+    """One non-write/non-delete shared Windows handle retained for the run."""
+
+    path: Path
+    stream: object
+    metadata_identity: tuple[int, int, int, int, int, int]
+    handle_identity: tuple[int, int, int, int, int, int]
+    closed: bool = False
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        close = getattr(self.stream, "close", None)
+        if callable(close):
+            close()
+        self.closed = True
+
+
+@dataclass(slots=True)
+class DependencyRuntimeGuard:
+    """Retain inventoried `.venv` objects and mediate Python imports.
+
+    This is drift detection under an explicit no-concurrent-local-mutation
+    assumption, not a sealed namespace or atomic operating-system snapshot.
+    """
+
+    root: Path
+    inventory: tuple[tuple[str, int, str], ...]
+    tree_snapshot: tuple[tuple[str, str, int, int, int, int, int, int], ...]
+    retained: tuple[_RetainedRuntimeHandle, ...]
+    full_scan_count: int = 1
+    lightweight_validation_count: int = 0
+    closed: bool = False
+    inventory_by_path: Mapping[str, tuple[int, str]] = field(init=False, repr=False)
+    retained_by_path: Mapping[str, _RetainedRuntimeHandle] = field(init=False, repr=False)
+    directory_paths: frozenset[str] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.inventory_by_path = MappingProxyType(
+            {relative: (byte_count, sha256) for relative, byte_count, sha256 in self.inventory}
+        )
+        self.retained_by_path = MappingProxyType(
+            {item.path.relative_to(self.root).as_posix(): item for item in self.retained}
+        )
+        self.directory_paths = frozenset(
+            relative for relative, kind, *_identity in self.tree_snapshot if kind == "DIRECTORY"
+        )
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        for retained in reversed(self.retained):
+            retained.close()
+        self.closed = True
+
+    def __del__(self) -> None:
+        self.close()
+
+    def _relative(self, path: Path) -> str:
+        try:
+            absolute = Path(os.path.abspath(path))
+            return absolute.relative_to(self.root).as_posix()
+        except (OSError, TypeError, ValueError):
+            _refuse("a dependency runtime path escaped the frozen project-local environment")
+
+    def validate_file(self, path: Path) -> tuple[str, int, str]:
+        """Validate a retained file identity without reading or hashing it again."""
+        if self.closed:
+            _refuse("the retained dependency runtime guard is closed")
+        relative = self._relative(path)
+        expected = self.inventory_by_path.get(relative)
+        retained = self.retained_by_path.get(relative)
+        if expected is None or retained is None or retained.closed:
+            _refuse("a dependency import is outside the frozen runtime inventory")
+        try:
+            observed = os.lstat(path)
+        except OSError:
+            _refuse("a frozen dependency runtime file is no longer addressable")
+        if _metadata_identity(observed) != retained.metadata_identity:
+            _refuse("a frozen dependency runtime file identity changed")
+        stream = retained.stream
+        if (
+            type(stream) is not _WindowsFrozenStream
+            or stream.identity() != retained.handle_identity
+        ):
+            _refuse("a frozen dependency runtime file handle identity changed")
+        return relative, expected[0], expected[1]
+
+    def validate_directory(self, path: Path) -> str:
+        """Validate one retained directory identity without enumerating its children."""
+        if self.closed:
+            _refuse("the retained dependency runtime guard is closed")
+        relative = self._relative(path)
+        retained = self.retained_by_path.get(relative)
+        if relative not in self.directory_paths or retained is None or retained.closed:
+            _refuse("a dependency import search path is outside the frozen runtime namespace")
+        try:
+            observed = os.lstat(path)
+        except OSError:
+            _refuse("a frozen dependency runtime directory is no longer addressable")
+        if _metadata_identity(observed) != retained.metadata_identity:
+            _refuse("a frozen dependency runtime directory identity changed")
+        stream = retained.stream
+        if (
+            type(stream) is not _WindowsFrozenStream
+            or stream.identity() != retained.handle_identity
+        ):
+            _refuse("a frozen dependency runtime directory handle identity changed")
+        return relative
+
+    def lightweight_validate(self) -> None:
+        """Perform bounded anchor checks; never enumerate or re-hash the tree."""
+        anchors = (
+            self.root / Path(VENV_RELATIVE_PATH),
+            self.root / Path(SITE_PACKAGES_RELATIVE_PATH),
+            self.root / Path(PYTHON_EXECUTABLE_RELATIVE_PATH),
+            self.root / Path(PYVENV_CONFIG_RELATIVE_PATH),
+        )
+        for path in anchors[:2]:
+            self.validate_directory(path)
+        for path in anchors[2:]:
+            self.validate_file(path)
+        self.lightweight_validation_count += 1
+
+
+def _refuse(message: str) -> NoReturn:
+    raise SystemExit(f"IR-R1 source-only launcher refused: {message}")
+
+
+def _powershell_literal(value: str) -> str:
+    if type(value) is not str or not value or "\r" in value or "\n" in value:
+        _refuse("the external launcher command contains an invalid value")
+    return "'" + value.replace("'", "''") + "'"
+
+
+def verified_launcher_bootstrap_command(
+    *,
+    python_executable: Path,
+    launcher_path: Path,
+    launcher_sha256: str,
+    python_executable_sha256: str,
+    dependency_runtime_inventory_sha256: str,
+    python_runtime_identity_sha256: str,
+    cutoff: str,
+    run_id: str,
+    destination: str,
+    json_output: bool,
+) -> str:
+    """Build a read-once, hash-before-execution PowerShell command."""
+    if (
+        not isinstance(python_executable, Path)
+        or not isinstance(launcher_path, Path)
+        or not python_executable.is_absolute()
+        or not launcher_path.is_absolute()
+        or any(
+            type(value) is not str
+            or len(value) != 64
+            or any(character not in _SHA256_HEX for character in value)
+            for value in (
+                launcher_sha256,
+                python_executable_sha256,
+                dependency_runtime_inventory_sha256,
+                python_runtime_identity_sha256,
+            )
+        )
+        or type(json_output) is not bool
+    ):
+        _refuse("the external launcher identity is invalid")
+    values = tuple(
+        _powershell_literal(value)
+        for value in (
+            launcher_sha256,
+            python_executable_sha256,
+            dependency_runtime_inventory_sha256,
+            python_runtime_identity_sha256,
+            cutoff,
+            run_id,
+            destination,
+        )
+    )
+    process_arguments = subprocess.list2cmdline(
+        [
+            "-I",
+            "-S",
+            "-B",
+            "-P",
+            "-c",
+            _IN_MEMORY_BOOTSTRAP,
+            str(launcher_path),
+            "--mode",
+            "RUN",
+            "--cutoff",
+            cutoff,
+            "--run-id",
+            run_id,
+            "--destination",
+            destination,
+            "--launcher-sha256",
+            launcher_sha256,
+            "--python-executable-sha256",
+            python_executable_sha256,
+            "--dependency-runtime-sha256",
+            dependency_runtime_inventory_sha256,
+            "--python-runtime-sha256",
+            python_runtime_identity_sha256,
+            *(("--json",) if json_output else ()),
+        ]
+    )
+    command = (
+        "& {$ErrorActionPreference='Stop';$python="
+        f"{_powershell_literal(str(python_executable))};"
+        "$pythonStream=[System.IO.File]::Open($python,[System.IO.FileMode]::Open,"
+        "[System.IO.FileAccess]::Read,[System.IO.FileShare]::Read);"
+        "$process=$null;try {"
+        "$sha=[System.Security.Cryptography.SHA256]::Create();"
+        "try {$pythonActual=([System.BitConverter]::ToString("
+        "$sha.ComputeHash($pythonStream))).Replace('-','')} finally {$sha.Dispose()};"
+        f"if ($pythonActual -cne {values[1]}) "
+        "{throw 'IR-R1 Python executable hash mismatch'};"
+        "$pythonStream.Position=0;"
+        "$launcher="
+        f"{_powershell_literal(str(launcher_path))};"
+        "$bytes=[System.IO.File]::ReadAllBytes($launcher);"
+        "$sha=[System.Security.Cryptography.SHA256]::Create();"
+        "try {$actual=([System.BitConverter]::ToString($sha.ComputeHash($bytes)))."
+        "Replace('-','')} finally {$sha.Dispose()};"
+        f"if ($actual -cne {values[0]}) "
+        "{throw 'IR-R1 launcher hash mismatch'};"
+        "$psi=[System.Diagnostics.ProcessStartInfo]::new();"
+        "$psi.FileName=$python;"
+        f"$psi.Arguments={_powershell_literal(process_arguments)};"
+        "$psi.UseShellExecute=$false;$psi.RedirectStandardInput=$true;"
+        "$process=[System.Diagnostics.Process]::new();$process.StartInfo=$psi;"
+        "if (-not $process.Start()) {throw 'IR-R1 Python process did not start'};"
+        "$pythonStream.Position=0;$sha=[System.Security.Cryptography.SHA256]::Create();"
+        "try {$pythonAfterStart=([System.BitConverter]::ToString("
+        "$sha.ComputeHash($pythonStream))).Replace('-','')} finally {$sha.Dispose()};"
+        f"if ($pythonAfterStart -cne {values[1]}) "
+        "{throw 'IR-R1 Python executable identity changed during process start'};"
+        "$exitCode=$null;"
+        "$process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length);"
+        "$process.StandardInput.BaseStream.Flush();$process.StandardInput.Close();"
+        "$process.WaitForExit();$exitCode=$process.ExitCode;"
+        'if ($exitCode -ne 0) {throw "IR-R1 launcher exited $exitCode"}'
+        "} finally {if ($null -ne $process) {"
+        "try {$process.StandardInput.Close()} catch {};$process.Dispose()};"
+        "$pythonStream.Dispose()}"
+    )
+    return command + "}"
+
+
+def exact_launcher_command(
+    *,
+    launcher_sha256: str,
+    python_executable_sha256: str,
+    dependency_runtime_inventory_sha256: str,
+    python_runtime_identity_sha256: str,
+    cutoff: str,
+    run_id: str,
+    destination: str,
+    json_output: bool,
+) -> str:
+    """Return the only external PowerShell command eligible for IR-R1 authority."""
+    return verified_launcher_bootstrap_command(
+        python_executable=EXPECTED_ROOT / ".venv/Scripts/python.exe",
+        launcher_path=EXPECTED_ROOT / Path(LAUNCHER_RELATIVE_PATH),
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
+
+
+def _parse_exact_arguments(
+    argv: Sequence[str],
+) -> tuple[str, str, str, str, str, str, str, bool]:
+    values = tuple(argv)
+    if len(values) not in {16, 17} or values[:2] != ("--mode", "RUN"):
+        _refuse("arguments do not match the frozen command shape")
+    if (
+        values[2:3] != ("--cutoff",)
+        or values[4:5] != ("--run-id",)
+        or values[6:7] != ("--destination",)
+        or values[8:9] != ("--launcher-sha256",)
+        or values[10:11] != ("--python-executable-sha256",)
+        or values[12:13] != ("--dependency-runtime-sha256",)
+        or values[14:15] != ("--python-runtime-sha256",)
+    ):
+        _refuse("arguments do not match the frozen command shape")
+    json_output = len(values) == 17
+    if json_output and values[16] != "--json":
+        _refuse("arguments do not match the frozen command shape")
+    (
+        cutoff,
+        run_id,
+        destination,
+        launcher_sha256,
+        python_executable_sha256,
+        dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256,
+    ) = (
+        values[3],
+        values[5],
+        values[7],
+        values[9],
+        values[11],
+        values[13],
+        values[15],
+    )
+    if (
+        not cutoff
+        or not run_id
+        or not destination
+        or any(
+            len(value) != 64 or any(character not in _SHA256_HEX for character in value)
+            for value in (
+                launcher_sha256,
+                python_executable_sha256,
+                dependency_runtime_inventory_sha256,
+                python_runtime_identity_sha256,
+            )
+        )
+    ):
+        _refuse("arguments do not match the frozen command shape")
+    return (
+        cutoff,
+        run_id,
+        destination,
+        launcher_sha256,
+        python_executable_sha256,
+        dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256,
+        json_output,
+    )
+
+
+def _canonical_json_document(payload: bytes, *, label: str) -> dict[str, object]:
+    """Parse one duplicate-free canonical JSON object with the standard library only."""
+    if type(payload) is not bytes or not payload or len(payload) > 64 * 1024:
+        _refuse(f"the committed {label} bytes are invalid")
+
+    def object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if type(key) is not str or key in result:
+                raise ValueError("duplicate or non-string JSON key")
+            result[key] = value
+        return result
+
+    def reject_constant(value: str) -> NoReturn:
+        raise ValueError(f"non-finite JSON number {value}")
+
+    try:
+        decoded = payload.decode("utf-8")
+        document = json.loads(
+            decoded,
+            object_pairs_hook=object_pairs,
+            parse_constant=reject_constant,
+        )
+        canonical = json.dumps(
+            document,
+            allow_nan=False,
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        ).encode("utf-8")
+    except (UnicodeDecodeError, ValueError, TypeError):
+        _refuse(f"the committed {label} is invalid JSON")
+    if type(document) is not dict or canonical != payload:
+        _refuse(f"the committed {label} is not canonical")
+    return document
+
+
+def _validate_current_phase_bytes(payload: bytes, *, expected_sha256: object) -> str:
+    """Bind exact tracked phase bytes to one unambiguous active IR-R1 checkpoint."""
+    if (
+        type(payload) is not bytes
+        or not payload
+        or len(payload) > _CURRENT_PHASE_BYTES_LIMIT
+        or not _is_sha256(expected_sha256)
+    ):
+        _refuse("the committed CURRENT_PHASE binding is invalid")
+    observed_sha256 = hashlib.sha256(payload).hexdigest().upper()
+    if observed_sha256 != expected_sha256:
+        _refuse("the committed CURRENT_PHASE bytes do not match frozen authority")
+    try:
+        decoded = payload.decode("utf-8")
+    except UnicodeDecodeError:
+        _refuse("the committed CURRENT_PHASE bytes are not strict UTF-8")
+    declarations = tuple(
+        line for line in decoded.splitlines() if line.startswith(_ACTIVE_CHECKPOINT_PREFIX)
+    )
+    if decoded.count(_ACTIVE_CHECKPOINT_PREFIX) != 1 or len(declarations) != 1:
+        _refuse("CURRENT_PHASE must declare exactly one active implementation checkpoint")
+    matched = _ACTIVE_CHECKPOINT_LINE_PATTERN.fullmatch(declarations[0])
+    if matched is None or matched.group("identity") != _ACTIVE_IR_R1_CHECKPOINT_IDENTITY:
+        _refuse("CURRENT_PHASE does not unambiguously activate IR-R1")
+    return observed_sha256
+
+
+def _is_sha256(value: object) -> bool:
+    return (
+        type(value) is str
+        and len(value) == 64
+        and all(character in _SHA256_HEX for character in value)
+    )
+
+
+def _canonical_utc_datetime(value: object, *, label: str) -> datetime:
+    if type(value) is not str or not value.endswith("Z"):
+        _refuse(f"the committed {label} time is invalid")
+    try:
+        observed = datetime.fromisoformat(value[:-1] + "+00:00")
+    except ValueError:
+        _refuse(f"the committed {label} time is invalid")
+    if observed.utcoffset() != timedelta(0) or observed.isoformat().replace("+00:00", "Z") != value:
+        _refuse(f"the committed {label} time is not canonical UTC")
+    return observed.astimezone(UTC)
+
+
+def _canonical_date(value: object, *, label: str) -> date:
+    if type(value) is not str:
+        _refuse(f"the committed {label} date is invalid")
+    try:
+        observed = date.fromisoformat(value)
+    except ValueError:
+        _refuse(f"the committed {label} date is invalid")
+    if observed.isoformat() != value:
+        _refuse(f"the committed {label} date is not canonical")
+    return observed
+
+
+def _gregorian_easter(year: int) -> date:
+    """Meeus/Jones/Butcher Gregorian Easter, used only for Good Friday."""
+    a = year % 19
+    b = year // 100
+    c = year % 100
+    d = b // 4
+    e = b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c // 4
+    k = c % 4
+    ell = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * ell) // 451
+    month = (h + ell - 7 * m + 114) // 31
+    day = ((h + ell - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+def _observed_fixed(year: int, month: int, day: int) -> date:
+    observed = date(year, month, day)
+    if observed.weekday() == 5:
+        return observed - timedelta(days=1)
+    if observed.weekday() == 6:
+        return observed + timedelta(days=1)
+    return observed
+
+
+def _nth_weekday(year: int, month: int, weekday: int, ordinal: int) -> date:
+    first = date(year, month, 1)
+    return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (ordinal - 1))
+
+
+def _last_weekday(year: int, month: int, weekday: int) -> date:
+    next_month = date(year + (month == 12), 1 if month == 12 else month + 1, 1)
+    last = next_month - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def _xnys_holidays(year: int) -> frozenset[date]:
+    new_year = date(year, 1, 1)
+    new_year_observed = new_year + timedelta(days=1) if new_year.weekday() == 6 else new_year
+    holidays = {
+        new_year_observed,
+        _nth_weekday(year, 1, 0, 3),
+        _nth_weekday(year, 2, 0, 3),
+        _gregorian_easter(year) - timedelta(days=2),
+        _last_weekday(year, 5, 0),
+        _observed_fixed(year, 6, 19),
+        _observed_fixed(year, 7, 4),
+        _nth_weekday(year, 9, 0, 1),
+        _nth_weekday(year, 11, 3, 4),
+        _observed_fixed(year, 12, 25),
+    }
+    # Known exchange-wide special closure; it predates the frozen history start.
+    if year == 2025:
+        holidays.add(date(2025, 1, 9))
+    return frozenset(holidays)
+
+
+def _is_xnys_session(value: date) -> bool:
+    return value.weekday() < 5 and value not in _xnys_holidays(value.year)
+
+
+def _xnys_session_count(start: date, end: date) -> int:
+    if end < start or start.year < 2025 or end.year > 2030:
+        _refuse("the committed IR-R1 calendar window is outside the reviewed launcher range")
+    count = 0
+    cursor = start
+    while cursor <= end:
+        count += _is_xnys_session(cursor)
+        cursor += timedelta(days=1)
+    return count
+
+
+def _incremental_plan_sha256(run_id: str, start: date, end: date) -> str:
+    requests = [
+        {
+            "actions": True,
+            "auto_adjust": False,
+            "end": end.isoformat(),
+            "interval": "1d",
+            "keepna": True,
+            "prepost": False,
+            "repair": False,
+            "start": start.isoformat(),
+            "symbol": symbol,
+        }
+        for symbol in _CORE_SYMBOLS
+    ]
+    document = {
+        "logical_request_count": 19,
+        "max_adapter_attempts_per_symbol": 3,
+        "max_adapter_attempts_total": 57,
+        "max_http_egresses_total": 57,
+        "mode": "RUN",
+        "requests": requests,
+        "run_id": run_id,
+        "schema_version": "mrie.incremental_acquisition_plan.v1",
+        "universe_version_id": "mrie.core19.v1",
+    }
+    canonical = json.dumps(
+        document,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest().upper()
+
+
+def _validate_predependency_governance(
+    *,
+    authority_bytes: bytes,
+    review_bytes: bytes,
+    user_authorization_bytes: bytes,
+    current_phase_bytes: bytes,
+    launcher_bytes: bytes,
+    expected_command: str,
+    expected_python_executable_sha256: str,
+    expected_dependency_runtime_inventory_sha256: str,
+    expected_python_runtime_identity_sha256: str,
+    now: datetime | None = None,
+) -> dict[str, object]:
+    """Validate all semantic and cross-record authority before dependency contact."""
+    authority = _canonical_json_document(authority_bytes, label="runtime authority")
+    review = _canonical_json_document(review_bytes, label="independent review")
+    user = _canonical_json_document(user_authorization_bytes, label="user authorization")
+    if set(authority) != _AUTHORITY_KEYS:
+        _refuse("the committed runtime authority schema is not exact v3")
+    if set(review) != _REVIEW_KEYS:
+        _refuse("the committed independent review schema is not exact")
+    if set(user) != _USER_AUTHORIZATION_KEYS:
+        _refuse("the committed user authorization schema is not exact")
+    if (
+        type(authority.get("action_count")) is not int
+        or type(authority.get("clean_worktree_required")) is not bool
+        or any(
+            type(authority.get(name)) is not int
+            for name in (
+                "xnys_session_count",
+                "logical_request_count",
+                "max_adapter_attempts_per_symbol",
+                "max_adapter_attempts_total",
+                "max_http_egresses_total",
+            )
+        )
+        or type(user.get("action_count")) is not int
+        or any(
+            type(review.get(name)) is not int
+            for name in ("p1_findings", "p2_findings", "p3_findings")
+        )
+    ):
+        _refuse("the committed authority record types are not strict")
+
+    hashes = (
+        "implementation_surface_sha256",
+        "current_phase_sha256",
+        "execution_scope_sha256",
+        "authorization_record_sha256",
+        "independent_review_record_sha256",
+        "launcher_sha256",
+        "python_executable_sha256",
+        "dependency_runtime_inventory_sha256",
+        "python_runtime_identity_sha256",
+        "configuration_fingerprint",
+        "dependency_lock_sha256",
+        "plan_sha256",
+        "universe_sha256",
+        "parent_snapshot_manifest_sha256",
+        "parent_inventory_aggregate_sha256",
+    )
+    if any(not _is_sha256(authority.get(name)) for name in hashes):
+        _refuse("the committed runtime authority contains an invalid SHA-256")
+    _validate_current_phase_bytes(
+        current_phase_bytes,
+        expected_sha256=authority["current_phase_sha256"],
+    )
+    implementation_commit = authority.get("implementation_commit")
+    if type(implementation_commit) is not str or (
+        _COMMIT_PATTERN.fullmatch(implementation_commit) is None
+    ):
+        _refuse("the committed runtime authority implementation commit is invalid")
+    run_id = authority.get("run_id")
+    if type(run_id) is not str or _RUN_ID_PATTERN.fullmatch(run_id) is None:
+        _refuse("the committed runtime authority run identity is invalid")
+
+    fixed_values: Mapping[str, object] = {
+        "schema_version": "mrie.ir_r1_runtime_authority.v3",
+        "checkpoint_id": "IR-R1",
+        "state": "AUTHORIZED_UNCONSUMED",
+        "action_count": 1,
+        "accepted_design_commit": _ACCEPTED_DESIGN_COMMIT,
+        "clean_worktree_required": True,
+        "authorization_record_path": str(USER_AUTHORIZATION_RELATIVE_PATH),
+        "independent_review_record_path": str(REVIEW_RELATIVE_PATH),
+        "command_identity": expected_command,
+        "launcher_relative_path": str(LAUNCHER_RELATIVE_PATH),
+        "source_import_policy": "EXACT_TRACKED_PY_SOURCE_ONLY",
+        "dependency_runtime_schema_version": DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+        "mode": "RUN",
+        "destination": "data/raw/yahoo",
+        "inventory_destination": "data/manifests/raw-inventory",
+        "provider_id": "yahoo_finance",
+        "client_library": "yfinance",
+        "client_version": "1.7.0",
+        "source_mapping_version": "mrie.yfinance.v1",
+        "source_schema_version": "yahoo.finance.chart.v8.raw_json",
+        "history_basis": "LATEST_REVISED_HISTORY",
+        "licensing_status": "UNKNOWN",
+        "universe_version_id": "mrie.core19.v1",
+        "universe_sha256": _UNIVERSE_SHA256,
+        "ordered_symbols": list(_CORE_SYMBOLS),
+        "first_session": _HISTORY_START.isoformat(),
+        "allowed_hosts": ["query2.finance.yahoo.com"],
+        "allowed_path_prefixes": ["/v8/finance/chart/"],
+        "logical_request_count": 19,
+        "max_adapter_attempts_per_symbol": 3,
+        "max_adapter_attempts_total": 57,
+        "max_http_egresses_total": 57,
+        "authority_consumption_hook": _AUTHORITY_HOOK,
+        "disk_cache_policy": "DISABLED_IN_MEMORY_NO_PATH",
+        "parent_snapshot_id": _PARENT_SNAPSHOT_ID,
+        "parent_snapshot_manifest_sha256": _PARENT_SNAPSHOT_SHA256,
+        "parent_inventory_id": _PARENT_INVENTORY_ID,
+        "parent_inventory_aggregate_sha256": _PARENT_AGGREGATE_SHA256,
+    }
+    if any(authority.get(key) != value for key, value in fixed_values.items()):
+        _refuse("the committed runtime authority semantic scope is not exact")
+    if (
+        authority.get("launcher_sha256") != hashlib.sha256(launcher_bytes).hexdigest().upper()
+        or authority.get("python_executable_sha256") != expected_python_executable_sha256
+        or authority.get("dependency_runtime_inventory_sha256")
+        != expected_dependency_runtime_inventory_sha256
+        or authority.get("python_runtime_identity_sha256")
+        != expected_python_runtime_identity_sha256
+    ):
+        _refuse("the committed runtime authority does not bind this launcher/runtime")
+
+    cutoff = _canonical_date(authority.get("cutoff"), label="authority cutoff")
+    request_end = _canonical_date(authority.get("request_end"), label="authority request-end")
+    if request_end != cutoff + timedelta(days=1) or not _is_xnys_session(cutoff):
+        _refuse("the committed runtime authority history window is not exact")
+    if (
+        authority.get("snapshot_id") != f"snapshot-{run_id}"
+        or authority.get("quality_manifest_id") != f"quality-{run_id}"
+        or authority.get("request_manifest_ids")
+        != [f"request-{run_id}-{symbol.casefold()}" for symbol in _CORE_SYMBOLS]
+    ):
+        _refuse("the committed runtime authority manifest identities are not exact")
+    count = authority.get("xnys_session_count")
+    if (
+        type(count) is not int
+        or count < 401
+        or count != _xnys_session_count(_HISTORY_START, cutoff)
+    ):
+        _refuse("the committed runtime authority XNYS session count is not exact")
+    if authority.get("plan_sha256") != _incremental_plan_sha256(
+        run_id, _HISTORY_START, request_end
+    ):
+        _refuse("the committed runtime authority plan identity is not exact")
+
+    retry = authority.get("retry_policy")
+    if type(retry) is not dict or set(retry) != {
+        "max_attempts",
+        "base_backoff_seconds",
+        "max_backoff_seconds",
+        "jitter_seconds",
+    }:
+        _refuse("the committed runtime authority retry policy is invalid")
+    if type(retry.get("max_attempts")) is not int or retry.get("max_attempts") != 3:
+        _refuse("the committed runtime authority retry ceiling is invalid")
+    integer_ranges: tuple[tuple[object, int, int], ...] = (
+        (authority.get("max_response_bytes"), 1_024, 100_000_000),
+        (authority.get("max_requests_per_minute"), 1, 60),
+    )
+    for integer_value, integer_minimum, integer_maximum in integer_ranges:
+        if (
+            type(integer_value) is not int
+            or integer_value < integer_minimum
+            or integer_value > integer_maximum
+        ):
+            _refuse("the committed runtime authority numeric policy is invalid")
+    float_ranges: tuple[tuple[object, float, float], ...] = (
+        (authority.get("read_timeout_seconds"), 0.0, 60.0),
+        (retry.get("base_backoff_seconds"), 0.0, 60.0),
+        (retry.get("max_backoff_seconds"), 0.0, 300.0),
+        (retry.get("jitter_seconds"), 0.0, 10.0),
+    )
+    for float_value, float_minimum, float_maximum in float_ranges:
+        if type(float_value) is not float or not math.isfinite(float_value):
+            _refuse("the committed runtime authority numeric policy is invalid")
+        if float_value < float_minimum or float_value > float_maximum:
+            _refuse("the committed runtime authority numeric policy is invalid")
+    if cast(float, authority["read_timeout_seconds"]) <= 0.0:
+        _refuse("the committed runtime authority read timeout is invalid")
+    if cast(float, retry["max_backoff_seconds"]) < cast(float, retry["base_backoff_seconds"]):
+        _refuse("the committed runtime authority retry order is invalid")
+
+    scope = {field: authority[field] for field in _EXECUTION_SCOPE_FIELDS}
+    scope_sha256 = (
+        hashlib.sha256(
+            json.dumps(
+                scope,
+                allow_nan=False,
+                ensure_ascii=True,
+                separators=(",", ":"),
+                sort_keys=True,
+            ).encode("utf-8")
+        )
+        .hexdigest()
+        .upper()
+    )
+    if authority.get("execution_scope_sha256") != scope_sha256:
+        _refuse("the committed runtime authority execution-scope hash is invalid")
+
+    review_fixed: Mapping[str, object] = {
+        "schema_version": "mrie.ir_r1_independent_review.v1",
+        "checkpoint_id": "IR-R1",
+        "review_type": "FRESH_INDEPENDENT_PRE_EXECUTION",
+        "decision": "APPROVE",
+        "accepted_design_commit": _ACCEPTED_DESIGN_COMMIT,
+        "complete_gate": "PASS",
+        "fixture_rehearsal": "PASS",
+        "p1_findings": 0,
+        "p2_findings": 0,
+        "p3_findings": 0,
+    }
+    user_fixed: Mapping[str, object] = {
+        "schema_version": "mrie.ir_r1_user_authorization.v1",
+        "checkpoint_id": "IR-R1",
+        "decision": "EXPLICITLY_AUTHORIZED",
+        "state": "AUTHORIZED_UNCONSUMED",
+        "action_count": 1,
+        "authority_consumption_hook": _AUTHORITY_HOOK,
+    }
+    if any(review.get(key) != value for key, value in review_fixed.items()) or any(
+        user.get(key) != value for key, value in user_fixed.items()
+    ):
+        _refuse("the committed review or user authorization semantics are invalid")
+    review_hash_fields = (
+        "implementation_surface_sha256",
+        "execution_scope_sha256",
+    )
+    review_commit = review.get("implementation_commit")
+    if (
+        type(review_commit) is not str
+        or _COMMIT_PATTERN.fullmatch(review_commit) is None
+        or any(not _is_sha256(review.get(name)) for name in review_hash_fields)
+        or not _is_sha256(user.get("execution_scope_sha256"))
+    ):
+        _refuse("the committed review or user authorization identity is invalid")
+    reviewed_at = _canonical_utc_datetime(review.get("reviewed_at"), label="review")
+    authorized_at = _canonical_utc_datetime(
+        authority.get("authorized_at"), label="runtime authority"
+    )
+    user_authorized_at = _canonical_utc_datetime(
+        user.get("authorized_at"), label="user authorization"
+    )
+    current = datetime.now(UTC) if now is None else now.astimezone(UTC)
+    if authorized_at > current:
+        _refuse("the committed runtime authority time is in the future")
+    if (
+        hashlib.sha256(review_bytes).hexdigest().upper()
+        != authority["independent_review_record_sha256"]
+        or hashlib.sha256(user_authorization_bytes).hexdigest().upper()
+        != authority["authorization_record_sha256"]
+        or review["implementation_commit"] != authority["implementation_commit"]
+        or review["implementation_surface_sha256"] != authority["implementation_surface_sha256"]
+        or review["execution_scope_sha256"] != scope_sha256
+        or user["execution_scope_sha256"] != scope_sha256
+        or user["authority_consumption_hook"] != authority["authority_consumption_hook"]
+        or user_authorized_at != authorized_at
+        or reviewed_at > authorized_at
+    ):
+        _refuse("the committed authority, review, and user records do not reconcile")
+    return authority
+
+
+def _validate_predependency_implementation_surface(
+    root: Path,
+    authority: Mapping[str, object],
+) -> None:
+    """Prove reviewed Git lineage and the full non-governance surface pre-import."""
+    implementation = authority.get("implementation_commit")
+    expected_surface_sha256 = authority.get("implementation_surface_sha256")
+    if type(implementation) is not str or type(expected_surface_sha256) is not str:
+        _refuse("the reviewed implementation identity is invalid")
+    head = _decode_git_line(_git(root, "rev-parse", "HEAD"), label="Git HEAD").casefold()
+    if (
+        head == implementation
+        or _decode_git_line(
+            _git(root, "cat-file", "-t", implementation),
+            label="implementation object type",
+        )
+        != "commit"
+        or _decode_git_line(
+            _git(root, "merge-base", implementation, head),
+            label="implementation merge base",
+        ).casefold()
+        != implementation
+    ):
+        _refuse("the reviewed implementation is not a strict ancestor of governance")
+
+    implementation_tree = _tree_entries(root, implementation)
+    head_tree = _tree_entries(root, head)
+    if any(path in implementation_tree for path in _MUTABLE_GOVERNANCE_PATHS):
+        _refuse("runtime authority records must postdate the reviewed implementation")
+    implementation_surface = {
+        path: entry
+        for path, entry in implementation_tree.items()
+        if path not in _MUTABLE_GOVERNANCE_PATHS
+    }
+    head_surface = {
+        path: entry for path, entry in head_tree.items() if path not in _MUTABLE_GOVERNANCE_PATHS
+    }
+    if implementation_surface != head_surface:
+        _refuse("runtime code, configuration, or lock differs from independent review")
+
+    surface: list[dict[str, object]] = []
+    for path in sorted(implementation_surface):
+        mode, object_id = implementation_surface[path]
+        payload = _git(root, "cat-file", "blob", object_id)
+        surface.append(
+            {
+                "byte_count": len(payload),
+                "mode": mode,
+                "path": path,
+                "sha256": hashlib.sha256(payload).hexdigest().upper(),
+            }
+        )
+    canonical = json.dumps(
+        surface,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    if hashlib.sha256(canonical).hexdigest().upper() != expected_surface_sha256:
+        _refuse("the reviewed implementation-surface SHA-256 is invalid")
+
+
+def _validate_predependency_then_attest(
+    root: Path,
+    *,
+    authority_bytes: bytes,
+    review_bytes: bytes,
+    user_authorization_bytes: bytes,
+    current_phase_bytes: bytes,
+    launcher_bytes: bytes,
+    expected_command: str,
+    expected_python_executable_sha256: str,
+    expected_dependency_runtime_inventory_sha256: str,
+    expected_python_runtime_identity_sha256: str,
+) -> tuple[dict[str, object], DependencyRuntimeAttestation]:
+    """Keep the complete dependency tree untouched until governance is valid."""
+    authority = _validate_predependency_governance(
+        authority_bytes=authority_bytes,
+        review_bytes=review_bytes,
+        user_authorization_bytes=user_authorization_bytes,
+        current_phase_bytes=current_phase_bytes,
+        launcher_bytes=launcher_bytes,
+        expected_command=expected_command,
+        expected_python_executable_sha256=expected_python_executable_sha256,
+        expected_dependency_runtime_inventory_sha256=(expected_dependency_runtime_inventory_sha256),
+        expected_python_runtime_identity_sha256=expected_python_runtime_identity_sha256,
+    )
+    _validate_predependency_implementation_surface(root, authority)
+    return authority, attest_dependency_runtime(root)
+
+
+def _parse_rehearsal_arguments(argv: Sequence[str]) -> tuple[str, str, str, bool]:
+    values = tuple(argv)
+    if len(values) not in {8, 9} or values[:2] != ("--mode", "REHEARSE"):
+        _refuse("rehearsal arguments do not match the offline command shape")
+    if (
+        values[2:3] != ("--cutoff",)
+        or values[4:5] != ("--run-id",)
+        or values[6:7] != ("--destination",)
+    ):
+        _refuse("rehearsal arguments do not match the offline command shape")
+    json_output = len(values) == 9
+    if json_output and values[8] != "--json":
+        _refuse("rehearsal arguments do not match the offline command shape")
+    cutoff, run_id, destination = values[3], values[5], values[7]
+    if not cutoff or not run_id or not destination:
+        _refuse("rehearsal arguments do not match the offline command shape")
+    return cutoff, run_id, destination, json_output
+
+
+def _assert_isolated_interpreter() -> None:
+    flags = sys.flags
+    if (
+        flags.isolated != 1
+        or flags.no_site != 1
+        or flags.dont_write_bytecode != 1
+        or not bool(getattr(flags, "safe_path", False))
+    ):
+        _refuse("Python must use the exact -I -S -B -P isolation flags")
+    if any(name == "mrie" or name.startswith("mrie.") for name in sys.modules):
+        _refuse("MRIE was imported before the source-only gate")
+
+
+def _git(root: Path, *arguments: str) -> bytes:
+    if not GIT_EXECUTABLE.is_file():
+        _refuse("the exact Git executable is unavailable")
+    environment = dict(os.environ)
+    environment.update(
+        {
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_OPTIONAL_LOCKS": "0",
+            "GIT_TERMINAL_PROMPT": "0",
+        }
+    )
+    completed = subprocess.run(
+        [
+            str(GIT_EXECUTABLE),
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            f"core.hooksPath={os.devnull}",
+            "-c",
+            "core.autocrlf=false",
+            *arguments,
+        ],
+        cwd=root,
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if completed.returncode != 0:
+        _refuse("committed Git evidence could not be verified")
+    return completed.stdout
+
+
+def _decode_git_line(payload: bytes, *, label: str) -> str:
+    try:
+        decoded = payload.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        _refuse(f"{label} is not canonical UTF-8")
+    if not decoded or "\x00" in decoded or "\n" in decoded or "\r" in decoded:
+        _refuse(f"{label} is invalid")
+    return decoded
+
+
+def _tree_entries(root: Path, revision: str, *paths: str) -> dict[str, tuple[str, str]]:
+    payload = _git(root, "ls-tree", "-rz", "--full-tree", revision, "--", *paths)
+    entries: dict[str, tuple[str, str]] = {}
+    for raw_entry in payload.split(b"\0"):
+        if not raw_entry:
+            continue
+        try:
+            header, raw_path = raw_entry.split(b"\t", 1)
+            mode, kind, object_id = header.decode("ascii").split(" ")
+            path = raw_path.decode("utf-8")
+        except (UnicodeDecodeError, ValueError):
+            _refuse("the committed runtime tree is invalid")
+        relative = PurePosixPath(path)
+        if (
+            mode not in {"100644", "100755"}
+            or kind != "blob"
+            or len(object_id) != 40
+            or any(character not in "0123456789abcdef" for character in object_id)
+            or relative.is_absolute()
+            or relative.as_posix() != path
+            or ".." in relative.parts
+            or path in entries
+        ):
+            _refuse("the committed runtime tree is invalid")
+        entries[path] = (mode, object_id)
+    return entries
+
+
+def _read_unique_regular(path: Path, root: Path) -> bytes:
+    try:
+        path.relative_to(root)
+        before = path.lstat()
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or before.st_nlink != 1
+            or bool(getattr(before, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
+        ):
+            _refuse("a runtime file lacks a unique regular-file identity")
+        payload = path.read_bytes()
+        after = path.lstat()
+    except (OSError, ValueError):
+        _refuse("a runtime file cannot be read safely")
+    if (
+        before.st_dev != after.st_dev
+        or before.st_ino != after.st_ino
+        or before.st_size != after.st_size
+        or after.st_size != len(payload)
+        or after.st_nlink != 1
+        or not stat.S_ISREG(after.st_mode)
+        or bool(getattr(after, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
+    ):
+        _refuse("a runtime file changed during verification")
+    return payload
+
+
+def _directory_identity(path: Path) -> tuple[int, int]:
+    try:
+        metadata = os.lstat(path)
+    except OSError:
+        _refuse("a runtime directory cannot be inspected")
+    if not stat.S_ISDIR(metadata.st_mode) or bool(
+        getattr(metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE
+    ):
+        _refuse("a runtime directory is not a direct regular directory")
+    return metadata.st_dev, metadata.st_ino
+
+
+def _metadata_identity(metadata: os.stat_result) -> tuple[int, int, int, int, int, int]:
+    return (
+        metadata.st_mode,
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_size,
+        metadata.st_nlink,
+        metadata.st_mtime_ns,
+    )
+
+
+@dataclass(slots=True)
+class _WindowsFrozenStream:
+    """Minimal owner for one CreateFileW handle opened with only FILE_SHARE_READ."""
+
+    handle: int
+    kernel32: Any
+    closed: bool = False
+
+    def identity(self) -> tuple[int, int, int, int, int, int]:
+        """Return volume/file identity and stable size/link/time metadata."""
+        information = _ByHandleFileInformation()
+        get_information = getattr(self.kernel32, "GetFileInformationByHandle")  # noqa: B009
+        get_information.argtypes = (
+            ctypes.wintypes.HANDLE,
+            ctypes.POINTER(_ByHandleFileInformation),
+        )
+        get_information.restype = ctypes.wintypes.BOOL
+        if not get_information(
+            ctypes.wintypes.HANDLE(self.handle),
+            ctypes.byref(information),
+        ):
+            _refuse("a retained dependency runtime handle has no stable identity")
+        file_index = (information.file_index_high << 32) | information.file_index_low
+        byte_count = (information.file_size_high << 32) | information.file_size_low
+        modified = (information.last_write_time_high << 32) | information.last_write_time_low
+        return (
+            information.volume_serial_number,
+            file_index,
+            information.file_attributes,
+            byte_count,
+            information.number_of_links,
+            modified,
+        )
+
+    def read_bytes(self) -> bytes:
+        """Read exact file bytes through the already identity-bound retained handle."""
+        identity = self.identity()
+        expected_size = identity[3]
+        set_pointer = getattr(self.kernel32, "SetFilePointerEx")  # noqa: B009
+        set_pointer.argtypes = (
+            ctypes.wintypes.HANDLE,
+            ctypes.c_longlong,
+            ctypes.POINTER(ctypes.c_longlong),
+            ctypes.wintypes.DWORD,
+        )
+        set_pointer.restype = ctypes.wintypes.BOOL
+        if not set_pointer(
+            ctypes.wintypes.HANDLE(self.handle),
+            0,
+            None,
+            0,
+        ):
+            _refuse("a retained dependency runtime file could not be rewound")
+        read_file = getattr(self.kernel32, "ReadFile")  # noqa: B009
+        read_file.argtypes = (
+            ctypes.wintypes.HANDLE,
+            ctypes.c_void_p,
+            ctypes.wintypes.DWORD,
+            ctypes.POINTER(ctypes.wintypes.DWORD),
+            ctypes.c_void_p,
+        )
+        read_file.restype = ctypes.wintypes.BOOL
+        parts: list[bytes] = []
+        remaining = expected_size
+        while remaining:
+            requested = min(remaining, 1_048_576)
+            buffer = ctypes.create_string_buffer(requested)
+            received = ctypes.wintypes.DWORD()
+            if not read_file(
+                ctypes.wintypes.HANDLE(self.handle),
+                buffer,
+                requested,
+                ctypes.byref(received),
+                None,
+            ):
+                _refuse("a retained dependency runtime file could not be read")
+            count = int(received.value)
+            if count < 1 or count > requested:
+                _refuse("a retained dependency runtime file ended unexpectedly")
+            parts.append(buffer.raw[:count])
+            remaining -= count
+        payload = b"".join(parts)
+        if len(payload) != expected_size or self.identity() != identity:
+            _refuse("a retained dependency runtime file changed while being read")
+        return payload
+
+    def close(self) -> None:
+        if self.closed:
+            return
+        close_handle = getattr(self.kernel32, "CloseHandle")  # noqa: B009
+        close_handle(ctypes.wintypes.HANDLE(self.handle))
+        self.closed = True
+
+
+class _ByHandleFileInformation(ctypes.Structure):
+    _fields_ = (
+        ("file_attributes", ctypes.wintypes.DWORD),
+        ("creation_time_low", ctypes.wintypes.DWORD),
+        ("creation_time_high", ctypes.wintypes.DWORD),
+        ("last_access_time_low", ctypes.wintypes.DWORD),
+        ("last_access_time_high", ctypes.wintypes.DWORD),
+        ("last_write_time_low", ctypes.wintypes.DWORD),
+        ("last_write_time_high", ctypes.wintypes.DWORD),
+        ("volume_serial_number", ctypes.wintypes.DWORD),
+        ("file_size_high", ctypes.wintypes.DWORD),
+        ("file_size_low", ctypes.wintypes.DWORD),
+        ("number_of_links", ctypes.wintypes.DWORD),
+        ("file_index_high", ctypes.wintypes.DWORD),
+        ("file_index_low", ctypes.wintypes.DWORD),
+    )
+
+
+def _open_frozen_windows_handle(path: Path, *, directory: bool) -> _WindowsFrozenStream:
+    """Open a retained read handle that denies concurrent write/delete sharing."""
+    if os.name != "nt":
+        _refuse("the retained IR-R1 runtime guard requires Windows")
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = (
+        ctypes.wintypes.LPCWSTR,
+        ctypes.wintypes.DWORD,
+        ctypes.wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.wintypes.DWORD,
+        ctypes.wintypes.DWORD,
+        ctypes.wintypes.HANDLE,
+    )
+    create_file.restype = ctypes.wintypes.HANDLE
+    desired_access = 0x0001 if directory else 0x80000000  # LIST_DIRECTORY / GENERIC_READ
+    flags = 0x02000000 if directory else 0x08000000  # BACKUP_SEMANTICS / SEQUENTIAL_SCAN
+    handle = create_file(
+        str(path),
+        desired_access,
+        0x00000001,  # FILE_SHARE_READ only: no write or delete sharing
+        None,
+        3,  # OPEN_EXISTING
+        flags,
+        None,
+    )
+    value = ctypes.cast(handle, ctypes.c_void_p).value
+    invalid = ctypes.c_void_p(-1).value
+    if value is None or value == invalid:
+        _refuse("a dependency runtime entry could not be retained read-only")
+    return _WindowsFrozenStream(handle=value, kernel32=kernel32)
+
+
+def _retain_runtime_entry(
+    path: Path,
+    *,
+    directory: bool,
+    expected_metadata: tuple[int, int, int, int, int, int],
+) -> _RetainedRuntimeHandle:
+    """Open and retain one exact entry, proving its path identity did not move."""
+    stream = _open_frozen_windows_handle(path, directory=directory)
+    verification_stream: _WindowsFrozenStream | None = None
+    try:
+        observed = os.lstat(path)
+        if _metadata_identity(observed) != expected_metadata:
+            _refuse("a dependency runtime entry changed before it could be retained")
+        verification_stream = _open_frozen_windows_handle(path, directory=directory)
+        if stream.identity() != verification_stream.identity():
+            _refuse("a retained dependency runtime handle does not match its path")
+    except OSError:
+        stream.close()
+        _refuse("a dependency runtime entry changed before it could be retained")
+    except BaseException:
+        stream.close()
+        raise
+    finally:
+        if verification_stream is not None:
+            verification_stream.close()
+    return _RetainedRuntimeHandle(
+        path=path,
+        stream=stream,
+        metadata_identity=expected_metadata,
+        handle_identity=stream.identity(),
+    )
+
+
+def _runtime_tree_snapshot(
+    project_root: Path,
+    tree_root: Path,
+) -> tuple[
+    tuple[Path, ...],
+    tuple[tuple[str, str, int, int, int, int, int, int], ...],
+]:
+    """Enumerate one direct tree without following aliases or ambiguous files."""
+    try:
+        tree_root.relative_to(project_root)
+    except ValueError:
+        _refuse("the dependency runtime tree escapes the project root")
+    pending = [tree_root]
+    files: list[Path] = []
+    snapshots: dict[str, tuple[str, int, int, int, int, int, int]] = {}
+    casefold_paths: dict[str, str] = {}
+
+    def remember(
+        relative: str,
+        kind: str,
+        metadata: os.stat_result,
+    ) -> None:
+        folded = relative.casefold()
+        prior_path = casefold_paths.get(folded)
+        if prior_path is not None and prior_path != relative:
+            _refuse("the dependency runtime contains a case-fold path collision")
+        casefold_paths[folded] = relative
+        identity = (kind, *_metadata_identity(metadata))
+        prior_identity = snapshots.get(relative)
+        if prior_identity is not None and (
+            prior_identity[:4] != identity[:4] or (kind == "FILE" and prior_identity != identity)
+        ):
+            _refuse("a dependency runtime entry changed during enumeration")
+        snapshots[relative] = identity
+
+    while pending:
+        directory = pending.pop()
+        try:
+            before = os.lstat(directory)
+            relative_directory = directory.relative_to(project_root).as_posix()
+        except (OSError, ValueError):
+            _refuse("a dependency runtime directory cannot be inspected")
+        if not stat.S_ISDIR(before.st_mode) or bool(
+            getattr(before, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE
+        ):
+            _refuse("a dependency runtime directory is not direct and regular")
+        remember(relative_directory, "DIRECTORY", before)
+        try:
+            with os.scandir(directory) as iterator:
+                entries = tuple(iterator)
+        except OSError:
+            _refuse("the dependency runtime cannot be enumerated")
+        for entry in sorted(entries, key=lambda item: (item.name.casefold(), item.name)):
+            try:
+                metadata = entry.stat(follow_symlinks=False)
+                path = Path(entry.path)
+                relative = path.relative_to(project_root).as_posix()
+            except (OSError, ValueError):
+                _refuse("a dependency runtime entry cannot be inspected")
+            if bool(getattr(metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE):
+                _refuse("the dependency runtime contains a reparse point")
+            if stat.S_ISDIR(metadata.st_mode):
+                try:
+                    direct_metadata = os.lstat(path)
+                except OSError:
+                    _refuse("a dependency runtime directory cannot be inspected")
+                if not stat.S_ISDIR(direct_metadata.st_mode) or bool(
+                    getattr(direct_metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE
+                ):
+                    _refuse("a dependency runtime directory is not direct and regular")
+                remember(relative, "DIRECTORY", direct_metadata)
+                pending.append(path)
+            elif stat.S_ISREG(metadata.st_mode):
+                try:
+                    direct_metadata = os.lstat(path)
+                except OSError:
+                    _refuse("a dependency runtime file cannot be inspected")
+                if (
+                    not stat.S_ISREG(direct_metadata.st_mode)
+                    or bool(getattr(direct_metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
+                    or direct_metadata.st_nlink != 1
+                ):
+                    _refuse("a dependency runtime file has an unsafe hard-link identity")
+                remember(relative, "FILE", direct_metadata)
+                files.append(path)
+            else:
+                _refuse("the dependency runtime contains a special file")
+        try:
+            after = os.lstat(directory)
+        except OSError:
+            _refuse("a dependency runtime directory changed during enumeration")
+        if _metadata_identity(before) != _metadata_identity(after):
+            _refuse("a dependency runtime directory changed during enumeration")
+    ordered_files = tuple(sorted(files, key=lambda path: path.relative_to(project_root).as_posix()))
+    ordered_snapshot = tuple(
+        (relative, *identity)
+        for relative, identity in sorted(snapshots.items(), key=lambda item: item[0])
+    )
+    return ordered_files, ordered_snapshot
+
+
+def _canonical_dependency_inventory_sha256(
+    inventory: Sequence[tuple[str, int, str]],
+) -> str:
+    entries = tuple(inventory)
+    canonical: list[dict[str, object]] = []
+    paths: list[str] = []
+    folded_paths: set[str] = set()
+    required_fixed = {
+        PYTHON_EXECUTABLE_RELATIVE_PATH.as_posix(),
+        PYVENV_CONFIG_RELATIVE_PATH.as_posix(),
+    }
+    venv_prefix = VENV_RELATIVE_PATH.as_posix() + "/"
+    for entry in entries:
+        if type(entry) is not tuple or len(entry) != 3:
+            _refuse("the dependency runtime inventory entry is invalid")
+        relative, byte_count, sha256 = entry
+        path = PurePosixPath(relative) if type(relative) is str else PurePosixPath(".")
+        if (
+            type(relative) is not str
+            or path.as_posix() != relative
+            or path.is_absolute()
+            or ".." in path.parts
+            or not relative.startswith(venv_prefix)
+            or type(byte_count) is not int
+            or byte_count < 0
+            or type(sha256) is not str
+            or len(sha256) != 64
+            or any(character not in _SHA256_HEX for character in sha256)
+            or relative.casefold() in folded_paths
+        ):
+            _refuse("the dependency runtime inventory entry is invalid or ambiguous")
+        folded_paths.add(relative.casefold())
+        paths.append(relative)
+        canonical.append(
+            {
+                "path": relative,
+                "byte_count": byte_count,
+                "sha256": sha256,
+            }
+        )
+    if paths != sorted(paths) or set(required_fixed) - set(paths):
+        _refuse("the dependency runtime inventory is incomplete or non-canonical")
+    payload = json.dumps(
+        {
+            "schema_version": DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+            "files": canonical,
+        },
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest().upper()
+
+
+def _python_runtime_identity_sha256(
+    root: Path,
+    inventory: Sequence[tuple[str, int, str]],
+) -> str:
+    expected_executable = root / Path(PYTHON_EXECUTABLE_RELATIVE_PATH)
+    try:
+        current_executable = Path(os.path.abspath(sys.executable))
+    except (OSError, TypeError, ValueError):
+        _refuse("the Python runtime executable identity is invalid")
+    if os.path.normcase(str(current_executable)) != os.path.normcase(str(expected_executable)):
+        _refuse("the Python runtime is outside the project-local executable")
+    by_path = {relative: (byte_count, sha256) for relative, byte_count, sha256 in inventory}
+    executable = by_path.get(PYTHON_EXECUTABLE_RELATIVE_PATH.as_posix())
+    pyvenv = by_path.get(PYVENV_CONFIG_RELATIVE_PATH.as_posix())
+    implementation = sys.implementation
+    implementation_version = implementation.version
+    if (
+        executable is None
+        or pyvenv is None
+        or implementation.name != "cpython"
+        or type(implementation.cache_tag) is not str
+        or not implementation.cache_tag
+    ):
+        _refuse("the Python runtime identity is incomplete")
+    identity = {
+        "schema_version": PYTHON_RUNTIME_SCHEMA_VERSION,
+        "implementation": implementation.name,
+        "implementation_version": {
+            "major": implementation_version.major,
+            "minor": implementation_version.minor,
+            "micro": implementation_version.micro,
+            "releaselevel": implementation_version.releaselevel,
+            "serial": implementation_version.serial,
+        },
+        "cache_tag": implementation.cache_tag,
+        "hexversion": sys.hexversion,
+        "version": sys.version,
+        "platform": sys.platform,
+        "byteorder": sys.byteorder,
+        "pointer_bits": sys.maxsize.bit_length() + 1,
+        "api_version": sys.api_version,
+        "executable": {
+            "path": PYTHON_EXECUTABLE_RELATIVE_PATH.as_posix(),
+            "byte_count": executable[0],
+            "sha256": executable[1],
+        },
+        "pyvenv_config": {
+            "path": PYVENV_CONFIG_RELATIVE_PATH.as_posix(),
+            "byte_count": pyvenv[0],
+            "sha256": pyvenv[1],
+        },
+    }
+    payload = json.dumps(
+        identity,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest().upper()
+
+
+def attest_dependency_runtime(root: Path) -> DependencyRuntimeAttestation:
+    """Inventory `.venv` once and retain exact existing object identities."""
+    if not isinstance(root, Path) or not root.is_absolute():
+        _refuse("the dependency runtime root is invalid")
+    root_identity = _directory_identity(root)
+    venv_root = root / Path(VENV_RELATIVE_PATH)
+    files, tree_before = _runtime_tree_snapshot(root, venv_root)
+    folded = [path.relative_to(root).as_posix().casefold() for path in files]
+    if len(folded) != len(set(folded)):
+        _refuse("the dependency runtime contains a case-fold path collision")
+    retained: list[_RetainedRuntimeHandle] = []
+    ownership_transferred = False
+    try:
+        for relative, kind, mode, device, inode, size, links, modified_ns in sorted(
+            tree_before,
+            key=lambda item: (item[1] != "DIRECTORY", item[0]),
+        ):
+            retained.append(
+                _retain_runtime_entry(
+                    root / Path(PurePosixPath(relative)),
+                    directory=kind == "DIRECTORY",
+                    expected_metadata=(mode, device, inode, size, links, modified_ns),
+                )
+            )
+        retained_by_path = {item.path: item for item in retained}
+        inventory_items: list[tuple[str, int, str]] = []
+        for path in files:
+            retained_file = retained_by_path.get(path)
+            stream = None if retained_file is None else retained_file.stream
+            if type(stream) is not _WindowsFrozenStream:
+                _refuse("a dependency runtime file lacks its retained handle")
+            payload = stream.read_bytes()
+            inventory_items.append(
+                (
+                    path.relative_to(root).as_posix(),
+                    len(payload),
+                    hashlib.sha256(payload).hexdigest().upper(),
+                )
+            )
+        inventory = tuple(inventory_items)
+        files_after, tree_after = _runtime_tree_snapshot(root, venv_root)
+        if (
+            _directory_identity(root) != root_identity
+            or tree_after != tree_before
+            or tuple(path.relative_to(root).as_posix() for path in files_after)
+            != tuple(path.relative_to(root).as_posix() for path in files)
+        ):
+            _refuse("the dependency runtime changed during verification")
+        inventory_sha256 = _canonical_dependency_inventory_sha256(inventory)
+        by_path = {relative: sha256 for relative, _byte_count, sha256 in inventory}
+        python_executable_sha256 = by_path[PYTHON_EXECUTABLE_RELATIVE_PATH.as_posix()]
+        guard = DependencyRuntimeGuard(
+            root=root,
+            inventory=inventory,
+            tree_snapshot=tree_before,
+            retained=tuple(retained),
+        )
+        attestation = DependencyRuntimeAttestation(
+            schema_version=DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+            inventory=inventory,
+            inventory_sha256=inventory_sha256,
+            python_executable_sha256=python_executable_sha256,
+            python_identity_sha256=_python_runtime_identity_sha256(root, inventory),
+            guard=guard,
+        )
+        ownership_transferred = True
+        return attestation
+    finally:
+        if not ownership_transferred:
+            for handle in reversed(retained):
+                handle.close()
+
+
+def validate_dependency_runtime(
+    root: Path,
+    expected: DependencyRuntimeAttestation,
+) -> None:
+    """Recompute the executable environment and require the original exact proof."""
+    if type(expected) is not DependencyRuntimeAttestation:
+        _refuse("the expected dependency runtime attestation is invalid")
+    observed = attest_dependency_runtime(root)
+    try:
+        if observed != expected:
+            _refuse("the dependency runtime changed after attestation")
+    finally:
+        observed.close()
+
+
+def canonical_dependency_runtime_report(
+    attestation: DependencyRuntimeAttestation,
+) -> str:
+    """Return the deterministic read-only freeze report for future review."""
+    if type(attestation) is not DependencyRuntimeAttestation:
+        _refuse("the dependency runtime report input is invalid")
+    report = {
+        "schema_version": attestation.schema_version,
+        "file_count": len(attestation.inventory),
+        "byte_total": sum(item[1] for item in attestation.inventory),
+        "inventory_sha256": attestation.inventory_sha256,
+        "python_executable_sha256": attestation.python_executable_sha256,
+        "python_identity_sha256": attestation.python_identity_sha256,
+        "files": [
+            {"path": path, "byte_count": byte_count, "sha256": sha256}
+            for path, byte_count, sha256 in attestation.inventory
+        ],
+    }
+    return json.dumps(
+        report,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+
+
+def _verified_head_bytes(
+    root: Path,
+    path: str,
+    tree: Mapping[str, tuple[str, str]],
+) -> bytes:
+    entry = tree.get(path)
+    if entry is None:
+        _refuse("a required runtime file is not committed")
+    expected = _git(root, "cat-file", "blob", entry[1])
+    observed = _read_unique_regular(root / Path(PurePosixPath(path)), root)
+    if observed != expected:
+        _refuse("runtime bytes differ from the committed source")
+    return expected
+
+
+def _walk_source_tree(source_root: Path) -> tuple[Path, ...]:
+    pending = [source_root]
+    files: list[Path] = []
+    while pending:
+        directory = pending.pop()
+        before = _directory_identity(directory)
+        try:
+            entries = tuple(os.scandir(directory))
+        except OSError:
+            _refuse("the runtime source inventory cannot be enumerated")
+        for entry in entries:
+            try:
+                metadata = entry.stat(follow_symlinks=False)
+            except OSError:
+                _refuse("the runtime source inventory cannot be inspected")
+            if bool(getattr(metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE):
+                _refuse("the runtime source inventory contains a reparse point")
+            path = Path(entry.path)
+            if stat.S_ISDIR(metadata.st_mode):
+                pending.append(path)
+            elif stat.S_ISREG(metadata.st_mode):
+                files.append(path)
+            else:
+                _refuse("the runtime source inventory contains a special file")
+        if _directory_identity(directory) != before:
+            _refuse("a runtime source directory changed during enumeration")
+    return tuple(files)
+
+
+def reject_importable_source_shadows(
+    root: Path,
+    tracked_source_paths: Sequence[str],
+) -> None:
+    """Reject extension modules and untracked Python source before any MRIE import."""
+    expected = set(tracked_source_paths)
+    if not expected or len(expected) != len(tuple(tracked_source_paths)):
+        _refuse("the tracked source inventory is invalid")
+    for path in _walk_source_tree(root / "src"):
+        relative = path.relative_to(root).as_posix()
+        name = path.name.casefold()
+        if any(name.endswith(suffix) for suffix in _IMPORTABLE_EXTENSION_SUFFIXES):
+            _refuse("an importable extension-module shadow exists in the source tree")
+        if any(name.endswith(suffix) for suffix in _BYTECODE_SUFFIXES):
+            _refuse("a bytecode shadow exists in the source tree")
+        if relative.startswith("src/mrie/") and name.endswith(".py") and relative not in expected:
+            _refuse("an untracked MRIE source module exists in the source tree")
+
+
+class _VerifiedMemorySourceLoader(importlib.abc.Loader):
+    """Execute one verified source blob and carry its runtime attestation."""
+
+    def __init__(
+        self,
+        fullname: str,
+        path: Path,
+        payload: bytes,
+        attestation: tuple[str, str, str, str, str, str],
+    ) -> None:
+        self._fullname = fullname
+        self._path = path
+        self._payload = payload
+        self.mrie_source_only_attestation = attestation
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> None:
+        del spec
+        return None
+
+    def exec_module(self, module: ModuleType) -> None:
+        code: CodeType = compile(
+            self._payload,
+            str(self._path),
+            "exec",
+            dont_inherit=True,
+        )
+        exec(code, vars(module))
+
+
+class _VerifiedDependencyLoader(importlib.abc.Loader):
+    """Wrap one normal loader while a retained handle freezes its exact origin."""
+
+    def __init__(
+        self,
+        fullname: str,
+        origin: Path,
+        delegate: importlib.abc.Loader,
+        guard: DependencyRuntimeGuard,
+    ) -> None:
+        self._fullname = fullname
+        self._origin = origin
+        self._delegate = delegate
+        self._guard = guard
+        relative, byte_count, sha256 = guard.validate_file(origin)
+        self.mrie_dependency_runtime_attestation = (
+            DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+            relative,
+            byte_count,
+            sha256,
+        )
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType | None:
+        create = getattr(self._delegate, "create_module", None)
+        if callable(create):
+            created = create(spec)
+            if created is not None and not isinstance(created, ModuleType):
+                _refuse("a frozen dependency loader created an invalid module")
+            return created
+        return None
+
+    def exec_module(self, module: ModuleType) -> None:
+        self._guard.validate_file(self._origin)
+        execute = getattr(self._delegate, "exec_module", None)
+        if not callable(execute):
+            _refuse("a frozen dependency loader cannot execute its module")
+        execute(module)
+        self._guard.validate_file(self._origin)
+        vars(module)["__mrie_dependency_runtime_attestation__"] = (
+            self.mrie_dependency_runtime_attestation
+        )
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._delegate, name)
+
+
+class ExactDependencyFinder(importlib.abc.MetaPathFinder):
+    """Mediate every import resolved from the complete retained `.venv` tree."""
+
+    def __init__(self, root: Path, guard: DependencyRuntimeGuard) -> None:
+        self._root = root
+        self._venv_root = root / Path(VENV_RELATIVE_PATH)
+        self._site_root = root / Path(SITE_PACKAGES_RELATIVE_PATH)
+        self._guard = guard
+        self._owner: ExactMrieSourceFinder | None = None
+        self._expected_sys_path: tuple[str, ...] | None = None
+
+    @staticmethod
+    def _is_within(path: Path, root: Path) -> bool:
+        try:
+            path.relative_to(root)
+        except ValueError:
+            return False
+        return True
+
+    def _trusted_host_origin(self, path: Path) -> bool:
+        roots = {
+            Path(os.path.abspath(sys.base_prefix)),
+            Path(os.path.abspath(sys.base_exec_prefix)),
+        }
+        return any(self._is_within(path, root) for root in roots)
+
+    def activate(self, owner: ExactMrieSourceFinder) -> None:
+        if self._owner is not None or owner is None:
+            _refuse("the dependency import guard cannot be rebound")
+        self._owner = owner
+        self._expected_sys_path = tuple(sys.path)
+
+    def _validate_search_path(self, value: object) -> None:
+        if type(value) is not str:
+            _refuse("a dependency import search path is invalid")
+        path = Path(os.path.abspath(value))
+        if self._is_within(path, self._venv_root):
+            self._guard.validate_directory(path)
+        elif not self._trusted_host_origin(path):
+            _refuse("a dependency import search path is outside the frozen runtime")
+
+    def find_spec(
+        self,
+        fullname: str,
+        path: object = None,
+        target: object = None,
+    ) -> importlib.machinery.ModuleSpec | None:
+        if path is not None:
+            if not isinstance(path, Sequence) or isinstance(path, str | bytes):
+                _refuse("a dependency package search path is invalid")
+            for entry in path:
+                self._validate_search_path(entry)
+        if target is not None and type(target) is not ModuleType:
+            _refuse("a dependency import target is invalid")
+        spec = importlib.machinery.PathFinder.find_spec(fullname, path, target)
+        if spec is None:
+            return None
+        locations = spec.submodule_search_locations
+        if locations is not None:
+            for location in tuple(locations):
+                self._validate_search_path(location)
+        origin = spec.origin
+        if origin in {None, "built-in", "frozen"}:
+            return spec
+        if type(origin) is not str:
+            _refuse("a dependency module origin is invalid")
+        origin_path = Path(os.path.abspath(origin))
+        if self._is_within(origin_path, self._venv_root):
+            self._guard.validate_file(origin_path)
+            loader = spec.loader
+            if not isinstance(loader, importlib.abc.Loader):
+                _refuse("a project-local dependency module lacks a governed loader")
+            spec.loader = _VerifiedDependencyLoader(
+                fullname,
+                origin_path,
+                loader,
+                self._guard,
+            )
+            return spec
+        if self._is_within(origin_path, self._root) or not self._trusted_host_origin(origin_path):
+            _refuse("a dependency module origin is outside the frozen runtime")
+        return spec
+
+    def validate_loaded_modules(self) -> None:
+        """Lightweight loaded-module and retained-handle validation; no tree scan/hash."""
+        if (
+            self._owner is None
+            or self._expected_sys_path is None
+            or len(sys.meta_path) < 2
+            or sys.meta_path[0] is not self._owner
+            or sys.meta_path[1] is not self
+            or tuple(sys.path) != self._expected_sys_path
+        ):
+            _refuse("the frozen dependency import boundary changed")
+        self._guard.lightweight_validate()
+        for name, candidate in tuple(sys.modules.items()):
+            if type(name) is not str or type(candidate) is not ModuleType:
+                continue
+            module_file = vars(candidate).get("__file__")
+            if type(module_file) is not str:
+                continue
+            module_path = Path(os.path.abspath(module_file))
+            if not self._is_within(module_path, self._venv_root):
+                continue
+            relative, byte_count, sha256 = self._guard.validate_file(module_path)
+            expected = (
+                DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+                relative,
+                byte_count,
+                sha256,
+            )
+            spec = vars(candidate).get("__spec__")
+            if (
+                type(spec) is not importlib.machinery.ModuleSpec
+                or type(spec.loader) is not _VerifiedDependencyLoader
+                or vars(candidate).get("__mrie_dependency_runtime_attestation__") != expected
+                or spec.loader.mrie_dependency_runtime_attestation != expected
+            ):
+                _refuse("a loaded project-local dependency lacks exact runtime attestation")
+
+
+class ExactMrieSourceFinder(importlib.abc.MetaPathFinder):
+    """Bind every ``mrie`` import to one verified, attested source blob."""
+
+    def __init__(
+        self,
+        root: Path,
+        sources: Mapping[str, bytes],
+        *,
+        launcher_sha256: str,
+        dependency_runtime: DependencyRuntimeAttestation | None = None,
+    ) -> None:
+        if (
+            type(launcher_sha256) is not str
+            or len(launcher_sha256) != 64
+            or any(character not in _SHA256_HEX for character in launcher_sha256)
+        ):
+            _refuse("the verified launcher identity is invalid")
+        files = [
+            {
+                "path": path,
+                "byte_count": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest().upper(),
+            }
+            for path, payload in sorted(sources.items())
+        ]
+        inventory_sha256 = (
+            hashlib.sha256(
+                json.dumps(
+                    files,
+                    allow_nan=False,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ).encode("utf-8")
+            )
+            .hexdigest()
+            .upper()
+        )
+        self.mrie_source_only_schema_version = SOURCE_ONLY_SCHEMA_VERSION
+        self.mrie_source_only_launcher_sha256 = launcher_sha256
+        self.mrie_source_only_inventory_sha256 = inventory_sha256
+        self.mrie_source_only_inventory = tuple(
+            (item["path"], item["byte_count"], item["sha256"]) for item in files
+        )
+        if dependency_runtime is None:
+            self.mrie_dependency_runtime_schema_version = None
+            self.mrie_dependency_runtime_inventory_sha256 = None
+            self.mrie_python_executable_sha256 = None
+            self.mrie_python_runtime_identity_sha256 = None
+            self.mrie_dependency_runtime_inventory = None
+            self._mrie_dependency_runtime_attestation = None
+        else:
+            if (
+                type(dependency_runtime) is not DependencyRuntimeAttestation
+                or dependency_runtime.schema_version != DEPENDENCY_RUNTIME_SCHEMA_VERSION
+                or _canonical_dependency_inventory_sha256(dependency_runtime.inventory)
+                != dependency_runtime.inventory_sha256
+            ):
+                _refuse("the verified dependency runtime attestation is invalid")
+            self.mrie_dependency_runtime_schema_version = dependency_runtime.schema_version
+            self.mrie_dependency_runtime_inventory_sha256 = dependency_runtime.inventory_sha256
+            self.mrie_python_executable_sha256 = dependency_runtime.python_executable_sha256
+            self.mrie_python_runtime_identity_sha256 = dependency_runtime.python_identity_sha256
+            self.mrie_dependency_runtime_inventory = dependency_runtime.inventory
+            self._mrie_dependency_runtime_attestation = dependency_runtime
+        self.mrie_dependency_finder = (
+            None
+            if dependency_runtime is None or dependency_runtime.guard is None
+            else ExactDependencyFinder(root, dependency_runtime.guard)
+        )
+        modules: dict[
+            str,
+            tuple[
+                Path,
+                bool,
+                bytes,
+                tuple[str, str, str, str, str, str],
+            ],
+        ] = {}
+        attestations: dict[str, tuple[str, str, str, str, str, str]] = {}
+        for path, payload in sources.items():
+            relative = PurePosixPath(path)
+            if (
+                not path.startswith("src/mrie/")
+                or not path.endswith(".py")
+                or relative.as_posix() != path
+                or ".." in relative.parts
+                or type(payload) is not bytes
+            ):
+                _refuse("the verified MRIE source inventory is invalid")
+            module_parts = list(relative.parts[2:])
+            is_package = module_parts[-1] == "__init__.py"
+            name_parts = (
+                module_parts[:-1]
+                if is_package
+                else [
+                    *module_parts[:-1],
+                    module_parts[-1][:-3],
+                ]
+            )
+            if any(not part.isidentifier() for part in name_parts):
+                _refuse("the verified MRIE module name is invalid")
+            fullname = ".".join(("mrie", *name_parts))
+            if fullname in modules:
+                _refuse("the verified MRIE module inventory is ambiguous")
+            attestation = (
+                SOURCE_ONLY_SCHEMA_VERSION,
+                str(LAUNCHER_RELATIVE_PATH),
+                launcher_sha256,
+                inventory_sha256,
+                path,
+                hashlib.sha256(payload).hexdigest().upper(),
+            )
+            modules[fullname] = (
+                root / Path(relative),
+                is_package,
+                payload,
+                attestation,
+            )
+            attestations[fullname] = attestation
+        if "mrie" not in modules:
+            _refuse("the verified MRIE package root is absent")
+        self._modules = modules
+        self.mrie_source_only_attestations = MappingProxyType(attestations)
+
+    def activate_dependency_runtime(self) -> None:
+        dependency_finder = self.mrie_dependency_finder
+        if type(dependency_finder) is not ExactDependencyFinder:
+            _refuse("the retained dependency import finder is absent")
+        dependency_finder.activate(self)
+
+    def mrie_validate_dependency_runtime(self) -> tuple[str, str, str, str, int]:
+        dependency_runtime = self._mrie_dependency_runtime_attestation
+        dependency_finder = self.mrie_dependency_finder
+        if (
+            type(dependency_runtime) is not DependencyRuntimeAttestation
+            or type(dependency_finder) is not ExactDependencyFinder
+            or dependency_runtime.guard is None
+        ):
+            _refuse("the retained dependency runtime is absent")
+        dependency_finder.validate_loaded_modules()
+        return (
+            dependency_runtime.schema_version,
+            dependency_runtime.inventory_sha256,
+            dependency_runtime.python_executable_sha256,
+            dependency_runtime.python_identity_sha256,
+            dependency_runtime.guard.full_scan_count,
+        )
+
+    def find_spec(
+        self,
+        fullname: str,
+        path: object = None,
+        target: object = None,
+    ) -> importlib.machinery.ModuleSpec | None:
+        del path, target
+        if fullname != "mrie" and not fullname.startswith("mrie."):
+            return None
+        binding = self._modules.get(fullname)
+        if binding is None:
+            raise ModuleNotFoundError(
+                "Unapproved MRIE module is outside the verified source-only inventory."
+            )
+        source_path, is_package, payload, attestation = binding
+        loader = _VerifiedMemorySourceLoader(
+            fullname,
+            source_path,
+            payload,
+            attestation,
+        )
+        spec = importlib.util.spec_from_loader(
+            fullname,
+            loader,
+            origin=str(source_path),
+            is_package=is_package,
+        )
+        if spec is None:
+            _refuse("a verified MRIE module spec could not be constructed")
+        spec.has_location = True
+        return spec
+
+
+def _validate_loaded_source_runtime(
+    root: Path,
+    finder: ExactMrieSourceFinder,
+    *,
+    launcher_sha256: str,
+    inventory_sha256: str,
+    dependency_runtime_inventory_sha256: str,
+    python_executable_sha256: str,
+    python_runtime_identity_sha256: str,
+    required_modules: Sequence[str] = (),
+    loaded_modules: Mapping[str, object] | None = None,
+    meta_path: Sequence[object] | None = None,
+) -> None:
+    """Require the exact finder and attested loader for every loaded MRIE module."""
+    if "sitecustomize" in sys.modules or "usercustomize" in sys.modules:
+        _refuse("Python startup customization is incompatible with source-only execution")
+    _assert_isolated_interpreter_for_runtime()
+    active_meta_path = tuple(sys.meta_path if meta_path is None else meta_path)
+    if not active_meta_path or active_meta_path[0] is not finder:
+        _refuse("the verified MRIE source-only finder was displaced")
+    if (
+        getattr(finder, "mrie_source_only_schema_version", None) != SOURCE_ONLY_SCHEMA_VERSION
+        or getattr(finder, "mrie_source_only_launcher_sha256", None) != launcher_sha256
+        or getattr(finder, "mrie_source_only_inventory_sha256", None) != inventory_sha256
+        or getattr(finder, "mrie_dependency_runtime_schema_version", None)
+        != DEPENDENCY_RUNTIME_SCHEMA_VERSION
+        or getattr(finder, "mrie_dependency_runtime_inventory_sha256", None)
+        != dependency_runtime_inventory_sha256
+        or getattr(finder, "mrie_python_executable_sha256", None) != python_executable_sha256
+        or getattr(finder, "mrie_python_runtime_identity_sha256", None)
+        != python_runtime_identity_sha256
+    ):
+        _refuse("the verified MRIE source or dependency runtime identity changed")
+    dependency_runtime = getattr(finder, "_mrie_dependency_runtime_attestation", None)
+    runtime_validator = getattr(finder, "mrie_validate_dependency_runtime", None)
+    if (
+        type(dependency_runtime) is not DependencyRuntimeAttestation
+        or not callable(runtime_validator)
+        or runtime_validator()
+        != (
+            DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+            dependency_runtime_inventory_sha256,
+            python_executable_sha256,
+            python_runtime_identity_sha256,
+            1,
+        )
+    ):
+        _refuse("the retained dependency runtime attestation changed")
+    modules = sys.modules if loaded_modules is None else loaded_modules
+    loaded_mrie: set[str] = set()
+    for module_name, candidate in tuple(modules.items()):
+        if module_name != "mrie" and not module_name.startswith("mrie."):
+            continue
+        loaded_mrie.add(module_name)
+        if type(candidate) is not ModuleType:
+            _refuse("a loaded MRIE module has an invalid runtime identity")
+        namespace = vars(candidate)
+        module_file = namespace.get("__file__")
+        spec = namespace.get("__spec__")
+        if type(module_file) is not str or type(spec) is not importlib.machinery.ModuleSpec:
+            _refuse("a loaded MRIE module lacks an exact source-only origin")
+        origin = spec.origin
+        if type(origin) is not str:
+            _refuse("a loaded MRIE module lacks an exact source-only origin")
+        module_path = Path(os.path.abspath(module_file))
+        origin_path = Path(os.path.abspath(origin))
+        if (
+            os.path.normcase(module_path) != os.path.normcase(origin_path)
+            or module_path.suffix.casefold() != ".py"
+        ):
+            _refuse("a loaded MRIE module did not originate from exact Python source")
+        try:
+            relative = module_path.relative_to(root).as_posix()
+        except ValueError:
+            _refuse("a loaded MRIE module is outside the verified source inventory")
+        expected_attestation = finder.mrie_source_only_attestations.get(module_name)
+        loader = spec.loader
+        if (
+            expected_attestation is None
+            or expected_attestation[4] != relative
+            or type(loader) is not _VerifiedMemorySourceLoader
+            or getattr(loader, "mrie_source_only_attestation", None) != expected_attestation
+        ):
+            _refuse("a loaded MRIE module lacks exact source-only attestation")
+    if not set(required_modules).issubset(loaded_mrie):
+        _refuse("a required MRIE source-only module is absent")
+
+
+def _assert_isolated_interpreter_for_runtime() -> None:
+    flags = sys.flags
+    if (
+        flags.isolated != 1
+        or flags.no_site != 1
+        or flags.dont_write_bytecode != 1
+        or not bool(getattr(flags, "safe_path", False))
+    ):
+        _refuse("Python must retain the exact -I -S -B -P isolation flags")
+
+
+def _prepare_source_only_imports(
+    *,
+    root: Path,
+    expected_command: str,
+    expected_python_executable_sha256: str,
+    expected_dependency_runtime_inventory_sha256: str,
+    expected_python_runtime_identity_sha256: str,
+) -> tuple[dict[str, object], ExactMrieSourceFinder]:
+    _assert_isolated_interpreter()
+    try:
+        resolved_root = root.resolve(strict=True)
+        resolved_launcher = Path(__file__).resolve(strict=True)
+    except OSError:
+        _refuse("the exact project root or launcher is unavailable")
+    if resolved_root != EXPECTED_ROOT or resolved_launcher != (
+        EXPECTED_ROOT / Path(LAUNCHER_RELATIVE_PATH)
+    ):
+        _refuse("the launcher is outside the exact authorized MRIE root")
+    root_identity = _directory_identity(root)
+    source_identity = _directory_identity(root / "src")
+    try:
+        git_root = Path(
+            _decode_git_line(_git(root, "rev-parse", "--show-toplevel"), label="Git root")
+        ).resolve(strict=True)
+    except OSError:
+        _refuse("the Git worktree root cannot be resolved")
+    if git_root != root:
+        _refuse("the Git worktree is outside the exact authorized MRIE root")
+    if _decode_git_line(_git(root, "branch", "--show-current"), label="Git branch") != "main":
+        _refuse("the live launcher requires the local main branch")
+    if _git(root, "remote").strip():
+        _refuse("the live launcher requires an isolated repository with no remote")
+    flags = tuple(item for item in _git(root, "ls-files", "-v", "-z").split(b"\0") if item)
+    if not flags or any(not item.startswith(b"H ") for item in flags):
+        _refuse("hidden tracked-file index flags are prohibited")
+    if _git(
+        root,
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=all",
+        "--ignore-submodules=all",
+    ):
+        _refuse("the live launcher requires a clean committed worktree")
+
+    required = (
+        str(LAUNCHER_RELATIVE_PATH),
+        str(AUTHORITY_RELATIVE_PATH),
+        str(REVIEW_RELATIVE_PATH),
+        str(USER_AUTHORIZATION_RELATIVE_PATH),
+        str(CURRENT_PHASE_RELATIVE_PATH),
+    )
+    tree = _tree_entries(root, "HEAD", "src/mrie", *required)
+    launcher_bytes = _verified_head_bytes(root, str(LAUNCHER_RELATIVE_PATH), tree)
+    authority_bytes = _verified_head_bytes(root, str(AUTHORITY_RELATIVE_PATH), tree)
+    review_bytes = _verified_head_bytes(root, str(REVIEW_RELATIVE_PATH), tree)
+    user_authorization_bytes = _verified_head_bytes(
+        root, str(USER_AUTHORIZATION_RELATIVE_PATH), tree
+    )
+    current_phase_bytes = _verified_head_bytes(root, str(CURRENT_PHASE_RELATIVE_PATH), tree)
+    authority, dependency_runtime = _validate_predependency_then_attest(
+        root,
+        authority_bytes=authority_bytes,
+        review_bytes=review_bytes,
+        user_authorization_bytes=user_authorization_bytes,
+        current_phase_bytes=current_phase_bytes,
+        launcher_bytes=launcher_bytes,
+        expected_command=expected_command,
+        expected_python_executable_sha256=expected_python_executable_sha256,
+        expected_dependency_runtime_inventory_sha256=(expected_dependency_runtime_inventory_sha256),
+        expected_python_runtime_identity_sha256=expected_python_runtime_identity_sha256,
+    )
+    if (
+        dependency_runtime.python_executable_sha256 != expected_python_executable_sha256
+        or dependency_runtime.inventory_sha256 != expected_dependency_runtime_inventory_sha256
+        or dependency_runtime.python_identity_sha256 != expected_python_runtime_identity_sha256
+    ):
+        _refuse("the installed dependency runtime does not match frozen authority")
+
+    # Re-read both HEAD and worktree phase bytes after dependency attestation and
+    # immediately before exposing the verified source/import runtime.
+    current_phase_tree = _tree_entries(root, "HEAD", str(CURRENT_PHASE_RELATIVE_PATH))
+    current_phase_bytes = _verified_head_bytes(
+        root,
+        str(CURRENT_PHASE_RELATIVE_PATH),
+        current_phase_tree,
+    )
+    _validate_current_phase_bytes(
+        current_phase_bytes,
+        expected_sha256=authority["current_phase_sha256"],
+    )
+
+    source_paths = tuple(
+        sorted(path for path in tree if path.startswith("src/mrie/") and path.endswith(".py"))
+    )
+    reject_importable_source_shadows(root, source_paths)
+    sources = {path: _verified_head_bytes(root, path, tree) for path in source_paths}
+    if (
+        _directory_identity(root) != root_identity
+        or _directory_identity(root / "src") != source_identity
+    ):
+        _refuse("the project or source root changed during verification")
+    launcher_sha256 = hashlib.sha256(launcher_bytes).hexdigest().upper()
+    finder = ExactMrieSourceFinder(
+        root,
+        sources,
+        launcher_sha256=launcher_sha256,
+        dependency_runtime=dependency_runtime,
+    )
+    sys.meta_path.insert(0, finder)
+    dependency_finder = finder.mrie_dependency_finder
+    if type(dependency_finder) is not ExactDependencyFinder:
+        _refuse("the retained dependency import finder is absent")
+    sys.meta_path.insert(1, dependency_finder)
+    site_packages = root / ".venv/Lib/site-packages"
+    if not site_packages.is_dir():
+        _refuse("the project-local dependency environment is unavailable")
+    sys.path.append(str(site_packages))
+    finder.activate_dependency_runtime()
+    return authority, finder
+
+
+def _prepare_rehearsal_imports(root: Path) -> None:
+    """Bind the offline rehearsal to in-memory project source, without live authority."""
+    _assert_isolated_interpreter()
+    try:
+        resolved_root = root.resolve(strict=True)
+        resolved_launcher = Path(__file__).resolve(strict=True)
+    except OSError:
+        _refuse("the exact project root or rehearsal launcher is unavailable")
+    if resolved_root != EXPECTED_ROOT or resolved_launcher != (
+        EXPECTED_ROOT / Path(LAUNCHER_RELATIVE_PATH)
+    ):
+        _refuse("the rehearsal launcher is outside the exact authorized MRIE root")
+    root_identity = _directory_identity(root)
+    source_identity = _directory_identity(root / "src")
+    inventory = _walk_source_tree(root / "src")
+    extension_shadows = tuple(
+        path
+        for path in inventory
+        if any(path.name.casefold().endswith(suffix) for suffix in _IMPORTABLE_EXTENSION_SUFFIXES)
+    )
+    if extension_shadows:
+        _refuse("an importable extension-module shadow exists in the rehearsal source tree")
+    source_paths = tuple(
+        sorted(
+            path.relative_to(root).as_posix()
+            for path in inventory
+            if path.relative_to(root).as_posix().startswith("src/mrie/")
+            and path.name.casefold().endswith(".py")
+        )
+    )
+    sources = {
+        path: _read_unique_regular(root / Path(PurePosixPath(path)), root) for path in source_paths
+    }
+    if (
+        _directory_identity(root) != root_identity
+        or _directory_identity(root / "src") != source_identity
+    ):
+        _refuse("the project or rehearsal source root changed during verification")
+    launcher_sha256 = (
+        hashlib.sha256(_read_unique_regular(root / Path(LAUNCHER_RELATIVE_PATH), root))
+        .hexdigest()
+        .upper()
+    )
+    sys.meta_path.insert(
+        0,
+        ExactMrieSourceFinder(
+            root,
+            sources,
+            launcher_sha256=launcher_sha256,
+        ),
+    )
+    site_packages = root / ".venv/Lib/site-packages"
+    if not site_packages.is_dir():
+        _refuse("the project-local dependency environment is unavailable")
+    sys.path.append(str(site_packages))
+
+
+def _run_offline_rehearsal(argv: Sequence[str]) -> None:
+    cutoff_text, run_id, destination, json_output = _parse_rehearsal_arguments(argv)
+    _prepare_rehearsal_imports(EXPECTED_ROOT)
+
+    from datetime import date
+
+    from mrie.errors import MrieError
+    from mrie.settings import load_settings
+    from mrie.sources.incremental_rehearsal import (
+        IncrementalRehearsalPolicy,
+        render_incremental_rehearsal,
+        run_incremental_vintage,
+    )
+
+    try:
+        cutoff = date.fromisoformat(cutoff_text)
+        if cutoff.isoformat() != cutoff_text:
+            raise ValueError
+        settings = load_settings(
+            explicit={"source": {"network_enabled": False}},
+            inspect_source_storage=False,
+        )
+        if settings.source.network_enabled:
+            _refuse("the rehearsal cannot enable source network access")
+        policy = IncrementalRehearsalPolicy(
+            read_timeout_seconds=settings.source.read_timeout_seconds,
+            max_response_bytes=settings.source.max_response_bytes,
+            max_requests_per_minute=settings.source.max_requests_per_minute,
+            base_backoff_seconds=settings.source.retry.base_backoff_seconds,
+            max_backoff_seconds=settings.source.retry.max_backoff_seconds,
+            jitter_seconds=settings.source.retry.jitter_seconds,
+        )
+        result = run_incremental_vintage(
+            mode="REHEARSE",
+            root=settings.project.authorized_root,
+            cutoff=cutoff,
+            run_id=run_id,
+            destination=destination,
+            policy=policy,
+        )
+    except (MrieError, ValueError) as exc:
+        print(f"MRIE incremental vintage rehearsal failed: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    print(result.to_json() if json_output else render_incremental_rehearsal(result))
+
+
+def _run_dependency_runtime_audit(argv: Sequence[str]) -> None:
+    """Report the exact read-only installed-runtime inventory candidate."""
+    if tuple(argv) != ("--mode", "RUNTIME-AUDIT"):
+        _refuse("runtime-audit arguments do not match the read-only command shape")
+    _assert_isolated_interpreter()
+    try:
+        resolved_root = EXPECTED_ROOT.resolve(strict=True)
+        resolved_launcher = Path(__file__).resolve(strict=True)
+    except OSError:
+        _refuse("the runtime-audit root or launcher is unavailable")
+    if resolved_root != EXPECTED_ROOT or resolved_launcher != (
+        EXPECTED_ROOT / Path(LAUNCHER_RELATIVE_PATH)
+    ):
+        _refuse("the runtime audit is outside the exact authorized MRIE root")
+    attestation = attest_dependency_runtime(EXPECTED_ROOT)
+    try:
+        print(canonical_dependency_runtime_report(attestation))
+    finally:
+        attestation.close()
+
+
+def _run_frozen_live(argv: Sequence[str]) -> None:
+    (
+        cutoff,
+        run_id,
+        destination,
+        launcher_sha256,
+        python_executable_sha256,
+        dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256,
+        json_output,
+    ) = _parse_exact_arguments(argv)
+    expected_command = exact_launcher_command(
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
+    _authority_document, finder = _prepare_source_only_imports(
+        root=EXPECTED_ROOT,
+        expected_command=expected_command,
+        expected_python_executable_sha256=python_executable_sha256,
+        expected_dependency_runtime_inventory_sha256=(dependency_runtime_inventory_sha256),
+        expected_python_runtime_identity_sha256=python_runtime_identity_sha256,
+    )
+    inventory_sha256 = finder.mrie_source_only_inventory_sha256
+    _validate_loaded_source_runtime(
+        EXPECTED_ROOT,
+        finder,
+        launcher_sha256=launcher_sha256,
+        inventory_sha256=inventory_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_executable_sha256=python_executable_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+    )
+
+    from datetime import UTC, datetime
+
+    from mrie.errors import MrieError
+    from mrie.settings import load_settings
+    from mrie.sources.incremental_run import (
+        _issue_ir_r1_source_runtime_permit,
+        execute_frozen_ir_r1,
+        render_ir_r1_result,
+        validate_ir_r1_cli_authority,
+    )
+
+    required_modules = (
+        "mrie",
+        "mrie.errors",
+        "mrie.settings",
+        "mrie.sources.incremental_run",
+    )
+
+    def require_source_only_runtime() -> None:
+        _validate_loaded_source_runtime(
+            EXPECTED_ROOT,
+            finder,
+            launcher_sha256=launcher_sha256,
+            inventory_sha256=inventory_sha256,
+            dependency_runtime_inventory_sha256=(dependency_runtime_inventory_sha256),
+            python_executable_sha256=python_executable_sha256,
+            python_runtime_identity_sha256=python_runtime_identity_sha256,
+            required_modules=required_modules,
+        )
+
+    require_source_only_runtime()
+
+    try:
+        authority = validate_ir_r1_cli_authority(
+            cutoff_text=cutoff,
+            run_id=run_id,
+            destination=destination,
+            json_output=json_output,
+            now=datetime.now(UTC),
+        )
+        require_source_only_runtime()
+        settings = load_settings(
+            explicit={"source": {"network_enabled": True}},
+            inspect_source_storage=False,
+        )
+        require_source_only_runtime()
+        runtime_permit = _issue_ir_r1_source_runtime_permit(
+            authority,
+            launcher_sha256=launcher_sha256,
+            inventory_sha256=inventory_sha256,
+            dependency_runtime_inventory_sha256=(dependency_runtime_inventory_sha256),
+            python_executable_sha256=python_executable_sha256,
+            python_runtime_identity_sha256=python_runtime_identity_sha256,
+        )
+        require_source_only_runtime()
+        result = execute_frozen_ir_r1(
+            settings,
+            authority,
+            source_runtime_permit=runtime_permit,
+        )
+    except MrieError as exc:
+        print(f"MRIE incremental vintage RUN refused: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    print(result.to_json() if json_output else render_ir_r1_result(result))
+
+
+def main() -> None:
+    """Dispatch one exact offline rehearsal or externally verified live action."""
+    arguments = tuple(sys.argv[1:])
+    if arguments[:2] == ("--mode", "REHEARSE"):
+        _run_offline_rehearsal(arguments)
+        return
+    if arguments[:2] == ("--mode", "RUNTIME-AUDIT"):
+        _run_dependency_runtime_audit(arguments)
+        return
+    if arguments[:2] == ("--mode", "RUN"):
+        _run_frozen_live(arguments)
+        return
+    _refuse("mode must be exactly REHEARSE or RUN")
+
+
+if __name__ == "__main__":
+    main()

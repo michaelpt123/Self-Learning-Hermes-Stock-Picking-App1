@@ -1,5 +1,7 @@
 """Repository-boundary tests for the authorized engineering foundation."""
 
+import ast
+import base64
 import functools
 import json
 import re
@@ -12,9 +14,15 @@ from typing import Any, cast
 
 import pytest
 
-from mrie.doctor import scan_project_tree
+from mrie.doctor import DoctorAccessMode, scan_project_tree
 
 ROOT = Path(__file__).resolve().parents[1]
+LIVE_RAW_NODEIDS = frozenset(
+    {
+        "tests/test_evidence_verification.py::test_admitted_raw_evidence_reconciles_on_this_machine",
+        "tests/test_evidence_verification.py::test_doctor_raw_inventory_check_on_admitted_root",
+    }
+)
 
 REQUIRED_FILES = {
     ".editorconfig",
@@ -46,6 +54,7 @@ REQUIRED_FILES = {
     "requirements.lock",
     "scripts/bootstrap.ps1",
     "scripts/check.ps1",
+    "scripts/ir_r1_run.py",
     "scripts/reproduce_phase1.ps1",
     "scripts/security_check.ps1",
     "config/sources/yfinance.v1.yaml",
@@ -82,6 +91,52 @@ PROHIBITED_DIRECT_DEPENDENCIES = {
     "torch",
     "xgboost",
 }
+
+
+def _is_live_raw_marker(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "live_raw"
+        and isinstance(node.value, ast.Attribute)
+        and node.value.attr == "mark"
+        and isinstance(node.value.value, ast.Name)
+        and node.value.value.id == "pytest"
+    )
+
+
+def _decorated_live_raw_nodeids(path: Path) -> tuple[dict[str, int], int]:
+    """Return exact pytest-style nodes and every AST reference to the live marker."""
+    relative = path.relative_to(ROOT).as_posix()
+    tree = ast.parse(path.read_bytes(), filename=relative)
+    decorated: dict[str, int] = {}
+
+    def visit(body: list[ast.stmt], parents: tuple[str, ...] = ()) -> None:
+        for node in body:
+            if isinstance(node, ast.ClassDef):
+                marker_count = sum(
+                    1
+                    for decorator in node.decorator_list
+                    for child in ast.walk(decorator)
+                    if _is_live_raw_marker(child)
+                )
+                if marker_count:
+                    nodeid = "::".join((relative, *parents, node.name))
+                    decorated[nodeid] = marker_count
+                visit(node.body, (*parents, node.name))
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                marker_count = sum(
+                    1
+                    for decorator in node.decorator_list
+                    for child in ast.walk(decorator)
+                    if _is_live_raw_marker(child)
+                )
+                if marker_count:
+                    nodeid = "::".join((relative, *parents, node.name))
+                    decorated[nodeid] = marker_count
+
+    visit(tree.body)
+    marker_reference_count = sum(1 for node in ast.walk(tree) if _is_live_raw_marker(node))
+    return decorated, marker_reference_count
 
 
 def _normalized_requirement_name(requirement: str) -> str:
@@ -162,6 +217,11 @@ def _exact_import_bootstrap() -> str:
     return _powershell_literal_block(security, "exactMrieImportBootstrap")
 
 
+def _python_envelope_bootstrap() -> str:
+    security = (ROOT / "scripts/security_check.ps1").read_text(encoding="utf-8")
+    return _powershell_literal_block(security, "pythonEnvelopeBootstrap")
+
+
 def _run_network_import_scanner(
     tmp_path: Path,
     source: str,
@@ -204,6 +264,50 @@ def test_expected_project_metadata() -> None:
     assert project["requires-python"] == ">=3.12,<3.13"
 
 
+def test_live_raw_marker_is_limited_to_exact_reviewed_test_nodes() -> None:
+    decorated: dict[str, int] = {}
+    marker_reference_count = 0
+    for path in sorted((ROOT / "tests").rglob("*.py")):
+        file_nodes, file_reference_count = _decorated_live_raw_nodeids(path)
+        decorated.update(file_nodes)
+        marker_reference_count += file_reference_count
+
+    assert frozenset(decorated) == LIVE_RAW_NODEIDS
+    assert all(count == 1 for count in decorated.values())
+    assert marker_reference_count == len(LIVE_RAW_NODEIDS)
+
+
+def test_pytest_collects_only_the_exact_reviewed_live_raw_nodes() -> None:
+    completed = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-m", "live_raw"],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert completed.returncode == 0, completed.stderr
+    collected = frozenset(
+        line.strip().replace("\\", "/")
+        for line in completed.stdout.splitlines()
+        if line.strip().startswith("tests") and "::" in line
+    )
+    assert collected == LIVE_RAW_NODEIDS
+
+
+def test_legacy_acquire_core_is_a_preinspection_echo_and_exit_tombstone() -> None:
+    tree = ast.parse((ROOT / "src/mrie/cli.py").read_bytes(), filename="src/mrie/cli.py")
+    function = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "source_acquire_core"
+    )
+    body = ast.Module(body=function.body, type_ignores=[])
+    assert not any(isinstance(node, (ast.Import, ast.ImportFrom)) for node in ast.walk(body))
+    calls = {ast.unparse(node.func) for node in ast.walk(body) if isinstance(node, ast.Call)}
+    assert calls == {"typer.echo", "typer.Exit"}
+
+
 def test_no_prohibited_runtime_dependency_is_declared() -> None:
     parsed = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = cast(dict[str, Any], parsed["project"])
@@ -225,8 +329,8 @@ def test_env_example_contains_no_obvious_secret_or_sensitive_field() -> None:
         assert not re.search(r"(?i)(-----BEGIN|sk-[a-z0-9]|password|secret|token)", value)
 
 
-def test_only_governed_duckdb_artifact_exists() -> None:
-    scan = scan_project_tree(ROOT)
+def test_only_governed_nonprotected_data_artifact_exists() -> None:
+    scan = scan_project_tree(ROOT, access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
     assert ROOT / "data/warehouse/mrie.duckdb" in scan.artifacts
     # Besides the warehouse, only manifested silver or gold artifacts may exist (ADR 0011 6b/6c).
     for artifact in scan.artifacts:
@@ -255,6 +359,43 @@ def test_governed_database_is_ignored_and_untracked() -> None:
     )
     assert ignored.returncode == 0
     assert tracked.stdout.strip() == ""
+
+
+def test_python_cache_ignores_do_not_hide_windows_extension_modules() -> None:
+    ignored_bytecode = subprocess.run(
+        [
+            "git",
+            "check-ignore",
+            "--quiet",
+            "--no-index",
+            "--",
+            "src/mrie/__pycache__/probe.pyc",
+        ],
+        cwd=ROOT,
+        check=False,
+    )
+    ignored_optimized = subprocess.run(
+        ["git", "check-ignore", "--quiet", "--no-index", "--", "src/mrie/probe.pyo"],
+        cwd=ROOT,
+        check=False,
+    )
+    visible_extension = subprocess.run(
+        [
+            "git",
+            "check-ignore",
+            "--quiet",
+            "--no-index",
+            "--",
+            "src/mrie/sources/incremental_run.cp312-win_amd64.pyd",
+        ],
+        cwd=ROOT,
+        check=False,
+    )
+
+    assert ignored_bytecode.returncode == 0
+    assert ignored_optimized.returncode == 0
+    assert visible_extension.returncode == 1
+    assert "*.py[cod]" not in (ROOT / ".gitignore").read_text(encoding="utf-8")
 
 
 def test_source_surface_is_limited_to_checkpoint_1c_modules() -> None:
@@ -296,6 +437,7 @@ def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
     bootstrap = (ROOT / "scripts/bootstrap.ps1").read_text(encoding="utf-8")
     reproduction = (ROOT / "scripts/reproduce_phase1.ps1").read_text(encoding="utf-8")
     security = (ROOT / "scripts/security_check.ps1").read_text(encoding="utf-8")
+    check = (ROOT / "scripts/check.ps1").read_text(encoding="utf-8")
 
     assert "--require-hashes" in bootstrap
     assert "--no-cache-dir" in bootstrap
@@ -307,7 +449,12 @@ def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
     assert "security_check.ps1" in reproduction
     assert "git log --all" in security
     assert "requirements.lock" in security
-    assert "$projectRoot doctor --json" in security
+    assert "$doctorInvocationArguments = @($projectRoot) + @($doctorBoundaryArgs)" in security
+    assert "[switch]$IrI1OfflineVerification" in security
+    assert '"--offline-no-protected-data"' in security
+    assert "[switch]$IrI1OfflineVerification" in check
+    assert "not live_raw" in check
+    assert "-IrI1OfflineVerification:$IrI1OfflineVerification" in check
     assert "-I -S -B" in security
     assert "MriePathGuard" in security
     assert "OpenReparsePoint" in security
@@ -325,11 +472,134 @@ def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
     assert "Unapproved project dependency module is outside the fixed inventory" in security
     assert "Unapproved top-level dependency is outside the fixed inventory" in security
     assert "$importInventoryJson" in security
+    assert "tracked_files = @($trackedFiles)" in security
+    assert 'tracked_paths = _import_inventory["tracked_files"]' in security
+    assert "$expectedLockHash @trackedFiles" not in security
+    python_invocations = [
+        line.strip() for line in security.splitlines() if "& $venvPython -I -S -B -c" in line
+    ]
+    assert len(python_invocations) == 4
+    assert all(line.endswith("$pythonEnvelopeBootstrap") for line in python_invocations)
+    assert "$pythonCodeBootstrap" not in security
+    assert "New-PythonInvocationEnvelopeBase64" in security
+    assert "mrie.security_python_invocation.v1" in security
     assert "safe_read_bytes" in security
     assert "safe_read_text" in security
     assert "Get-ChildItem" not in security
     assert "Get-FileHash" not in security
     assert "ReadAllText" not in security
+
+
+def test_security_python_invocation_envelope_keeps_large_data_off_process_argv() -> None:
+    stdin_text = '{"fixed":"inventory\u2713"}'
+    long_argument = "x" * 40_000
+    program = 'import json,sys\nprint(json.dumps({"stdin": sys.stdin.read(), "argv": sys.argv}))\n'
+    envelope = json.dumps(
+        {
+            "schema": "mrie.security_python_invocation.v1",
+            "program_base64": base64.b64encode(program.encode("utf-8")).decode("ascii"),
+            "stdin_text": stdin_text,
+            "argv": [long_argument, "tail\u2713"],
+        },
+        ensure_ascii=False,
+    )
+    envelope_base64 = base64.b64encode(envelope.encode("utf-8")).decode("ascii")
+
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-c", _python_envelope_bootstrap()],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=envelope_base64,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    result = json.loads(completed.stdout)
+    assert result == {
+        "stdin": stdin_text,
+        "argv": ["mrie-security-check", long_argument, "tail\u2713"],
+    }
+
+
+@pytest.mark.parametrize(
+    "envelope",
+    [
+        {
+            "schema": "wrong-schema",
+            "program_base64": "cGFzcw==",
+            "stdin_text": "",
+            "argv": [],
+        },
+        {
+            "schema": "mrie.security_python_invocation.v1",
+            "program_base64": "cGFzcw==",
+            "stdin_text": "",
+            "argv": "not-a-list",
+        },
+        {
+            "schema": "mrie.security_python_invocation.v1",
+            "program_base64": "not-base64!",
+            "stdin_text": "",
+            "argv": [],
+        },
+    ],
+)
+def test_security_python_invocation_envelope_rejects_invalid_input(
+    envelope: dict[str, object],
+) -> None:
+    envelope_base64 = base64.b64encode(
+        json.dumps(envelope, ensure_ascii=False).encode("utf-8")
+    ).decode("ascii")
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-c", _python_envelope_bootstrap()],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=envelope_base64,
+    )
+
+    assert completed.returncode == 1
+    assert "Security Python invocation" in completed.stderr
+
+
+def test_security_python_invocation_envelope_rejects_invalid_outer_base64() -> None:
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-c", _python_envelope_bootstrap()],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input="not-base64!",
+    )
+
+    assert completed.returncode == 1
+    assert "Security Python invocation envelope could not be decoded" in completed.stderr
+
+
+def test_security_python_invocation_envelope_rejects_duplicate_members() -> None:
+    duplicate_envelope = (
+        '{"schema":"wrong-schema",'
+        '"schema":"mrie.security_python_invocation.v1",'
+        '"program_base64":"cGFzcw==","stdin_text":"","argv":[]}'
+    )
+    envelope_base64 = base64.b64encode(duplicate_envelope.encode("utf-8")).decode("ascii")
+    completed = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-c", _python_envelope_bootstrap()],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=envelope_base64,
+    )
+
+    assert completed.returncode == 1
+    assert "Security Python invocation envelope could not be decoded" in completed.stderr
 
 
 @pytest.mark.parametrize(

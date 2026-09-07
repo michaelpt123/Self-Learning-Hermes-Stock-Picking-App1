@@ -22,6 +22,7 @@ from mrie.paths import (
     AUTHORIZED_ROOT,
     discover_project_root,
     resolve_project_path,
+    resolve_project_path_lexically,
     safe_read_text,
     validate_project_root,
 )
@@ -303,8 +304,11 @@ def load_settings(
     environment: Mapping[str, str] | None = None,
     env_file: Path | None = None,
     expected_root: Path | None = AUTHORIZED_ROOT,
+    inspect_source_storage: bool = True,
 ) -> Settings:
     """Load settings with explicit > environment > root .env > YAML precedence."""
+    if type(inspect_source_storage) is not bool:
+        raise SettingsError("Source-storage inspection mode must be boolean.")
     project_root = (
         discover_project_root()
         if root is None
@@ -347,12 +351,19 @@ def load_settings(
 
     try:
         resolved_paths = {
-            name: resolve_project_path(value, project_root)
+            name: (
+                resolve_project_path_lexically(value, project_root)
+                if not inspect_source_storage and name == "raw"
+                else resolve_project_path(value, project_root)
+            )
             for name, value in settings.paths.model_dump().items()
         }
         resolved_log_path = resolve_project_path(settings.logging.jsonl_path, project_root)
-        resolved_source_path = resolve_project_path(settings.source.raw_path, project_root)
-        resolved_source_cache_path = resolve_project_path(settings.source.cache_path, project_root)
+        source_resolver = (
+            resolve_project_path if inspect_source_storage else resolve_project_path_lexically
+        )
+        resolved_source_path = source_resolver(settings.source.raw_path, project_root)
+        resolved_source_cache_path = source_resolver(settings.source.cache_path, project_root)
     except PathContainmentError as exc:
         raise SettingsError(str(exc)) from exc
     intended_database = project_root / "data/warehouse/mrie.duckdb"

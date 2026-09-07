@@ -7,7 +7,9 @@ import json
 import traceback
 from dataclasses import FrozenInstanceError
 from datetime import UTC, date, datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
+from fractions import Fraction
+from typing import cast
 
 import pytest
 
@@ -161,6 +163,228 @@ def test_chart_validator_returns_only_frozen_typed_metadata() -> None:
 def test_chart_validator_rejects_duplicate_keys_and_nonfinite_numbers(payload: bytes) -> None:
     with pytest.raises(YahooChartValidationError):
         validate_yahoo_chart_v8(payload, _request(), _parsed())
+
+
+@pytest.mark.parametrize(
+    "hostile_number",
+    [
+        "1e999999999",
+        "1e-999999999",
+        "1" * 129 + ".0",
+    ],
+)
+def test_chart_parser_rejects_hostile_numeric_tokens_before_exact_arithmetic(
+    hostile_number: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    payload = _payload().replace(b'"amount":0.25', f'"amount":{hostile_number}'.encode())
+
+    class FractionMustNotRun:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("Fraction construction crossed the numeric bound")
+
+    monkeypatch.setattr(yahoo_chart_module, "Fraction", FractionMustNotRun)
+    with pytest.raises(
+        YahooChartValidationError,
+        match=r"bounded precision or exponent|outside numeric bounds",
+    ):
+        parse_yahoo_chart_v8(payload, _request())
+
+
+@pytest.mark.parametrize("hostile_number", ["1e999999999", "1e-999999999", "1" * 129])
+def test_all_market_numeric_routes_reject_hostile_bounds(hostile_number: str) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    replacements = {
+        b'"open":[10.0,11.0]': f'"open":[{hostile_number},11.0]'.encode(),
+        b'"adjclose":[10.5,11.5]': (f'"adjclose":[{hostile_number},11.5]'.encode()),
+        b'"volume":[100,200]': f'"volume":[{hostile_number},200]'.encode(),
+    }
+    original = _payload()
+    for old, new in replacements.items():
+        with pytest.raises(YahooChartValidationError):
+            parse_yahoo_chart_v8(original.replace(old, new), _request())
+
+
+@pytest.mark.parametrize("field", ["open", "adjclose"])
+def test_price_routes_reject_out_of_range_adjusted_exponent(field: str) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    payload = _payload()
+    old = f'"{field}":[10.0,11.0]'.encode()
+    if field == "adjclose":
+        old = b'"adjclose":[10.5,11.5]'
+    new = f'"{field}":[0.1e-128,11.0]'.encode()
+    with pytest.raises(YahooChartValidationError, match="outside numeric bounds"):
+        parse_yahoo_chart_v8(payload.replace(old, new), _request())
+
+
+@pytest.mark.parametrize("action", ["dividends", "capitalGains"])
+def test_action_routes_reject_adjusted_exponent_before_fraction(
+    action: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    document = _document()
+    _result(document)["events"] = {
+        action: {
+            str(SECOND_TIMESTAMP): {
+                "amount": "HOSTILE_NUMERIC_TOKEN",
+                "date": SECOND_TIMESTAMP,
+            }
+        }
+    }
+    payload = _payload(document).replace(b'"HOSTILE_NUMERIC_TOKEN"', b"0.1e-128")
+
+    class FractionMustNotRun:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("Fraction construction crossed the adjusted-exponent bound")
+
+    monkeypatch.setattr(yahoo_chart_module, "Fraction", FractionMustNotRun)
+    with pytest.raises(YahooChartValidationError, match="outside numeric bounds"):
+        parse_yahoo_chart_v8(payload, _request())
+
+
+def test_split_numeric_component_rejects_before_fraction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    document = _document()
+    _result(document)["events"] = {
+        "splits": {
+            str(FIRST_TIMESTAMP): {
+                "date": FIRST_TIMESTAMP,
+                "numerator": "HOSTILE_NUMERIC_TOKEN",
+                "denominator": 1,
+                "splitRatio": "1:1",
+            }
+        }
+    }
+    payload = _payload(document).replace(b'"HOSTILE_NUMERIC_TOKEN"', b"0.1e-128")
+
+    class FractionMustNotRun:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("Fraction construction crossed the split-component bound")
+
+    monkeypatch.setattr(yahoo_chart_module, "Fraction", FractionMustNotRun)
+    with pytest.raises(YahooChartValidationError, match="outside numeric bounds"):
+        parse_yahoo_chart_v8(payload, _request())
+
+
+@pytest.mark.parametrize(
+    "ratio_component",
+    ["1e999999999", "1e-999999999", "1" * 129],
+)
+def test_split_ratio_bounds_fail_before_fraction_construction(
+    ratio_component: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    document = _document()
+    result = _result(document)
+    result["events"] = {
+        "splits": {
+            str(FIRST_TIMESTAMP): {
+                "date": FIRST_TIMESTAMP,
+                "numerator": 1,
+                "denominator": 1,
+                "splitRatio": f"{ratio_component}:1",
+            }
+        }
+    }
+
+    class FractionMustNotRun:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise AssertionError("Fraction construction crossed the split-ratio bound")
+
+    monkeypatch.setattr(yahoo_chart_module, "Fraction", FractionMustNotRun)
+    with pytest.raises(YahooChartValidationError, match="split ratio is invalid"):
+        parse_yahoo_chart_v8(_payload(document), _request())
+
+
+def test_numeric_boundaries_accept_exact_values_and_signed_64_bit_volume() -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    for action in ("dividends", "capitalGains"):
+        for boundary in ("1e128", "1e-128", "1" * 128):
+            document = _document()
+            _result(document)["events"] = {
+                action: {
+                    str(SECOND_TIMESTAMP): {
+                        "amount": "BOUNDARY_NUMERIC_TOKEN",
+                        "date": SECOND_TIMESTAMP,
+                    }
+                }
+            }
+            payload = _payload(document).replace(
+                b'"BOUNDARY_NUMERIC_TOKEN"',
+                boundary.encode(),
+            )
+            parsed = parse_yahoo_chart_v8(payload, _request())
+            actual = (
+                parsed.records[1].cash_distribution
+                if action == "dividends"
+                else parsed.records[1].capital_gains
+            )
+            assert actual == Decimal(boundary)
+
+    document = _document()
+    result = _result(document)
+    indicators = result["indicators"]
+    assert type(indicators) is dict
+    quotes = indicators["quote"]
+    assert type(quotes) is list and type(quotes[0]) is dict
+    quotes[0]["volume"] = [2**63 - 1, 200]
+    parsed = parse_yahoo_chart_v8(_payload(document), _request())
+    assert parsed.records[0].volume == 2**63 - 1
+
+    result["events"] = {
+        "splits": {
+            str(FIRST_TIMESTAMP): {
+                "date": FIRST_TIMESTAMP,
+                "numerator": 1e128,
+                "denominator": 1e128,
+                "splitRatio": "1e128:1e128",
+            }
+        }
+    }
+    parsed = parse_yahoo_chart_v8(_payload(document), _request())
+    assert parsed.records[0].split_factor == Decimal(1)
+
+
+def test_volume_rejects_values_above_signed_64_bit_storage_bound() -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    payload = _payload().replace(
+        b'"volume":[100,200]',
+        f'"volume":[{2**63},200]'.encode(),
+    )
+    with pytest.raises(YahooChartValidationError, match="within bounds"):
+        parse_yahoo_chart_v8(payload, _request())
+
+
+def test_fraction_size_guard_precedes_denominator_factorization() -> None:
+    class GuardedDenominator:
+        def bit_length(self) -> int:
+            return 1_025
+
+        def __mod__(self, _other: object) -> object:
+            raise AssertionError("denominator factorization crossed the size guard")
+
+    class GuardedFraction:
+        numerator = 1
+        denominator = GuardedDenominator()
+
+    with pytest.raises(YahooChartValidationError, match="outside numeric bounds"):
+        yahoo_chart_module._finite_fraction_decimal(
+            cast(Fraction, GuardedFraction()),
+            field="synthetic guarded fraction",
+        )
 
 
 @pytest.mark.parametrize(
@@ -627,6 +851,122 @@ def test_parse_yahoo_chart_v8_reconstructs_validated_history() -> None:
     assert with_actions.records[0].capital_gains is None
     assert with_actions.records[1].capital_gains == Decimal("0.5")
     assert with_actions.records[1].cash_distribution == Decimal(0)
+
+
+def test_reported_zero_dividend_is_distinct_from_absence_and_negative_fails() -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    reported_document = _document()
+    reported_result = _result(reported_document)
+    reported_result["events"] = {
+        "dividends": {
+            str(SECOND_TIMESTAMP): {"amount": 0, "date": SECOND_TIMESTAMP},
+        }
+    }
+    reported_payload = _payload(reported_document)
+    reported = parse_yahoo_chart_v8(reported_payload, _request())
+    reported_metadata = validate_yahoo_chart_v8(reported_payload, _request(), reported)
+
+    absent_document = _document()
+    _result(absent_document)["events"] = {}
+    absent_payload = _payload(absent_document)
+    absent = parse_yahoo_chart_v8(absent_payload, _request())
+    absent_metadata = validate_yahoo_chart_v8(absent_payload, _request(), absent)
+
+    assert reported.records[1].cash_distribution == Decimal(0)
+    assert absent.records[1].cash_distribution == Decimal(0)
+    assert reported_metadata.dividend_event_count == 1
+    assert absent_metadata.dividend_event_count == 0
+
+    negative_document = _document()
+    negative_result = _result(negative_document)
+    negative_result["events"] = {
+        "dividends": {
+            str(SECOND_TIMESTAMP): {"amount": -0.01, "date": SECOND_TIMESTAMP},
+        }
+    }
+    with pytest.raises(YahooChartValidationError, match="nonnegative"):
+        parse_yahoo_chart_v8(_payload(negative_document), _request())
+
+
+@pytest.mark.parametrize(("field", "value"), [("numerator", 0), ("denominator", 0)])
+def test_split_components_remain_strictly_positive(field: str, value: int) -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    document = _document()
+    result = _result(document)
+    split = {
+        "date": FIRST_TIMESTAMP,
+        "numerator": 1,
+        "denominator": 1,
+        "splitRatio": "1:1",
+    }
+    split[field] = value
+    result["events"] = {"splits": {str(FIRST_TIMESTAMP): split}}
+
+    with pytest.raises(YahooChartValidationError, match="must be positive"):
+        parse_yahoo_chart_v8(_payload(document), _request())
+
+
+def test_action_aggregation_is_exact_under_hostile_decimal_context() -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    document = _document()
+    result = _result(document)
+    result["events"] = {
+        "dividends": {
+            str(SECOND_TIMESTAMP): {"amount": 0.25, "date": SECOND_TIMESTAMP},
+            str(SECOND_TIMESTAMP + 60): {
+                "amount": 0.125,
+                "date": SECOND_TIMESTAMP + 60,
+            },
+        },
+        "splits": {
+            str(FIRST_TIMESTAMP): {
+                "date": FIRST_TIMESTAMP,
+                "numerator": 3,
+                "denominator": 2,
+                "splitRatio": "3:2",
+            }
+        },
+        "capitalGains": {
+            str(FIRST_TIMESTAMP): {"amount": 10**30, "date": FIRST_TIMESTAMP},
+            str(FIRST_TIMESTAMP + 60): {
+                "amount": 0.125,
+                "date": FIRST_TIMESTAMP + 60,
+            },
+        },
+    }
+
+    with localcontext() as context:
+        context.prec = 2
+        context.Emax = 9
+        context.Emin = -9
+        parsed = parse_yahoo_chart_v8(_payload(document), _request())
+
+    assert parsed.records[0].split_factor == Decimal("1.5")
+    assert parsed.records[0].capital_gains == Decimal("1000000000000000000000000000000.125")
+    assert parsed.records[1].cash_distribution == Decimal("0.375")
+
+
+def test_nonterminating_split_ratio_fails_closed_at_source_parser() -> None:
+    from mrie.sources.yahoo_chart import parse_yahoo_chart_v8
+
+    document = _document()
+    result = _result(document)
+    result["events"] = {
+        "splits": {
+            str(FIRST_TIMESTAMP): {
+                "date": FIRST_TIMESTAMP,
+                "numerator": 1,
+                "denominator": 3,
+                "splitRatio": "1:3",
+            }
+        }
+    }
+
+    with pytest.raises(YahooChartValidationError, match="no finite decimal"):
+        parse_yahoo_chart_v8(_payload(document), _request())
 
 
 @pytest.mark.parametrize(

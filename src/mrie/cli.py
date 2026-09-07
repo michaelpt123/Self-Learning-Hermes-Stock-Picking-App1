@@ -3,15 +3,15 @@
 import json
 from datetime import date
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated
 
 import typer
 
 from mrie import __version__
-from mrie.doctor import render_human, run_doctor
+from mrie.doctor import DoctorAccessMode, render_human, run_doctor
 from mrie.errors import DoctorError, MrieError
 from mrie.settings import load_settings
-from mrie.sources.verification import render_verification, verify_raw_inventory
+from mrie.sources.verification import render_verification, verify_current_raw_inventory
 from mrie.warehouse import WarehouseStatus, migrate_database, read_database_status
 
 app = typer.Typer(
@@ -63,7 +63,7 @@ def version() -> None:
 
 
 def _warehouse_location() -> tuple[Path, Path]:
-    settings = load_settings()
+    settings = load_settings(inspect_source_storage=False)
     return settings.project.authorized_root, settings.paths.database
 
 
@@ -142,56 +142,112 @@ def source_acquire_core(
         str,
         typer.Option(
             "--cutoff",
-            help="Latest completed XNYS session to include (YYYY-MM-DD).",
+            help="Legacy Checkpoint 3B cutoff identity; the command is permanently closed.",
         ),
     ],
     confirm_yahoo_risk: Annotated[
         bool,
         typer.Option(
             "--confirm-yahoo-risk",
-            help="Acknowledge ADR 0008 and consume the authorized one-time backfill attempt.",
+            help="Legacy compatibility option; it cannot reopen the consumed command.",
         ),
     ] = False,
 ) -> None:
-    """Acquire the frozen 19-instrument, 400-session Checkpoint 3B raw snapshot once."""
-    if not confirm_yahoo_risk:
+    """Refuse the permanently closed Checkpoint 3B acquisition path."""
+    del cutoff, confirm_yahoo_risk
+    typer.echo(
+        "MRIE source acquisition refused: the Checkpoint 3B acquire-core command is "
+        "permanently closed; any future live vintage requires its own exact reviewed "
+        "launcher and authorization.",
+        err=True,
+    )
+    raise typer.Exit(code=2)
+
+
+@source_app.command("acquire-vintage")
+def source_acquire_vintage(
+    mode: Annotated[
+        str,
+        typer.Option(
+            "--mode",
+            help=(
+                "Execution mode. REHEARSE is offline; RUN requires one exact frozen "
+                "IR-R1 runtime authority."
+            ),
+        ),
+    ],
+    cutoff: Annotated[
+        str,
+        typer.Option(
+            "--cutoff",
+            help="Exact final XNYS session in the synthetic full-overlap window.",
+        ),
+    ],
+    run_id: Annotated[
+        str,
+        typer.Option("--run-id", help="Stable synthetic acquisition run identity."),
+    ],
+    destination: Annotated[
+        str,
+        typer.Option(
+            "--destination",
+            help=("Initially absent leaf beneath data/synthetic/incremental-rehearsal/."),
+        ),
+    ],
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Emit a stable secret-free JSON summary."),
+    ] = False,
+) -> None:
+    """Exercise rehearsal or an exact separately frozen IR-R1 incremental vintage."""
+    # The ordinary console entry point imports ``mrie.cli`` before command dispatch,
+    # so it cannot be the root of trust for live execution.  IR-R1 RUN is available
+    # only through the reviewed isolated source-only launcher.
+    if mode == "RUN":
         typer.echo(
-            "MRIE source acquisition refused: --confirm-yahoo-risk is required.",
+            "MRIE incremental vintage RUN refused: use the exact reviewed "
+            "scripts/ir_r1_run.py source-only launcher.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    if mode != "REHEARSE":
+        typer.echo(
+            "MRIE incremental vintage refused: mode must be exactly REHEARSE or RUN.",
             err=True,
         )
         raise typer.Exit(code=2)
     parsed_cutoff = _parse_cutoff(cutoff)
     try:
-        settings = load_settings(explicit={"source": {"network_enabled": True}})
-        # Lazy imports keep help, version, doctor, and warehouse commands network-library-free.
-        from mrie.sources.acquisition import LiveHistoryClient, run_core_backfill
-        from mrie.sources.yfinance_live import LiveYFinanceClientConfig, YFinanceLiveClient
+        settings = load_settings(inspect_source_storage=False)
+        from mrie.sources.incremental_rehearsal import (
+            IncrementalRehearsalPolicy,
+            render_incremental_rehearsal,
+            run_incremental_vintage,
+        )
 
-        live_config = LiveYFinanceClientConfig(
-            root=settings.project.authorized_root,
-            cache_path=settings.source.cache_path,
-            max_requests_per_minute=settings.source.max_requests_per_minute,
+        policy = IncrementalRehearsalPolicy(
             read_timeout_seconds=settings.source.read_timeout_seconds,
             max_response_bytes=settings.source.max_response_bytes,
+            max_requests_per_minute=settings.source.max_requests_per_minute,
+            base_backoff_seconds=settings.source.retry.base_backoff_seconds,
+            max_backoff_seconds=settings.source.retry.max_backoff_seconds,
+            jitter_seconds=settings.source.retry.jitter_seconds,
         )
-        result = run_core_backfill(
-            settings,
-            parsed_cutoff,
-            confirm_yahoo_risk=True,
-            client_factory=lambda: cast(
-                LiveHistoryClient,
-                YFinanceLiveClient(live_config),
-            ),
+        rehearsal_result = run_incremental_vintage(
+            mode=mode,
+            root=settings.project.authorized_root,
+            cutoff=parsed_cutoff,
+            run_id=run_id,
+            destination=destination,
+            policy=policy,
         )
     except MrieError as exc:
-        typer.echo(f"MRIE source acquisition failed: {exc}", err=True)
+        typer.echo(f"MRIE incremental vintage rehearsal failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(
-        "Checkpoint 3B raw snapshot complete: "
-        f"run={result.run_id}; snapshot={result.snapshot_id}; "
-        f"instruments={result.instrument_count}; sessions={result.session_count_per_symbol}; "
-        f"records={result.total_record_count}; quality={result.quality_state}; "
-        f"sha256={result.snapshot_sha256}."
+        rehearsal_result.to_json()
+        if json_output
+        else render_incremental_rehearsal(rehearsal_result)
     )
 
 
@@ -205,7 +261,9 @@ def evidence_verify(
     """Re-hash the admitted raw-evidence inventory against its recorded identities."""
     try:
         settings = load_settings()
-        report = verify_raw_inventory(settings.project.authorized_root, settings.source.raw_path)
+        report = verify_current_raw_inventory(
+            settings.project.authorized_root, settings.source.raw_path
+        )
     except MrieError as exc:
         typer.echo(f"MRIE evidence verification failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -257,7 +315,7 @@ def silver_verify(
     from mrie.silver.publish import silver_snapshot_id, verify_silver_snapshot
 
     try:
-        settings = load_settings()
+        settings = load_settings(inspect_source_storage=False)
     except MrieError as exc:
         typer.echo(f"MRIE silver verification failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -290,7 +348,7 @@ def gold_build(
     from mrie.silver.publish import code_identity_from_git
 
     try:
-        settings = load_settings()
+        settings = load_settings(inspect_source_storage=False)
         code_identity = code_identity_from_git(settings.project.authorized_root)
         result = build_gold_run(settings, silver, code_identity=code_identity)
     except MrieError as exc:
@@ -317,7 +375,7 @@ def gold_verify(
     from mrie.gold.publish import verify_gold_run
 
     try:
-        settings = load_settings()
+        settings = load_settings(inspect_source_storage=False)
     except MrieError as exc:
         typer.echo(f"MRIE gold verification failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -347,7 +405,7 @@ def report_rotation(
     from mrie.silver.publish import code_identity_from_git
 
     try:
-        settings = load_settings()
+        settings = load_settings(inspect_source_storage=False)
         code_identity = code_identity_from_git(settings.project.authorized_root)
         result = build_rotation_report(settings, gold_run, code_identity=code_identity)
     except MrieError as exc:
@@ -367,10 +425,25 @@ def doctor(
         bool,
         typer.Option("--json", help="Emit the stable machine-readable report."),
     ] = False,
+    offline_no_protected_data: Annotated[
+        bool,
+        typer.Option(
+            "--offline-no-protected-data",
+            help=(
+                "Do not inspect metadata or contents beneath raw/private evidence; report "
+                "those checks as not evaluated."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """Run read-only engineering-foundation diagnostics."""
     try:
-        report = run_doctor()
+        access_mode = (
+            DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
+            if offline_no_protected_data
+            else DoctorAccessMode.FULL
+        )
+        report = run_doctor(access_mode=access_mode)
     except DoctorError as exc:
         typer.echo(f"MRIE doctor internal failure: {exc}", err=True)
         raise typer.Exit(code=2) from exc

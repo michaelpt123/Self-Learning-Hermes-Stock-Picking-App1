@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
-from typing import cast
+from typing import Final, cast
 
 from mrie.errors import (
     SourcePaginationError,
@@ -25,6 +25,11 @@ class ProviderFailureKind(StrEnum):
     TIMEOUT = "TIMEOUT"
     UNAUTHORIZED = "UNAUTHORIZED"
     MALFORMED = "MALFORMED"
+
+
+DEFAULT_RETRYABLE_FAILURE_KINDS: Final[frozenset[ProviderFailureKind]] = frozenset(
+    {ProviderFailureKind.THROTTLED, ProviderFailureKind.TIMEOUT}
+)
 
 
 def _is_finite_number(value: object) -> bool:
@@ -90,8 +95,15 @@ def execute_with_retry[T](
     policy: RetryPolicy,
     sleep: Callable[[float], None],
     jitter_fraction: Callable[[], float],
+    retryable_failure_kinds: frozenset[ProviderFailureKind] = (DEFAULT_RETRYABLE_FAILURE_KINDS),
 ) -> T:
-    """Execute a request with bounded retry only for throttling and timeouts."""
+    """Execute a request with an explicitly bounded set of retryable failures."""
+    if (
+        type(retryable_failure_kinds) is not frozenset
+        or not retryable_failure_kinds
+        or any(not isinstance(kind, ProviderFailureKind) for kind in retryable_failure_kinds)
+    ):
+        raise ValueError("retryable provider failure kinds are invalid")
     for attempt in range(policy.max_attempts):
         terminal_error: SourceRequestError | None = None
         requested: float | None = None
@@ -120,7 +132,7 @@ def execute_with_retry[T](
                 or (requested is not None and (not _is_finite_number(requested) or requested < 0.0))
             ):
                 terminal_error = SourceRequestError("Provider retry metadata is invalid.")
-            elif kind not in {ProviderFailureKind.THROTTLED, ProviderFailureKind.TIMEOUT}:
+            elif kind not in retryable_failure_kinds:
                 terminal_error = ProviderRequestFailure(
                     kind,
                     retry_after_seconds=requested,

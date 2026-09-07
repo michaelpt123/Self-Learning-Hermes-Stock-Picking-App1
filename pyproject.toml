@@ -45,6 +45,9 @@ include = ["mrie*"]
 [tool.pytest.ini_options]
 addopts = ["--strict-config", "--strict-markers", "-ra"]
 testpaths = ["tests"]
+markers = [
+    "live_raw: reads the admitted live raw-evidence namespace and requires explicit authority",
+]
 
 [tool.coverage.run]
 branch = true

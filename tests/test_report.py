@@ -197,8 +197,14 @@ def test_report_refuses_a_gold_run_from_another_policy(
 def test_cli_report_rotation(gold_root: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> None:
     root, gold_run_id = gold_root
     settings = synthetic_settings(root)
+    inspection_modes: list[bool] = []
 
-    def synthetic_loader(*, explicit: dict[str, object] | None = None) -> object:
+    def synthetic_loader(
+        *,
+        explicit: dict[str, object] | None = None,
+        inspect_source_storage: bool = True,
+    ) -> object:
+        inspection_modes.append(inspect_source_storage)
         return settings
 
     monkeypatch.setattr("mrie.cli.load_settings", synthetic_loader)
@@ -218,8 +224,13 @@ def test_cli_report_rotation(gold_root: tuple[Path, str], monkeypatch: pytest.Mo
     assert "Rotation report complete: run=report-rotation-20260912t000000z" in result.stdout
     again = RUNNER.invoke(app, ["report", "rotation", "--gold-run", gold_run_id])
     assert again.exit_code == 2 and "already exists" in again.stderr
+    assert inspection_modes == [False, False]
 
-    def failing_loader(*, explicit: dict[str, object] | None = None) -> object:
+    def failing_loader(
+        *,
+        explicit: dict[str, object] | None = None,
+        inspect_source_storage: bool = True,
+    ) -> object:
         raise MrieError("injected settings failure")
 
     monkeypatch.setattr("mrie.cli.load_settings", failing_loader)

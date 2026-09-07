@@ -18,6 +18,7 @@ import pytest
 
 from mrie.doctor import (
     CheckStatus,
+    DoctorAccessMode,
     DoctorCheck,
     ProjectScan,
     _configuration_has_external_path,
@@ -67,7 +68,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "No active implementation checkpoint — Research Slice 1 complete, accepted, and closed\n",
+        "IR-I1 — Incremental Refresh Offline Implementation and Synthetic Proof\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -83,12 +84,14 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
 
 
 def test_doctor_success_and_json_schema() -> None:
-    report = run_doctor()
+    report = run_doctor(access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
     payload = json.loads(report.to_json())
     assert report.exit_code == 0
     assert len(report.checks) == 36
     assert payload["tool_version"] == "0.1.0a0"
-    assert payload["current_checkpoint"].startswith("No active implementation checkpoint")
+    assert payload["current_checkpoint"].startswith(
+        "IR-I1 — Incremental Refresh Offline Implementation"
+    )
     assert payload["overall_status"] == "PASS"
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {
@@ -112,6 +115,67 @@ def test_doctor_success_and_json_schema() -> None:
         "source.network_default_off",
         "raw.inventory",
     } <= identifiers
+
+
+def test_offline_doctor_never_opens_protected_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    protected = tuple(
+        os.path.normcase(os.path.abspath(path))
+        for path in (ROOT / "data/raw", ROOT / "data/private")
+    )
+    real_listdir = os.listdir
+    real_lstat = os.lstat
+    real_stat = os.stat
+    real_scandir = os.scandir
+
+    def is_protected(path: str | os.PathLike[str]) -> bool:
+        normalized = os.path.normcase(os.path.abspath(path))
+        return any(
+            normalized == boundary or normalized.startswith(boundary + os.sep)
+            for boundary in protected
+        )
+
+    def guarded_listdir(path: os.PathLike[str] | str) -> list[str]:
+        if is_protected(path):
+            raise AssertionError(f"protected data was opened: {path}")
+        return real_listdir(path)
+
+    def guarded_lstat(path: str | os.PathLike[str]) -> os.stat_result:
+        if is_protected(path):
+            raise AssertionError(f"protected data was lstat-ed: {path}")
+        return real_lstat(path)
+
+    def guarded_stat(
+        path: str | os.PathLike[str],
+        *,
+        dir_fd: int | None = None,
+        follow_symlinks: bool = True,
+    ) -> os.stat_result:
+        if is_protected(path):
+            raise AssertionError(f"protected data was stat-ed: {path}")
+        return real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+
+    def guarded_scandir(
+        path: str | os.PathLike[str] = ".",
+    ) -> Iterator[os.DirEntry[str]]:
+        if is_protected(path):
+            raise AssertionError(f"protected data was scanned: {path}")
+        return real_scandir(path)
+
+    def deny_raw_verification(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("raw inventory verifier was invoked")
+
+    monkeypatch.setattr(os, "listdir", guarded_listdir)
+    monkeypatch.setattr(os, "lstat", guarded_lstat)
+    monkeypatch.setattr(os, "stat", guarded_stat)
+    monkeypatch.setattr(os, "scandir", guarded_scandir)
+    monkeypatch.setattr("mrie.doctor.verify_current_raw_inventory", deny_raw_verification)
+    report = run_doctor(access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
+    checks = {check.identifier: check for check in report.checks}
+    assert report.exit_code == 0
+    assert checks["raw.inventory"].status is CheckStatus.INFO
+    assert checks["data.scope"].status is CheckStatus.INFO
 
 
 def test_doctor_injected_failure_and_exit_code() -> None:
@@ -151,31 +215,33 @@ def test_doctor_is_read_only_and_does_not_use_network(monkeypatch: pytest.Monkey
         raise AssertionError(f"network call attempted: {args!r} {kwargs!r}")
 
     monkeypatch.setattr(socket, "create_connection", deny_network)
-    report = run_doctor()
+    report = run_doctor(access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
     after = _tracked_hashes()
     assert report.exit_code == 0
     assert after == before
 
 
-def test_doctor_does_not_change_database_or_create_other_data_artifact() -> None:
-    before = scan_project_tree(ROOT)
-    run_doctor()
-    after = scan_project_tree(ROOT)
+def test_offline_doctor_does_not_change_scanned_control_tree() -> None:
+    before = scan_project_tree(ROOT, access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
+    run_doctor(access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
+    after = scan_project_tree(ROOT, access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
     assert before.artifacts == after.artifacts
-    assert ROOT / "data/warehouse/mrie.duckdb" in after.artifacts
-    # Besides the warehouse, only manifested silver or gold artifacts may exist (ADR 0011 6b/6c).
-    for artifact in after.artifacts:
-        if artifact != ROOT / "data/warehouse/mrie.duckdb":
-            assert artifact.suffix == ".parquet"
-            layer = artifact.parent.parent
-            assert layer in {ROOT / "data/silver", ROOT / "data/gold"}
-            manifest_name = "snapshot.json" if layer == ROOT / "data/silver" else "gold.json"
-            assert (artifact.parent / "manifests" / manifest_name).is_file()
+    protected = tuple(
+        os.path.normcase(os.path.abspath(path))
+        for path in (ROOT / "data/raw", ROOT / "data/private")
+    )
+    assert all(
+        not any(
+            os.path.normcase(os.path.abspath(artifact)).startswith(boundary + os.sep)
+            for boundary in protected
+        )
+        for artifact in after.artifacts
+    )
     assert before.errors == after.errors == ()
 
 
 def test_doctor_confirms_no_git_remote() -> None:
-    report = run_doctor()
+    report = run_doctor(access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
     remote_checks = {
         check.identifier: check.status
         for check in report.checks
@@ -246,17 +312,20 @@ def test_scan_error_fails_doctor_closed(tmp_path: Path, monkeypatch: pytest.Monk
     assert len(scan.errors) == 1
     assert scan.artifacts == ()
 
-    monkeypatch.setattr("mrie.doctor.scan_project_tree", lambda _root: scan)
-    report = run_doctor()
+    monkeypatch.setattr("mrie.doctor.scan_project_tree", lambda _root, **_kwargs: scan)
+    report = run_doctor(root)
     statuses = {check.identifier: check.status for check in report.checks}
     assert statuses["root.scan"] == CheckStatus.FAIL
     assert statuses["data.scope"] == CheckStatus.FAIL
 
 
-def test_runtime_reparse_produces_doctor_fail(monkeypatch: pytest.MonkeyPatch) -> None:
-    synthetic = ProjectScan((), (ROOT / "data/linked",), ())
-    monkeypatch.setattr("mrie.doctor.scan_project_tree", lambda _root: synthetic)
-    report = run_doctor()
+def test_runtime_reparse_produces_doctor_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    synthetic = ProjectScan((), (root / "data/linked",), ())
+    monkeypatch.setattr("mrie.doctor.scan_project_tree", lambda _root, **_kwargs: synthetic)
+    report = run_doctor(root)
     statuses = {check.identifier: check.status for check in report.checks}
     assert statuses["root.runtime_reparse"] == CheckStatus.FAIL
     assert statuses["data.scope"] == CheckStatus.FAIL

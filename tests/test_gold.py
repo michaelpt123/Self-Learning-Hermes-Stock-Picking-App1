@@ -14,6 +14,7 @@ import pytest
 import yaml  # type: ignore[import-untyped]
 from typer.testing import CliRunner
 
+import tests.test_silver as silver_test_module
 from mrie.cli import app
 from mrie.doctor import CheckStatus, collect_checks
 from mrie.errors import MrieError
@@ -55,6 +56,16 @@ from mrie.gold.states import (
     evaluate_states,
 )
 from mrie.paths import AUTHORIZED_ROOT
+from mrie.silver.manifests import (
+    MANIFEST_DIRECTORY_NAME as SILVER_MANIFEST_DIRECTORY_NAME,
+)
+from mrie.silver.manifests import (
+    SNAPSHOT_MANIFEST_NAME as SILVER_SNAPSHOT_MANIFEST_NAME,
+)
+from mrie.silver.manifests import (
+    canonical_silver_manifest_bytes,
+    load_silver_snapshot_manifest,
+)
 from mrie.silver.publish import build_silver_snapshot
 from mrie.sources.calendar import xnys_sessions
 from mrie.sources.universe import CORE_UNIVERSE_SYMBOLS
@@ -181,6 +192,136 @@ def test_policy_model_rejects_inconsistent_universes() -> None:
     document["measures"]["composite"]["weights"] = [1, 2, 1]
     with pytest.raises(ValueError, match="equal-weighted"):
         Phase4Policy.model_validate(document)
+
+
+def test_policy_binding_validator_rejects_every_frozen_semantic_drift() -> None:
+    policy = real_policy()
+    candidates = (
+        (
+            policy.model_copy(
+                update={
+                    "measures": policy.measures.model_copy(
+                        update={"lookbacks_sessions": (10, 60, 120)}
+                    )
+                }
+            ),
+            "lookbacks",
+        ),
+        (
+            policy.model_copy(
+                update={"leadership": policy.leadership.model_copy(update={"entry_rank_max": 2})}
+            ),
+            "entry and exit ranks",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "leadership": policy.leadership.model_copy(
+                        update={"co_leadership_band_standard_deviations": 0.5}
+                    )
+                }
+            ),
+            "co-leadership band",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "measures": policy.measures.model_copy(
+                        update={
+                            "volume_participation": (
+                                policy.measures.volume_participation.model_copy(
+                                    update={"numerator_sessions": 10}
+                                )
+                            )
+                        }
+                    )
+                }
+            ),
+            "volume participation",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "measures": policy.measures.model_copy(
+                        update={
+                            "warm_up": policy.measures.warm_up.model_copy(
+                                update={"first_evaluable_session_index": 60}
+                            )
+                        }
+                    )
+                }
+            ),
+            "warm-up",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "leadership": policy.leadership.model_copy(
+                        update={"states": tuple(reversed(policy.leadership.states))}
+                    )
+                }
+            ),
+            "state vocabulary",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "measures": policy.measures.model_copy(
+                        update={
+                            "composite": policy.measures.composite.model_copy(
+                                update={"weights": (1, 1)}
+                            )
+                        }
+                    )
+                }
+            ),
+            "equal-weighted",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "universe": policy.universe.model_copy(
+                        update={
+                            "ranked_sectors": (
+                                *policy.universe.ranked_sectors,
+                                policy.universe.benchmark,
+                            )
+                        }
+                    )
+                }
+            ),
+            "benchmark cannot be",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "universe": policy.universe.model_copy(
+                        update={
+                            "context_instruments": (
+                                policy.universe.ranked_sectors[0],
+                                *policy.universe.context_instruments,
+                            )
+                        }
+                    )
+                }
+            ),
+            "must be disjoint",
+        ),
+        (
+            policy.model_copy(
+                update={
+                    "missing_data": policy.missing_data.model_copy(
+                        update={"required_valid_sectors_for_ranking": 1}
+                    )
+                }
+            ),
+            "requires every ranked sector",
+        ),
+    )
+
+    for candidate, message in candidates:
+        with pytest.raises(ValueError, match=message):
+            Phase4Policy.model_validate(candidate.model_dump(mode="python"))
 
 
 def test_measures_known_answers() -> None:
@@ -622,6 +763,80 @@ def test_inputs_reject_policy_mismatch_and_broken_silver(
         )
 
 
+def test_original_baseline_rejects_later_snapshot_and_forged_extension_lineage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A later 401-session vintage can never enter the frozen 400-session baseline."""
+    root = create_governed_root(tmp_path / "project")
+    (root / "requirements.lock").write_bytes(b"synthetic lock\n")
+    policy_path = root / POLICY_RELATIVE_PATH
+    policy_path.parent.mkdir(parents=True, exist_ok=True)
+    policy_path.write_bytes((AUTHORIZED_ROOT / POLICY_RELATIVE_PATH).read_bytes())
+
+    sessions = tuple(
+        session.session_date for session in xnys_sessions(date(2025, 1, 27), date(2026, 8, 31))
+    )
+    assert len(sessions) == 401
+    later_retrieval_started = datetime(2026, 9, 1, 1, 0, tzinfo=UTC)
+    later_retrieval = datetime(2026, 9, 1, 1, 1, tzinfo=UTC)
+    later_evaluated = datetime(2026, 9, 1, 1, 2, tzinfo=UTC)
+    monkeypatch.setattr(silver_test_module, "RETRIEVAL_STARTED", later_retrieval_started)
+    monkeypatch.setattr(silver_test_module, "RETRIEVAL_TIME", later_retrieval)
+    monkeypatch.setattr(silver_test_module, "EVALUATED_AT", later_evaluated)
+    documents = {
+        symbol: chart_document(symbol, sessions, growth=GROWTH[symbol])
+        for symbol in CORE_UNIVERSE_SYMBOLS
+    }
+    publish_synthetic_raw_snapshot(
+        root,
+        symbols=CORE_UNIVERSE_SYMBOLS,
+        session_dates=sessions,
+        documents=documents,
+    )
+    settings = synthetic_settings(root)
+    silver = build_silver_snapshot(
+        settings,
+        RAW_SNAPSHOT_ID,
+        code_identity="synthetic-later-vintage",
+        clock=Clock(datetime(2026, 9, 8, tzinfo=UTC)),
+    )
+
+    gold_root = root / "data/gold"
+    before = tuple(gold_root.iterdir()) if gold_root.exists() else ()
+    with pytest.raises(GoldInputError, match="parent is not the policy's raw snapshot"):
+        build_gold_run(
+            settings,
+            silver.snapshot_id,
+            code_identity="synthetic-gold",
+            clock=Clock(datetime(2026, 9, 8, 1, tzinfo=UTC)),
+        )
+    assert (tuple(gold_root.iterdir()) if gold_root.exists() else ()) == before
+
+    # Even a forged manifest that copies the original lineage cannot smuggle the
+    # later session into the frozen baseline; the independently fixed calendar
+    # boundary rejects it before any gold artifact is created.
+    manifest_path = (
+        silver.directory / SILVER_MANIFEST_DIRECTORY_NAME / SILVER_SNAPSHOT_MANIFEST_NAME
+    )
+    manifest, _ = load_silver_snapshot_manifest(manifest_path, root)
+    frozen_policy = real_policy()
+    forged = manifest.model_copy(
+        update={
+            "parent_snapshot_id": frozen_policy.inputs.raw_snapshot_id,
+            "parent_snapshot_manifest_sha256": (frozen_policy.inputs.raw_snapshot_manifest_sha256),
+        }
+    )
+    manifest_path.write_bytes(canonical_silver_manifest_bytes(forged))
+    with pytest.raises(GoldInputError, match="has 401 sessions; the policy fixes 400"):
+        build_gold_run(
+            settings,
+            silver.snapshot_id,
+            code_identity="synthetic-gold",
+            clock=Clock(datetime(2026, 9, 8, 2, tzinfo=UTC)),
+        )
+    assert (tuple(gold_root.iterdir()) if gold_root.exists() else ()) == before
+
+
 def test_gold_manifest_model_and_verification_findings(synthetic_root: tuple[Path, str]) -> None:
     root, silver_id = synthetic_root
     settings = synthetic_settings(root)
@@ -722,8 +937,14 @@ def test_cli_gold_build_and_verify(
 ) -> None:
     root, silver_id = synthetic_root
     settings = synthetic_settings(root)
+    inspection_modes: list[bool] = []
 
-    def synthetic_loader(*, explicit: dict[str, object] | None = None) -> object:
+    def synthetic_loader(
+        *,
+        explicit: dict[str, object] | None = None,
+        inspect_source_storage: bool = True,
+    ) -> object:
+        inspection_modes.append(inspect_source_storage)
         return settings
 
     monkeypatch.setattr("mrie.cli.load_settings", synthetic_loader)
@@ -752,8 +973,13 @@ def test_cli_gold_build_and_verify(
     assert missing.exit_code == 1 and "[FINDING]" in missing.stdout
     again = RUNNER.invoke(app, ["gold", "build", "--silver", silver_id])
     assert again.exit_code == 2 and "already exists" in again.stderr
+    assert inspection_modes == [False, False, False, False, False]
 
-    def failing_loader(*, explicit: dict[str, object] | None = None) -> object:
+    def failing_loader(
+        *,
+        explicit: dict[str, object] | None = None,
+        inspect_source_storage: bool = True,
+    ) -> object:
         raise MrieError("injected settings failure")
 
     monkeypatch.setattr("mrie.cli.load_settings", failing_loader)

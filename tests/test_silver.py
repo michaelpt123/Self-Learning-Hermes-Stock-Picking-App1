@@ -11,10 +11,12 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal, cast
 
 import pytest
 from typer.testing import CliRunner
 
+import mrie.silver.reader as reader_module
 from mrie.cli import app
 from mrie.doctor import CheckStatus, collect_checks
 from mrie.errors import SilverEvidenceError, SilverPublicationError
@@ -44,8 +46,10 @@ from mrie.silver.quality import build_silver_quality_manifest
 from mrie.silver.reader import load_raw_snapshot, manifest_identity_path
 from mrie.sources.calendar import xnys_sessions
 from mrie.sources.manifests import (
+    ChildSnapshotManifest,
     DispositionCounts,
     ImmutableManifestStore,
+    ManifestModel,
     QualityManifest,
     QualityRuleDetails,
     QualityRuleResult,
@@ -53,9 +57,19 @@ from mrie.sources.manifests import (
     SnapshotManifest,
     SnapshotPartition,
     YFinanceRequestManifest,
+    canonical_manifest_bytes,
 )
 from mrie.sources.models import SourceManifest, SourceManifestStatus
 from mrie.sources.storage import ImmutablePayloadStore
+from mrie.sources.universe import CORE_UNIVERSE_SYMBOLS
+from mrie.sources.verification import (
+    RawVintageInventoryManifest,
+    build_raw_union_inventory,
+    build_raw_vintage_inventory,
+    inventory_raw_tree,
+    publish_versioned_raw_inventory,
+    raw_inventory_file_identities,
+)
 from mrie.warehouse import migrate_database
 from tests.support import create_governed_root
 
@@ -313,10 +327,143 @@ class Clock:
 
 @pytest.fixture
 def raw_root(tmp_path: Path) -> Path:
-    root = create_governed_root(tmp_path / "project")
+    root = create_governed_root(
+        tmp_path / "project",
+        synthetic_rehearsal=True,
+    )
     (root / "requirements.lock").write_bytes(b"synthetic lock\n")
     publish_synthetic_raw_snapshot(root)
     return root
+
+
+def _publish_three_vintage_raw_lineage(
+    root: Path,
+) -> tuple[str, str, tuple[RawVintageInventoryManifest, ...]]:
+    """Publish a full core-19 root and two children in non-lineage name order."""
+    publish_synthetic_raw_snapshot(root, symbols=CORE_UNIVERSE_SYMBOLS)
+    raw = root / "data/raw/yahoo"
+    store = ImmutableManifestStore(root, Path("data/raw/yahoo/manifests"))
+    initial_path = manifest_identity_path(raw, "snapshots", RAW_SNAPSHOT_ID)
+    initial_payload = initial_path.read_bytes()
+    initial = SnapshotManifest.model_validate_json(initial_payload, strict=False)
+    quality_path = manifest_identity_path(raw, "quality", initial.quality_manifest_id or "")
+    initial_quality = QualityManifest.model_validate_json(quality_path.read_bytes(), strict=False)
+    baseline_entries, baseline_findings = inventory_raw_tree(root, raw)
+    assert baseline_findings == ()
+    baseline = build_raw_vintage_inventory(
+        inventory_id="raw-inventory-m-root",
+        snapshot_id=RAW_SNAPSHOT_ID,
+        snapshot_manifest_sha256=hashlib.sha256(initial_payload).hexdigest().upper(),
+        entries=raw_inventory_file_identities(baseline_entries),
+    )
+    baseline_union = build_raw_union_inventory(
+        union_inventory_id="raw-union-reader-baseline",
+        vintages=(baseline,),
+    )
+    publish_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=raw,
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=(baseline,),
+        union=baseline_union,
+    )
+
+    second_id = "snapshot-z-second"
+    second_quality = initial_quality.model_copy(
+        update={
+            "quality_manifest_id": "quality-z-second",
+            "snapshot_id": second_id,
+        }
+    )
+    store.publish(second_quality)
+    second = ChildSnapshotManifest(
+        snapshot_id=second_id,
+        parent_snapshot_id=RAW_SNAPSHOT_ID,
+        run_id=initial.run_id,
+        code_identity=initial.code_identity,
+        configuration_fingerprint=initial.configuration_fingerprint,
+        data_cutoff_at=initial.data_cutoff_at,
+        decision_eligible_at=initial.decision_eligible_at,
+        universe_version_id=initial.universe_version_id,
+        source_manifest_ids=initial.source_manifest_ids,
+        partitions=initial.partitions,
+        quality_manifest_id=second_quality.quality_manifest_id,
+        quality_state=cast(
+            Literal["PASS", "WARN", "DATA_INSUFFICIENT"],
+            second_quality.final_state,
+        ),
+        created_at=initial.created_at,
+        parent_snapshot_manifest_sha256=baseline.snapshot_manifest_sha256,
+        attempt_ledger_summary_id="attempt-summary-z-second",
+        attempt_ledger_summary_sha256="A" * 64,
+        attempt_ledger_summary_byte_count=1,
+        attempt_plan_sha256="B" * 64,
+    )
+    second_payload = canonical_manifest_bytes(second)
+    second_path = manifest_identity_path(raw, "child-snapshots", second_id)
+    second_path.parent.mkdir(parents=True)
+    second_path.write_bytes(second_payload)
+    second_entries, second_findings = inventory_raw_tree(root, raw)
+    assert second_findings == ()
+    baseline_paths = {entry.relative_path for entry in baseline_entries}
+    second_vintage = build_raw_vintage_inventory(
+        inventory_id="raw-inventory-z-second",
+        snapshot_id=second_id,
+        snapshot_manifest_sha256=hashlib.sha256(second_payload).hexdigest().upper(),
+        entries=raw_inventory_file_identities(
+            tuple(entry for entry in second_entries if entry.relative_path not in baseline_paths)
+        ),
+    )
+
+    third_id = "snapshot-a-third"
+    third_quality = initial_quality.model_copy(
+        update={
+            "quality_manifest_id": "quality-a-third",
+            "snapshot_id": third_id,
+        }
+    )
+    store.publish(third_quality)
+    third = second.model_copy(
+        update={
+            "snapshot_id": third_id,
+            "parent_snapshot_id": second_id,
+            "quality_manifest_id": third_quality.quality_manifest_id,
+            "parent_snapshot_manifest_sha256": second_vintage.snapshot_manifest_sha256,
+            "attempt_ledger_summary_id": "attempt-summary-a-third",
+            "attempt_ledger_summary_sha256": "C" * 64,
+            "attempt_plan_sha256": "D" * 64,
+        }
+    )
+    third_payload = canonical_manifest_bytes(third)
+    third_path = manifest_identity_path(raw, "child-snapshots", third_id)
+    third_path.parent.mkdir(parents=True)
+    third_path.write_bytes(third_payload)
+    third_entries, third_findings = inventory_raw_tree(root, raw)
+    assert third_findings == ()
+    prior_paths = {entry.relative_path for entry in second_entries}
+    third_vintage = build_raw_vintage_inventory(
+        inventory_id="raw-inventory-a-third",
+        snapshot_id=third_id,
+        snapshot_manifest_sha256=hashlib.sha256(third_payload).hexdigest().upper(),
+        entries=raw_inventory_file_identities(
+            tuple(entry for entry in third_entries if entry.relative_path not in prior_paths)
+        ),
+    )
+    vintages = (third_vintage, baseline, second_vintage)
+    union = build_raw_union_inventory(
+        union_inventory_id="raw-union-three-vintage-reader",
+        vintages=vintages,
+    )
+    publish_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=raw,
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=vintages,
+        union=union,
+    )
+    return second_id, third_id, vintages
 
 
 def test_reader_loads_verifies_and_orders_the_synthetic_snapshot(raw_root: Path) -> None:
@@ -331,6 +478,253 @@ def test_reader_loads_verifies_and_orders_the_synthetic_snapshot(raw_root: Path)
     assert xlk.parsed.records[-1].cash_distribution == Decimal("0.25")
     assert evidence.instruments[1].parsed.records[1].split_factor == Decimal(2)
     assert evidence.instruments[2].parsed.records[0].capital_gains == Decimal("0.5")
+
+
+def test_reader_resolves_child_of_child_from_non_lineage_inventory_order(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(
+        tmp_path / "project",
+        synthetic_rehearsal=True,
+    )
+    second_id, third_id, _vintages = _publish_three_vintage_raw_lineage(root)
+
+    third = load_raw_snapshot(root, Path("data/raw/yahoo"), third_id)
+    second = load_raw_snapshot(root, Path("data/raw/yahoo"), second_id)
+
+    assert isinstance(third.manifest, ChildSnapshotManifest)
+    assert third.manifest.parent_snapshot_id == second_id
+    assert tuple(item.symbol for item in third.instruments) == CORE_UNIVERSE_SYMBOLS
+    assert isinstance(second.manifest, ChildSnapshotManifest)
+    assert second.manifest.parent_snapshot_id == RAW_SNAPSHOT_ID
+
+
+def test_reader_rejects_a_hard_link_on_later_vintage_evidence(tmp_path: Path) -> None:
+    root = create_governed_root(
+        tmp_path / "project",
+        synthetic_rehearsal=True,
+    )
+    _second_id, third_id, vintages = _publish_three_vintage_raw_lineage(root)
+    third_vintage = next(vintage for vintage in vintages if vintage.snapshot_id == third_id)
+    aliased_entry = next(
+        entry
+        for entry in third_vintage.entries
+        if "/manifests/child-snapshots/" not in f"/{entry.relative_path}"
+    )
+    os.link(root / Path(aliased_entry.relative_path), root / "later-vintage-alias.json")
+
+    with pytest.raises(SilverEvidenceError, match="active inventory does not verify"):
+        load_raw_snapshot(root, Path("data/raw/yahoo"), third_id)
+
+
+def test_reader_rejects_an_active_branch_even_when_every_file_is_manifested(
+    tmp_path: Path,
+) -> None:
+    root = create_governed_root(
+        tmp_path / "project",
+        synthetic_rehearsal=True,
+    )
+    _second_id, third_id, vintages = _publish_three_vintage_raw_lineage(root)
+    raw = root / "data/raw/yahoo"
+    initial_path = manifest_identity_path(raw, "snapshots", RAW_SNAPSHOT_ID)
+    initial_payload = initial_path.read_bytes()
+    third_path = manifest_identity_path(raw, "child-snapshots", third_id)
+    third = ChildSnapshotManifest.model_validate_json(third_path.read_bytes(), strict=False)
+    branch = third.model_copy(
+        update={
+            "snapshot_id": "snapshot-branch",
+            "parent_snapshot_id": RAW_SNAPSHOT_ID,
+            "parent_snapshot_manifest_sha256": hashlib.sha256(initial_payload).hexdigest().upper(),
+            "attempt_ledger_summary_id": "attempt-summary-branch",
+        }
+    )
+    branch_payload = canonical_manifest_bytes(branch)
+    branch_path = manifest_identity_path(raw, "child-snapshots", branch.snapshot_id)
+    branch_path.parent.mkdir(parents=True)
+    branch_path.write_bytes(branch_payload)
+    branch_vintage = build_raw_vintage_inventory(
+        inventory_id="raw-inventory-branch",
+        snapshot_id=branch.snapshot_id,
+        snapshot_manifest_sha256=hashlib.sha256(branch_payload).hexdigest().upper(),
+        entries=raw_inventory_file_identities(
+            tuple(
+                entry
+                for entry in inventory_raw_tree(root, raw)[0]
+                if entry.relative_path == branch_path.relative_to(root).as_posix()
+            )
+        ),
+    )
+    branched_vintages = (*vintages, branch_vintage)
+    union = build_raw_union_inventory(
+        union_inventory_id="raw-union-branched-reader",
+        vintages=branched_vintages,
+    )
+    publish_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=raw,
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=branched_vintages,
+        union=union,
+    )
+
+    with pytest.raises(SilverEvidenceError, match="contains a branch"):
+        load_raw_snapshot(root, Path("data/raw/yahoo"), third_id)
+
+
+def test_reader_rejects_incomplete_child_and_verifies_exact_parent_binding(
+    raw_root: Path,
+) -> None:
+    raw = raw_root / "data/raw/yahoo"
+    parent_path = manifest_identity_path(raw, "snapshots", RAW_SNAPSHOT_ID)
+    parent_payload = parent_path.read_bytes()
+    parent = SnapshotManifest.model_validate_json(parent_payload, strict=False)
+    parent_quality_path = manifest_identity_path(raw, "quality", parent.quality_manifest_id or "")
+    parent_quality = QualityManifest.model_validate_json(
+        parent_quality_path.read_bytes(), strict=False
+    )
+
+    child_snapshot_id = "snapshot-ir-i1-synthetic-child"
+    child_quality = parent_quality.model_copy(
+        update={
+            "quality_manifest_id": "quality-ir-i1-synthetic-child",
+            "snapshot_id": child_snapshot_id,
+        }
+    )
+    assert child_quality.final_state == "WARN"
+    ImmutableManifestStore(raw_root, Path("data/raw/yahoo/manifests")).publish(child_quality)
+    child = ChildSnapshotManifest(
+        snapshot_id=child_snapshot_id,
+        parent_snapshot_id=RAW_SNAPSHOT_ID,
+        run_id=parent.run_id,
+        code_identity=parent.code_identity,
+        configuration_fingerprint=parent.configuration_fingerprint,
+        data_cutoff_at=parent.data_cutoff_at,
+        decision_eligible_at=parent.decision_eligible_at,
+        universe_version_id=parent.universe_version_id,
+        source_manifest_ids=parent.source_manifest_ids,
+        partitions=parent.partitions,
+        quality_manifest_id=child_quality.quality_manifest_id,
+        quality_state="WARN",
+        created_at=parent.created_at,
+        parent_snapshot_manifest_sha256=hashlib.sha256(parent_payload).hexdigest().upper(),
+        attempt_ledger_summary_id="attempt-summary-ir-i1-synthetic-child",
+        attempt_ledger_summary_sha256="A" * 64,
+        attempt_ledger_summary_byte_count=1,
+        attempt_plan_sha256="B" * 64,
+    )
+    child_path = manifest_identity_path(raw, "child-snapshots", child_snapshot_id)
+    child_path.parent.mkdir(parents=True)
+    child_path.write_bytes(canonical_manifest_bytes(child))
+
+    with pytest.raises(SilverEvidenceError, match="not discoverable without an active inventory"):
+        load_raw_snapshot(raw_root, Path("data/raw/yahoo"), child_snapshot_id)
+
+    forged = child.model_copy(update={"parent_snapshot_manifest_sha256": "C" * 64})
+    child_path.write_bytes(canonical_manifest_bytes(forged))
+    with pytest.raises(SilverEvidenceError, match="does not reconcile to its complete parent"):
+        load_raw_snapshot(raw_root, Path("data/raw/yahoo"), child_snapshot_id)
+
+
+def test_active_inventory_child_still_requires_exact_ordered_core19(raw_root: Path) -> None:
+    raw = raw_root / "data/raw/yahoo"
+    baseline_entries, baseline_findings = inventory_raw_tree(raw_root, raw)
+    assert baseline_findings == ()
+    parent_path = manifest_identity_path(raw, "snapshots", RAW_SNAPSHOT_ID)
+    parent_payload = parent_path.read_bytes()
+    parent = SnapshotManifest.model_validate_json(parent_payload, strict=False)
+    baseline = build_raw_vintage_inventory(
+        inventory_id=f"raw-inventory-{RAW_SNAPSHOT_ID}",
+        snapshot_id=RAW_SNAPSHOT_ID,
+        snapshot_manifest_sha256=hashlib.sha256(parent_payload).hexdigest().upper(),
+        entries=raw_inventory_file_identities(baseline_entries),
+    )
+    baseline_union = build_raw_union_inventory(
+        union_inventory_id="raw-union-active-incomplete-baseline",
+        vintages=(baseline,),
+    )
+    publish_versioned_raw_inventory(
+        raw_root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=raw,
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=(baseline,),
+        union=baseline_union,
+    )
+    parent_quality_path = manifest_identity_path(raw, "quality", parent.quality_manifest_id or "")
+    parent_quality = QualityManifest.model_validate_json(
+        parent_quality_path.read_bytes(), strict=False
+    )
+
+    child_snapshot_id = "snapshot-ir-i1-active-incomplete-child"
+    child_quality = parent_quality.model_copy(
+        update={
+            "quality_manifest_id": "quality-ir-i1-active-incomplete-child",
+            "snapshot_id": child_snapshot_id,
+        }
+    )
+    ImmutableManifestStore(raw_root, Path("data/raw/yahoo/manifests")).publish(child_quality)
+    child = ChildSnapshotManifest(
+        snapshot_id=child_snapshot_id,
+        parent_snapshot_id=RAW_SNAPSHOT_ID,
+        run_id=parent.run_id,
+        code_identity=parent.code_identity,
+        configuration_fingerprint=parent.configuration_fingerprint,
+        data_cutoff_at=parent.data_cutoff_at,
+        decision_eligible_at=parent.decision_eligible_at,
+        universe_version_id=parent.universe_version_id,
+        source_manifest_ids=parent.source_manifest_ids,
+        partitions=parent.partitions,
+        quality_manifest_id=child_quality.quality_manifest_id,
+        quality_state="WARN",
+        created_at=parent.created_at,
+        parent_snapshot_manifest_sha256=hashlib.sha256(parent_payload).hexdigest().upper(),
+        attempt_ledger_summary_id="attempt-summary-ir-i1-active-incomplete-child",
+        attempt_ledger_summary_sha256="A" * 64,
+        attempt_ledger_summary_byte_count=1,
+        attempt_plan_sha256="B" * 64,
+    )
+    child_path = manifest_identity_path(raw, "child-snapshots", child_snapshot_id)
+    child_path.parent.mkdir(parents=True)
+    child_payload = canonical_manifest_bytes(child)
+    child_path.write_bytes(child_payload)
+    all_entries, all_findings = inventory_raw_tree(raw_root, raw)
+    assert all_findings == ()
+    baseline_paths = {entry.relative_path for entry in baseline_entries}
+    child_vintage = build_raw_vintage_inventory(
+        inventory_id=f"raw-inventory-{child_snapshot_id}",
+        snapshot_id=child_snapshot_id,
+        snapshot_manifest_sha256=hashlib.sha256(child_payload).hexdigest().upper(),
+        entries=raw_inventory_file_identities(
+            tuple(entry for entry in all_entries if entry.relative_path not in baseline_paths)
+        ),
+    )
+    union = build_raw_union_inventory(
+        union_inventory_id="raw-union-active-incomplete-child",
+        vintages=(baseline, child_vintage),
+    )
+    publish_versioned_raw_inventory(
+        raw_root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=raw,
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=(baseline, child_vintage),
+        union=union,
+    )
+
+    with pytest.raises(SilverEvidenceError, match="exact ordered core-19"):
+        load_raw_snapshot(raw_root, Path("data/raw/yahoo"), child_snapshot_id)
+
+
+def test_reader_refuses_snapshot_identity_present_in_both_namespaces(raw_root: Path) -> None:
+    raw = raw_root / "data/raw/yahoo"
+    original = manifest_identity_path(raw, "snapshots", RAW_SNAPSHOT_ID)
+    duplicate = manifest_identity_path(raw, "child-snapshots", RAW_SNAPSHOT_ID)
+    duplicate.parent.mkdir(parents=True)
+    duplicate.write_bytes(original.read_bytes())
+
+    with pytest.raises(SilverEvidenceError, match="ambiguous across snapshot namespaces"):
+        load_raw_snapshot(raw_root, Path("data/raw/yahoo"), RAW_SNAPSHOT_ID)
 
 
 def test_reader_rejects_missing_tampered_and_misaligned_evidence(
@@ -380,6 +774,415 @@ def test_reader_rejects_missing_tampered_and_misaligned_evidence(
     publish_synthetic_raw_snapshot(gap_root, session_dates=gap_dates)
     with pytest.raises(SilverEvidenceError, match="complete XNYS window"):
         load_raw_snapshot(gap_root, raw, RAW_SNAPSHOT_ID)
+
+
+def test_reader_member_manifests_fail_closed_on_read_parse_identity_and_canonicality(
+    raw_root: Path,
+) -> None:
+    raw = Path("data/raw/yahoo")
+    snapshot_path = manifest_identity_path(raw_root / raw, "snapshots", RAW_SNAPSHOT_ID)
+    snapshot = SnapshotManifest.model_validate_json(snapshot_path.read_bytes(), strict=False)
+    source_id = snapshot.source_manifest_ids[0]
+    source_path = manifest_identity_path(raw_root / raw, "sources", source_id)
+    original = source_path.read_bytes()
+    source = SourceManifest.model_validate_json(original, strict=False)
+
+    source_path.unlink()
+    with pytest.raises(SilverEvidenceError, match="could not be read safely"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    source_path.write_bytes(b"{")
+    with pytest.raises(SilverEvidenceError, match="is invalid"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    foreign = source.model_copy(update={"source_manifest_id": "source-foreign"})
+    source_path.write_bytes(canonical_manifest_bytes(foreign))
+    with pytest.raises(SilverEvidenceError, match="has a foreign identity"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    source_path.write_bytes(original + b"\n")
+    with pytest.raises(SilverEvidenceError, match="is not canonical"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+
+def test_reader_wraps_manifest_revalidation_and_rejects_unsupported_models(
+    raw_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = Path("data/raw/yahoo")
+
+    def reject_source_revalidation(manifest: ManifestModel) -> bytes:
+        if type(manifest) is SourceManifest:
+            raise SilverEvidenceError("injected source revalidation failure")
+        return canonical_manifest_bytes(manifest)
+
+    monkeypatch.setattr(reader_module, "canonical_manifest_bytes", reject_source_revalidation)
+    with pytest.raises(SilverEvidenceError, match=r"raw sources manifest.*failed revalidation"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    def reject_snapshot_revalidation(manifest: ManifestModel) -> bytes:
+        if type(manifest) is SnapshotManifest:
+            raise SilverEvidenceError("injected snapshot revalidation failure")
+        return canonical_manifest_bytes(manifest)
+
+    monkeypatch.setattr(reader_module, "canonical_manifest_bytes", reject_snapshot_revalidation)
+    with pytest.raises(SilverEvidenceError, match=r"raw snapshots manifest.*failed revalidation"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    with pytest.raises(SilverEvidenceError, match="Unsupported raw manifest type"):
+        reader_module._as_manifest_model(synthetic_settings(raw_root))
+
+
+def test_reader_rejects_unreadable_snapshot_candidate_and_nonroot_v1_snapshot(
+    raw_root: Path,
+) -> None:
+    raw = Path("data/raw/yahoo")
+    unreadable = manifest_identity_path(
+        raw_root / raw,
+        "snapshots",
+        "snapshot-directory-entry",
+    )
+    unreadable.mkdir(parents=True)
+    with pytest.raises(SilverEvidenceError, match="could not be read safely"):
+        load_raw_snapshot(raw_root, raw, "snapshot-directory-entry")
+
+    snapshot_path = manifest_identity_path(raw_root / raw, "snapshots", RAW_SNAPSHOT_ID)
+    snapshot = SnapshotManifest.model_validate_json(snapshot_path.read_bytes(), strict=False)
+    nonroot = snapshot.model_copy(update={"parent_snapshot_id": "snapshot-foreign-parent"})
+    snapshot_path.write_bytes(canonical_manifest_bytes(nonroot))
+    with pytest.raises(SilverEvidenceError, match="does not terminate at an initial root"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+
+def test_active_lineage_verifier_rejects_rebinding_gaps_extra_roots_and_orphans(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(
+        tmp_path / "project",
+        synthetic_rehearsal=True,
+    )
+    second_id, third_id, vintages = _publish_three_vintage_raw_lineage(root)
+    raw = root / "data/raw/yahoo"
+    by_snapshot = {vintage.snapshot_id: vintage for vintage in vintages}
+    baseline = by_snapshot[RAW_SNAPSHOT_ID]
+    third_vintage = by_snapshot[third_id]
+
+    rebound = replace(third_vintage, snapshot_manifest_sha256="0" * 64)
+    with pytest.raises(SilverEvidenceError, match="repeats or rebinds"):
+        reader_module._verify_active_snapshot_lineage(
+            root,
+            raw,
+            (rebound,),
+            target_snapshot_id=third_id,
+            target_snapshot_sha256=third_vintage.snapshot_manifest_sha256,
+        )
+
+    with pytest.raises(SilverEvidenceError, match="contains a gap or wrong hash"):
+        reader_module._verify_active_snapshot_lineage(
+            root,
+            raw,
+            (third_vintage,),
+            target_snapshot_id=third_id,
+            target_snapshot_sha256=third_vintage.snapshot_manifest_sha256,
+        )
+
+    initial_path = manifest_identity_path(raw, "snapshots", RAW_SNAPSHOT_ID)
+    initial_payload = initial_path.read_bytes()
+    initial = SnapshotManifest.model_validate_json(initial_payload, strict=False)
+    independent_id = "snapshot-independent-root"
+    independent = initial.model_copy(update={"snapshot_id": independent_id})
+    independent_payload = canonical_manifest_bytes(independent)
+    independent_path = manifest_identity_path(raw, "snapshots", independent_id)
+    independent_path.parent.mkdir(parents=True, exist_ok=True)
+    independent_path.write_bytes(independent_payload)
+    independent_vintage = replace(
+        baseline,
+        inventory_id="raw-inventory-independent-root",
+        snapshot_id=independent_id,
+        snapshot_manifest_sha256=hashlib.sha256(independent_payload).hexdigest().upper(),
+    )
+    with pytest.raises(SilverEvidenceError, match="no unique initial root"):
+        reader_module._verify_active_snapshot_lineage(
+            root,
+            raw,
+            (baseline, independent_vintage),
+            target_snapshot_id=RAW_SNAPSHOT_ID,
+            target_snapshot_sha256=baseline.snapshot_manifest_sha256,
+        )
+
+    nonroot_payload = b"synthetic-nonroot-v1"
+    nonroot = initial.model_copy(update={"parent_snapshot_id": "snapshot-foreign-parent"})
+    nonroot_vintage = replace(
+        baseline,
+        snapshot_manifest_sha256=hashlib.sha256(nonroot_payload).hexdigest().upper(),
+    )
+
+    def load_nonroot_v1(
+        _root: Path,
+        _raw_path: Path,
+        snapshot_id: str,
+        *,
+        lineage_ids: frozenset[str] = frozenset(),
+    ) -> tuple[
+        SnapshotManifest | ChildSnapshotManifest,
+        bytes,
+        str,
+        tuple[tuple[str, str], ...],
+    ]:
+        del lineage_ids
+        digest = hashlib.sha256(nonroot_payload).hexdigest().upper()
+        return nonroot, nonroot_payload, "snapshots", ((snapshot_id, digest),)
+
+    with monkeypatch.context() as context:
+        context.setattr(reader_module, "_load_snapshot_manifest", load_nonroot_v1)
+        with pytest.raises(SilverEvidenceError, match="non-root v1 snapshot"):
+            reader_module._verify_active_snapshot_lineage(
+                root,
+                raw,
+                (nonroot_vintage,),
+                target_snapshot_id=RAW_SNAPSHOT_ID,
+                target_snapshot_sha256=nonroot_vintage.snapshot_manifest_sha256,
+            )
+
+    second_path = manifest_identity_path(raw, "child-snapshots", second_id)
+    third_path = manifest_identity_path(raw, "child-snapshots", third_id)
+    second = ChildSnapshotManifest.model_validate_json(second_path.read_bytes(), strict=False)
+    third = ChildSnapshotManifest.model_validate_json(third_path.read_bytes(), strict=False)
+    fake_payloads = {
+        RAW_SNAPSHOT_ID: b"synthetic-root",
+        second_id: b"synthetic-second",
+        third_id: b"synthetic-third",
+    }
+    fake_manifests: dict[str, SnapshotManifest | ChildSnapshotManifest] = {
+        RAW_SNAPSHOT_ID: initial,
+        second_id: second.model_copy(
+            update={
+                "parent_snapshot_id": third_id,
+                "parent_snapshot_manifest_sha256": hashlib.sha256(fake_payloads[third_id])
+                .hexdigest()
+                .upper(),
+            }
+        ),
+        third_id: third.model_copy(
+            update={
+                "parent_snapshot_id": second_id,
+                "parent_snapshot_manifest_sha256": hashlib.sha256(fake_payloads[second_id])
+                .hexdigest()
+                .upper(),
+            }
+        ),
+    }
+    orphan_vintages = tuple(
+        replace(
+            vintage,
+            snapshot_manifest_sha256=hashlib.sha256(fake_payloads[vintage.snapshot_id])
+            .hexdigest()
+            .upper(),
+        )
+        for vintage in vintages
+    )
+
+    def load_orphaned_cycle(
+        _root: Path,
+        _raw_path: Path,
+        snapshot_id: str,
+        *,
+        lineage_ids: frozenset[str] = frozenset(),
+    ) -> tuple[
+        SnapshotManifest | ChildSnapshotManifest,
+        bytes,
+        str,
+        tuple[tuple[str, str], ...],
+    ]:
+        del lineage_ids
+        manifest = fake_manifests[snapshot_id]
+        payload = fake_payloads[snapshot_id]
+        kind = "snapshots" if type(manifest) is SnapshotManifest else "child-snapshots"
+        digest = hashlib.sha256(payload).hexdigest().upper()
+        return manifest, payload, kind, ((snapshot_id, digest),)
+
+    with monkeypatch.context() as context:
+        context.setattr(reader_module, "_load_snapshot_manifest", load_orphaned_cycle)
+        with pytest.raises(SilverEvidenceError, match="contains a gap or orphan"):
+            reader_module._verify_active_snapshot_lineage(
+                root,
+                raw,
+                orphan_vintages,
+                target_snapshot_id=RAW_SNAPSHOT_ID,
+                target_snapshot_sha256=hashlib.sha256(fake_payloads[RAW_SNAPSHOT_ID])
+                .hexdigest()
+                .upper(),
+            )
+
+    (root / "data/manifests/raw-inventory/active.json").write_bytes(b"{")
+    with pytest.raises(SilverEvidenceError, match="has no valid active inventory"):
+        load_raw_snapshot(root, Path("data/raw/yahoo"), third_id)
+
+    cyclic_second = second.model_copy(
+        update={
+            "parent_snapshot_id": third_id,
+            "parent_snapshot_manifest_sha256": hashlib.sha256(third_path.read_bytes())
+            .hexdigest()
+            .upper(),
+        }
+    )
+    second_path.write_bytes(canonical_manifest_bytes(cyclic_second))
+    with pytest.raises(SilverEvidenceError, match="lineage contains a cycle"):
+        load_raw_snapshot(root, Path("data/raw/yahoo"), third_id)
+
+
+def test_reader_instrument_members_fail_closed_on_missing_request_foreign_run_and_unreadable_payload(
+    raw_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = Path("data/raw/yahoo")
+    resolved_raw = raw_root / raw
+    snapshot_path = manifest_identity_path(resolved_raw, "snapshots", RAW_SNAPSHOT_ID)
+    snapshot = SnapshotManifest.model_validate_json(snapshot_path.read_bytes(), strict=False)
+    partitions = {partition.sha256: partition for partition in snapshot.partitions}
+    source_id = snapshot.source_manifest_ids[0]
+    source_path = manifest_identity_path(resolved_raw, "sources", source_id)
+    source = SourceManifest.model_validate_json(source_path.read_bytes(), strict=False)
+    source_without_request = source.model_copy(update={"request_or_document_identity": None})
+
+    def load_source_without_request(
+        _root: Path,
+        _raw_path: Path,
+        _kind: str,
+        _identity: str,
+        _model_class: object,
+        _identity_of: object,
+    ) -> tuple[SourceManifest, bytes]:
+        return source_without_request, b"synthetic"
+
+    with monkeypatch.context() as context:
+        context.setattr(reader_module, "_load_manifest", load_source_without_request)
+        with pytest.raises(SilverEvidenceError, match="names no request"):
+            reader_module._load_instrument(
+                raw_root,
+                resolved_raw,
+                snapshot,
+                partitions,
+                source_id,
+            )
+
+    request_id = source.request_or_document_identity
+    assert request_id is not None
+    request_path = manifest_identity_path(resolved_raw, "requests", request_id)
+    request = YFinanceRequestManifest.model_validate_json(request_path.read_bytes(), strict=False)
+    foreign_request = request.model_copy(update={"run_id": "other-run"})
+
+    def load_foreign_request(
+        _root: Path,
+        _raw_path: Path,
+        _kind: str,
+        _identity: str,
+        model_class: object,
+        _identity_of: object,
+    ) -> tuple[SourceManifest | YFinanceRequestManifest, bytes]:
+        if model_class is SourceManifest:
+            return source, b"synthetic-source"
+        return foreign_request, b"synthetic-request"
+
+    with monkeypatch.context() as context:
+        context.setattr(reader_module, "_load_manifest", load_foreign_request)
+        with pytest.raises(SilverEvidenceError, match="belongs to another run"):
+            reader_module._load_instrument(
+                raw_root,
+                resolved_raw,
+                snapshot,
+                partitions,
+                source_id,
+            )
+
+    payload_path = raw_root / snapshot.partitions[0].path
+    payload_path.unlink()
+    payload_path.mkdir()
+    with pytest.raises(SilverEvidenceError, match="could not be read safely"):
+        load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+
+def test_reader_rejects_defensive_invalid_states_and_member_sets(
+    raw_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = Path("data/raw/yahoo")
+    evidence = load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+    snapshot_path = manifest_identity_path(raw_root / raw, "snapshots", RAW_SNAPSHOT_ID)
+    snapshot_payload = snapshot_path.read_bytes()
+    snapshot = SnapshotManifest.model_validate_json(snapshot_payload, strict=False)
+    digest = hashlib.sha256(snapshot_payload).hexdigest().upper()
+    lineage = ((RAW_SNAPSHOT_ID, digest),)
+
+    failed_quality = snapshot.model_copy(update={"quality_state": "FAIL"})
+    with monkeypatch.context() as context:
+        context.setattr(
+            reader_module,
+            "_load_snapshot_manifest",
+            lambda *_args, **_kwargs: (
+                failed_quality,
+                snapshot_payload,
+                "snapshots",
+                lineage,
+            ),
+        )
+        with pytest.raises(SilverEvidenceError, match="carries a failed quality state"):
+            load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    empty = snapshot.model_copy(update={"source_manifest_ids": (), "partitions": ()})
+    with monkeypatch.context() as context:
+        context.setattr(
+            reader_module,
+            "_load_snapshot_manifest",
+            lambda *_args, **_kwargs: (empty, snapshot_payload, "snapshots", lineage),
+        )
+        with pytest.raises(SilverEvidenceError, match="has no instruments"):
+            load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    by_source = {
+        instrument.source_manifest.source_manifest_id: instrument
+        for instrument in evidence.instruments
+    }
+    first = evidence.instruments[0]
+    with monkeypatch.context() as context:
+        context.setattr(reader_module, "_load_instrument", lambda *_args: first)
+        with pytest.raises(SilverEvidenceError, match="repeats an instrument"):
+            load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    first_source_id = snapshot.source_manifest_ids[0]
+    with monkeypatch.context() as context:
+        context.setattr(
+            reader_module,
+            "_load_instrument",
+            lambda _root, _raw_path, _manifest, _partitions, source_id: (
+                replace(
+                    by_source[source_id],
+                    symbol="OUTSIDE",
+                )
+                if source_id == first_source_id
+                else by_source[source_id]
+            ),
+        )
+        with pytest.raises(SilverEvidenceError, match="contains an unknown instrument"):
+            load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
+
+    last_source_id = snapshot.source_manifest_ids[-1]
+    with monkeypatch.context() as context:
+        context.setattr(
+            reader_module,
+            "_load_instrument",
+            lambda _root, _raw_path, _manifest, _partitions, source_id: (
+                replace(
+                    by_source[source_id],
+                    partition=first.partition,
+                )
+                if source_id == last_source_id
+                else by_source[source_id]
+            ),
+        )
+        with pytest.raises(SilverEvidenceError, match="has an unreferenced partition"):
+            load_raw_snapshot(raw_root, raw, RAW_SNAPSHOT_ID)
 
 
 def test_build_publishes_a_create_once_silver_snapshot(raw_root: Path) -> None:
@@ -685,8 +1488,14 @@ def test_build_refuses_unreadable_lock_and_bad_silver_path(raw_root: Path) -> No
 
 def test_cli_silver_build_and_verify(raw_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     settings = synthetic_settings(raw_root)
+    inspection_modes: list[bool] = []
 
-    def synthetic_loader(*, explicit: dict[str, object] | None = None) -> Settings:
+    def synthetic_loader(
+        *,
+        explicit: dict[str, object] | None = None,
+        inspect_source_storage: bool = True,
+    ) -> Settings:
+        inspection_modes.append(inspect_source_storage)
         return settings
 
     monkeypatch.setattr("mrie.cli.load_settings", synthetic_loader)
@@ -714,8 +1523,13 @@ def test_cli_silver_build_and_verify(raw_root: Path, monkeypatch: pytest.MonkeyP
     missing = RUNNER.invoke(app, ["silver", "verify", "--snapshot", "snapshot-absent"])
     assert missing.exit_code == 1
     assert "[FINDING]" in missing.stdout
+    assert inspection_modes == [True, True, False, False, False]
 
-    def failing_loader(*, explicit: dict[str, object] | None = None) -> Settings:
+    def failing_loader(
+        *,
+        explicit: dict[str, object] | None = None,
+        inspect_source_storage: bool = True,
+    ) -> Settings:
         from mrie.errors import SettingsError
 
         raise SettingsError("injected settings failure")

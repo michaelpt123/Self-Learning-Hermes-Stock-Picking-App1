@@ -14,13 +14,25 @@ def skip_windows_symlink_privilege_error(exc: OSError, *, kind: str) -> NoReturn
     raise exc
 
 
-def create_governed_root(root: Path, *, log_level: str = "INFO") -> Path:
+def create_governed_root(
+    root: Path,
+    *,
+    log_level: str = "INFO",
+    synthetic_rehearsal: bool = False,
+) -> Path:
     """Create only the marker and configuration files needed by isolated tests."""
     (root / "docs").mkdir(parents=True, exist_ok=True)
     (root / "config").mkdir(exist_ok=True)
-    (root / "AGENTS.md").write_text("# Test marker\n", encoding="utf-8")
-    (root / "pyproject.toml").write_text("[project]\nname='test'\n", encoding="utf-8")
-    (root / "docs/ARCHITECTURE_BLUEPRINT.md").write_text("# Test blueprint\n", encoding="utf-8")
+    if synthetic_rehearsal:
+        (root / "AGENTS.md").write_bytes(b"# MRIE disposable incremental-refresh rehearsal root\n")
+        (root / "pyproject.toml").write_bytes(b"[project]\nname='mrie-incremental-rehearsal'\n")
+        (root / "docs/ARCHITECTURE_BLUEPRINT.md").write_bytes(
+            b"# Disposable MRIE IR-I1 synthetic rehearsal marker\n"
+        )
+    else:
+        (root / "AGENTS.md").write_text("# Test marker\n", encoding="utf-8")
+        (root / "pyproject.toml").write_text("[project]\nname='test'\n", encoding="utf-8")
+        (root / "docs/ARCHITECTURE_BLUEPRINT.md").write_text("# Test blueprint\n", encoding="utf-8")
     (root / "config/base.yaml").write_text(
         f"""project:
   name: Market Rotation Intelligence Engine

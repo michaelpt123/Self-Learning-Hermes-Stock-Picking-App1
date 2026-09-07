@@ -21,7 +21,19 @@ import mrie.sources.manifests as manifest_module
 import mrie.sources.storage as storage_module
 from mrie.errors import GovernedFileError, GovernedHandleReleaseError, ImmutableWriteError
 from mrie.paths import GovernedDirectoryEntry
+from mrie.sources.attempt_ledger import (
+    AdapterOutcome,
+    EgressDisposition,
+    ImmutableAttemptLedger,
+    PublishedAttemptLedgerSummary,
+    endpoint_identity_for,
+)
+from mrie.sources.incremental_acquisition import (
+    IncrementalAcquisitionMode,
+    build_incremental_plan,
+)
 from mrie.sources.manifests import (
+    ChildSnapshotManifest,
     DispositionCounts,
     ImmutableManifestStore,
     ManifestKind,
@@ -44,6 +56,17 @@ from mrie.sources.manifests import (
 from mrie.sources.models import SourceManifest, SourceManifestStatus
 from mrie.sources.storage import ImmutableIdentityStore, ImmutablePayloadStore, StoredPayload
 from mrie.sources.universe import CORE_UNIVERSE_SYMBOLS, CORE_UNIVERSE_VERSION_ID
+from mrie.sources.verification import (
+    ADMITTED_RAW_BASELINE_ID,
+    RawInventoryFileIdentity,
+    RawInventoryReport,
+    RawVintageInventoryManifest,
+    build_raw_union_inventory,
+    build_raw_vintage_inventory,
+    inventory_raw_tree,
+    publish_versioned_raw_inventory,
+    raw_inventory_file_identities,
+)
 from tests.support import create_governed_root
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,26 +77,42 @@ CUTOFF = datetime(2026, 8, 28, 20, 0, tzinfo=UTC)
 RETRIEVED = datetime(2026, 8, 30, 1, 30, tzinfo=UTC)
 FINALIZED = datetime(2026, 8, 30, 2, 0, tzinfo=UTC)
 SESSIONS = (date(2026, 8, 27), date(2026, 8, 28))
+CHILD_SESSIONS = (date(2026, 8, 31), date(2026, 9, 1))
+CHILD_CUTOFF = datetime(2026, 9, 1, 20, 0, tzinfo=UTC)
+CHILD_STARTED = datetime(2026, 9, 2, 1, 0, tzinfo=UTC)
+CHILD_RETRIEVED = datetime(2026, 9, 2, 1, 30, tzinfo=UTC)
+CHILD_FINALIZED = datetime(2026, 9, 2, 2, 0, tzinfo=UTC)
+THIRD_SESSIONS = (date(2026, 9, 2), date(2026, 9, 3))
+THIRD_CUTOFF = datetime(2026, 9, 3, 20, 0, tzinfo=UTC)
+THIRD_STARTED = datetime(2026, 9, 4, 1, 0, tzinfo=UTC)
+THIRD_RETRIEVED = datetime(2026, 9, 4, 1, 30, tzinfo=UTC)
+THIRD_FINALIZED = datetime(2026, 9, 4, 2, 0, tzinfo=UTC)
+
+
+def _event_time(session: date) -> datetime:
+    return datetime(session.year, session.month, session.day, 20, 0, tzinfo=UTC)
 
 
 def _request_manifest(
     symbol: str = "SPY",
     *,
     run_id: str = RUN_ID,
+    sessions: tuple[date, ...] = SESSIONS,
+    requested_at: datetime = STARTED,
 ) -> YFinanceRequestManifest:
     return YFinanceRequestManifest(
         request_manifest_id=f"request-{run_id}-{symbol.casefold()}",
         run_id=run_id,
         symbol=symbol,
-        start=SESSIONS[0],
-        end=date(2026, 8, 29),
+        start=sessions[0],
+        end=sessions[-1] + timedelta(days=1),
         read_timeout_seconds=10.0,
         max_response_bytes=25_000_000,
         max_attempts=3,
         max_requests_per_minute=6,
         safe_request_identity=(f"https://query2.finance.yahoo.com/v8/finance/chart/{symbol}"),
-        requested_at=STARTED,
-        created_at=STARTED,
+        requested_at=requested_at,
+        created_at=requested_at,
     )
 
 
@@ -85,9 +124,12 @@ def _source_manifest(
     attempt_number: int = 1,
     status: SourceManifestStatus = SourceManifestStatus.COMPLETE,
     run_id: str = RUN_ID,
+    sessions: tuple[date, ...] = SESSIONS,
+    cutoff_at: datetime = CUTOFF,
+    retrieved_at: datetime = RETRIEVED,
 ) -> SourceManifest:
     complete = status is SourceManifestStatus.COMPLETE
-    retrieval_time = RETRIEVED - timedelta(minutes=0 if complete else 1)
+    retrieval_time = retrieved_at - timedelta(minutes=0 if complete else 1)
     return SourceManifest(
         source_manifest_id=(
             f"source-{run_id}-{symbol.casefold()}-attempt-{attempt_number}-"
@@ -99,12 +141,12 @@ def _source_manifest(
         request_or_document_identity=request_manifest_id,
         retrieval_started_at=retrieval_time - timedelta(seconds=1),
         retrieval_time=retrieval_time,
-        coverage_start=(datetime(2026, 8, 27, 20, 0, tzinfo=UTC) if complete else None),
-        coverage_end=CUTOFF if complete else None,
+        coverage_start=(_event_time(sessions[0]) if complete else None),
+        coverage_end=cutoff_at if complete else None,
         publication_time=None,
         content_sha256=stored.content_sha256,
         byte_count=stored.byte_count,
-        record_count=len(SESSIONS) if complete else None,
+        record_count=len(sessions) if complete else None,
         source_schema_version=(
             "mrie.yfinance_payload.v1" if complete else "yahoo.finance.http_response.raw"
         ),
@@ -125,19 +167,22 @@ def _quality_manifest(
     run_id: str = RUN_ID,
     instruments: tuple[str, ...] = CORE_UNIVERSE_SYMBOLS,
     expected_record_count: int | None = None,
+    sessions: tuple[date, ...] = SESSIONS,
+    cutoff_at: datetime = CUTOFF,
+    finalized_at: datetime = FINALIZED,
 ) -> QualityManifest:
-    records = len(instruments) * len(SESSIONS)
+    records = len(instruments) * len(sessions)
     return QualityManifest(
         quality_manifest_id=quality_manifest_id,
         run_id=run_id,
         snapshot_id=snapshot_id,
-        evaluated_at=FINALIZED,
-        data_cutoff_at=CUTOFF,
+        evaluated_at=finalized_at,
+        data_cutoff_at=cutoff_at,
         scope=QualityScope(
             dataset="yahoo_core19_raw_backfill",
             fields=("price.close", "volume.shares"),
             instruments=instruments,
-            session_dates=SESSIONS,
+            session_dates=sessions,
         ),
         expected_record_count=(records if expected_record_count is None else expected_record_count),
         observed_record_count=records,
@@ -180,13 +225,16 @@ def _run_manifest(
         "source-run-20260830-spy-attempt-1-complete",
         "source-run-20260830-xlk-attempt-1-complete",
     ),
+    started_at: datetime = STARTED,
+    cutoff_at: datetime = CUTOFF,
+    finalized_at: datetime = FINALIZED,
 ) -> RunManifest:
     return RunManifest(
         run_id=run_id,
-        started_at=STARTED,
-        completed_at=FINALIZED,
-        data_cutoff_at=CUTOFF,
-        decision_eligible_at=FINALIZED,
+        started_at=started_at,
+        completed_at=finalized_at,
+        data_cutoff_at=cutoff_at,
+        decision_eligible_at=finalized_at,
         code_identity="0123456789abcdef",
         configuration_fingerprint="config-fingerprint",
         dependency_lock_sha256="A" * 64,
@@ -204,7 +252,7 @@ def _run_manifest(
             invalid_source_manifest_count=0,
             warning_count=2,
         ),
-        created_at=FINALIZED,
+        created_at=finalized_at,
     )
 
 
@@ -232,17 +280,24 @@ def _started_run_manifest(*, run_id: str = RUN_ID) -> RunManifest:
     )
 
 
-def _partition(stored: StoredPayload, root: Path) -> SnapshotPartition:
+def _partition(
+    stored: StoredPayload,
+    root: Path,
+    *,
+    sessions: tuple[date, ...] = SESSIONS,
+    cutoff_at: datetime = CUTOFF,
+    retrieved_at: datetime = RETRIEVED,
+) -> SnapshotPartition:
     return SnapshotPartition(
         path=stored.path.relative_to(root).as_posix(),
         sha256=stored.content_sha256,
         byte_count=stored.byte_count,
-        record_count=len(SESSIONS),
+        record_count=len(sessions),
         schema_version="mrie.yfinance_payload.v1",
-        min_event_time=datetime(2026, 8, 27, 20, 0, tzinfo=UTC),
-        max_event_time=CUTOFF,
-        min_availability_time=RETRIEVED,
-        max_availability_time=RETRIEVED,
+        min_event_time=_event_time(sessions[0]),
+        max_event_time=cutoff_at,
+        min_availability_time=retrieved_at,
+        max_availability_time=retrieved_at,
     )
 
 
@@ -253,6 +308,8 @@ def _snapshot_manifest(
     run_id: str = RUN_ID,
     source_ids: tuple[str, ...] | None = None,
     quality_manifest_id: str = f"quality-{RUN_ID}",
+    cutoff_at: datetime = CUTOFF,
+    finalized_at: datetime = FINALIZED,
 ) -> SnapshotManifest:
     resolved_source_ids = source_ids or tuple(
         f"source-{run_id}-{symbol.casefold()}-attempt-1-complete"
@@ -264,20 +321,20 @@ def _snapshot_manifest(
         run_id=run_id,
         code_identity="0123456789abcdef",
         configuration_fingerprint="config-fingerprint",
-        data_cutoff_at=CUTOFF,
-        decision_eligible_at=FINALIZED,
+        data_cutoff_at=cutoff_at,
+        decision_eligible_at=finalized_at,
         universe_version_id=CORE_UNIVERSE_VERSION_ID,
         source_manifest_ids=resolved_source_ids,
         partitions=partitions,
         quality_manifest_id=quality_manifest_id,
         quality_state="WARN",
         publication_status="COMPLETE",
-        created_at=FINALIZED,
+        created_at=finalized_at,
     )
 
 
 @dataclass(frozen=True, slots=True)
-class _PublishedGraph:
+class _PublishedGraph[SnapshotT: (SnapshotManifest, ChildSnapshotManifest)]:
     root: Path
     raw_store: ImmutablePayloadStore
     manifest_store: ImmutableManifestStore
@@ -287,11 +344,18 @@ class _PublishedGraph:
     quality_manifest: PublishedManifest
     received_payloads: tuple[StoredPayload, ...]
     selected_partitions: tuple[StoredPayload, ...]
-    snapshot: SnapshotManifest
+    snapshot: SnapshotT
+    attempt_plan_manifest: PublishedManifest | None = None
+    ancestor_raw_inventory: RawVintageInventoryManifest | None = None
 
 
-def _build_complete_graph(tmp_path: Path, *, retry_first: bool = True) -> _PublishedGraph:
-    root = create_governed_root(tmp_path / "project")
+def _build_complete_graph(
+    tmp_path: Path, *, retry_first: bool = True
+) -> _PublishedGraph[SnapshotManifest]:
+    root = create_governed_root(
+        tmp_path / "project",
+        synthetic_rehearsal=True,
+    )
     raw_store = ImmutablePayloadStore(root, root / "data/raw/yahoo/responses")
     manifest_store = ImmutableManifestStore(root, root / "data/raw/yahoo/manifests")
     request_publications: list[PublishedManifest] = []
@@ -360,8 +424,253 @@ def _build_complete_graph(tmp_path: Path, *, retry_first: bool = True) -> _Publi
     )
 
 
+def _build_child_graph[ParentSnapshotT: (SnapshotManifest, ChildSnapshotManifest)](
+    parent: _PublishedGraph[ParentSnapshotT],
+    *,
+    retry_first: bool = False,
+    empty_retry_first: bool = False,
+    misbind_first_complete: bool = False,
+    egress_disposition: EgressDisposition = EgressDisposition.CONTACTED,
+    plan_mode: IncrementalAcquisitionMode = IncrementalAcquisitionMode.RUN,
+    synthetic_sources: bool = False,
+    run_id: str = "run-20260907-child",
+    snapshot_id: str = "snapshot-20260907-child",
+    sessions: tuple[date, ...] = CHILD_SESSIONS,
+    cutoff_at: datetime = CHILD_CUTOFF,
+    started_at: datetime = CHILD_STARTED,
+    retrieved_at: datetime = CHILD_RETRIEVED,
+    finalized_at: datetime = CHILD_FINALIZED,
+    activate_parent_inventory: bool = True,
+    ledger_time_shift: timedelta = timedelta(0),
+) -> tuple[_PublishedGraph[ChildSnapshotManifest], PublishedAttemptLedgerSummary]:
+    if empty_retry_first and not retry_first:
+        raise ValueError("empty retry fixture requires a retried first symbol")
+    if misbind_first_complete and not retry_first:
+        raise ValueError("misbound child fixture requires a retried first symbol")
+    ancestor_entries, ancestor_findings = inventory_raw_tree(
+        parent.root,
+        parent.root / "data/raw/yahoo",
+    )
+    if ancestor_findings:
+        raise AssertionError(ancestor_findings)
+    parent_snapshot_entry = next(
+        entry for entry in ancestor_entries if "/manifests/snapshots/" in f"/{entry.relative_path}"
+    )
+    ancestor_raw_inventory = build_raw_vintage_inventory(
+        inventory_id=f"raw-inventory-{parent.snapshot.snapshot_id}",
+        snapshot_id=parent.snapshot.snapshot_id,
+        snapshot_manifest_sha256=parent_snapshot_entry.sha256,
+        entries=raw_inventory_file_identities(ancestor_entries),
+    )
+    if activate_parent_inventory and type(parent.snapshot) is SnapshotManifest:
+        baseline_union = build_raw_union_inventory(
+            union_inventory_id=f"raw-union-{parent.snapshot.snapshot_id}-baseline",
+            vintages=(ancestor_raw_inventory,),
+        )
+        publish_versioned_raw_inventory(
+            parent.root,
+            parent.root / "data/manifests/raw-inventory",
+            raw_path=parent.root / "data/raw/yahoo",
+            activation_mode="SYNTHETIC_REHEARSAL",
+            vintages=(ancestor_raw_inventory,),
+            union=baseline_union,
+        )
+    requests: list[PublishedManifest] = []
+    sources: list[PublishedManifest] = []
+    received: list[StoredPayload] = []
+    selected: list[StoredPayload] = []
+    partitions: list[SnapshotPartition] = []
+    source_ids: list[str] = []
+    retrieved_by_symbol: dict[str, datetime] = {}
+    for ordinal, symbol in enumerate(CORE_UNIVERSE_SYMBOLS, start=1):
+        symbol_retrieved_at = retrieved_at + timedelta(seconds=(ordinal - 1) * 3)
+        retrieved_by_symbol[symbol] = symbol_retrieved_at
+        request = _request_manifest(
+            symbol,
+            run_id=run_id,
+            sessions=sessions,
+            requested_at=started_at,
+        )
+        requests.append(parent.manifest_store.publish(request))
+        retried = retry_first and symbol == CORE_UNIVERSE_SYMBOLS[0]
+        if retried and not misbind_first_complete:
+            retry_payload = parent.raw_store.write(
+                b""
+                if empty_retry_first
+                else json.dumps({"error": "malformed", "symbol": symbol}).encode()
+            )
+            received.append(retry_payload)
+            sources.append(
+                parent.manifest_store.publish(
+                    _source_manifest(
+                        retry_payload,
+                        symbol=symbol,
+                        request_manifest_id=request.request_manifest_id,
+                        attempt_number=1,
+                        status=SourceManifestStatus.INVALID,
+                        run_id=run_id,
+                        sessions=sessions,
+                        cutoff_at=cutoff_at,
+                        retrieved_at=symbol_retrieved_at,
+                    )
+                )
+            )
+        # Exact-repeat fixture retrieval intentionally resolves to the existing
+        # content-addressed parent object while receiving a distinct manifest.
+        payload = parent.raw_store.write(
+            json.dumps({"rows": len(sessions), "symbol": symbol}).encode()
+        )
+        received.append(payload)
+        selected.append(payload)
+        source = _source_manifest(
+            payload,
+            symbol=symbol,
+            request_manifest_id=request.request_manifest_id,
+            attempt_number=(1 if misbind_first_complete and retried else 2 if retried else 1),
+            run_id=run_id,
+            sessions=sessions,
+            cutoff_at=cutoff_at,
+            retrieved_at=symbol_retrieved_at,
+        )
+        if synthetic_sources:
+            source = source.model_copy(
+                update={
+                    "source_name": "MRIE synthetic rehearsal",
+                    "source_type": "SYNTHETIC_TEST",
+                    "licensing_status": "SYNTHETIC_ONLY",
+                    "licensing_notes": "Synthetic fixture; no provider contact.",
+                    "retention_constraints": ("SYNTHETIC_ONLY",),
+                }
+            )
+        sources.append(parent.manifest_store.publish(source))
+        source_ids.append(source.source_manifest_id)
+        partitions.append(
+            _partition(
+                payload,
+                parent.root,
+                sessions=sessions,
+                cutoff_at=cutoff_at,
+                retrieved_at=symbol_retrieved_at,
+            )
+        )
+
+    quality_id = f"quality-{run_id}"
+    quality = _quality_manifest(
+        quality_manifest_id=quality_id,
+        snapshot_id=snapshot_id,
+        run_id=run_id,
+        sessions=sessions,
+        cutoff_at=cutoff_at,
+        finalized_at=finalized_at,
+    )
+    quality_publication = parent.manifest_store.publish(quality)
+    run_publication = parent.manifest_store.publish(
+        _run_manifest(
+            snapshot_id=snapshot_id,
+            run_id=run_id,
+            source_ids=tuple(source_ids),
+            started_at=started_at,
+            cutoff_at=cutoff_at,
+            finalized_at=finalized_at,
+        )
+    )
+    plan = build_incremental_plan(
+        run_id=run_id,
+        mode=plan_mode,
+        start=sessions[0],
+        end=sessions[-1] + timedelta(days=1),
+    )
+    plan_publication = parent.manifest_store.publish(plan)
+    plan_sha256 = plan.content_sha256
+    ledger = ImmutableAttemptLedger(
+        parent.root,
+        parent.root / "data/raw/yahoo/attempt-ledgers" / run_id,
+        run_id=run_id,
+        plan_sha256=plan_sha256,
+    )
+    for ordinal, symbol in enumerate(CORE_UNIVERSE_SYMBOLS, start=1):
+        endpoint = endpoint_identity_for(symbol)
+        attempt_count = 2 if retry_first and symbol == CORE_UNIVERSE_SYMBOLS[0] else 1
+        for attempt_number in range(1, attempt_count + 1):
+            source_retrieved_at = retrieved_by_symbol[symbol] - timedelta(
+                minutes=1 if attempt_number < attempt_count else 0
+            )
+            source_started_at = source_retrieved_at - timedelta(seconds=1)
+            if plan_mode is IncrementalAcquisitionMode.REHEARSE:
+                adapter_reserved_at = source_started_at - timedelta(microseconds=3)
+                egress_reserved_at = source_started_at - timedelta(microseconds=2)
+                disposition_recorded_at = source_started_at - timedelta(microseconds=1)
+            else:
+                adapter_reserved_at = source_started_at - timedelta(microseconds=1)
+                egress_reserved_at = source_started_at + timedelta(microseconds=1)
+                disposition_recorded_at = source_retrieved_at - timedelta(microseconds=1)
+            adapter_reserved_at += ledger_time_shift
+            egress_reserved_at += ledger_time_shift
+            disposition_recorded_at += ledger_time_shift
+            adapter = ledger.reserve_adapter(
+                symbol=symbol,
+                logical_request_ordinal=ordinal,
+                endpoint_identity=endpoint,
+                started_at=adapter_reserved_at,
+            )
+            egress = ledger.reserve_egress(adapter, endpoint, egress_reserved_at)
+            ledger.record_egress_disposition(
+                egress,
+                egress_disposition,
+                recorded_at=disposition_recorded_at,
+            )
+            ledger.record_adapter_outcome(
+                adapter,
+                (
+                    AdapterOutcome.RETRYABLE_FAILURE
+                    if attempt_number < attempt_count
+                    else AdapterOutcome.SUCCEEDED
+                ),
+                recorded_at=(source_retrieved_at + timedelta(microseconds=1) + ledger_time_shift),
+            )
+    published_summary = ledger.summarize(require_complete=True, recorded_at=finalized_at)
+    summary = published_summary.summary
+    base = _snapshot_manifest(
+        tuple(partitions),
+        snapshot_id=snapshot_id,
+        run_id=run_id,
+        source_ids=tuple(source_ids),
+        quality_manifest_id=quality_id,
+        cutoff_at=cutoff_at,
+        finalized_at=finalized_at,
+    ).model_dump(mode="python")
+    base.pop("schema_version")
+    base.pop("parent_snapshot_id")
+    child = ChildSnapshotManifest(
+        **base,
+        parent_snapshot_id=parent.snapshot.snapshot_id,
+        parent_snapshot_manifest_sha256="0" * 64,
+        attempt_ledger_summary_id=summary.summary_id,
+        attempt_ledger_summary_sha256=published_summary.content_sha256,
+        attempt_ledger_summary_byte_count=published_summary.byte_count,
+        attempt_plan_sha256=plan_sha256,
+    )
+    return (
+        _PublishedGraph(
+            root=parent.root,
+            raw_store=parent.raw_store,
+            manifest_store=parent.manifest_store,
+            request_manifests=tuple(requests),
+            source_manifests=tuple(sources),
+            run_manifest=run_publication,
+            quality_manifest=quality_publication,
+            received_payloads=tuple(received),
+            selected_partitions=tuple(selected),
+            snapshot=child,
+            attempt_plan_manifest=plan_publication,
+            ancestor_raw_inventory=ancestor_raw_inventory,
+        ),
+        published_summary,
+    )
+
+
 def _publish_graph(
-    graph: _PublishedGraph,
+    graph: _PublishedGraph[SnapshotManifest],
     *,
     snapshot: SnapshotManifest | None = None,
     request_manifests: tuple[PublishedManifest, ...] | None = None,
@@ -388,7 +697,94 @@ def _publish_graph(
     )
 
 
-def _snapshot_identity_path(graph: _PublishedGraph) -> Path:
+def _attempt_plan(graph: _PublishedGraph[ChildSnapshotManifest]) -> PublishedManifest:
+    if graph.attempt_plan_manifest is None:
+        raise AssertionError("child graph lacks its required plan publication")
+    return graph.attempt_plan_manifest
+
+
+def _ancestor_raw_inventory(
+    graph: _PublishedGraph[ChildSnapshotManifest],
+) -> RawVintageInventoryManifest:
+    if graph.ancestor_raw_inventory is None:
+        raise AssertionError("child graph lacks its required ancestor raw inventory")
+    return graph.ancestor_raw_inventory
+
+
+def _child_identity_path(graph: _PublishedGraph[ChildSnapshotManifest]) -> Path:
+    digest = hashlib.sha256(graph.snapshot.snapshot_id.encode("utf-8")).hexdigest().upper()
+    return (
+        graph.root
+        / "data/raw/yahoo/manifests/child-snapshots/identity-sha256"
+        / digest[:2]
+        / f"{digest}.json"
+    )
+
+
+def _parent_ancestor_manifests(
+    parent: _PublishedGraph[SnapshotManifest],
+) -> tuple[PublishedManifest, ...]:
+    return (
+        *parent.request_manifests,
+        *parent.source_manifests,
+        parent.run_manifest,
+        parent.quality_manifest,
+    )
+
+
+def _publish_child_graph(
+    parent: _PublishedGraph[SnapshotManifest],
+    parent_publication: PublishedManifest,
+    child: _PublishedGraph[ChildSnapshotManifest],
+    summary: PublishedAttemptLedgerSummary,
+    *,
+    snapshot: ChildSnapshotManifest | None = None,
+    raw_store: ImmutablePayloadStore | None = None,
+    ancestor_raw_inventory: RawVintageInventoryManifest | None = None,
+    permitted_ancestor_manifests: tuple[PublishedManifest, ...] | None = None,
+    permitted_ancestor_payloads: tuple[StoredPayload, ...] | None = None,
+    received_payloads: tuple[StoredPayload, ...] | None = None,
+) -> PublishedManifest:
+    resolved_snapshot = child.snapshot if snapshot is None else snapshot
+    if snapshot is None:
+        resolved_snapshot = resolved_snapshot.model_copy(
+            update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+        )
+    return child.manifest_store.publish_child_snapshot_last(
+        resolved_snapshot,
+        parent_snapshot_manifest=parent_publication,
+        attempt_plan_manifest=_attempt_plan(child),
+        attempt_ledger_summary=summary,
+        ancestor_raw_inventory=(
+            _ancestor_raw_inventory(child)
+            if ancestor_raw_inventory is None
+            else ancestor_raw_inventory
+        ),
+        permitted_ancestor_manifests=(
+            _parent_ancestor_manifests(parent)
+            if permitted_ancestor_manifests is None
+            else permitted_ancestor_manifests
+        ),
+        permitted_ancestor_payloads=(
+            parent.received_payloads
+            if permitted_ancestor_payloads is None
+            else permitted_ancestor_payloads
+        ),
+        request_manifests=child.request_manifests,
+        source_manifests=child.source_manifests,
+        run_manifest=child.run_manifest,
+        quality_manifest=child.quality_manifest,
+        received_payloads=(
+            child.received_payloads if received_payloads is None else received_payloads
+        ),
+        selected_partitions=child.selected_partitions,
+        raw_store=child.raw_store if raw_store is None else raw_store,
+    )
+
+
+def _snapshot_identity_path[SnapshotT: (SnapshotManifest, ChildSnapshotManifest)](
+    graph: _PublishedGraph[SnapshotT],
+) -> Path:
     digest = hashlib.sha256(graph.snapshot.snapshot_id.encode("utf-8")).hexdigest().upper()
     return (
         graph.root
@@ -398,7 +794,9 @@ def _snapshot_identity_path(graph: _PublishedGraph) -> Path:
     )
 
 
-def _graph_evidence_paths(graph: _PublishedGraph) -> tuple[Path, ...]:
+def _graph_evidence_paths[SnapshotT: (SnapshotManifest, ChildSnapshotManifest)](
+    graph: _PublishedGraph[SnapshotT],
+) -> tuple[Path, ...]:
     """Return every immutable prerequisite path in deterministic order."""
     paths = (
         *(payload.path for payload in graph.received_payloads),
@@ -416,8 +814,8 @@ def _path_state(path: Path) -> tuple[bytes, tuple[int, int]]:
     return path.read_bytes(), (observed.st_dev, observed.st_ino)
 
 
-def _graph_evidence_state(
-    graph: _PublishedGraph,
+def _graph_evidence_state[SnapshotT: (SnapshotManifest, ChildSnapshotManifest)](
+    graph: _PublishedGraph[SnapshotT],
 ) -> dict[Path, tuple[bytes, tuple[int, int]]]:
     return {path: _path_state(path) for path in _graph_evidence_paths(graph)}
 
@@ -714,6 +1112,701 @@ def test_complete_snapshot_closes_core19_requests_retries_and_evidence(
     assert graph.manifest_store.verify(published).content_sha256 == content_digest
 
 
+def test_child_snapshot_publishes_after_exact_parent_ledger_and_ancestor_reconciliation(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent)
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    with pytest.raises(ImmutableWriteError, match="dedicated publish-child-last"):
+        child.manifest_store.publish(child_snapshot)
+
+    published = child.manifest_store.publish_child_snapshot_last(
+        child_snapshot,
+        parent_snapshot_manifest=parent_publication,
+        attempt_plan_manifest=_attempt_plan(child),
+        ancestor_raw_inventory=_ancestor_raw_inventory(child),
+        attempt_ledger_summary=summary,
+        permitted_ancestor_manifests=(
+            *parent.request_manifests,
+            *parent.source_manifests,
+            parent.run_manifest,
+            parent.quality_manifest,
+        ),
+        permitted_ancestor_payloads=parent.received_payloads,
+        request_manifests=child.request_manifests,
+        source_manifests=child.source_manifests,
+        run_manifest=child.run_manifest,
+        quality_manifest=child.quality_manifest,
+        received_payloads=child.received_payloads,
+        selected_partitions=child.selected_partitions,
+        raw_store=child.raw_store,
+    )
+
+    assert published.kind == ManifestKind.CHILD_SNAPSHOT
+    assert published.manifest_id == child_snapshot.snapshot_id
+    assert published.created is True
+    assert child.manifest_store.verify(published).content_sha256 == published.content_sha256
+    assert parent.manifest_store.verify(parent_publication).content_sha256 == (
+        parent_publication.content_sha256
+    )
+
+
+def test_child_snapshot_refuses_caller_only_initial_baseline_inventory(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    foreign = parent.root / "data/raw/yahoo/foreign-after-initial-publication.json"
+    foreign.write_bytes(b'{"not_part_of_parent":true}')
+    child, summary = _build_child_graph(parent, activate_parent_inventory=False)
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    with pytest.raises(ImmutableWriteError, match="active ancestor inventory"):
+        child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            attempt_ledger_summary=summary,
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+
+    assert not (parent.root / "data/manifests/raw-inventory/active.json").exists()
+    assert foreign.read_bytes() == b'{"not_part_of_parent":true}'
+
+
+def test_child_snapshot_refuses_evidence_started_before_parent_completion(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(
+        parent,
+        started_at=FINALIZED - timedelta(minutes=1),
+    )
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    with pytest.raises(ImmutableWriteError, match="chronology precedes parent"):
+        child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            attempt_ledger_summary=summary,
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+
+
+def test_child_snapshot_refuses_temporally_foreign_source_attempt_binding(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(
+        parent,
+        ledger_time_shift=timedelta(minutes=2),
+    )
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    with pytest.raises(ImmutableWriteError, match="source chronology"):
+        child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            attempt_ledger_summary=summary,
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+
+
+def test_child_snapshot_publishes_third_vintage_through_exact_child_parent_chain(
+    tmp_path: Path,
+) -> None:
+    initial = _build_complete_graph(tmp_path)
+    initial_publication = _publish_graph(initial)
+    second, second_summary = _build_child_graph(initial)
+    baseline_inventory = _ancestor_raw_inventory(second)
+    second_model = second.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": initial_publication.content_sha256}
+    )
+    second_publication = second.manifest_store.publish_child_snapshot_last(
+        second_model,
+        parent_snapshot_manifest=initial_publication,
+        attempt_plan_manifest=_attempt_plan(second),
+        ancestor_raw_inventory=baseline_inventory,
+        attempt_ledger_summary=second_summary,
+        permitted_ancestor_manifests=(
+            *initial.request_manifests,
+            *initial.source_manifests,
+            initial.run_manifest,
+            initial.quality_manifest,
+        ),
+        permitted_ancestor_payloads=initial.received_payloads,
+        request_manifests=second.request_manifests,
+        source_manifests=second.source_manifests,
+        run_manifest=second.run_manifest,
+        quality_manifest=second.quality_manifest,
+        received_payloads=second.received_payloads,
+        selected_partitions=second.selected_partitions,
+        raw_store=second.raw_store,
+    )
+    raw_entries, raw_findings = inventory_raw_tree(
+        initial.root,
+        initial.root / "data/raw/yahoo",
+    )
+    assert raw_findings == ()
+    baseline_paths = {entry.relative_path for entry in baseline_inventory.entries}
+    second_inventory = build_raw_vintage_inventory(
+        inventory_id=f"raw-inventory-{second_model.snapshot_id}",
+        snapshot_id=second_model.snapshot_id,
+        snapshot_manifest_sha256=second_publication.content_sha256,
+        entries=raw_inventory_file_identities(
+            tuple(entry for entry in raw_entries if entry.relative_path not in baseline_paths)
+        ),
+    )
+    ancestor_union = build_raw_union_inventory(
+        union_inventory_id="raw-union-before-third",
+        vintages=(baseline_inventory, second_inventory),
+    )
+    publish_versioned_raw_inventory(
+        initial.root,
+        initial.root / "data/manifests/raw-inventory",
+        raw_path=initial.root / "data/raw/yahoo",
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=(baseline_inventory, second_inventory),
+        union=ancestor_union,
+    )
+    initial_state = _path_state(initial_publication.path)
+    second_state = _path_state(second_publication.path)
+
+    second = replace(second, snapshot=second_model)
+    third, third_summary = _build_child_graph(
+        second,
+        run_id="run-20260908-third",
+        snapshot_id="snapshot-20260908-third",
+        sessions=THIRD_SESSIONS,
+        cutoff_at=THIRD_CUTOFF,
+        started_at=THIRD_STARTED,
+        retrieved_at=THIRD_RETRIEVED,
+        finalized_at=THIRD_FINALIZED,
+    )
+    third_model = third.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": second_publication.content_sha256}
+    )
+    foreign_path = initial.root / "data/raw/yahoo/foreign-ancestor-claim.json"
+    foreign_path.write_bytes(b'{"foreign":true}')
+    foreign_entry = next(
+        entry
+        for entry in inventory_raw_tree(initial.root, initial.root / "data/raw/yahoo")[0]
+        if entry.relative_path == foreign_path.relative_to(initial.root).as_posix()
+    )
+    foreign_identity = raw_inventory_file_identities((foreign_entry,))[0]
+    fabricated_second_inventory = build_raw_vintage_inventory(
+        inventory_id=second_inventory.inventory_id,
+        snapshot_id=second_inventory.snapshot_id,
+        snapshot_manifest_sha256=second_inventory.snapshot_manifest_sha256,
+        entries=tuple(
+            sorted(
+                (*second_inventory.entries, foreign_identity),
+                key=lambda item: item.relative_path,
+            )
+        ),
+    )
+    with pytest.raises(ImmutableWriteError, match="active inventory chain"):
+        third.manifest_store.publish_child_snapshot_last(
+            third_model,
+            parent_snapshot_manifest=second_publication,
+            attempt_plan_manifest=_attempt_plan(third),
+            ancestor_raw_inventory=fabricated_second_inventory,
+            prior_ancestor_raw_inventories=(baseline_inventory,),
+            attempt_ledger_summary=third_summary,
+            permitted_ancestor_manifests=(
+                *initial.request_manifests,
+                *initial.source_manifests,
+                initial.run_manifest,
+                initial.quality_manifest,
+                initial_publication,
+                _attempt_plan(second),
+                *second.request_manifests,
+                *second.source_manifests,
+                second.run_manifest,
+                second.quality_manifest,
+            ),
+            permitted_ancestor_payloads=tuple(
+                {
+                    payload.path: payload
+                    for payload in (*initial.received_payloads, *second.received_payloads)
+                }.values()
+            ),
+            request_manifests=third.request_manifests,
+            source_manifests=third.source_manifests,
+            run_manifest=third.run_manifest,
+            quality_manifest=third.quality_manifest,
+            received_payloads=third.received_payloads,
+            selected_partitions=third.selected_partitions,
+            raw_store=third.raw_store,
+        )
+    foreign_path.unlink()
+    third_publication = third.manifest_store.publish_child_snapshot_last(
+        third_model,
+        parent_snapshot_manifest=second_publication,
+        attempt_plan_manifest=_attempt_plan(third),
+        ancestor_raw_inventory=second_inventory,
+        prior_ancestor_raw_inventories=(baseline_inventory,),
+        attempt_ledger_summary=third_summary,
+        permitted_ancestor_manifests=(
+            *initial.request_manifests,
+            *initial.source_manifests,
+            initial.run_manifest,
+            initial.quality_manifest,
+            initial_publication,
+            _attempt_plan(second),
+            *second.request_manifests,
+            *second.source_manifests,
+            second.run_manifest,
+            second.quality_manifest,
+        ),
+        permitted_ancestor_payloads=tuple(
+            {
+                payload.path: payload
+                for payload in (*initial.received_payloads, *second.received_payloads)
+            }.values()
+        ),
+        request_manifests=third.request_manifests,
+        source_manifests=third.source_manifests,
+        run_manifest=third.run_manifest,
+        quality_manifest=third.quality_manifest,
+        received_payloads=third.received_payloads,
+        selected_partitions=third.selected_partitions,
+        raw_store=third.raw_store,
+    )
+
+    assert third_publication.kind == ManifestKind.CHILD_SNAPSHOT
+    assert third_publication.created is True
+    assert _path_state(initial_publication.path) == initial_state
+    assert _path_state(second_publication.path) == second_state
+    assert (
+        len(tuple((initial.root / "data/raw/yahoo/manifests/child-snapshots").rglob("*.json"))) == 2
+    )
+
+
+def test_child_snapshot_accepts_source_attempts_bound_to_exact_ledger_outcomes(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent, retry_first=True)
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    published = child.manifest_store.publish_child_snapshot_last(
+        child_snapshot,
+        parent_snapshot_manifest=parent_publication,
+        attempt_plan_manifest=_attempt_plan(child),
+        ancestor_raw_inventory=_ancestor_raw_inventory(child),
+        attempt_ledger_summary=summary,
+        permitted_ancestor_manifests=(
+            *parent.request_manifests,
+            *parent.source_manifests,
+            parent.run_manifest,
+            parent.quality_manifest,
+        ),
+        permitted_ancestor_payloads=parent.received_payloads,
+        request_manifests=child.request_manifests,
+        source_manifests=child.source_manifests,
+        run_manifest=child.run_manifest,
+        quality_manifest=child.quality_manifest,
+        received_payloads=child.received_payloads,
+        selected_partitions=child.selected_partitions,
+        raw_store=child.raw_store,
+    )
+
+    assert published.kind == ManifestKind.CHILD_SNAPSHOT
+
+
+def test_child_snapshot_accepts_empty_failed_retry_then_complete_response(
+    tmp_path: Path,
+) -> None:
+    """A contacted empty error body is evidence, never a selected partition."""
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(
+        parent,
+        retry_first=True,
+        empty_retry_first=True,
+    )
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    published = child.manifest_store.publish_child_snapshot_last(
+        child_snapshot,
+        parent_snapshot_manifest=parent_publication,
+        attempt_plan_manifest=_attempt_plan(child),
+        ancestor_raw_inventory=_ancestor_raw_inventory(child),
+        attempt_ledger_summary=summary,
+        permitted_ancestor_manifests=(
+            *parent.request_manifests,
+            *parent.source_manifests,
+            parent.run_manifest,
+            parent.quality_manifest,
+        ),
+        permitted_ancestor_payloads=parent.received_payloads,
+        request_manifests=child.request_manifests,
+        source_manifests=child.source_manifests,
+        run_manifest=child.run_manifest,
+        quality_manifest=child.quality_manifest,
+        received_payloads=child.received_payloads,
+        selected_partitions=child.selected_partitions,
+        raw_store=child.raw_store,
+    )
+
+    empty_sources = tuple(
+        SourceManifest.model_validate_json(item.path.read_bytes())
+        for item in child.source_manifests
+        if SourceManifest.model_validate_json(item.path.read_bytes()).byte_count == 0
+    )
+    assert published.kind == ManifestKind.CHILD_SNAPSHOT
+    assert len(empty_sources) == 1
+    assert empty_sources[0].status is SourceManifestStatus.INVALID
+    assert all(partition.byte_count > 0 for partition in child_snapshot.partitions)
+    assert child.manifest_store.verify(published).content_sha256 == published.content_sha256
+
+
+def test_child_snapshot_rejects_complete_source_bound_to_retryable_ledger_attempt(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(
+        parent,
+        retry_first=True,
+        misbind_first_complete=True,
+    )
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    with pytest.raises(ImmutableWriteError, match="exact ledger outcome"):
+        child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            attempt_ledger_summary=summary,
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+
+
+def test_child_snapshot_rejects_no_contact_for_live_vendor_source(tmp_path: Path) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(
+        parent,
+        egress_disposition=EgressDisposition.NO_CONTACT,
+    )
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    with pytest.raises(ImmutableWriteError, match="exact ledger outcome"):
+        child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            attempt_ledger_summary=summary,
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+
+
+def test_child_snapshot_accepts_durably_bound_rehearse_plan_with_no_contact(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(
+        parent,
+        egress_disposition=EgressDisposition.NO_CONTACT,
+        plan_mode=IncrementalAcquisitionMode.REHEARSE,
+        synthetic_sources=True,
+    )
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    published = child.manifest_store.publish_child_snapshot_last(
+        child_snapshot,
+        parent_snapshot_manifest=parent_publication,
+        attempt_plan_manifest=_attempt_plan(child),
+        ancestor_raw_inventory=_ancestor_raw_inventory(child),
+        attempt_ledger_summary=summary,
+        permitted_ancestor_manifests=(
+            *parent.request_manifests,
+            *parent.source_manifests,
+            parent.run_manifest,
+            parent.quality_manifest,
+        ),
+        permitted_ancestor_payloads=parent.received_payloads,
+        request_manifests=child.request_manifests,
+        source_manifests=child.source_manifests,
+        run_manifest=child.run_manifest,
+        quality_manifest=child.quality_manifest,
+        received_payloads=child.received_payloads,
+        selected_partitions=child.selected_partitions,
+        raw_store=child.raw_store,
+    )
+
+    assert published.kind == ManifestKind.CHILD_SNAPSHOT
+    assert summary.summary.no_contact_count == len(CORE_UNIVERSE_SYMBOLS)
+    assert summary.summary.authority_consumed is False
+
+
+@pytest.mark.parametrize(
+    ("plan_mode", "synthetic_sources", "disposition"),
+    [
+        (
+            IncrementalAcquisitionMode.RUN,
+            True,
+            EgressDisposition.NO_CONTACT,
+        ),
+        (
+            IncrementalAcquisitionMode.REHEARSE,
+            True,
+            EgressDisposition.CONTACTED,
+        ),
+    ],
+)
+def test_child_snapshot_refuses_source_relabel_or_contact_against_bound_plan_mode(
+    tmp_path: Path,
+    plan_mode: IncrementalAcquisitionMode,
+    synthetic_sources: bool,
+    disposition: EgressDisposition,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(
+        parent,
+        egress_disposition=disposition,
+        plan_mode=plan_mode,
+        synthetic_sources=synthetic_sources,
+    )
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    with pytest.raises(ImmutableWriteError, match="exact ledger outcome"):
+        child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            attempt_ledger_summary=summary,
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "parent_hash",
+        "ledger_hash",
+        "foreign_manifest",
+        "raw_extra",
+        "raw_root_extra",
+    ],
+)
+def test_child_snapshot_refuses_mismatch_or_unmanifested_addition_before_publication(
+    tmp_path: Path,
+    failure: str,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent)
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+    if failure == "parent_hash":
+        child_snapshot = child_snapshot.model_copy(
+            update={"parent_snapshot_manifest_sha256": "F" * 64}
+        )
+    elif failure == "ledger_hash":
+        child_snapshot = child_snapshot.model_copy(
+            update={"attempt_ledger_summary_sha256": "F" * 64}
+        )
+    elif failure == "foreign_manifest":
+        child.manifest_store.publish(_request_manifest("SPY", run_id="foreign-run"))
+    elif failure == "raw_extra":
+        child.raw_store.write(b'{"foreign":true}')
+    else:
+        (child.root / "data/raw/yahoo/foreign-outside-store.json").write_bytes(b'{"foreign":true}')
+
+    with pytest.raises(ImmutableWriteError):
+        child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            attempt_ledger_summary=summary,
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+    child_namespace = child.root / "data/raw/yahoo/manifests/child-snapshots"
+    assert not any(path.is_file() for path in child_namespace.rglob("*"))
+
+
+def test_child_snapshot_requires_complete_ledger_and_resumes_only_exact_identity(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent)
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+
+    def publish_child(
+        ledger_summary: PublishedAttemptLedgerSummary,
+    ) -> PublishedManifest:
+        return child.manifest_store.publish_child_snapshot_last(
+            child_snapshot,
+            attempt_ledger_summary=ledger_summary,
+            parent_snapshot_manifest=parent_publication,
+            attempt_plan_manifest=_attempt_plan(child),
+            ancestor_raw_inventory=_ancestor_raw_inventory(child),
+            permitted_ancestor_manifests=(
+                *parent.request_manifests,
+                *parent.source_manifests,
+                parent.run_manifest,
+                parent.quality_manifest,
+            ),
+            permitted_ancestor_payloads=parent.received_payloads,
+            request_manifests=child.request_manifests,
+            source_manifests=child.source_manifests,
+            run_manifest=child.run_manifest,
+            quality_manifest=child.quality_manifest,
+            received_payloads=child.received_payloads,
+            selected_partitions=child.selected_partitions,
+            raw_store=child.raw_store,
+        )
+
+    incomplete = replace(
+        summary,
+        summary=summary.summary.model_copy(update={"complete": False}),
+    )
+    with pytest.raises(ImmutableWriteError, match="does not reconcile"):
+        publish_child(incomplete)
+    first = publish_child(summary)
+    resumed = publish_child(summary)
+    assert first.created is True
+    assert resumed.created is False
+    assert resumed.path == first.path
+    assert resumed.content_sha256 == first.content_sha256
+    assert child.manifest_store.verify(first).content_sha256 == first.content_sha256
+
+
 def test_publish_last_rejects_preexisting_complete_snapshot_identity(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -767,7 +1860,10 @@ def test_publish_last_holds_each_prerequisite_through_complete_commit(
     original_bytes = original_state[0]
     tampered = bytes([original_bytes[0] ^ 1]) + original_bytes[1:]
     displaced = target.with_name(f"{target.name}.displaced")
-    real_commit = path_module._GovernedCreatedFileTransaction.commit
+    real_commit = cast(
+        Callable[[path_module._GovernedCreatedFileTransaction], Path],
+        path_module._GovernedCreatedFileTransaction.commit,
+    )
     commit_calls = 0
     mutation_blocked = False
     replacement_blocked = False
@@ -1020,7 +2116,10 @@ def test_publish_last_validates_inner_guards_before_commit(
     events: list[tuple[str, str, bool]] = []
     real_manifest_hold = path_module.hold_governed_directory_inventory
     real_raw_hold = path_module.hold_governed_directory_inventory
-    real_commit = path_module._GovernedCreatedFileTransaction.commit
+    real_commit = cast(
+        Callable[[path_module._GovernedCreatedFileTransaction], Path],
+        path_module._GovernedCreatedFileTransaction.commit,
+    )
 
     @contextmanager
     def track_manifest_hold(
@@ -2394,7 +3493,13 @@ def test_publish_last_rejects_outer_inner_inventory_map_divergence(
     divergence: str,
 ) -> None:
     graph = _build_complete_graph(tmp_path)
-    original = graph.manifest_store._inventory_entry_identities
+    original = cast(
+        Callable[
+            [Sequence[GovernedDirectoryEntry]],
+            dict[Path, tuple[int, int, int, int, int, int, int]],
+        ],
+        graph.manifest_store._inventory_entry_identities,
+    )
     target_call = 3 if inventory_name == "manifest" else 4
     calls = 0
 
@@ -2572,3 +3677,695 @@ def test_request_source_graph_rejects_adversarial_cross_bindings(tmp_path: Path)
             requests,
             sources,
         )
+
+
+def test_child_snapshot_model_rejects_every_cross_field_lineage_conflict() -> None:
+    partition = SnapshotPartition(
+        path="data/raw/yahoo/responses/one.json",
+        sha256="A" * 64,
+        byte_count=1,
+        record_count=1,
+        schema_version="mrie.yfinance_payload.v1",
+        min_event_time=CUTOFF,
+        max_event_time=CUTOFF,
+        min_availability_time=FINALIZED,
+        max_availability_time=FINALIZED,
+    )
+    second_partition = partition.model_copy(
+        update={
+            "path": "data/raw/yahoo/responses/two.json",
+            "sha256": "B" * 64,
+        }
+    )
+    child = ChildSnapshotManifest(
+        snapshot_id="snapshot-child-validator",
+        parent_snapshot_id="snapshot-parent-validator",
+        run_id="run-child-validator",
+        code_identity="code-identity",
+        configuration_fingerprint="configuration-fingerprint",
+        data_cutoff_at=CUTOFF,
+        decision_eligible_at=FINALIZED,
+        universe_version_id=CORE_UNIVERSE_VERSION_ID,
+        source_manifest_ids=("source-child-validator",),
+        partitions=(partition,),
+        quality_manifest_id="quality-child-validator",
+        quality_state="WARN",
+        created_at=FINALIZED,
+        parent_snapshot_manifest_sha256="C" * 64,
+        attempt_ledger_summary_id="attempt-summary-child-validator",
+        attempt_ledger_summary_sha256="D" * 64,
+        attempt_ledger_summary_byte_count=1,
+        attempt_plan_sha256="E" * 64,
+    )
+    invalid_updates = (
+        ({"parent_snapshot_id": child.snapshot_id}, "own parent"),
+        (
+            {"decision_eligible_at": CUTOFF - timedelta(microseconds=1)},
+            "eligibility precedes",
+        ),
+        ({"created_at": CUTOFF}, "creation precedes"),
+        (
+            {
+                "source_manifest_ids": ("source-duplicate", "source-duplicate"),
+                "partitions": (partition, second_partition),
+            },
+            "identifiers must be unique",
+        ),
+        (
+            {"source_manifest_ids": ("source-one", "source-two")},
+            "counts do not reconcile",
+        ),
+        (
+            {
+                "source_manifest_ids": ("source-one", "source-two"),
+                "partitions": (partition, partition),
+            },
+            "paths must be unique",
+        ),
+        (
+            {"partitions": (partition.model_copy(update={"byte_count": 0}),)},
+            "requires nonempty partitions",
+        ),
+    )
+    for updates, expected in invalid_updates:
+        document = child.model_dump(mode="python")
+        document.update(updates)
+        with pytest.raises(ValidationError, match=expected):
+            ChildSnapshotManifest.model_validate(document, strict=True)
+
+    with pytest.raises(ValidationError, match="run-state manifest identity"):
+        _started_run_manifest(run_id="r" * 250)
+    forged = child.model_copy(update={"snapshot_id": object()})
+    with pytest.raises(ImmutableWriteError, match="complete-publication validation"):
+        canonical_manifest_bytes(forged)
+
+
+def test_manifest_collection_freeze_rejects_raising_iterators_and_foreign_vintages() -> None:
+    class RaisingIterable:
+        def __iter__(self) -> Iterator[object]:
+            raise RuntimeError("synthetic caller iteration failure")
+
+    broken_publications = cast(Sequence[PublishedManifest], RaisingIterable())
+    broken_payloads = cast(Sequence[StoredPayload], RaisingIterable())
+    with pytest.raises(ImmutableWriteError, match="manifest collection is invalid"):
+        manifest_module._freeze_published_manifests(broken_publications, label="ancestor")
+    with pytest.raises(ImmutableWriteError, match="payload collection is invalid"):
+        manifest_module._freeze_stored_payloads(broken_payloads, label="ancestor")
+
+    identity = RawInventoryFileIdentity("data/raw/yahoo/one.json", 1, "A" * 64)
+    vintage = build_raw_vintage_inventory(
+        inventory_id="ancestor-one",
+        snapshot_id="snapshot-one",
+        snapshot_manifest_sha256="B" * 64,
+        entries=(identity,),
+    )
+    with pytest.raises(ImmutableWriteError, match="prior ancestor raw inventories are invalid"):
+        ImmutableManifestStore._freeze_ancestor_raw_inventories(
+            vintage,
+            cast(Sequence[RawVintageInventoryManifest], RaisingIterable()),
+        )
+    with pytest.raises(ImmutableWriteError, match="ancestor raw inventories are invalid"):
+        ImmutableManifestStore._freeze_ancestor_raw_inventories(
+            cast(RawVintageInventoryManifest, object()),
+            (),
+        )
+    with pytest.raises(ImmutableWriteError, match="duplicated"):
+        ImmutableManifestStore._freeze_ancestor_raw_inventories(vintage, (vintage,))
+
+
+def test_child_inventory_helpers_reject_conflicts_escape_and_content_drift(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project", synthetic_rehearsal=True)
+    store = ImmutableManifestStore(root, root / "data/raw/yahoo/manifests")
+    raw_root = root / "data/raw/yahoo"
+    evidence_path = raw_root / "responses/ancestor.json"
+    evidence_path.parent.mkdir(parents=True)
+    evidence_path.write_bytes(b"ancestor")
+    digest = hashlib.sha256(b"ancestor").hexdigest().upper()
+
+    first_payload = StoredPayload(evidence_path, digest, len(b"ancestor"), False)
+    conflicting_payload = replace(first_payload, content_sha256="A" * 64)
+    with pytest.raises(ImmutableWriteError, match="ancestor path identities conflict"):
+        store._exact_payload_inventory(
+            (first_payload, conflicting_payload),
+            label="ancestor",
+        )
+    first_manifest = PublishedManifest(
+        kind=ManifestKind.SNAPSHOT,
+        manifest_id="snapshot-ancestor",
+        path=evidence_path,
+        content_sha256=digest,
+        byte_count=len(b"ancestor"),
+        created=False,
+    )
+    with pytest.raises(ImmutableWriteError, match="ancestor path identities conflict"):
+        store._exact_manifest_inventory(
+            (first_manifest, replace(first_manifest, byte_count=999)),
+            label="ancestor",
+        )
+    with pytest.raises(ImmutableWriteError, match="ancestor raw inventory is invalid"):
+        store._exact_vintage_inventory(
+            cast(RawVintageInventoryManifest, object()),
+            raw_root=raw_root,
+        )
+
+    identity = RawInventoryFileIdentity(
+        evidence_path.relative_to(root).as_posix(),
+        len(b"ancestor"),
+        digest,
+    )
+    vintage = build_raw_vintage_inventory(
+        inventory_id="ancestor-inventory",
+        snapshot_id="snapshot-ancestor",
+        snapshot_manifest_sha256="B" * 64,
+        entries=(identity,),
+    )
+    forged_vintage = replace(vintage)
+    object.__setattr__(forged_vintage, "file_count", 2)
+    with pytest.raises(ImmutableWriteError, match="ancestor raw inventory is invalid"):
+        store._exact_vintage_inventory(forged_vintage, raw_root=raw_root)
+
+    outside_identity = RawInventoryFileIdentity(
+        "data/raw/not-yahoo/outside.json",
+        1,
+        "C" * 64,
+    )
+    outside_vintage = build_raw_vintage_inventory(
+        inventory_id="outside-inventory",
+        snapshot_id="outside-snapshot",
+        snapshot_manifest_sha256="D" * 64,
+        entries=(outside_identity,),
+    )
+    with pytest.raises(ImmutableWriteError, match="cannot be verified"):
+        store._exact_vintage_inventory(outside_vintage, raw_root=raw_root)
+
+    evidence_path.write_bytes(b"changed")
+    with pytest.raises(ImmutableWriteError, match="identity changed"):
+        store._exact_vintage_inventory(vintage, raw_root=raw_root)
+    with pytest.raises(ImmutableWriteError, match="escaped its root"):
+        store._expected_raw_directories(raw_root, {root / "outside.json"})
+
+    entry = GovernedDirectoryEntry(
+        name=evidence_path.name,
+        path=evidence_path,
+        stat_result=os.lstat(evidence_path),
+    )
+    with monkeypatch.context() as patch:
+        patch.setattr(manifest_module, "is_reparse_stat", lambda _stat: True)
+        with pytest.raises(ImmutableWriteError, match="reparse entry"):
+            store._reconcile_raw_root_entry_types((entry,))
+    with monkeypatch.context() as patch:
+        patch.setattr(manifest_module, "is_reparse_stat", lambda _stat: False)
+        patch.setattr(stat_module, "S_ISREG", lambda _mode: False)
+        patch.setattr(stat_module, "S_ISDIR", lambda _mode: False)
+        with pytest.raises(ImmutableWriteError, match="non-regular entry"):
+            store._reconcile_raw_root_entry_types((entry,))
+
+
+def test_child_ancestor_anchor_rejects_ambiguous_authority_and_loader_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project", synthetic_rehearsal=True)
+    store = ImmutableManifestStore(root, root / "data/raw/yahoo/manifests")
+    raw_root = root / "data/raw/yahoo"
+    entry = RawInventoryFileIdentity("data/raw/yahoo/one.json", 1, "A" * 64)
+    synthetic = build_raw_vintage_inventory(
+        inventory_id="synthetic-baseline",
+        snapshot_id="synthetic-snapshot",
+        snapshot_manifest_sha256="B" * 64,
+        entries=(entry,),
+    )
+    admitted_claim = build_raw_vintage_inventory(
+        inventory_id=ADMITTED_RAW_BASELINE_ID,
+        snapshot_id="not-the-admitted-snapshot",
+        snapshot_manifest_sha256="C" * 64,
+        entries=(entry,),
+    )
+
+    with pytest.raises(ImmutableWriteError, match="exactly one baseline"):
+        store._verify_initial_ancestor_inventory_anchor(
+            raw_root,
+            (),
+            None,
+            resumed_child_snapshot_id="child",
+            resumed_child_snapshot_sha256="D" * 64,
+        )
+    with pytest.raises(ImmutableWriteError, match="requires its exact independent report"):
+        store._verify_initial_ancestor_inventory_anchor(
+            raw_root,
+            (admitted_claim,),
+            None,
+            resumed_child_snapshot_id="child",
+            resumed_child_snapshot_sha256="D" * 64,
+        )
+    with pytest.raises(ImmutableWriteError, match="synthetic baseline cannot use"):
+        store._verify_initial_ancestor_inventory_anchor(
+            raw_root,
+            (synthetic,),
+            cast(RawInventoryReport, object()),
+            resumed_child_snapshot_id="child",
+            resumed_child_snapshot_sha256="D" * 64,
+        )
+
+    def fail_load(_root: Path, _path: Path) -> None:
+        raise ValueError("synthetic invalid active chain")
+
+    monkeypatch.setattr(manifest_module, "load_versioned_raw_inventory", fail_load)
+    with pytest.raises(ImmutableWriteError, match="cannot be verified"):
+        store._verify_active_ancestor_inventory_anchor(raw_root, (synthetic,))
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        ("staged", "complete-publication validation"),
+        ("wrong-raw-store", "raw response store identity is invalid"),
+        ("ancestor-rebound", "does not bind its parent"),
+        ("self-ancestor", "identity already belongs to its ancestor chain"),
+        ("foreign-child-file", "contains foreign evidence"),
+        ("child-byte-collision", "collides with different bytes"),
+        ("namespace-guard", "could not be prepared safely"),
+    ],
+)
+def test_child_publish_last_rejects_namespace_and_ancestry_before_staging(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+    message: str,
+) -> None:
+    parent = _build_complete_graph(tmp_path / failure)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent)
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+    raw_store: ImmutablePayloadStore | None = None
+    ancestor = _ancestor_raw_inventory(child)
+    ancestors = _parent_ancestor_manifests(parent)
+    expected_child_path = _child_identity_path(child)
+
+    if failure == "staged":
+        child_snapshot = child_snapshot.model_copy(update={"publication_status": "STAGED"})
+    elif failure == "wrong-raw-store":
+        raw_store = ImmutablePayloadStore(
+            child.root,
+            child.root / "data/raw/yahoo/not-responses",
+        )
+    elif failure == "ancestor-rebound":
+        ancestor = replace(ancestor, snapshot_id="snapshot-foreign-parent")
+    elif failure == "self-ancestor":
+        ancestors = (
+            *ancestors,
+            replace(parent_publication, manifest_id=child.snapshot.snapshot_id),
+        )
+    elif failure == "foreign-child-file":
+        foreign = expected_child_path.parents[2] / "foreign.json"
+        foreign.parent.mkdir(parents=True, exist_ok=True)
+        foreign.write_bytes(b"foreign")
+    elif failure == "child-byte-collision":
+        expected_child_path.parent.mkdir(parents=True, exist_ok=True)
+        expected_child_path.write_bytes(b"different child bytes")
+    elif failure == "namespace-guard":
+        monkeypatch.setattr(
+            manifest_module,
+            "ensure_governed_directory",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(
+                GovernedFileError("synthetic namespace guard failure")
+            ),
+        )
+
+    with pytest.raises(ImmutableWriteError, match=message):
+        _publish_child_graph(
+            parent,
+            parent_publication,
+            child,
+            summary,
+            snapshot=child_snapshot,
+            raw_store=raw_store,
+            ancestor_raw_inventory=ancestor,
+            permitted_ancestor_manifests=ancestors,
+        )
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        ("invalid-kind", "returned an invalid kind"),
+        ("missing-transaction", "requires a newly created identity"),
+        ("commit-guard", "guard failed safely"),
+        ("rollback-report", "synthetic commit rejection"),
+    ],
+)
+def test_child_publish_last_rolls_back_invalid_stage_or_commit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+    message: str,
+) -> None:
+    parent = _build_complete_graph(tmp_path / failure)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent)
+    child_snapshot = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+    expected_path = _child_identity_path(child)
+    evidence_before = _graph_evidence_state(child)
+
+    if failure == "invalid-kind":
+        monkeypatch.setattr(
+            child.manifest_store,
+            "_stage_publication",
+            lambda _manifest: (child.request_manifests[0], None),
+        )
+    elif failure == "missing-transaction":
+        payload = canonical_manifest_bytes(child_snapshot)
+        publication = PublishedManifest(
+            kind=ManifestKind.CHILD_SNAPSHOT,
+            manifest_id=child_snapshot.snapshot_id,
+            path=expected_path,
+            content_sha256=hashlib.sha256(payload).hexdigest().upper(),
+            byte_count=len(payload),
+            created=False,
+        )
+        monkeypatch.setattr(
+            child.manifest_store,
+            "_stage_publication",
+            lambda _manifest: (publication, None),
+        )
+    else:
+        real_rollback = cast(
+            Callable[[path_module._GovernedCreatedFileTransaction], None],
+            path_module._GovernedCreatedFileTransaction.rollback,
+        )
+        rollback_calls: list[Path] = []
+
+        def reject_commit(transaction: path_module._GovernedCreatedFileTransaction) -> Path:
+            if transaction.path == expected_path:
+                if failure == "commit-guard":
+                    raise GovernedFileError("synthetic child commit guard")
+                raise ImmutableWriteError("synthetic commit rejection")
+            raise AssertionError("unexpected publication transaction")
+
+        def observed_rollback(transaction: path_module._GovernedCreatedFileTransaction) -> None:
+            rollback_calls.append(transaction.path)
+            real_rollback(transaction)
+            if failure == "rollback-report":
+                raise ImmutableWriteError("synthetic rollback report")
+
+        monkeypatch.setattr(path_module._GovernedCreatedFileTransaction, "commit", reject_commit)
+        monkeypatch.setattr(
+            path_module._GovernedCreatedFileTransaction,
+            "rollback",
+            observed_rollback,
+        )
+
+    with pytest.raises((ImmutableWriteError, GovernedFileError), match=message) as raised:
+        _publish_child_graph(
+            parent,
+            parent_publication,
+            child,
+            summary,
+            snapshot=child_snapshot,
+        )
+
+    if failure in {"commit-guard", "rollback-report"}:
+        assert rollback_calls == [expected_path]
+    if failure == "rollback-report":
+        assert any("synthetic rollback report" in note for note in raised.value.__notes__)
+    assert not expected_path.exists()
+    assert _graph_evidence_state(child) == evidence_before
+
+
+def test_child_publish_last_detects_final_inventory_race_and_rolls_back(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent)
+    expected_path = _child_identity_path(child)
+    raw_root = child.raw_store.base_path.parent
+    real_hold = path_module.hold_governed_directory_inventory
+    race_reported = False
+
+    @contextmanager
+    def inject_final_inventory_entry(
+        path: str | Path,
+        root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+        hold_regular_files: bool = False,
+        revalidate_on_exit: bool = True,
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        nonlocal race_reported
+        with real_hold(
+            path,
+            root,
+            recursive=recursive,
+            skip_root_directory_names=skip_root_directory_names,
+            hold_regular_files=hold_regular_files,
+            revalidate_on_exit=revalidate_on_exit,
+        ) as entries:
+            if Path(path) == raw_root and not hold_regular_files and not revalidate_on_exit:
+                race_reported = True
+                exemplar = os.lstat(child.received_payloads[0].path)
+                yield (
+                    *entries,
+                    GovernedDirectoryEntry(
+                        name="synthetic-race.json",
+                        path=raw_root / "synthetic-race.json",
+                        stat_result=exemplar,
+                    ),
+                )
+            else:
+                yield entries
+
+    monkeypatch.setattr(
+        manifest_module,
+        "hold_governed_directory_inventory",
+        inject_final_inventory_entry,
+    )
+
+    with pytest.raises(ImmutableWriteError, match="changed outside the exact child delta"):
+        _publish_child_graph(parent, parent_publication, child, summary)
+
+    assert race_reported is True
+    assert not expected_path.exists()
+
+
+def test_child_publish_last_resume_and_postcommit_retention_are_exact(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, summary = _build_child_graph(parent)
+    first = _publish_child_graph(parent, parent_publication, child, summary)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            child.manifest_store,
+            "_stage_publication",
+            lambda _manifest: (replace(first, created=True), None),
+        )
+        with pytest.raises(ImmutableWriteError, match="resume the exact existing identity"):
+            _publish_child_graph(parent, parent_publication, child, summary)
+
+    second_parent = _build_complete_graph(tmp_path / "postcommit")
+    second_parent_publication = _publish_graph(second_parent)
+    second, second_summary = _build_child_graph(second_parent)
+    raw_root = second.raw_store.base_path.parent
+    real_hold = path_module.hold_governed_directory_inventory
+    reported = False
+
+    @contextmanager
+    def report_outer_retention_close(
+        path: str | Path,
+        root: Path,
+        *,
+        recursive: bool = False,
+        skip_root_directory_names: Collection[str] = (),
+        hold_regular_files: bool = False,
+        revalidate_on_exit: bool = True,
+    ) -> Iterator[tuple[GovernedDirectoryEntry, ...]]:
+        nonlocal reported
+        with real_hold(
+            path,
+            root,
+            recursive=recursive,
+            skip_root_directory_names=skip_root_directory_names,
+            hold_regular_files=hold_regular_files,
+            revalidate_on_exit=revalidate_on_exit,
+        ) as entries:
+            yield entries
+        if Path(path) == raw_root and hold_regular_files and not revalidate_on_exit:
+            reported = True
+            raise GovernedHandleReleaseError("synthetic post-commit retention report")
+
+    monkeypatch.setattr(
+        manifest_module,
+        "hold_governed_directory_inventory",
+        report_outer_retention_close,
+    )
+    committed = _publish_child_graph(
+        second_parent,
+        second_parent_publication,
+        second,
+        second_summary,
+    )
+
+    assert reported is True
+    assert committed.path == _child_identity_path(second)
+    verified = second.manifest_store.verify(committed)
+    assert verified.path == committed.path
+    assert verified.content_sha256 == committed.content_sha256
+
+
+def test_child_ancestor_chain_rejects_duplicate_gap_orphan_and_inventory_rebinding(
+    tmp_path: Path,
+) -> None:
+    parent = _build_complete_graph(tmp_path)
+    parent_publication = _publish_graph(parent)
+    child, _summary = _build_child_graph(parent)
+    validated = child.snapshot.model_copy(
+        update={"parent_snapshot_manifest_sha256": parent_publication.content_sha256}
+    )
+    ancestor = _ancestor_raw_inventory(child)
+    ancestors = _parent_ancestor_manifests(parent)
+    store = child.manifest_store
+
+    verified_lineage = store._verified_ancestor_snapshot_chain(
+        validated,
+        parent_snapshot_manifest=parent_publication,
+        permitted_ancestor_manifests=ancestors,
+        ancestor_raw_inventories=(ancestor,),
+    )
+    assert tuple(item.path for item in verified_lineage) == (parent_publication.path,)
+    assert tuple(item.content_sha256 for item in verified_lineage) == (
+        parent_publication.content_sha256,
+    )
+
+    with pytest.raises(ImmutableWriteError, match="repeats a snapshot identity"):
+        store._verified_ancestor_snapshot_chain(
+            validated,
+            parent_snapshot_manifest=parent_publication,
+            permitted_ancestor_manifests=(*ancestors, parent_publication),
+            ancestor_raw_inventories=(ancestor,),
+        )
+    with pytest.raises(ImmutableWriteError, match="contains a gap"):
+        store._verified_ancestor_snapshot_chain(
+            validated.model_copy(update={"parent_snapshot_id": "snapshot-missing"}),
+            parent_snapshot_manifest=parent_publication,
+            permitted_ancestor_manifests=ancestors,
+            ancestor_raw_inventories=(ancestor,),
+        )
+
+    orphan = _snapshot_manifest(
+        parent.snapshot.partitions,
+        snapshot_id="snapshot-orphan",
+        run_id="run-orphan",
+        source_ids=tuple(
+            f"source-run-orphan-{symbol.casefold()}-attempt-1-complete"
+            for symbol in CORE_UNIVERSE_SYMBOLS
+        ),
+        quality_manifest_id="quality-run-orphan",
+    )
+    orphan_publication = store.publish(orphan)
+    with pytest.raises(ImmutableWriteError, match="branch or orphan snapshot"):
+        store._verified_ancestor_snapshot_chain(
+            validated,
+            parent_snapshot_manifest=parent_publication,
+            permitted_ancestor_manifests=(*ancestors, orphan_publication),
+            ancestor_raw_inventories=(ancestor,),
+        )
+    with pytest.raises(ImmutableWriteError, match="do not cover its exact lineage"):
+        store._verified_ancestor_snapshot_chain(
+            validated,
+            parent_snapshot_manifest=parent_publication,
+            permitted_ancestor_manifests=ancestors,
+            ancestor_raw_inventories=(),
+        )
+    with pytest.raises(ImmutableWriteError, match="wrong snapshot hash"):
+        store._verified_ancestor_snapshot_chain(
+            validated,
+            parent_snapshot_manifest=parent_publication,
+            permitted_ancestor_manifests=ancestors,
+            ancestor_raw_inventories=(replace(ancestor, snapshot_manifest_sha256="0" * 64),),
+        )
+    without_snapshot_entry = build_raw_vintage_inventory(
+        inventory_id="ancestor-without-snapshot-entry",
+        snapshot_id=ancestor.snapshot_id,
+        snapshot_manifest_sha256=ancestor.snapshot_manifest_sha256,
+        entries=tuple(
+            entry
+            for entry in ancestor.entries
+            if "/manifests/snapshots/identity-sha256/" not in f"/{entry.relative_path}"
+        ),
+    )
+    with pytest.raises(ImmutableWriteError, match="does not enumerate its sole snapshot"):
+        store._verified_ancestor_snapshot_chain(
+            validated,
+            parent_snapshot_manifest=parent_publication,
+            permitted_ancestor_manifests=ancestors,
+            ancestor_raw_inventories=(without_snapshot_entry,),
+        )
+
+
+def test_active_ancestor_anchor_accepts_only_exact_or_idempotent_resume(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_governed_root(tmp_path / "project", synthetic_rehearsal=True)
+    store = ImmutableManifestStore(root, root / "data/raw/yahoo/manifests")
+    raw_root = root / "data/raw/yahoo"
+    entry = RawInventoryFileIdentity("data/raw/yahoo/one.json", 1, "A" * 64)
+    baseline = build_raw_vintage_inventory(
+        inventory_id="baseline-inventory",
+        snapshot_id="baseline-snapshot",
+        snapshot_manifest_sha256="B" * 64,
+        entries=(entry,),
+    )
+    resumed = build_raw_vintage_inventory(
+        inventory_id="resumed-inventory",
+        snapshot_id="resumed-snapshot",
+        snapshot_manifest_sha256="C" * 64,
+        entries=(entry,),
+    )
+
+    monkeypatch.setattr(manifest_module, "load_versioned_raw_inventory", lambda *_args: None)
+    with pytest.raises(ImmutableWriteError, match="requires an active ancestor inventory"):
+        store._verify_active_ancestor_inventory_anchor(raw_root, (baseline,))
+
+    monkeypatch.setattr(
+        manifest_module,
+        "load_versioned_raw_inventory",
+        lambda *_args: ((baseline, baseline), object()),
+    )
+    with pytest.raises(ImmutableWriteError, match="do not equal the active inventory chain"):
+        store._verify_active_ancestor_inventory_anchor(raw_root, (baseline,))
+
+    monkeypatch.setattr(
+        manifest_module,
+        "load_versioned_raw_inventory",
+        lambda *_args: ((baseline, resumed), object()),
+    )
+    with pytest.raises(ImmutableWriteError, match="do not equal the active inventory chain"):
+        store._verify_active_ancestor_inventory_anchor(raw_root, (baseline,))
+    with pytest.raises(ImmutableWriteError, match="do not equal the active inventory chain"):
+        store._verify_active_ancestor_inventory_anchor(
+            raw_root,
+            (baseline,),
+            resumed_child_snapshot_id="wrong-child",
+            resumed_child_snapshot_sha256=resumed.snapshot_manifest_sha256,
+        )
+
+    store._verify_active_ancestor_inventory_anchor(
+        raw_root,
+        (baseline,),
+        resumed_child_snapshot_id=resumed.snapshot_id,
+        resumed_child_snapshot_sha256=resumed.snapshot_manifest_sha256,
+    )

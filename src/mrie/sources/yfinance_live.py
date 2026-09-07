@@ -47,6 +47,12 @@ from mrie.paths import (
     validate_project_root,
 )
 from mrie.sources.adapter import parse_yfinance_payload
+from mrie.sources.attempt_ledger import (
+    AdapterAttemptReservation,
+    EgressDisposition,
+    EgressReservation,
+    ImmutableAttemptLedger,
+)
 from mrie.sources.models import HistoryRequest, ProviderPage, SourceClientMode
 from mrie.sources.retry import ProviderFailureKind, ProviderRequestFailure
 
@@ -93,8 +99,9 @@ class YahooChartReceipt:
     byte_count: int
     retrieval_started_at: datetime
     retrieval_time: datetime
-    status_code: int
+    status_code: int | None
     retry_after_seconds: float | None
+    body_truncated: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,9 +109,10 @@ class _CapturedChartResponse:
     safe_url: str
     payload: bytes
     content_type: str
-    status_code: int
+    status_code: int | None
     failure_kind: ProviderFailureKind | None
     retry_after_seconds: float | None
+    body_truncated: bool = False
 
 
 def _sanitized_cleanup_failure(exc: BaseException) -> BaseException:
@@ -172,20 +180,142 @@ class _DeferredYFinanceCleanup:
         _raise_with_cleanup_precedence(primary, cleanup)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class PendingYFinanceHistory:
-    """Raw-first fetch result whose aligned page is built only after caller persistence."""
+    """Preallocated owner of one response until immutable evidence exists.
+
+    This object is created before ticker construction.  As soon as the governed
+    session has response bytes, the client binds that already-existing object to
+    the session capture.  Later clock, classification, hashing, receipt, cleanup,
+    and alignment failures are therefore deferred through the same object rather
+    than escaping before the raw destination can persist the response.
+    """
 
     request: HistoryRequest
-    receipt: YahooChartReceipt
-    _frame: object
-    _failure_kind: ProviderFailureKind | None
-    _retry_after_seconds: float | None
+    _session: GovernedYahooSession
+    _retrieval_started_at: datetime
     _max_response_bytes: int
     _cleanup: _DeferredYFinanceCleanup
+    _frame: object = None
+    _failure_kind: ProviderFailureKind | None = None
+    _retry_after_seconds: float | None = None
+    _deferred_primary: BaseException | None = None
+    _captured: _CapturedChartResponse | None = None
+    _retrieval_time: datetime | None = None
+    _ack_lock: threading.Lock = field(default_factory=threading.Lock)
+    _acknowledged: bool = False
+
+    def bind_captured_response(
+        self,
+        captured: _CapturedChartResponse,
+        *,
+        frame: object,
+        failure_kind: ProviderFailureKind | None,
+        retry_after_seconds: float | None,
+        deferred_primary: BaseException | None,
+    ) -> None:
+        """Bind exactly once immediately after the session exposes its capture."""
+        if self._captured is not None or self._retrieval_time is not None:
+            raise SourceResponseError("Live response handoff was already bound.")
+        self._captured = captured
+        self._retrieval_time = self._retrieval_started_at
+        self._frame = frame
+        self._failure_kind = failure_kind
+        self._retry_after_seconds = retry_after_seconds
+        self._deferred_primary = deferred_primary
+
+    def complete_response_clock(
+        self,
+        retrieval_time: datetime,
+        *,
+        deferred_primary: BaseException | None,
+    ) -> None:
+        """Record the post-response clock result or its sanitized deferred failure."""
+        self._require_capture()
+        self._retrieval_time = retrieval_time
+        self._deferred_primary = deferred_primary
+
+    def _require_capture(self) -> _CapturedChartResponse:
+        captured = self._captured
+        if captured is None or self._retrieval_time is None:
+            raise SourceResponseError("Live response handoff has no captured response.")
+        return captured
+
+    @property
+    def symbol(self) -> str:
+        self._require_capture()
+        return self.request.symbol
+
+    @property
+    def safe_url(self) -> str:
+        return self._require_capture().safe_url
+
+    @property
+    def payload(self) -> bytes:
+        return self._require_capture().payload
+
+    @property
+    def content_type(self) -> str:
+        return self._require_capture().content_type
+
+    @property
+    def retrieval_started_at(self) -> datetime:
+        self._require_capture()
+        return self._retrieval_started_at
+
+    @property
+    def retrieval_time(self) -> datetime:
+        self._require_capture()
+        return cast(datetime, self._retrieval_time)
+
+    @property
+    def status_code(self) -> int | None:
+        return self._require_capture().status_code
+
+    @property
+    def retry_after_seconds(self) -> float | None:
+        return self._require_capture().retry_after_seconds
+
+    @property
+    def body_truncated(self) -> bool:
+        return self._require_capture().body_truncated
+
+    @property
+    def receipt(self) -> YahooChartReceipt:
+        """Render a convenience receipt; live publication uses the raw handoff."""
+        payload = self.payload
+        return YahooChartReceipt(
+            symbol=self.symbol,
+            safe_url=self.safe_url,
+            payload=payload,
+            content_type=self.content_type,
+            content_sha256=hashlib.sha256(payload).hexdigest().upper(),
+            byte_count=len(payload),
+            retrieval_started_at=self.retrieval_started_at,
+            retrieval_time=self.retrieval_time,
+            status_code=self.status_code,
+            retry_after_seconds=self.retry_after_seconds,
+            body_truncated=self.body_truncated,
+        )
+
+    def raw_response_for_persistence(self) -> PendingYFinanceHistory:
+        """Return the no-transform response object the destination must store first."""
+        self._require_capture()
+        return self
+
+    def acknowledge_response_evidence(self) -> None:
+        """Release session ownership only after immutable source evidence exists."""
+        with self._ack_lock:
+            if self._acknowledged:
+                return
+            self._session.acknowledge_history_response(self._require_capture())
+            self._acknowledged = True
 
     def to_provider_page(self) -> ProviderPage:
         """Build the aligned page after the caller has durably handled the raw receipt."""
+        if self._deferred_primary is not None:
+            self._cleanup.complete(self._deferred_primary)
+            raise self._deferred_primary
         if self._failure_kind is not None:
             self._cleanup.complete(
                 ProviderRequestFailure(
@@ -202,10 +332,10 @@ class PendingYFinanceHistory:
             next_cursor=None,
             payload=payload,
             content_type="application/json",
-            request_identity=self.receipt.safe_url,
-            final_url=self.receipt.safe_url,
-            retrieval_started_at=self.receipt.retrieval_started_at,
-            retrieval_time=self.receipt.retrieval_time,
+            request_identity=self.safe_url,
+            final_url=self.safe_url,
+            retrieval_started_at=self.retrieval_started_at,
+            retrieval_time=self.retrieval_time,
             complete=True,
         )
 
@@ -214,13 +344,14 @@ class PendingYFinanceHistory:
 class LiveYFinanceClientConfig:
     """Narrow runtime configuration supplied by a later acquisition orchestrator.
 
-    ``cache_path`` remains a governed compatibility setting, but the live client
-    deliberately neither creates nor writes it. The exact pinned yfinance disk
-    caches are disabled in memory before any ticker can be constructed.
+    ``cache_path`` is retained only for the historical Checkpoint 3B compatibility
+    path.  A value of ``None`` is the stricter IR-R1 policy: no cache pathname is
+    inspected at all.  In both cases the exact pinned yfinance disk caches are
+    disabled in memory before any ticker can be constructed.
     """
 
     root: Path
-    cache_path: Path
+    cache_path: Path | None
     max_requests_per_minute: int = 6
     read_timeout_seconds: float = 10.0
     max_response_bytes: int = 25_000_000
@@ -249,8 +380,12 @@ class LiveYFinanceClientConfig:
             )
         try:
             root = validate_project_root(self.root)
-            cache_path = governed_lexical_path(self.cache_path, root)
-            inspect_existing_components(cache_path, root)
+            cache_path = self.cache_path
+            if cache_path is not None:
+                if type(cache_path) is not type(Path()):
+                    raise PathContainmentError("The live source cache path is invalid.")
+                cache_path = governed_lexical_path(cache_path, root)
+                inspect_existing_components(cache_path, root)
         except (GovernedFileError, OSError, PathContainmentError) as exc:
             raise SourceConfigurationError(
                 "The live source cache path is outside its governed root."
@@ -537,17 +672,32 @@ class _BoundedResponseBody:
         self._limit = limit
         self._buffer = bytearray()
         self._rejected = False
+        self._received = False
 
     @property
     def rejected(self) -> bool:
         return self._rejected
 
+    @property
+    def received(self) -> bool:
+        return self._received
+
     def receive(self, chunk: bytes) -> int:
-        if type(chunk) is not bytes or len(chunk) > self._limit - len(self._buffer):
+        if type(chunk) is not bytes:
+            self._rejected = True
+            return CURL_WRITEFUNC_ERROR
+        self._received = True
+        remaining = self._limit - len(self._buffer)
+        if len(chunk) > remaining:
+            self._buffer.extend(chunk[:remaining])
             self._rejected = True
             return CURL_WRITEFUNC_ERROR
         self._buffer.extend(chunk)
         return len(chunk)
+
+    def retained_prefix(self) -> bytes:
+        """Return only bytes accepted within the configured hard boundary."""
+        return bytes(self._buffer)
 
     def payload(self) -> bytes:
         if self._rejected:
@@ -555,8 +705,8 @@ class _BoundedResponseBody:
         return bytes(self._buffer)
 
 
-def _http_failure_kind(status_code: int) -> ProviderFailureKind | None:
-    if not 100 <= status_code <= 599:
+def _http_failure_kind(status_code: object) -> ProviderFailureKind | None:
+    if type(status_code) is not int or not 100 <= status_code <= 599:
         return ProviderFailureKind.MALFORMED
     if status_code in {401, 403}:
         return ProviderFailureKind.UNAUTHORIZED
@@ -592,6 +742,7 @@ class GovernedYahooSession(CurlSession[Response]):
         self,
         config: LiveYFinanceClientConfig,
         *,
+        attempt_ledger: ImmutableAttemptLedger | None = None,
         utc_now: Callable[[], datetime] = lambda: datetime.now(UTC),
         monotonic: Callable[[], float] = time_module.monotonic,
         sleep: Callable[[float], None] = time_module.sleep,
@@ -606,6 +757,7 @@ class GovernedYahooSession(CurlSession[Response]):
             proxies={},
         )
         self._config = config
+        self._attempt_ledger = attempt_ledger
         self._utc_now = utc_now
         self._limiter = _RequestRateLimiter(
             config.max_requests_per_minute,
@@ -613,6 +765,7 @@ class GovernedYahooSession(CurlSession[Response]):
             sleep=sleep,
         )
         self._request: HistoryRequest | None = None
+        self._adapter_reservation: AdapterAttemptReservation | None = None
         self._last_safe_url: str | None = None
         self._history_response: _CapturedChartResponse | None = None
         self._period_request_sent = False
@@ -624,20 +777,38 @@ class GovernedYahooSession(CurlSession[Response]):
         with self._state_lock:
             return self._last_safe_url
 
-    def bind_request(self, request: HistoryRequest) -> None:
+    def bind_request(
+        self,
+        request: HistoryRequest,
+        adapter_reservation: AdapterAttemptReservation | None = None,
+    ) -> None:
         """Bind the only symbol and date range permitted for subsequent requests."""
+        if (self._attempt_ledger is None) != (adapter_reservation is None):
+            raise SourceRequestError("The live source attempt-ledger binding is incomplete.")
+        if adapter_reservation is not None and (
+            not isinstance(adapter_reservation, AdapterAttemptReservation)
+            or adapter_reservation.symbol != request.symbol
+        ):
+            raise SourceRequestError(
+                "The live source adapter reservation does not match its request."
+            )
         with self._state_lock:
             if self._request is not None:
                 raise SourceRequestError("The live source session is already in use.")
+            if self._history_response is not None:
+                raise SourceRequestError(
+                    "The prior live response has not reached durable source evidence."
+                )
             self._request = request
+            self._adapter_reservation = adapter_reservation
             self._last_safe_url = None
-            self._history_response = None
             self._period_request_sent = False
 
     def release_request(self) -> None:
         """Clear the active request after one sequential history operation."""
         with self._state_lock:
             self._request = None
+            self._adapter_reservation = None
             self._period_request_sent = False
 
     def take_history_response(self) -> _CapturedChartResponse | None:
@@ -647,10 +818,42 @@ class GovernedYahooSession(CurlSession[Response]):
             self._history_response = None
             return captured
 
+    def borrow_history_response(self) -> _CapturedChartResponse | None:
+        """Borrow the exact response while the session retains ownership."""
+        with self._state_lock:
+            return self._history_response
+
+    def acknowledge_history_response(self, captured: _CapturedChartResponse) -> None:
+        """Forget only the exact response whose immutable evidence now exists."""
+        with self._state_lock:
+            if self._history_response is not captured:
+                raise SourceResponseError(
+                    "Live source response ownership changed before acknowledgement."
+                )
+            self._history_response = None
+
     def discard_history_response(self) -> None:
         """Forget any unclaimed raw response when a fetch leaves the boundary."""
         with self._state_lock:
             self._history_response = None
+
+    def _capture_history_response(
+        self,
+        captured: _CapturedChartResponse,
+        *,
+        replace_provisional: bool = False,
+    ) -> None:
+        """Retain bounded period bytes before any returned-response inspection."""
+        with self._state_lock:
+            existing = self._history_response
+            if (existing is not None and not replace_provisional) or (
+                existing is None and replace_provisional
+            ):
+                raise SourceResponseError(
+                    "Live source returned more than one period-bounded response."
+                )
+            self._last_safe_url = captured.safe_url
+            self._history_response = captured
 
     def ws_connect(
         self,
@@ -681,6 +884,7 @@ class GovernedYahooSession(CurlSession[Response]):
             )
         with self._state_lock:
             active = self._request
+            adapter_reservation = self._adapter_reservation
         if active is None or type(method) is not str or method.upper() != "GET":
             raise GovernedEgressBlockedError(
                 "Live source request is outside the approved boundary."
@@ -730,7 +934,22 @@ class GovernedYahooSession(CurlSession[Response]):
             self._period_request_sent = True
         self._limiter.wait()
         response_body = _BoundedResponseBody(self._config.max_response_bytes)
+        egress_reservation: EgressReservation | None = None
+        transport_failure: BaseException | None = None
+        response: Response | None = None
+        response_returned = False
+        response_captured = False
         try:
+            if self._attempt_ledger is not None:
+                if adapter_reservation is None:
+                    raise GovernedEgressBlockedError(
+                        "Live source egress lacks its durable adapter reservation."
+                    )
+                egress_reservation = self._attempt_ledger.reserve_egress(
+                    adapter_reservation,
+                    safe_url,
+                    self._utc_now(),
+                )
             response = super().request(
                 method="GET",
                 url=safe_url,
@@ -746,12 +965,71 @@ class GovernedYahooSession(CurlSession[Response]):
                 content_callback=response_body.receive,
                 discard_cookies=False,
             )
+            response_returned = True
+            self._capture_history_response(
+                _CapturedChartResponse(
+                    safe_url=safe_url,
+                    payload=response_body.retained_prefix(),
+                    content_type="",
+                    status_code=None,
+                    failure_kind=ProviderFailureKind.MALFORMED,
+                    retry_after_seconds=None,
+                    body_truncated=response_body.rejected,
+                )
+            )
+            response_captured = True
+            if response_body.rejected:
+                raise SourceResponseError("Live source response exceeded its byte boundary.")
         except BaseException as exc:
+            transport_failure = exc
+            if response_body.received and not response_captured:
+                normalized = _normalize_live_failure(exc)
+                failure_kind = (
+                    normalized.kind
+                    if type(normalized) is ProviderRequestFailure
+                    else ProviderFailureKind.MALFORMED
+                )
+                self._capture_history_response(
+                    _CapturedChartResponse(
+                        safe_url=safe_url,
+                        payload=response_body.retained_prefix(),
+                        content_type="",
+                        status_code=None,
+                        failure_kind=(
+                            ProviderFailureKind.MALFORMED
+                            if response_body.rejected
+                            else failure_kind
+                        ),
+                        retry_after_seconds=None,
+                        body_truncated=True,
+                    )
+                )
+                response_captured = True
             if response_body.rejected and isinstance(exc, Exception):
-                raise SourceResponseError(
+                transport_failure = SourceResponseError(
                     "Live source response exceeded its byte boundary."
-                ) from None
-            raise
+                )
+        disposition_failure: BaseException | None = None
+        if egress_reservation is not None:
+            try:
+                if self._attempt_ledger is None:
+                    raise SourceConfigurationError(
+                        "Live source egress lost its attempt-ledger binding."
+                    )
+                self._attempt_ledger.record_egress_disposition(
+                    egress_reservation,
+                    (
+                        EgressDisposition.CONTACTED
+                        if response_returned or response_body.received
+                        else EgressDisposition.CONTACT_POSSIBLE
+                    ),
+                    recorded_at=self._utc_now(),
+                )
+            except BaseException as exc:
+                disposition_failure = exc
+        _raise_with_cleanup_precedence(transport_failure, disposition_failure)
+        if response is None or not response_captured:
+            raise SourceResponseError("Live source response was not retained safely.")
         content = response_body.payload()
         try:
             response.content = content
@@ -759,15 +1037,31 @@ class GovernedYahooSession(CurlSession[Response]):
             raise SourceResponseError(
                 "Live source response content could not be retained safely."
             ) from None
-        status_code = getattr(response, "status_code", None)
-        if type(status_code) is not int:
-            raise SourceResponseError("Live source response status is invalid.")
+        try:
+            status_code = getattr(response, "status_code", None)
+        except Exception:
+            raise SourceResponseError(
+                "Live source response status could not be read safely."
+            ) from None
+        status_code_valid = type(status_code) is int and 100 <= status_code <= 599
+        captured_status_code = status_code if type(status_code) is int else None
+        try:
+            response_url = getattr(response, "url", None)
+        except Exception:
+            raise SourceResponseError(
+                "Live source response URL could not be read safely."
+            ) from None
         final_safe_url = _validate_chart_url(
-            getattr(response, "url", None),
+            response_url,
             active.symbol,
             response_url=True,
         )
-        headers = getattr(response, "headers", None)
+        try:
+            headers = getattr(response, "headers", None)
+        except Exception:
+            raise SourceResponseError(
+                "Live source response headers could not be read safely."
+            ) from None
         content_type, content_type_invalid = _bounded_content_type(headers)
         status_failure = _http_failure_kind(status_code)
         retry_after_seconds: float | None = None
@@ -782,26 +1076,24 @@ class GovernedYahooSession(CurlSession[Response]):
             status_failure is None and (content_type_invalid or content_type != "application/json")
         ):
             captured_failure = ProviderFailureKind.MALFORMED
-        with self._state_lock:
-            self._last_safe_url = final_safe_url
-            if "period1" in params:
-                if self._history_response is not None:
-                    raise SourceResponseError(
-                        "Live source returned more than one period-bounded response."
-                    )
-                self._history_response = _CapturedChartResponse(
-                    safe_url=final_safe_url,
-                    payload=content,
-                    content_type=content_type,
-                    status_code=status_code,
-                    failure_kind=captured_failure,
-                    retry_after_seconds=retry_after_seconds,
-                )
+        self._capture_history_response(
+            _CapturedChartResponse(
+                safe_url=final_safe_url,
+                payload=content,
+                content_type=content_type,
+                status_code=captured_status_code,
+                failure_kind=captured_failure,
+                retry_after_seconds=retry_after_seconds,
+                body_truncated=False,
+            ),
+            replace_provisional=True,
+        )
         if retry_after_invalid:
             raise SourceResponseError("Live source Retry-After metadata is invalid.")
-        if not 100 <= status_code <= 599:
+        if not status_code_valid:
             raise SourceResponseError("Live source response status is invalid.")
-        if 300 <= status_code < 400:
+        validated_status_code = cast(int, status_code)
+        if 300 <= validated_status_code < 400:
             raise SourceResponseError("Live source redirects are prohibited.")
         if status_failure is not None:
             raise ProviderRequestFailure(
@@ -925,6 +1217,7 @@ class YFinanceLiveClient:
         self,
         config: LiveYFinanceClientConfig,
         *,
+        attempt_ledger: ImmutableAttemptLedger | None = None,
         utc_now: Callable[[], datetime] = lambda: datetime.now(UTC),
         monotonic: Callable[[], float] = time_module.monotonic,
         sleep: Callable[[float], None] = time_module.sleep,
@@ -943,9 +1236,11 @@ class YFinanceLiveClient:
         finally:
             _YFINANCE_RUNTIME_LOCK.release()
         self._config = config
+        self._attempt_ledger = attempt_ledger
         self._utc_now = utc_now
         self._session = GovernedYahooSession(
             config,
+            attempt_ledger=attempt_ledger,
             utc_now=utc_now,
             monotonic=monotonic,
             sleep=sleep,
@@ -964,6 +1259,26 @@ class YFinanceLiveClient:
 
     def fetch(self, request: HistoryRequest) -> PendingYFinanceHistory:
         """Fetch and transfer the exact raw history response without aligning it."""
+        if self._attempt_ledger is not None:
+            raise SourceRequestError("A ledger-bound live client requires fetch_governed().")
+        return self._fetch(request, None)
+
+    def fetch_governed(
+        self,
+        request: HistoryRequest,
+        adapter_reservation: AdapterAttemptReservation,
+    ) -> PendingYFinanceHistory:
+        """Fetch only after a durable outer adapter-attempt reservation."""
+        if self._attempt_ledger is None:
+            raise SourceRequestError("The live client has no incremental attempt ledger.")
+        return self._fetch(request, adapter_reservation)
+
+    def _fetch(
+        self,
+        request: HistoryRequest,
+        adapter_reservation: AdapterAttemptReservation | None,
+    ) -> PendingYFinanceHistory:
+        """Execute the shared legacy or ledger-bound fetch path."""
         if self._closed:
             raise SourceRequestError("The live yfinance client is closed.")
         try:
@@ -979,8 +1294,10 @@ class YFinanceLiveClient:
         normalized_failure: (
             SourceConfigurationError | SourceRequestError | SourceResponseError | None
         ) = None
+        deferred_primary: BaseException | None = None
         cleanup: _DeferredYFinanceCleanup | None = None
         cleanup_deferred = False
+        response_handed_off = False
         try:
             if self._closed:
                 raise SourceRequestError("The live yfinance client is closed.")
@@ -990,10 +1307,17 @@ class YFinanceLiveClient:
             started = self._utc_now()
             if started.tzinfo is None or started.utcoffset() is None:
                 raise SourceRequestError("The live retrieval clock is invalid.")
-            self._session.bind_request(validated_request)
+            self._session.bind_request(validated_request, adapter_reservation)
             self._configure_yfinance()
             _clear_yfinance_response_cache()
             cleanup = _DeferredYFinanceCleanup()
+            pending = PendingYFinanceHistory(
+                request=validated_request,
+                _session=self._session,
+                _retrieval_started_at=started,
+                _max_response_bytes=self._config.max_response_bytes,
+                _cleanup=cleanup,
+            )
             ticker = yf.Ticker(validated_request.symbol, session=self._session)
             _preseed_ticker_timezone(ticker)
             try:
@@ -1012,30 +1336,18 @@ class YFinanceLiveClient:
                     raise_errors=True,
                 )
             except BaseException as exc:
-                if not isinstance(exc, Exception):
-                    raise
-                normalized_failure = _normalize_live_failure(exc)
-            captured = self._session.take_history_response()
-            completed = self._utc_now()
-            if completed.tzinfo is None or completed.utcoffset() is None or completed < started:
-                raise SourceRequestError("The live retrieval clock is invalid.")
+                if isinstance(exc, Exception):
+                    normalized_failure = _normalize_live_failure(exc)
+                else:
+                    deferred_primary = exc
+            captured = self._session.borrow_history_response()
             if captured is None:
+                if deferred_primary is not None:
+                    raise deferred_primary
                 if normalized_failure is not None:
                     raise normalized_failure
                 raise SourceResponseError("Live source request identity is unavailable.")
-            digest = hashlib.sha256(captured.payload).hexdigest().upper()
-            receipt = YahooChartReceipt(
-                symbol=validated_request.symbol,
-                safe_url=captured.safe_url,
-                payload=captured.payload,
-                content_type=captured.content_type,
-                content_sha256=digest,
-                byte_count=len(captured.payload),
-                retrieval_started_at=started,
-                retrieval_time=completed,
-                status_code=captured.status_code,
-                retry_after_seconds=captured.retry_after_seconds,
-            )
+
             failure_kind = captured.failure_kind
             retry_after_seconds = captured.retry_after_seconds
             if failure_kind is None and normalized_failure is not None:
@@ -1049,16 +1361,47 @@ class YFinanceLiveClient:
                     if type(normalized_failure) is ProviderRequestFailure
                     else None
                 )
-            pending = PendingYFinanceHistory(
-                request=validated_request,
-                receipt=receipt,
-                _frame=frame,
-                _failure_kind=failure_kind,
-                _retry_after_seconds=retry_after_seconds,
-                _max_response_bytes=self._config.max_response_bytes,
-                _cleanup=cleanup,
-            )
+            # Bind the preallocated owner with direct slot assignments.  There is
+            # deliberately no post-response factory or digest operation here.
+            pending._captured = captured
+            pending._retrieval_time = started
+            pending._frame = frame
+            pending._failure_kind = failure_kind
+            pending._retry_after_seconds = retry_after_seconds
+            pending._deferred_primary = deferred_primary
+
+            # Once a response exists, no subsequent local clock or materialization
+            # failure may bypass raw-first publication.  Start with a conservative,
+            # already-validated timestamp and defer any later clock failure through
+            # the returned pending object.
+            completed = started
+            post_response_primary = deferred_primary
+            try:
+                observed_completion = self._utc_now()
+                if (
+                    observed_completion.tzinfo is None
+                    or observed_completion.utcoffset() is None
+                    or observed_completion < started
+                ):
+                    raise SourceRequestError("The live retrieval clock is invalid.")
+                completed = observed_completion
+            except BaseException as exc:
+                clock_failure: BaseException = (
+                    exc
+                    if not isinstance(exc, Exception)
+                    else SourceRequestError("The live retrieval clock is invalid.")
+                )
+                if post_response_primary is None or isinstance(post_response_primary, Exception):
+                    post_response_primary = clock_failure
+                elif isinstance(post_response_primary, BaseException):
+                    post_response_primary.add_note(
+                        "A post-response live retrieval clock failure was suppressed."
+                    )
+
+            pending._retrieval_time = completed
+            pending._deferred_primary = post_response_primary
             cleanup_deferred = True
+            response_handed_off = True
             return pending
         except BaseException as exc:
             primary = exc if not isinstance(exc, Exception) else _normalize_live_failure(exc)
@@ -1066,7 +1409,8 @@ class YFinanceLiveClient:
                 cleanup.complete(primary, runtime_lock_held=runtime_lock_acquired)
             raise primary from None
         finally:
-            self._session.discard_history_response()
+            if not response_handed_off and self._session.borrow_history_response() is None:
+                self._session.discard_history_response()
             self._session.release_request()
             if runtime_lock_acquired:
                 _YFINANCE_RUNTIME_LOCK.release()

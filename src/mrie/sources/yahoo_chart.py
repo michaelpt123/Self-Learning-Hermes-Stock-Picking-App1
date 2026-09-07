@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from typing import Final
 from zoneinfo import ZoneInfo
 
@@ -24,7 +25,23 @@ _EXPECTED_TIMEZONE: Final = "America/New_York"
 _EXPECTED_INTERVAL: Final = "1d"
 _EASTERN: Final = ZoneInfo(_EXPECTED_TIMEZONE)
 _MAX_PAYLOAD_BYTES: Final = 25_000_000
+_MAX_NUMERIC_DIGITS: Final = 128
+_MAX_ABS_EXPLICIT_EXPONENT: Final = 128
+_MIN_ADJUSTED_EXPONENT: Final = -128
+_MAX_ADJUSTED_EXPONENT: Final = 128
+_MIN_DECIMAL_TUPLE_EXPONENT: Final = -256
+_MAX_DECIMAL_TUPLE_EXPONENT: Final = 128
+_MAX_FRACTION_COMPONENT_BITS: Final = 1_024
+_MAX_VOLUME: Final = (1 << 63) - 1
 _EPOCH_KEY: Final[re.Pattern[str]] = re.compile(r"^(?:0|[1-9][0-9]{0,11})$")
+_JSON_NUMBER: Final[re.Pattern[str]] = re.compile(
+    r"^-?(?P<integer>0|[1-9][0-9]*)(?:\.(?P<fraction>[0-9]+))?"
+    r"(?:[eE](?P<exponent>[+-]?[0-9]+))?$"
+)
+_SPLIT_COMPONENT: Final[re.Pattern[str]] = re.compile(
+    r"^[+]?(?P<integer>0|[1-9][0-9]*)(?:\.(?P<fraction>[0-9]+))?"
+    r"(?:[eE](?P<exponent>[+-]?[0-9]+))?$"
+)
 _QUOTE_FIELDS: Final[tuple[str, ...]] = ("open", "high", "low", "close", "volume")
 _ACTION_FIELDS: Final[frozenset[str]] = frozenset({"dividends", "splits", "capitalGains"})
 
@@ -34,6 +51,10 @@ class YahooChartValidationError(SourceSchemaError):
 
 
 class _DuplicateJsonKeyError(ValueError):
+    pass
+
+
+class _NumericBoundsError(ValueError):
     pass
 
 
@@ -91,6 +112,35 @@ def _reject_nonfinite_constant(_value: str) -> object:
     raise ValueError
 
 
+def _bounded_numeric_text(value: str, *, pattern: re.Pattern[str]) -> str:
+    """Reject hostile precision/exponents before constructing an exact numeric value."""
+    matched = pattern.fullmatch(value)
+    if matched is None:
+        raise _NumericBoundsError
+    integer_digits = matched.group("integer")
+    fraction_digits = matched.group("fraction") or ""
+    if len(integer_digits) + len(fraction_digits) > _MAX_NUMERIC_DIGITS:
+        raise _NumericBoundsError
+    exponent_text = matched.group("exponent")
+    if exponent_text is not None:
+        unsigned_exponent = exponent_text.lstrip("+-")
+        # Bound the token length before int conversion so a syntactically valid
+        # exponent containing millions of leading zeroes is also cheap to reject.
+        if len(unsigned_exponent) > 3:
+            raise _NumericBoundsError
+        if abs(int(exponent_text)) > _MAX_ABS_EXPLICIT_EXPONENT:
+            raise _NumericBoundsError
+    return value
+
+
+def _parse_bounded_json_decimal(value: str) -> Decimal:
+    return Decimal(_bounded_numeric_text(value, pattern=_JSON_NUMBER))
+
+
+def _parse_bounded_json_integer(value: str) -> int:
+    return int(_bounded_numeric_text(value, pattern=_JSON_NUMBER))
+
+
 def _decode_payload(payload: object) -> dict[str, object]:
     if type(payload) is not bytes:
         raise YahooChartValidationError("Yahoo chart payload must be exact bytes.")
@@ -100,10 +150,14 @@ def _decode_payload(payload: object) -> dict[str, object]:
         decoded = json.loads(
             payload.decode("utf-8", errors="strict"),
             object_pairs_hook=_reject_duplicate_keys,
-            parse_float=Decimal,
-            parse_int=int,
+            parse_float=_parse_bounded_json_decimal,
+            parse_int=_parse_bounded_json_integer,
             parse_constant=_reject_nonfinite_constant,
         )
+    except _NumericBoundsError:
+        raise YahooChartValidationError(
+            "Yahoo chart numeric token exceeded bounded precision or exponent."
+        ) from None
     except (json.JSONDecodeError, _DuplicateJsonKeyError, UnicodeError, ValueError):
         raise YahooChartValidationError("Yahoo chart payload is not strict JSON.") from None
     except (MemoryError, RecursionError):
@@ -127,16 +181,42 @@ def _array(value: object, *, field: str) -> list[object]:
 
 def _decimal_number(value: object, *, field: str, positive: bool) -> Decimal:
     if type(value) is int:
+        if value.bit_length() > _MAX_FRACTION_COMPONENT_BITS:
+            raise YahooChartValidationError(f"Yahoo chart {field} is outside numeric bounds.")
         converted = Decimal(value)
     elif type(value) is Decimal:
         converted = value
     else:
         raise YahooChartValidationError(f"Yahoo chart {field} must be numeric.")
+    if not converted.is_finite():
+        raise YahooChartValidationError(f"Yahoo chart {field} must be finite.")
+    decimal_tuple = converted.as_tuple()
+    exponent = decimal_tuple.exponent
+    first_significant = 0
+    last_significant = len(decimal_tuple.digits)
+    while first_significant < last_significant - 1 and decimal_tuple.digits[first_significant] == 0:
+        first_significant += 1
+    while (
+        last_significant > first_significant + 1 and decimal_tuple.digits[last_significant - 1] == 0
+    ):
+        last_significant -= 1
+    significant_digits = last_significant - first_significant
+    if (
+        type(exponent) is not int
+        or significant_digits > _MAX_NUMERIC_DIGITS
+        or exponent < _MIN_DECIMAL_TUPLE_EXPONENT
+        or exponent > _MAX_DECIMAL_TUPLE_EXPONENT
+        or (
+            converted != 0
+            and not (_MIN_ADJUSTED_EXPONENT <= converted.adjusted() <= _MAX_ADJUSTED_EXPONENT)
+        )
+    ):
+        raise YahooChartValidationError(f"Yahoo chart {field} is outside numeric bounds.")
     try:
         as_float = float(converted)
     except (OverflowError, ValueError):
         raise YahooChartValidationError(f"Yahoo chart {field} is outside numeric bounds.") from None
-    if not converted.is_finite() or not math.isfinite(as_float):
+    if not math.isfinite(as_float):
         raise YahooChartValidationError(f"Yahoo chart {field} must be finite.")
     if (positive and converted <= 0) or (not positive and converted < 0):
         qualifier = "positive" if positive else "nonnegative"
@@ -281,9 +361,9 @@ def _extract_price_rows(result: dict[str, object], count: int) -> tuple[_PriceRo
             arrays["adjclose"][index], field="adjusted close", positive=True
         )
         volume_value = arrays["volume"][index]
-        if type(volume_value) is not int or volume_value < 0:
+        if type(volume_value) is not int or not 0 <= volume_value <= _MAX_VOLUME:
             raise YahooChartValidationError(
-                "Yahoo chart volume must be an integral nonnegative value."
+                "Yahoo chart volume must be an integral nonnegative value within bounds."
             )
         if high_value < max(open_value, low_value, close_value):
             raise YahooChartValidationError("Yahoo chart high is below an OHLC component.")
@@ -337,18 +417,55 @@ def _parse_split_ratio(value: object) -> tuple[Decimal, Decimal]:
         raise YahooChartValidationError("Yahoo chart split ratio is invalid.")
     numerator_text, denominator_text = value.split(":", 1)
     try:
-        numerator = Decimal(numerator_text)
-        denominator = Decimal(denominator_text)
-    except InvalidOperation:
+        numerator = Decimal(_bounded_numeric_text(numerator_text, pattern=_SPLIT_COMPONENT))
+        denominator = Decimal(_bounded_numeric_text(denominator_text, pattern=_SPLIT_COMPONENT))
+        numerator = _decimal_number(numerator, field="split numerator", positive=True)
+        denominator = _decimal_number(denominator, field="split denominator", positive=True)
+    except (InvalidOperation, _NumericBoundsError, YahooChartValidationError):
         raise YahooChartValidationError("Yahoo chart split ratio is invalid.") from None
-    if (
-        not numerator.is_finite()
-        or not denominator.is_finite()
-        or numerator <= 0
-        or denominator <= 0
-    ):
-        raise YahooChartValidationError("Yahoo chart split ratio is invalid.")
     return numerator, denominator
+
+
+def _finite_fraction_decimal(
+    value: Fraction,
+    *,
+    field: str,
+    positive: bool = True,
+) -> Decimal:
+    """Convert an exact rational without consulting the ambient Decimal context."""
+    numerator = value.numerator
+    denominator = value.denominator
+    if (
+        numerator.bit_length() > _MAX_FRACTION_COMPONENT_BITS
+        or denominator.bit_length() > _MAX_FRACTION_COMPONENT_BITS
+    ):
+        raise YahooChartValidationError(f"Yahoo chart {field} is outside numeric bounds.")
+    power_of_two = 0
+    power_of_five = 0
+    while denominator % 2 == 0:
+        denominator //= 2
+        power_of_two += 1
+    while denominator % 5 == 0:
+        denominator //= 5
+        power_of_five += 1
+    if denominator != 1:
+        raise YahooChartValidationError(
+            f"Yahoo chart {field} has no finite decimal representation."
+        )
+    decimal_places = max(power_of_two, power_of_five)
+    scaled = abs(numerator)
+    scaled *= 2 ** (decimal_places - power_of_two)
+    scaled *= 5 ** (decimal_places - power_of_five)
+    digits = str(scaled)
+    if decimal_places:
+        digits = digits.zfill(decimal_places + 1)
+        rendered = f"{digits[:-decimal_places]}.{digits[-decimal_places:]}"
+    else:
+        rendered = digits
+    if numerator < 0:
+        rendered = f"-{rendered}"
+    converted = Decimal(rendered)
+    return _decimal_number(converted, field=field, positive=positive)
 
 
 def _extract_actions(result: dict[str, object], dates: tuple[date, ...]) -> _ChartActions:
@@ -357,9 +474,9 @@ def _extract_actions(result: dict[str, object], dates: tuple[date, ...]) -> _Cha
     if not set(events) <= _ACTION_FIELDS:
         raise YahooChartValidationError("Yahoo chart action schema is invalid.")
     eligible_dates = set(dates)
-    dividends: dict[date, Decimal] = {}
-    splits: dict[date, Decimal] = {}
-    capital_gains: dict[date, Decimal] = {}
+    exact_dividends: dict[date, Fraction] = {}
+    exact_splits: dict[date, Fraction] = {}
+    exact_capital_gains: dict[date, Fraction] = {}
 
     dividend_events = _action_map(events, "dividends")
     for key, raw_event in dividend_events.items():
@@ -367,8 +484,15 @@ def _extract_actions(result: dict[str, object], dates: tuple[date, ...]) -> _Cha
         _, session_date = _event_timestamp(key, event)
         if session_date not in eligible_dates:
             raise YahooChartValidationError("Yahoo chart action is outside returned sessions.")
-        amount = _decimal_number(event.get("amount"), field="dividend amount", positive=True)
-        dividends[session_date] = dividends.get(session_date, Decimal(0)) + amount
+        amount = _decimal_number(
+            event.get("amount"),
+            field="dividend amount",
+            positive=False,
+        )
+        exact_dividends[session_date] = exact_dividends.get(
+            session_date,
+            Fraction(),
+        ) + Fraction(amount)
 
     split_events = _action_map(events, "splits")
     for key, raw_event in split_events.items():
@@ -383,8 +507,9 @@ def _extract_actions(result: dict[str, object], dates: tuple[date, ...]) -> _Cha
         ratio_numerator, ratio_denominator = _parse_split_ratio(event.get("splitRatio"))
         if numerator != ratio_numerator or denominator != ratio_denominator:
             raise YahooChartValidationError("Yahoo chart split representations disagree.")
-        factor = numerator / denominator
-        splits[session_date] = splits.get(session_date, Decimal(1)) * factor
+        factor = Fraction(numerator) / Fraction(denominator)
+        _finite_fraction_decimal(factor, field="split factor")
+        exact_splits[session_date] = exact_splits.get(session_date, Fraction(1)) * factor
 
     capital_events = _action_map(events, "capitalGains")
     for key, raw_event in capital_events.items():
@@ -393,7 +518,27 @@ def _extract_actions(result: dict[str, object], dates: tuple[date, ...]) -> _Cha
         if session_date not in eligible_dates:
             raise YahooChartValidationError("Yahoo chart action is outside returned sessions.")
         amount = _decimal_number(event.get("amount"), field="capital-gains amount", positive=True)
-        capital_gains[session_date] = capital_gains.get(session_date, Decimal(0)) + amount
+        exact_capital_gains[session_date] = exact_capital_gains.get(
+            session_date,
+            Fraction(),
+        ) + Fraction(amount)
+
+    dividends = {
+        session_date: _finite_fraction_decimal(
+            value,
+            field="dividend aggregate",
+            positive=False,
+        )
+        for session_date, value in exact_dividends.items()
+    }
+    splits = {
+        session_date: _finite_fraction_decimal(value, field="split aggregate")
+        for session_date, value in exact_splits.items()
+    }
+    capital_gains = {
+        session_date: _finite_fraction_decimal(value, field="capital-gains aggregate")
+        for session_date, value in exact_capital_gains.items()
+    }
 
     return _ChartActions(
         dividends,

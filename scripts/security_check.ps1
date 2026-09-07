@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$RequireClean,
-    [switch]$AllowReproductionBackup
+    [switch]$AllowReproductionBackup,
+    [switch]$IrI1OfflineVerification
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,6 +17,34 @@ $venvSitePackages = Join-Path $projectRoot ".venv\Lib\site-packages"
 $sourceRoot = Join-Path $projectRoot "src"
 $reproductionBackup = Join-Path $projectRoot ".venv.phase1d-previous"
 $guardHandles = @()
+$doctorBoundaryArgs = @("doctor", "--json")
+if ($IrI1OfflineVerification) {
+    $doctorBoundaryArgs += "--offline-no-protected-data"
+}
+
+function New-PythonInvocationEnvelopeBase64 {
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$ProgramBase64,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$StandardInput,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [string[]]$InvocationArguments
+    )
+
+    $envelopeJson = ConvertTo-Json -Compress -Depth 3 -InputObject ([ordered]@{
+        schema = "mrie.security_python_invocation.v1"
+        program_base64 = $ProgramBase64
+        stdin_text = $StandardInput
+        argv = @($InvocationArguments)
+    })
+    return [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($envelopeJson))
+}
 
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
@@ -359,6 +388,7 @@ public static class MriePathGuard
         mrie = @($runtimeSources)
         tracked_mrie = @($trackedRuntimeSources)
         site_packages = @($sitePackageEntries)
+        tracked_files = @($trackedFiles)
     })
 
     & git check-ignore --quiet --no-index -- .env
@@ -686,7 +716,17 @@ from mrie.errors import GovernedFileError
 from mrie.paths import safe_read_bytes
 
 expected_lock_hash = sys.argv[2]
-tracked_paths = sys.argv[3:]
+try:
+    tracked_paths = _import_inventory["tracked_files"]
+except (KeyError, TypeError) as exc:
+    raise SystemExit("Tracked-file inventory could not be decoded.") from exc
+if (
+    not isinstance(tracked_paths, list)
+    or not tracked_paths
+    or not all(isinstance(path, str) and path for path in tracked_paths)
+    or len(set(tracked_paths)) != len(tracked_paths)
+):
+    raise SystemExit("Tracked-file inventory is invalid.")
 signatures = (
     ("private key", "-----BEGIN " + r"(RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
     ("AWS access key", r"\b" + r"AKIA[0-9A-Z]{16}\b"),
@@ -719,11 +759,74 @@ for raw_path in tracked_paths:
 raise SystemExit(1 if failed else 0)
 '@
     $trackedContentScanner = $exactMrieImportBootstrap + "`n" + $trackedContentScannerBody
-    $pythonCodeBootstrap = "import base64,sys;exec(base64.b64decode(sys.argv.pop(1)))"
+    $pythonEnvelopeBootstrap = @'
+import base64
+import binascii
+import io
+import json
+import sys
+
+
+def _reject_duplicate_json_members(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate invocation envelope member")
+        result[key] = value
+    return result
+
+
+try:
+    envelope_base64 = sys.stdin.read().rstrip("\r\n")
+    if not envelope_base64:
+        raise ValueError("empty invocation envelope")
+    envelope_bytes = base64.b64decode(envelope_base64, validate=True)
+    envelope = json.loads(
+        envelope_bytes.decode("utf-8"),
+        object_pairs_hook=_reject_duplicate_json_members,
+    )
+except (
+    binascii.Error,
+    OSError,
+    TypeError,
+    UnicodeError,
+    ValueError,
+    json.JSONDecodeError,
+) as exc:
+    raise SystemExit("Security Python invocation envelope could not be decoded.") from exc
+if (
+    not isinstance(envelope, dict)
+    or set(envelope) != {"schema", "program_base64", "stdin_text", "argv"}
+    or envelope.get("schema") != "mrie.security_python_invocation.v1"
+    or not isinstance(envelope.get("program_base64"), str)
+    or not envelope["program_base64"]
+    or not isinstance(envelope.get("stdin_text"), str)
+    or not isinstance(envelope.get("argv"), list)
+    or not all(
+        isinstance(argument, str) and "\x00" not in argument
+        for argument in envelope["argv"]
+    )
+):
+    raise SystemExit("Security Python invocation envelope is invalid.")
+try:
+    program = base64.b64decode(envelope["program_base64"], validate=True)
+except (binascii.Error, ValueError) as exc:
+    raise SystemExit("Security Python invocation program is invalid.") from exc
+if not program:
+    raise SystemExit("Security Python invocation program is invalid.")
+
+sys.stdin = io.StringIO(envelope["stdin_text"])
+sys.argv = ["mrie-security-check", *envelope["argv"]]
+exec(compile(program, "<mrie-security-check>", "exec"), {"__name__": "__main__"})
+'@
     $trackedScannerBase64 = [Convert]::ToBase64String(
         [Text.Encoding]::UTF8.GetBytes($trackedContentScanner)
     )
-    $importInventoryJson | & $venvPython -I -S -B -c $pythonCodeBootstrap $trackedScannerBase64 $projectRoot $expectedLockHash @trackedFiles
+    $trackedInvocationBase64 = New-PythonInvocationEnvelopeBase64 `
+        -ProgramBase64 $trackedScannerBase64 `
+        -StandardInput $importInventoryJson `
+        -InvocationArguments @($projectRoot, $expectedLockHash)
+    $trackedInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
     if ($LASTEXITCODE -ne 0) {
         throw "Tracked-file containment, lock, or secret verification failed."
     }
@@ -915,7 +1018,12 @@ raise SystemExit(1 if failed else 0)
     $networkScannerBase64 = [Convert]::ToBase64String(
         [Text.Encoding]::UTF8.GetBytes($networkImportScanner)
     )
-    $importInventoryJson | & $venvPython -I -S -B -c $pythonCodeBootstrap $networkScannerBase64 $projectRoot $projectRoot @runtimeSources
+    $networkInvocationArguments = @($projectRoot, $projectRoot) + @($runtimeSources)
+    $networkInvocationBase64 = New-PythonInvocationEnvelopeBase64 `
+        -ProgramBase64 $networkScannerBase64 `
+        -StandardInput $importInventoryJson `
+        -InvocationArguments $networkInvocationArguments
+    $networkInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
     if ($LASTEXITCODE -ne 0) {
         throw "An unauthorized external-network or brokerage import exists in runtime source."
     }
@@ -934,14 +1042,23 @@ runpy.run_module("mrie.__main__", run_name="__main__")
         [Text.Encoding]::UTF8.GetBytes($isolatedModuleRunner)
     )
 
-    $warehouseJson = $importInventoryJson | & $venvPython -I -S -B -c $pythonCodeBootstrap $moduleRunnerBase64 $projectRoot warehouse status --json
+    $warehouseInvocationBase64 = New-PythonInvocationEnvelopeBase64 `
+        -ProgramBase64 $moduleRunnerBase64 `
+        -StandardInput $importInventoryJson `
+        -InvocationArguments @($projectRoot, "warehouse", "status", "--json")
+    $warehouseJson = $warehouseInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
     if ($LASTEXITCODE -ne 0) { throw "Warehouse status failed during security verification." }
     $warehouse = $warehouseJson | ConvertFrom-Json
     if (-not $warehouse.is_current -or $warehouse.current_version -ne 1) {
         throw "Warehouse migration state is not the accepted version."
     }
 
-    $doctorJson = $importInventoryJson | & $venvPython -I -S -B -c $pythonCodeBootstrap $moduleRunnerBase64 $projectRoot doctor --json
+    $doctorInvocationArguments = @($projectRoot) + @($doctorBoundaryArgs)
+    $doctorInvocationBase64 = New-PythonInvocationEnvelopeBase64 `
+        -ProgramBase64 $moduleRunnerBase64 `
+        -StandardInput $importInventoryJson `
+        -InvocationArguments $doctorInvocationArguments
+    $doctorJson = $doctorInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
     if ($LASTEXITCODE -ne 0) { throw "Doctor failed during security verification." }
     $doctor = $doctorJson | ConvertFrom-Json
     if ($doctor.counts.FAIL -ne 0) { throw "Doctor reported a failed security check." }

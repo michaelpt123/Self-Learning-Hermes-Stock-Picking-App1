@@ -33,6 +33,7 @@ from mrie.paths import (
     is_path_within,
     is_reparse_stat,
     resolve_project_path,
+    resolve_project_path_lexically,
     safe_read_bytes,
     safe_read_text,
     validate_project_root,
@@ -45,13 +46,13 @@ from mrie.silver.manifests import (
 )
 from mrie.sources.adapter import installed_yfinance_version
 from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
-from mrie.sources.verification import verify_raw_inventory
+from mrie.sources.verification import verify_current_raw_inventory
 from mrie.warehouse import WarehouseStatus, read_database_status
 
 CURRENT_CHECKPOINT: Final[str] = (
-    "No active implementation checkpoint — Research Slice 1 complete, accepted, and closed"
+    "IR-I1 — Incremental Refresh Offline Implementation and Synthetic Proof"
 )
-CURRENT_PHASE_SUBSTRING: Final[str] = "No active implementation checkpoint"
+CURRENT_PHASE_SUBSTRING: Final[str] = "IR-I1 — Incremental Refresh Offline Implementation"
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}
@@ -76,6 +77,13 @@ GOVERNED_DOCTOR_FILES: Final[tuple[str, ...]] = (
     "config/sources/yfinance.v1.yaml",
     ".env.example",
 )
+
+
+class DoctorAccessMode(StrEnum):
+    """Explicit filesystem-access boundary for doctor diagnostics."""
+
+    FULL = "FULL"
+    OFFLINE_NO_PROTECTED_DATA = "OFFLINE_NO_PROTECTED_DATA"
 
 
 class CheckStatus(StrEnum):
@@ -202,7 +210,7 @@ def _raw_inventory_check(root: Path, settings: Settings | None) -> DoctorCheck:
     identifier = "raw.inventory"
     raw_path = DEFAULT_RAW_PATH if settings is None else settings.source.raw_path
     try:
-        report = verify_raw_inventory(root, raw_path)
+        report = verify_current_raw_inventory(root, raw_path)
     except (MrieError, OSError) as exc:
         return DoctorCheck(
             identifier,
@@ -260,8 +268,14 @@ def _governed_file_failures(root: Path) -> tuple[str, ...]:
     return tuple(failures)
 
 
-def scan_project_tree(root: Path) -> ProjectScan:
+def scan_project_tree(
+    root: Path,
+    *,
+    access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
+) -> ProjectScan:
     """Scan project files without descending through links, reparses, or unsafe paths."""
+    if not isinstance(access_mode, DoctorAccessMode):
+        raise DoctorError("Doctor access mode is invalid.")
     errors: list[str] = []
     try:
         root_stat = os.lstat(root)
@@ -273,11 +287,17 @@ def scan_project_tree(root: Path) -> ProjectScan:
         return ProjectScan((), (), ("Scan root is not a directory.",))
 
     try:
+        protected_exclusions = (
+            ("data/raw", "data/private")
+            if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
+            else ()
+        )
         with hold_governed_directory_inventory(
             root,
             root,
             recursive=True,
             skip_root_directory_names=SKIPPED_DIRECTORIES,
+            skip_relative_directory_paths=protected_exclusions,
         ) as entries:
             scan = _project_scan_from_entries(entries)
     except (GovernedFileError, OSError) as exc:
@@ -330,6 +350,8 @@ def _build_project_scope_checks(
     warehouse_failure: str,
     intended_database: Path,
     authorized_artifacts: frozenset[str] = frozenset(),
+    *,
+    complete_data_scope: bool = True,
 ) -> tuple[DoctorCheck, ...]:
     """Build project-scan and data-scope checks from retained immutable evidence."""
     unexpected_artifacts = tuple(
@@ -353,6 +375,22 @@ def _build_project_scope_checks(
         data_scope_failure = "Data scope cannot be verified across a runtime reparse entry."
     else:
         data_scope_failure = "The governed warehouse is unavailable or invalid."
+    data_scope_check = (
+        _result(
+            "data.scope",
+            data_scope_valid,
+            "Only the governed DuckDB warehouse and manifested silver or gold artifacts exist; "
+            "no unmanifested columnar or WAL artifact exists.",
+            data_scope_failure,
+        )
+        if complete_data_scope
+        else DoctorCheck(
+            "data.scope",
+            CheckStatus.INFO,
+            "Protected data subtrees were deliberately not inspected in offline code-only mode; "
+            "full data-scope verification was not performed.",
+        )
+    )
     return (
         _result(
             "root.runtime_reparse",
@@ -378,13 +416,7 @@ def _build_project_scope_checks(
             "Warehouse migration history is checksum-valid and current.",
             "Warehouse migration history is unavailable, invalid, or not current.",
         ),
-        _result(
-            "data.scope",
-            data_scope_valid,
-            "Only the governed DuckDB warehouse and manifested silver or gold artifacts exist; "
-            "no unmanifested columnar or WAL artifact exists.",
-            data_scope_failure,
-        ),
+        data_scope_check,
     )
 
 
@@ -394,14 +426,22 @@ def _collect_project_scope_checks(
     initial_scan: ProjectScan,
     silver_root: Path = DEFAULT_SILVER_PATH,
     gold_root: Path = DEFAULT_GOLD_PATH,
+    *,
+    access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
 ) -> tuple[DoctorCheck, ...]:
     """Retain project-tree provenance through warehouse and data-scope evaluation."""
     try:
+        protected_exclusions = (
+            ("data/raw", "data/private")
+            if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
+            else ()
+        )
         with hold_governed_directory_inventory(
             root,
             root,
             recursive=True,
             skip_root_directory_names=SKIPPED_DIRECTORIES,
+            skip_relative_directory_paths=protected_exclusions,
         ) as entries:
             project_scan = _merge_project_scans(
                 initial_scan,
@@ -426,6 +466,7 @@ def _collect_project_scope_checks(
                         (root / gold_root, GOLD_MANIFEST_NAME),
                     ),
                 ),
+                complete_data_scope=access_mode is DoctorAccessMode.FULL,
             )
     except (GovernedFileError, OSError) as exc:
         failed_scan = _merge_project_scans(
@@ -441,6 +482,7 @@ def _collect_project_scope_checks(
             None,
             "project scan provenance could not be retained",
             intended_database,
+            complete_data_scope=access_mode is DoctorAccessMode.FULL,
         )
     return checks
 
@@ -533,8 +575,14 @@ def _configuration_has_external_path(root: Path) -> bool:
     return False
 
 
-def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
+def collect_checks(
+    root: Path = AUTHORIZED_ROOT,
+    *,
+    access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
+) -> tuple[DoctorCheck, ...]:
     """Collect the governed read-only checks in their stable order."""
+    if not isinstance(access_mode, DoctorAccessMode):
+        raise DoctorError("Doctor access mode is invalid.")
     checks: list[DoctorCheck] = []
     try:
         root_stat = os.lstat(root)
@@ -702,7 +750,10 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
     )
 
     try:
-        settings = load_settings(root=root)
+        settings = load_settings(
+            root=root,
+            inspect_source_storage=access_mode is DoctorAccessMode.FULL,
+        )
     except MrieError as exc:
         settings = None
         checks.append(DoctorCheck("config.valid", CheckStatus.FAIL, str(exc)))
@@ -751,22 +802,31 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         )
     )
 
-    configured_paths = (
+    configured_paths: list[tuple[Path, bool]] = (
         []
         if settings is None
         else [
-            *settings.paths.model_dump().values(),
-            settings.logging.jsonl_path,
-            settings.source.raw_path,
-            settings.source.cache_path,
+            *(
+                (
+                    path,
+                    access_mode is DoctorAccessMode.FULL or name != "raw",
+                )
+                for name, path in settings.paths.model_dump().items()
+            ),
+            (settings.logging.jsonl_path, True),
+            (settings.source.raw_path, access_mode is DoctorAccessMode.FULL),
+            (settings.source.cache_path, access_mode is DoctorAccessMode.FULL),
         ]
     )
     paths_inside = settings is not None
     paths_reparse_safe = settings is not None
-    for configured_path in configured_paths:
+    for configured_path, inspect_components in configured_paths:
         try:
-            resolve_project_path(configured_path, root)
-            inspect_existing_components(configured_path, root)
+            if inspect_components:
+                resolve_project_path(configured_path, root)
+                inspect_existing_components(configured_path, root)
+            else:
+                resolve_project_path_lexically(configured_path, root)
         except MrieError:
             paths_inside = False
             paths_reparse_safe = False
@@ -778,14 +838,24 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
             "A configured path escapes MRIE.",
         )
     )
-    checks.append(
-        _result(
-            "config.reparse",
-            paths_reparse_safe,
-            "Governed paths contain no reparse escape.",
-            "A governed path contains a reparse escape.",
+    if paths_reparse_safe and access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
+        checks.append(
+            DoctorCheck(
+                "config.reparse",
+                CheckStatus.INFO,
+                "Protected source-storage leaves were deliberately not inspected; other "
+                "configured paths contain no observed reparse escape.",
+            )
         )
-    )
+    else:
+        checks.append(
+            _result(
+                "config.reparse",
+                paths_reparse_safe,
+                "Governed paths contain no reparse escape.",
+                "A governed path contains a reparse escape.",
+            )
+        )
     intended_database = root / "data/warehouse/mrie.duckdb"
     configured_database = None if settings is None else settings.paths.database
     database_configured_exactly = configured_database is not None and os.path.normcase(
@@ -841,12 +911,22 @@ def collect_checks(root: Path = AUTHORIZED_ROOT) -> tuple[DoctorCheck, ...]:
         _collect_project_scope_checks(
             root,
             intended_database,
-            scan_project_tree(root),
+            scan_project_tree(root, access_mode=access_mode),
             DEFAULT_SILVER_PATH if settings is None else settings.paths.silver,
             DEFAULT_GOLD_PATH if settings is None else settings.paths.gold,
+            access_mode=access_mode,
         )
     )
-    checks.append(_raw_inventory_check(root, settings))
+    if access_mode is DoctorAccessMode.FULL:
+        checks.append(_raw_inventory_check(root, settings))
+    else:
+        checks.append(
+            DoctorCheck(
+                "raw.inventory",
+                CheckStatus.INFO,
+                "Raw inventory was deliberately not opened in offline code-only mode.",
+            )
+        )
     required_directories = (
         "config",
         "data",
@@ -933,9 +1013,13 @@ def build_report(checks: tuple[DoctorCheck, ...]) -> DoctorReport:
     return DoctorReport(__version__, CURRENT_CHECKPOINT, overall, counts, checks)
 
 
-def run_doctor(root: Path = AUTHORIZED_ROOT) -> DoctorReport:
+def run_doctor(
+    root: Path = AUTHORIZED_ROOT,
+    *,
+    access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
+) -> DoctorReport:
     """Run the read-only diagnostics and return a report."""
-    return build_report(collect_checks(root))
+    return build_report(collect_checks(root, access_mode=access_mode))
 
 
 def render_human(report: DoctorReport) -> str:
