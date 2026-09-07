@@ -1,12 +1,12 @@
-# MRIE Incremental Refresh and Revision-Sensitivity Design v1.3
+# MRIE Incremental Refresh and Revision-Sensitivity Design v1.4
 
 **Design checkpoint:** `IR-D1`
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
-**Status:** Corrected design completion candidate after rejected v1.1 and v1.2; not accepted
+**Status:** Corrected design completion candidate after rejected v1.1, v1.2, and v1.3; not accepted
 **Date:** September 6, 2026
 **Live authority:** None
 **User numeric-materiality rule:** Mean absolute revision below 1% of the prior value is not concerning, subject to the structural safeguards below
-**Rejected predecessors:** v1.1 at `efdcb60ab72d8f168ad2872159416bf8ba3768b6`, reviewed as two P1 and two P2 findings; v1.2 at `d76fc6dc7e13a8895d7df99bafdec29b7b1d6610`, reviewed as zero P1, one P2, and zero P3 findings
+**Rejected predecessors:** v1.1 at `efdcb60ab72d8f168ad2872159416bf8ba3768b6`, reviewed as two P1 and two P2 findings; v1.2 at `d76fc6dc7e13a8895d7df99bafdec29b7b1d6610`, reviewed as zero P1, one P2, and zero P3 findings; v1.3 at `18c8763e08b3687b809a1f7bf85238e74a4e8bfd`, reviewed as zero P1, one P2, and zero P3 findings
 
 ## 1. Purpose
 
@@ -43,11 +43,13 @@ A later user decision may authorize these separately:
 | `IR-R1` | One frozen live second-vintage retrieval | Tier 1 | Clean committed `IR-I1`, complete gate, fixture rehearsal, fresh independent review, exact user authority |
 | `IR-A1` | Build the second silver snapshot, paired gold runs, and revision-sensitivity report | Tier 2 | `IR-R1` publishes one complete, verified raw snapshot; separate active checkpoint |
 
-An `IR-R1` authorization covers exactly 19 logical symbol requests in the frozen universe order. Each logical request may make at most three governed transport attempts, and the whole run may make at most 57 governed transport attempts. A governed transport attempt is counted when the retry executor is about to invoke the network-capable source-client operation, whether that operation returns a response, times out, raises, or produces no response. Authority is consumed immediately before the first such invocation. A partial or failed contacted run cannot be retried without a new explicit authorization. Failure before the first transport invocation does not consume authority under the operating model.
+An `IR-R1` authorization covers exactly 19 logical symbol requests in the frozen universe order. Each logical request may make at most three governed adapter attempts, and the whole run may make at most 57 governed adapter attempts. An adapter attempt is counted when the retry executor is about to invoke the network-capable source-client operation, whether that operation returns a response, times out, raises, or produces no response. This outer count does **not** consume Tier 1 authority because client validation, locking, clock, cache, or ticker setup may still fail locally before egress.
 
-`IR-I1` must implement a durable, append-only attempt ledger. Before each possible contact, it must reserve and persist the symbol, logical-request ordinal, per-symbol attempt ordinal, total transport-attempt ordinal, endpoint identity, and attempt-start time. It must fail before invoking the transport whenever the next per-symbol ordinal would exceed three or the next total ordinal would exceed 57. The completed evidence must reconcile the 19 logical requests, every reserved/contacted attempt, every response or no-response outcome, and the final actual counts. A conservative persisted reservation may overcount an attempt after an abrupt local failure; it may never undercount a possible contact.
+`IR-I1` must implement a durable, append-only adapter-attempt ledger. Before each source-client invocation, it must reserve and persist the symbol, logical-request ordinal, per-symbol adapter-attempt ordinal, total adapter-attempt ordinal, endpoint identity, and attempt-start time. It must fail before invoking the client whenever the next per-symbol ordinal would exceed three or the next total ordinal would exceed 57. The completed evidence must reconcile the 19 logical requests, every adapter attempt, and whether each one reached the HTTP egress hook. A local pre-egress failure remains counted as an adapter attempt but does not consume Tier 1 authority.
 
-Library-internal retry is disabled. Redirects, cookie or crumb bootstrap, or any other behavior capable of issuing an additional lower-level HTTP request must either be disabled or pass through an instrumented project-controlled egress layer that counts it within a separately frozen actual-HTTP ceiling. `IR-I1` must prove in fixture rehearsal that no enabled network path can bypass the counters. The future `IR-R1` freeze must record both the adapter-attempt ceiling and, if it is not provably one-to-one, the lower-level HTTP ceiling; neither may be calculated or raised after authority is granted.
+Actual network authority is consumed only at the project-controlled HTTP egress hook, immediately when control crosses into the underlying transport call after every local validation and rate-limit step. Directly before that crossing, the hook must durably create an append-only egress reservation containing the adapter-attempt identity, symbol, endpoint identity, actual-HTTP ordinal, and reservation time. If the reservation cannot be persisted or the next actual-HTTP ordinal would exceed the frozen ceiling of 57, it must fail before the underlying transport is invoked and authority remains unconsumed. Each reservation receives a separate create-once disposition of `CONTACTED`, `NO_CONTACT`, or `CONTACT_POSSIBLE`; an interruption after reservation whose contact state cannot be proven is conservatively `CONTACT_POSSIBLE / AUTHORITY_CONSUMED`. A partial or failed contacted or contact-possible run cannot be retried without new explicit authority. A run that proves every adapter attempt stopped before the egress hook does not consume authority under the operating model.
+
+Library-internal retry is disabled. Redirects, cookie or crumb bootstrap, or any other behavior capable of issuing an additional lower-level HTTP request must be disabled or pass through that same instrumented project-controlled egress hook and count against the frozen actual-HTTP ceiling. `IR-I1` must prove in fixture rehearsal that no enabled network path can bypass the hook or either ceiling. The future `IR-R1` freeze must record the adapter-attempt and actual-HTTP ceilings; neither may be calculated or raised after authority is granted.
 
 ## 4. Second-vintage retrieval boundary
 
@@ -60,8 +62,8 @@ The future `IR-R1` freeze must bind all of the following before network contact:
 - the first session `2025-01-27`;
 - an exact new cutoff and XNYS session count;
 - one full-overlap request window from `2025-01-27` through the new cutoff for every instrument;
-- the permitted Yahoo host/path, exactly 19 logical symbol requests, at most three governed transport attempts per symbol, at most 57 governed transport attempts total, actual-attempt evidence, response-size bounds, timeouts, and retry policy;
-- the actual lower-level HTTP-request ceiling and counter when the adapter-to-HTTP relationship is not proven one-to-one;
+- the permitted Yahoo host/path, exactly 19 logical symbol requests, at most three governed adapter attempts per symbol, at most 57 governed adapter attempts total, and actual adapter-attempt evidence;
+- at most 57 actual HTTP egresses, durable egress reservation and disposition evidence, the exact authority-consumption hook, response-size bounds, timeouts, and retry policy;
 - new run, request, source-manifest, quality-manifest, and snapshot identities; and
 - the exact prior parent snapshot identity and manifest hash.
 
@@ -217,7 +219,9 @@ Promotion means only that the user may accept a conclusion as empirically stable
 - rank, threshold, leader, episode, handoff, and return sensitivity;
 - exact abstention when either side is incomplete; and
 - future-data isolation and decision-time eligibility.
-- exactly 19 logical symbol requests, per-symbol ceiling three, total governed-transport ceiling 57, durable pre-contact counting, fail-before-contact ceiling enforcement, and actual-count reconciliation;
+- exactly 19 logical symbol requests, per-symbol adapter-attempt ceiling three, total adapter-attempt ceiling 57, durable outer-attempt counting, and actual-count reconciliation;
+- local pre-egress adapter failures recorded without consuming authority, plus consumption exactly at the first underlying HTTP transport invocation;
+- a durable egress reservation before each possible HTTP contact, actual-HTTP ceiling 57, fail-before-contact enforcement, contacted/no-contact/contact-possible disposition, and conservative interruption handling; and
 - refusal of any enabled library-internal retry or uncounted redirect, crumb, cookie, or other HTTP egress path.
 
 The complete `scripts/check.ps1` gate must pass with the existing statement and branch thresholds. A fixture rehearsal must exercise the same CLI entry point and publication path intended for `IR-R1` while using no network and no live raw destination.
@@ -230,7 +234,7 @@ Before any `IR-R1` request, a fresh independent reviewer must approve:
 - the exact `IR-I1` implementation commit;
 - all new schemas and precedence rules;
 - the full gate and fixture-rehearsal evidence;
-- the frozen cutoff, session count, exactly 19 logical requests, per-symbol and total transport-attempt ceilings, any distinct lower-level HTTP ceiling, actual-count evidence schema, host/path, byte limits, and command; and
+- the frozen cutoff, session count, exactly 19 logical requests, per-symbol and total adapter-attempt ceilings, actual-HTTP ceiling, dual-ledger evidence schema, exact egress/consumption hook, host/path, byte limits, and command; and
 - proof that the first snapshot and accepted Research Slice 1 artifacts cannot be overwritten.
 
 The user must then explicitly authorize the exact frozen `IR-R1` action. Successful retrieval does not automatically authorize `IR-A1`; the analysis checkpoint remains a separate decision.

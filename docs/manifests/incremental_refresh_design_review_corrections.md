@@ -1,4 +1,4 @@
-# IR-D1 Independent Reviews and v1.3 Corrections
+# IR-D1 Independent Reviews and v1.4 Corrections
 
 **Rejected candidate:** IR-D1 v1.1
 **Rejected commit:** `efdcb60ab72d8f168ad2872159416bf8ba3768b6`
@@ -11,7 +11,12 @@
 **Second rejected design bytes:** 21,189
 **Second rejected design SHA-256:** `55935452872CE9E9B2C68D222D0B5AF9630C78C141747054891BE06954B47B1C`
 **Second verdict:** `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`
-**Corrected candidate:** IR-D1 v1.3, awaiting correction verification
+**Third rejected candidate:** IR-D1 v1.3
+**Third rejected commit:** `18c8763e08b3687b809a1f7bf85238e74a4e8bfd`
+**Third rejected design bytes:** 23,735
+**Third rejected design SHA-256:** `32C9B92B6555C6C039D5F8200CDB5893E22C98D93A700240B49DDAF3CFC96795`
+**Third verdict:** `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`
+**Corrected candidate:** IR-D1 v1.4, awaiting correction verification
 
 ## Independent findings
 
@@ -51,4 +56,12 @@ The second independent reviewer confirmed that v1.2 adequately resolved every or
 
 IR-D1 v1.3 separately freezes exactly 19 logical symbol requests, no more than three governed transport attempts for any symbol, and no more than 57 governed transport attempts for the run. It defines the pre-contact counting boundary, requires a durable append-only attempt ledger and actual-count reconciliation, and fails before transport when either ceiling would be exceeded. Library-internal retries are disabled; any enabled redirect, crumb, cookie, or other lower-level HTTP egress must pass through an instrumented counter and separately frozen ceiling. Fixture rehearsal must prove that no enabled path bypasses the counters.
 
-The rejected v1.1 and v1.2 remain preserved in Git. No code implementation, raw/private data access, network request, second vintage, `M:` contact, or other external action occurred. Conditional `IR-I1` authority did not trigger from either rejection. The corrected v1.3 requires independent correction verification before acceptance and offline implementation.
+## v1.3 independent finding
+
+The third independent reviewer confirmed all earlier corrections and found one remaining P2: v1.3 consumed Tier 1 authority when the retry executor invoked the network-capable client, but that client can still fail in several local validation, locking, clock, cache, or ticker-construction steps before its project-controlled HTTP egress hook. It also required the actual-HTTP ledger itself—not only the outer adapter ledger—to reserve durably, enforce its ceiling before contact, and distinguish contacted from no-contact.
+
+## v1.4 correction
+
+IR-D1 v1.4 preserves the conservative outer adapter count but explicitly states that it does not consume authority. It adds a separate durable egress reservation immediately before the underlying HTTP transport call, freezes the actual-HTTP ceiling at 57, consumes Tier 1 authority only when control crosses that hook, records `CONTACTED`, `NO_CONTACT`, or conservative `CONTACT_POSSIBLE`, and leaves authority unconsumed when every adapter attempt is proven to have stopped before egress. Both ledgers fail before their respective ceilings, and every enabled egress path must pass through the single counted hook.
+
+The rejected v1.1, v1.2, and v1.3 remain preserved in Git. No code implementation, raw/private data access, network request, second vintage, `M:` contact, or other external action occurred. Conditional `IR-I1` authority did not trigger from any rejection. The corrected v1.4 requires independent correction verification before acceptance and offline implementation.

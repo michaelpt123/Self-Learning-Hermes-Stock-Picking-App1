@@ -338,3 +338,9 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Fresh independent review of exact v1.2 commit `d76fc6d` confirmed every prior P1/P2 correction and found one remaining P2: 19 logical symbol requests were not distinguished from the retry layer's possible 57 governed transport attempts.
 - Corrected v1.3 freezes exactly 19 logical requests, no more than three governed attempts per symbol or 57 total, durable pre-contact attempt accounting, actual-count reconciliation, and refusal of uncounted library egress.
 - v1.3 awaits independent correction verification. `IR-I1` remains inactive; no raw/private data, network/source, second-vintage, `M:`, host/security, dependency, or later-phase action occurred.
+
+## September 6, 2026 — IR-D1 v1.3 independent review and v1.4 correction
+
+- Fresh independent review of exact v1.3 commit `18c8763e` approved every analytical, lineage, publication, and cardinality boundary but found one P2: consuming Tier 1 authority at the outer source-client invocation could falsely burn authority on a local pre-egress failure.
+- Corrected v1.4 keeps the durable outer adapter-attempt count but consumes authority only when the existing project-controlled HTTP hook invokes its underlying transport. It adds a separate durable egress reservation, maximum-57 actual-HTTP ceiling, and `CONTACTED` / `NO_CONTACT` / conservative `CONTACT_POSSIBLE` evidence.
+- v1.4 awaits independent correction verification. `IR-I1` remains inactive; no raw/private data, network/source, second-vintage, `M:`, host/security, dependency, or later-phase action occurred.
