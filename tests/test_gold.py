@@ -17,6 +17,7 @@ from typer.testing import CliRunner
 from mrie.cli import app
 from mrie.doctor import CheckStatus, collect_checks
 from mrie.errors import MrieError
+from mrie.gold import compute as compute_module
 from mrie.gold import measures as measures_module
 from mrie.gold.compute import compute_baseline, decision_timestamp
 from mrie.gold.inputs import GoldInputError, load_gold_inputs
@@ -399,6 +400,11 @@ def test_state_machine_gap_reset_co_leadership_and_handoffs() -> None:
     assert handoff.predecessor_symbol == "XLK" and handoff.successor_symbol == "XLE"
     assert handoff.lag_sessions == 0 and handoff.overlap_sessions == 0
     assert handoff.predecessor_reference == "EXIT_CONFIRMED"
+    handoff_rows = compute_module._handoff_rows(evaluation, {}, policy)
+    assert len(handoff_rows) == 1
+    assert handoff_rows[0]["admission_labels"] == list(policy.inputs.admission_labels)
+    assert handoff_rows[0]["availability_basis"] == "REVISED_HISTORY_SIMULATION"
+    assert handoff_rows[0]["claim_label"] == "INFERRED"
     with pytest.raises(ValueError, match="strictly increasing"):
         evaluate_states([_session(1, _ranks({})), _session(1, _ranks({}))], policy)
 
@@ -457,6 +463,7 @@ def test_build_gold_run_publishes_verifiable_deterministic_artifacts(
     }
     verification = verify_gold_run(root, Path("data/gold"), first.run_id)
     assert verification.status == "PASS" and verification.artifact_count == 5
+    expected_admission_labels = list(manifest.admission_labels)
 
     states = read_table((first.directory / "states.parquet").read_bytes()).to_pylist()
     warm_up = [row for row in states if row["session_index"] < 120]
@@ -466,16 +473,23 @@ def test_build_gold_run_publishes_verifiable_deterministic_artifacts(
     assert all(row["rank"] is not None for row in evaluated)
     assert {row["availability_basis"] for row in states} == {"REVISED_HISTORY_SIMULATION"}
     assert {row["claim_label"] for row in states} == {"INFERRED"}
+    assert all(row["admission_labels"] == expected_admission_labels for row in states)
     xlk_final = [row for row in evaluated if row["symbol"] == "XLK"][-1]
     assert xlk_final["reported_state"] in {LEADING, CO_LEADING}
     xle_final = [row for row in evaluated if row["symbol"] == "XLE"][-1]
     assert xle_final["reported_state"] == NEUTRAL
     ranks = read_table((first.directory / "ranks.parquet").read_bytes()).to_pylist()
+    assert {row["availability_basis"] for row in ranks} == {"REVISED_HISTORY_SIMULATION"}
+    assert {row["claim_label"] for row in ranks} == {"INFERRED"}
+    assert all(row["admission_labels"] == expected_admission_labels for row in ranks)
     last_ranks = {
         row["symbol"]: row["rank"] for row in ranks if row["session_index"] == session_count - 1
     }
     assert last_ranks["XLK"] == 1 and last_ranks["XLE"] == 11
     measures = read_table((first.directory / "measures.parquet").read_bytes()).to_pylist()
+    assert {row["availability_basis"] for row in measures} == {"REVISED_HISTORY_SIMULATION"}
+    assert {row["claim_label"] for row in measures} == {"INFERRED"}
+    assert all(row["admission_labels"] == expected_admission_labels for row in measures)
     kinds = {row["measure"] for row in measures}
     assert kinds == {
         "return.log",
@@ -502,9 +516,15 @@ def test_build_gold_run_publishes_verifiable_deterministic_artifacts(
     assert episodes[0]["breadth"] == "DATA_INSUFFICIENT"
     assert episodes[0]["regime_context"] == "NOT_EVALUATED"
     assert episodes[0]["admission_labels"][0] == "UNSEALED_HISTORICAL_EVIDENCE"
+    assert all(item["admission_labels"] == expected_admission_labels for item in episodes)
+    assert {item["availability_basis"] for item in episodes} == {"REVISED_HISTORY_SIMULATION"}
+    assert {item["claim_label"] for item in episodes} == {"INFERRED"}
     assert episodes[0]["confirmed_decision_time"].endswith("+00:00")
     handoffs = json.loads((first.directory / "handoffs.json").read_text("utf-8"))
     assert all(item["dollar_movement_claim"].startswith("NONE") for item in handoffs)
+    assert all(item["admission_labels"] == expected_admission_labels for item in handoffs)
+    assert all(item["availability_basis"] == "REVISED_HISTORY_SIMULATION" for item in handoffs)
+    assert all(item["claim_label"] == "INFERRED" for item in handoffs)
 
     second = build_gold_run(
         settings,

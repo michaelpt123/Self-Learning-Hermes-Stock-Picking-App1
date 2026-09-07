@@ -87,6 +87,8 @@ def _measure_row(
         else None,
         "history_basis": policy.inputs.history_basis,
         "availability_basis": AVAILABILITY_BASIS,
+        "claim_label": CLAIM_LABEL,
+        "admission_labels": list(policy.inputs.admission_labels),
         "lag_sessions": policy.calendar.feature_lag_sessions,
         "policy_version": policy.policy.id,
     }
@@ -289,6 +291,9 @@ def compute_baseline(inputs: GoldInputs, policy: Phase4Policy) -> BaselineTables
                     if ranks is not None
                     else (NOT_EVALUATED if index < warm_up else DATA_INSUFFICIENT),
                     "tie_break": policy.universe.tie_break,
+                    "availability_basis": AVAILABILITY_BASIS,
+                    "claim_label": CLAIM_LABEL,
+                    "admission_labels": list(policy.inputs.admission_labels),
                     "policy_version": policy.policy.id,
                 }
             )
@@ -300,7 +305,7 @@ def compute_baseline(inputs: GoldInputs, policy: Phase4Policy) -> BaselineTables
         ranks=ranks_rows,
         states=_state_rows(evaluation, policy),
         episodes=_episode_rows(evaluation, inputs, policy, participation_by_session),
-        handoffs=_handoff_rows(evaluation, participation_by_session),
+        handoffs=_handoff_rows(evaluation, participation_by_session, policy),
         evaluable_session_count=evaluable,
         first_evaluable_session_index=warm_up,
     )
@@ -327,6 +332,7 @@ def _state_rows(evaluation: StateEvaluation, policy: Phase4Policy) -> list[dict[
                 "episode_id": state.episode_id,
                 "availability_basis": AVAILABILITY_BASIS,
                 "claim_label": CLAIM_LABEL,
+                "admission_labels": list(policy.inputs.admission_labels),
                 "policy_version": policy.policy.id,
             }
         )
@@ -412,11 +418,14 @@ def _episode_row(
 def _handoff_rows(
     evaluation: StateEvaluation,
     participation: dict[tuple[int, str], float | None],
+    policy: Phase4Policy,
 ) -> list[dict[str, object]]:
     episodes = {episode.episode_id: episode for episode in evaluation.episodes}
     rows: list[dict[str, object]] = []
     for handoff in evaluation.handoffs:
-        rows.append(_handoff_row(handoff, episodes[handoff.successor_episode_id], participation))
+        rows.append(
+            _handoff_row(handoff, episodes[handoff.successor_episode_id], participation, policy)
+        )
     return rows
 
 
@@ -424,6 +433,7 @@ def _handoff_row(
     handoff: Handoff,
     successor: Episode,
     participation: dict[tuple[int, str], float | None],
+    policy: Phase4Policy,
 ) -> dict[str, object]:
     successor_participation = participation.get((successor.confirmed_index, successor.symbol))
     return {
@@ -438,5 +448,7 @@ def _handoff_row(
         "successor_volume_participation_at_confirmation": successor_participation,
         "scope": "one predecessor sector to one successor sector under one frozen policy",
         "claim_label": CLAIM_LABEL,
+        "availability_basis": AVAILABILITY_BASIS,
+        "admission_labels": list(policy.inputs.admission_labels),
         "dollar_movement_claim": "NONE: contemporaneous Demand Proxy evidence only",
     }

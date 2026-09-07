@@ -101,6 +101,8 @@ def measures_schema() -> pa.Schema:
             pa.field("price_basis", pa.string(), nullable=True),
             pa.field("history_basis", pa.string(), nullable=False),
             pa.field("availability_basis", pa.string(), nullable=False),
+            pa.field("claim_label", pa.string(), nullable=False),
+            pa.field("admission_labels", pa.list_(pa.string()), nullable=False),
             pa.field("lag_sessions", pa.int32(), nullable=False),
             pa.field("policy_version", pa.string(), nullable=False),
         ]
@@ -119,6 +121,9 @@ def ranks_schema() -> pa.Schema:
             pa.field("rank", pa.int32(), nullable=True),
             pa.field("status", pa.string(), nullable=False),
             pa.field("tie_break", pa.string(), nullable=False),
+            pa.field("availability_basis", pa.string(), nullable=False),
+            pa.field("claim_label", pa.string(), nullable=False),
+            pa.field("admission_labels", pa.list_(pa.string()), nullable=False),
             pa.field("policy_version", pa.string(), nullable=False),
         ]
     )
@@ -144,6 +149,7 @@ def states_schema() -> pa.Schema:
             pa.field("episode_id", pa.string(), nullable=True),
             pa.field("availability_basis", pa.string(), nullable=False),
             pa.field("claim_label", pa.string(), nullable=False),
+            pa.field("admission_labels", pa.list_(pa.string()), nullable=False),
             pa.field("policy_version", pa.string(), nullable=False),
         ]
     )
