@@ -1,11 +1,12 @@
-# MRIE Incremental Refresh and Revision-Sensitivity Design v1.1
+# MRIE Incremental Refresh and Revision-Sensitivity Design v1.2
 
 **Design checkpoint:** `IR-D1`
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
-**Status:** Design completion candidate; not independently reviewed or accepted
+**Status:** Corrected design completion candidate after rejected v1.1; not accepted
 **Date:** September 6, 2026
 **Live authority:** None
 **User numeric-materiality rule:** Mean absolute revision below 1% of the prior value is not concerning, subject to the structural safeguards below
+**Rejected predecessor:** v1.1 at `efdcb60ab72d8f168ad2872159416bf8ba3768b6`, reviewed as two P1 and two P2 findings
 
 ## 1. Purpose
 
@@ -63,6 +64,13 @@ The cutoff must be the latest completed XNYS session no later than the prior tra
 
 The future raw snapshot must contain all 19 instruments over the same historical start plus every expected completed session through the new cutoff. This is an incremental **vintage** in MRIE storage, but a full-overlap source request. Full overlap is necessary to measure silent historical drift across the original 400-session study window.
 
+Two time windows are permanently distinct:
+
+- **Revision-comparison window:** exactly the original 400 XNYS sessions from `2025-01-27` through `2026-08-28`. Only differences inside this common window can contribute to revision-sensitivity states or the user's 1% metric.
+- **Incremental-extension window:** sessions strictly after `2026-08-28` through the second cutoff. These are new observations, not revisions. They receive a separate extension summary and can never trigger `REVISION_SENSITIVE`.
+
+Every structural comparison, including ranks, thresholds, leader sets, episodes, handoffs, entry/exit dates, durations, returns, and report statements, is recomputed with both vintages truncated to the exact revision-comparison window. A later-cutoff report is a separate incremental research output and is not compared with the accepted Research Slice 1 report as revision evidence.
+
 No partial result can publish `COMPLETE`. A missing instrument, missing expected session, failed quality gate, hash mismatch, ambiguous response, or identity mismatch yields an explicit failed/invalid run and no second-vintage analysis.
 
 ## 5. Immutable storage and lineage
@@ -75,23 +83,36 @@ No partial result can publish `COMPLETE`. A missing instrument, missing expected
 - Publication is append-only and publish-last. The first snapshot, its one-shot marker, silver snapshot, gold runs, reports, and review evidence are never edited, deleted, or relabeled.
 - The second snapshot carries its own decision-eligibility time equal to or later than its retrieval completion time and remains `LATEST_REVISED_HISTORY / AVAILABILITY_INFERRED`.
 
+The current `ImmutableManifestStore.publish_snapshot_last` path is initial-run-only: it rejects non-null parents and reasons about a namespace containing one run. `IR-I1` must add a separately named child-vintage publication path or safely generalize that validator while preserving every original-backfill test and behavior. It must validate only the proposed child's graph plus explicitly permitted pre-existing immutable ancestors, refuse foreign or unmanifested additions, and prove that no prior path is opened for replacement.
+
+The current raw-inventory doctor check is bound to the original 62-file inventory. `IR-I1` must replace the whole-tree singleton assumption with versioned inventory reconciliation: the original 62-file aggregate remains an immutable named baseline, while each later complete snapshot and the union of all admitted content and manifests are independently enumerated and hash-verified. A legitimate child vintage must not make doctor fail, and an unmanifested extra file must still fail closed.
+
 ## 6. Revision identity and comparison key
 
 The canonical comparison key is:
 
 `(instrument_version_id, session_date, field_name, price_basis, unit, currency)`
 
-For each key in the union of the two complete silver vintages, the comparison emits exactly one status:
+For each key in the union of the two complete silver vintages inside the revision-comparison window, the comparison emits exactly one status:
 
 - `UNCHANGED`: both vintages contain semantically identical canonical values;
-- `ADDED_IN_LATER_VINTAGE`: present only in the second vintage, including genuinely new sessions;
+- `ADDED_IN_LATER_VINTAGE`: present only in the second vintage within the common window;
 - `CHANGED_IN_LATER_VINTAGE`: both contain the key but the canonical value differs;
 - `OMITTED_IN_LATER_VINTAGE`: present in the first vintage but absent from the second; or
 - `NOT_COMPARABLE`: required semantics, quality, or lineage prevent a valid comparison.
 
 Numeric equality uses the canonical decimal representation before conversion to analytical floating-point values. Sparse distributions and split events distinguish absence from a reported zero. Raw capital-gains evidence remains outside the v1 canonical observation set and is reported separately as `DATA_INSUFFICIENT`, never merged into cash distributions.
 
-Each changed or omitted record retains both observation identities, both revision identities, both source manifests, both immutable partition hashes, both retrieval times, the exact old and new canonical values where present, and the comparison-run identity.
+Current silver stores analytical `float64`, which cannot prove exact source-decimal identity. `IR-I1` therefore defines a create-once `mrie.revision_value.v1` companion record derived from the verified raw payload and reconciled to its silver observation. It retains the canonical decimal text, presence semantics, comparison key, raw partition hash, silver observation/revision identity when present, source manifest, snapshot, and retrieval time. The companion is comparison evidence, not a replacement canonical observation, and it must hash-bind both raw and silver parents. Exact equality and the 1% metric use this companion; gold calculations continue to use the governed analytical values.
+
+Comparison lineage is explicitly side-specific and nullable:
+
+- `UNCHANGED` and `CHANGED_IN_LATER_VINTAGE` require both prior and later observation, revision, source-manifest, partition, value, and retrieval fields;
+- `ADDED_IN_LATER_VINTAGE` requires the later side and records null prior observation/revision/value fields while still binding the prior snapshot and comparison window;
+- `OMITTED_IN_LATER_VINTAGE` requires the prior side and records null later observation/revision/value fields while still binding the later snapshot, its complete manifest, and the comparison run; and
+- `NOT_COMPARABLE` requires every side that actually exists plus a reason code. It must never invent an identity or value for an absent side.
+
+Sessions in the incremental-extension window use separate `NEW_SESSION_OBSERVATION` records. They are excluded from the revision comparison, numeric denominator, and structural sensitivity state.
 
 ## 7. Precedence rule
 
@@ -109,14 +130,24 @@ This is a versioned received-vintage rule, not a claim about provider revision p
 
 ## 8. Revision-sensitivity analysis
 
-`IR-A1` must use the same accepted silver transformation semantics and the byte-unchanged `mrie.phase4_baseline.v1` policy on each complete vintage. Both sides are recomputed with the same code/configuration identity so data-vintage effects are not confounded with code changes.
+The frozen `mrie.phase4_baseline.v1` file binds the first raw snapshot identity/hash and exactly 400 sessions, so it cannot truthfully execute against a later snapshot. It remains byte-unchanged and continues to govern the accepted Research Slice 1 run.
+
+`IR-I1` must instead define `mrie.phase4_revision_comparison.v1`, a comparison execution contract, not a new Rotation Score or Phase 6 policy. Its canonical manifest must bind:
+
+- the SHA-256 of the unchanged `mrie.phase4_baseline.v1` file;
+- an exact copy of every analytical formula, lookback, lag, threshold, tie-break, persistence, hysteresis, missing-data, and abstention parameter from that policy;
+- the prior and later raw and silver snapshot identities and manifest hashes;
+- the exact common 400-session comparison window; and
+- one implementation, configuration, and dependency-lock identity used for both sides.
+
+The comparison contract parameterizes only input lineage; it must reject any analytical-parameter difference from the frozen baseline. Its outputs use `mrie.revision_comparison_manifest.v1` and must not claim to be ordinary runs under `mrie.phase4_baseline.v1`. Both sides are recomputed by the same engine and exact analytical parameter set after truncation to the common window, preventing code, parameter, and calendar differences from being mistaken for data-vintage effects.
 
 The comparison report must include:
 
-1. overlapping and new session counts by instrument;
+1. overlapping revision-window and separate extension-window session counts by instrument;
 2. unchanged, added, changed, omitted, and not-comparable counts by field, instrument, and session;
 3. exact and percentage change distributions for prices, adjusted close, volume, distributions, and splits;
-4. changes in sector rank ordering for every jointly evaluable session;
+4. changes in sector rank ordering for every jointly evaluable common-window session;
 5. changes in leadership state, entry date, exit date, duration, and as-of leader set;
 6. changes in threshold crossings and persistence decisions;
 7. added, removed, or changed episodes and handoffs;
@@ -133,7 +164,7 @@ The user's September 6, 2026 numeric-materiality rule is implemented as follows:
 - exclude added, omitted, not-comparable, and prior-zero records from the percentage denominator and report them as separate counts with their exact absolute differences where defined; and
 - annotate the paired result `USER_NUMERIC_TOLERANCE_MET` when the aggregate mean is strictly below `0.01`.
 
-This threshold is a triage rule, not an evidence-deletion rule. Every difference remains preserved for later review. A mean at or above 1% receives `USER_NUMERIC_REVIEW_REQUIRED`.
+This threshold is a triage rule, not an evidence-deletion rule. Every difference remains preserved for later review. A mean at or above 1% receives `USER_NUMERIC_REVIEW_REQUIRED`. When observed common-window changes exist but every changed record is excluded from the percentage denominator, the annotation is `USER_NUMERIC_TOLERANCE_NOT_EVALUABLE`; that state is conservatively review-gated and is never treated as below 1%.
 
 Structural materiality overrides the numeric tolerance: any change in sector rank, threshold result, leadership state, episode, handoff, entry/exit date, as-of leader set, or report classification produces `REVISION_SENSITIVE` even when the numeric mean is below 1%. A prior-zero percentage, omission, or not-comparable record cannot be declared immaterial by the 1% rule; it remains separately visible and may require review if it affects a governed output.
 
@@ -141,10 +172,14 @@ Structural materiality overrides the numeric tolerance: any change in sector ran
 
 The paired analysis ends in one of these states:
 
-- `NO_OBSERVED_REVISION`: no overlapping canonical value changed or disappeared;
-- `REVISION_OBSERVED_OUTPUT_STABLE`: input changes exist, but no governed structural output changed; it also records either `USER_NUMERIC_TOLERANCE_MET` or `USER_NUMERIC_REVIEW_REQUIRED`;
+- `NO_OBSERVED_REVISION`: no common-window canonical value changed, appeared, or disappeared;
+- `REVISION_OBSERVED_OUTPUT_STABLE`: input changes exist, but no governed structural output changed;
 - `REVISION_SENSITIVE`: at least one governed structural output changed;
 - `DATA_INSUFFICIENT`: the second snapshot or comparison is incomplete, invalid, or not comparable.
+
+The numeric annotation is `NOT_APPLICABLE` for `NO_OBSERVED_REVISION`; otherwise it is exactly one of `USER_NUMERIC_TOLERANCE_MET`, `USER_NUMERIC_REVIEW_REQUIRED`, or `USER_NUMERIC_TOLERANCE_NOT_EVALUABLE`.
+
+A `NOT_COMPARABLE` key in either frozen-policy input (`price.adjusted_close` or `volume.shares`) makes the overall structural result `DATA_INSUFFICIENT`. A `NOT_COMPARABLE` key in another canonical field makes that field's comparison `DATA_INSUFFICIENT` and forces an explicit partial-input warning, but does not erase a complete price/volume structural result. No stability statement may cover a field whose comparison is incomplete.
 
 `NO_OBSERVED_REVISION` means only that two received vintages matched over the overlap. It does not prove that no provider revision occurred between retrievals.
 
@@ -160,15 +195,20 @@ Promotion means only that the user may accept a conclusion as empirically stable
 - one-field price, adjusted-close, volume, distribution, and split changes;
 - changed-record mean absolute revision below, exactly at, and above 1%, including proof that unchanged records do not dilute the mean;
 - prior-zero, added, omitted, and not-comparable records excluded from the percentage denominator and retained separately;
+- an all-excluded denominator producing `USER_NUMERIC_TOLERANCE_NOT_EVALUABLE`, never tolerance-met;
 - a sub-1% numeric mean that still becomes `REVISION_SENSITIVE` when a rank, threshold, leadership, episode, handoff, or report classification changes;
 - disappearing and newly appearing sparse events;
-- newly added sessions separated from revisions to overlap sessions;
+- newly added sessions emitted only as extension records and unable to change revision-sensitivity state;
 - missing instruments, sessions, and fields;
 - ambiguous duplicates and conflicts that quarantine rather than use row order;
 - deterministic identities independent of input ordering;
 - parent-snapshot mismatch, hash mismatch, and incomplete publication;
+- child publication in a pre-existing multi-vintage namespace without weakening the original publish-last path;
+- versioned raw-inventory reconciliation that accepts manifested child evidence and rejects unmanifested extras;
 - atomic publish-last behavior and rollback evidence;
-- snapshot-scoped silver and gold reproduction;
+- exact-decimal companion reconciliation to raw and silver, including refusal on float-only or identity mismatch;
+- paired common-window reproduction under `mrie.phase4_revision_comparison.v1`, plus proof that its analytical parameters cannot drift from the frozen baseline;
+- rejection of a later snapshot, later cutoff, or extended session count by the original `mrie.phase4_baseline.v1` path rather than bypassing its lineage;
 - rank, threshold, leader, episode, handoff, and return sensitivity;
 - exact abstention when either side is incomplete; and
 - future-data isolation and decision-time eligibility.

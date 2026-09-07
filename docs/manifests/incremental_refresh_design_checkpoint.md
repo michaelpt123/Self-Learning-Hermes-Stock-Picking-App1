@@ -2,7 +2,7 @@
 
 **Identity:** `IR-D1`
 **Date:** September 6, 2026
-**Status:** `DESIGN_COMPLETE / COMPLETION_CANDIDATE / NOT_ACCEPTED`
+**Status:** `DESIGN_CORRECTED_V1.2 / COMPLETION_CANDIDATE / NOT_ACCEPTED`
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
 **Live authority:** None
 
@@ -16,7 +16,7 @@ It does not infer authority for offline code implementation, reading raw or priv
 
 The selected next direction is an incremental-refresh and revision-sensitivity path because it is the only route to measuring ADR 0008 control 9 against a second received vintage. Checkpoint 3C remains blocked on separately approved point-in-time breadth inputs. Storage-track re-entry remains parked until a second governed vintage is authorized.
 
-The design is [`../INCREMENTAL_REFRESH_AND_REVISION_SENSITIVITY_DESIGN.md`](../INCREMENTAL_REFRESH_AND_REVISION_SENSITIVITY_DESIGN.md), version 1.1 after incorporating the user's September 6 numeric-materiality decision. It defines:
+The design is [`../INCREMENTAL_REFRESH_AND_REVISION_SENSITIVITY_DESIGN.md`](../INCREMENTAL_REFRESH_AND_REVISION_SENSITIVITY_DESIGN.md), now version 1.2 after incorporating the user's September 6 numeric-materiality decision and correcting the first independent review. It defines:
 
 - full-overlap retrieval for the frozen 19 instruments under a later exact Tier 1 authorization;
 - append-only raw and snapshot lineage;
@@ -27,8 +27,12 @@ The design is [`../INCREMENTAL_REFRESH_AND_REVISION_SENSITIVITY_DESIGN.md`](../I
 - explicit result states and an unchanged `INFERRED` claim ceiling; and
 - separate `IR-I1`, `IR-R1`, and `IR-A1` gates.
 
+## First independent review
+
+Fresh review of exact v1.1 commit `efdcb60ab72d8f168ad2872159416bf8ba3768b6` returned `REJECT / TWO_P1 / TWO_P2 / ZERO_P3`. The frozen policy could not accept the later snapshot, new sessions were not isolated from revision sensitivity, omitted records required nonexistent later identities, and the all-excluded numeric denominator had no outcome. Exact findings and v1.2 corrections are in [`incremental_refresh_design_review_corrections.md`](incremental_refresh_design_review_corrections.md).
+
 ## Completion state
 
-The documentation-only design pass and the user's 1% amendment are complete. The user expressly authorized a fresh independent review and authorized continuation to the next offline phase if that exact amended design is approved. No independent verdict has yet been received, so the design remains unaccepted and `IR-I1` has not started.
+The documentation-only v1.2 correction is complete. The user authorized continued independent review and continuation to the next offline phase only after an approved exact design. The v1.1 rejection did not trigger that condition; v1.2 remains unaccepted and `IR-I1` has not started.
 
 No network/source request, raw/private data access, `M:` contact, code implementation, dependency change, host/security action, derived-data build, migration, later checkpoint, brokerage action, recommendation, order, or trade occurred.
