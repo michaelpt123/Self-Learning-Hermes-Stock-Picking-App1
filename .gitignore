@@ -18,6 +18,7 @@ __pycache__/
 # Coverage and build output
 .coverage
 .coverage.*
+.mrie-coverage-check.json
 coverage.xml
 htmlcov/
 build/

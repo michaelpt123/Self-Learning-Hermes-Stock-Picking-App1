@@ -455,6 +455,8 @@ def test_phase_1d_reproduction_and_security_scripts_are_fail_closed() -> None:
     assert "[switch]$IrI1OfflineVerification" in check
     assert "not live_raw" in check
     assert "-IrI1OfflineVerification:$IrI1OfflineVerification" in check
+    assert '".mrie-coverage-check.json"' in check
+    assert '".coverage.check.json"' not in check
     assert "-I -S -B" in security
     assert "MriePathGuard" in security
     assert "OpenReparsePoint" in security
