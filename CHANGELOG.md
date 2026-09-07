@@ -344,3 +344,9 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Fresh independent review of exact v1.3 commit `18c8763e` approved every analytical, lineage, publication, and cardinality boundary but found one P2: consuming Tier 1 authority at the outer source-client invocation could falsely burn authority on a local pre-egress failure.
 - Corrected v1.4 keeps the durable outer adapter-attempt count but consumes authority only when the existing project-controlled HTTP hook invokes its underlying transport. It adds a separate durable egress reservation, maximum-57 actual-HTTP ceiling, and `CONTACTED` / `NO_CONTACT` / conservative `CONTACT_POSSIBLE` evidence.
 - v1.4 awaits independent correction verification. `IR-I1` remains inactive; no raw/private data, network/source, second-vintage, `M:`, host/security, dependency, or later-phase action occurred.
+
+## September 6, 2026 — IR-D1 v1.4 accepted; IR-I1 activated
+
+- Fresh independent correction verification approved exact clean v1.4 commit `5d2252f4e6bfe5b84bece5adacf66037b34b914a`, 25,081 bytes, SHA-256 `9F6A130CFBC84DED15678A03A8896C1BFF87B0B394E655DA1EC696FD773244D7`, with zero P1, P2, or P3 findings.
+- The user's preauthorized continuation condition was satisfied. IR-D1 is complete, accepted, and closed; `IR-I1 — Incremental Refresh Offline Implementation and Synthetic Proof` is active.
+- IR-I1 permits project-local offline source, synthetic fixture, rehearsal, documentation, and test work only. Live retrieval, network/source access, live raw/private data, `M:`, dependencies, `IR-A1`, Checkpoint 3C, and Phase 6+ remain unauthorized.

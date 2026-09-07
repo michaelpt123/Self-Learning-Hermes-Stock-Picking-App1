@@ -2,7 +2,7 @@
 
 **Identity:** `IR-D1`
 **Date:** September 6, 2026
-**Status:** `DESIGN_CORRECTED_V1.4 / COMPLETION_CANDIDATE / NOT_ACCEPTED`
+**Status:** `COMPLETE / ACCEPTED / CLOSED`
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
 **Live authority:** None
 
@@ -42,6 +42,6 @@ Fresh review of exact v1.3 commit `18c8763e08b3687b809a1f7bf85238e74a4e8bfd` ret
 
 ## Completion state
 
-The documentation-only v1.4 correction is complete. The user authorized continued independent review and continuation to the next offline phase only after an approved exact design. No rejection triggered that condition; v1.4 remains unaccepted and `IR-I1` has not started.
+The documentation-only v1.4 correction was independently approved with no P1, P2, or P3 findings. The user's conditional continuation authority was satisfied. [`incremental_refresh_design_acceptance.md`](incremental_refresh_design_acceptance.md) records exact acceptance and activation of offline `IR-I1`.
 
-No network/source request, raw/private data access, `M:` contact, code implementation, dependency change, host/security action, derived-data build, migration, later checkpoint, brokerage action, recommendation, order, or trade occurred.
+Acceptance itself performed no network/source request, raw/private data access, `M:` contact, code implementation, dependency change, host/security action, derived-data build, migration, later checkpoint, brokerage action, recommendation, order, or trade. The activated `IR-I1` remains bounded by its acceptance record.

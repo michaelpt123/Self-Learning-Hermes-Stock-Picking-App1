@@ -16,7 +16,11 @@
 **Third rejected design bytes:** 23,735
 **Third rejected design SHA-256:** `32C9B92B6555C6C039D5F8200CDB5893E22C98D93A700240B49DDAF3CFC96795`
 **Third verdict:** `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`
-**Corrected candidate:** IR-D1 v1.4, awaiting correction verification
+**Accepted candidate:** IR-D1 v1.4
+**Accepted commit:** `5d2252f4e6bfe5b84bece5adacf66037b34b914a`
+**Accepted design bytes:** 25,081
+**Accepted design SHA-256:** `9F6A130CFBC84DED15678A03A8896C1BFF87B0B394E655DA1EC696FD773244D7`
+**Correction-verification verdict:** `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`
 
 ## Independent findings
 
@@ -64,4 +68,8 @@ The third independent reviewer confirmed all earlier corrections and found one r
 
 IR-D1 v1.4 preserves the conservative outer adapter count but explicitly states that it does not consume authority. It adds a separate durable egress reservation immediately before the underlying HTTP transport call, freezes the actual-HTTP ceiling at 57, consumes Tier 1 authority only when control crosses that hook, records `CONTACTED`, `NO_CONTACT`, or conservative `CONTACT_POSSIBLE`, and leaves authority unconsumed when every adapter attempt is proven to have stopped before egress. Both ledgers fail before their respective ceilings, and every enabled egress path must pass through the single counted hook.
 
-The rejected v1.1, v1.2, and v1.3 remain preserved in Git. No code implementation, raw/private data access, network request, second vintage, `M:` contact, or other external action occurred. Conditional `IR-I1` authority did not trigger from any rejection. The corrected v1.4 requires independent correction verification before acceptance and offline implementation.
+## v1.4 correction verification
+
+A fresh independent reviewer verified exact clean commit `5d2252f4e6bfe5b84bece5adacf66037b34b914a`, the 25,081-byte design, and SHA-256 `9F6A130CFBC84DED15678A03A8896C1BFF87B0B394E655DA1EC696FD773244D7`. It reconciled the operating-model contact boundary, the existing actual HTTP hook, both ledgers, all three ceilings, interruption semantics, and every prior analytical/publication correction and returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+
+The rejected v1.1, v1.2, and v1.3 remain preserved in Git. No code implementation, raw/private data access, network request, second vintage, `M:` contact, or other external action occurred before approval. The user's conditional continuation authority then accepted v1.4 and activated offline `IR-I1` as recorded in [`incremental_refresh_design_acceptance.md`](incremental_refresh_design_acceptance.md).
