@@ -6,7 +6,7 @@
 **Review verdict:** `REJECTED / THREE_P2 / TWO_P3`
 **First corrective implementation:** `d7d6212eda297ac43c8275100d83b53bfaf6049c`
 **Second corrective implementation:** `97a733771125a90accb367a82becc93e5404ba80`
-**Current status:** second corrected completion candidate; replacement bundle, fresh independent review, and explicit user acceptance remain
+**Current status:** second corrected bundle produced; fresh independent review and explicit user acceptance remain
 
 ## Independent reconciliation
 
@@ -84,4 +84,4 @@ The full gate passed before publication: 782 passed, eight documented skips, sta
 - A row-by-row persisted-artifact audit found zero incorrect or missing admission-label, claim-label, or availability-basis values across 77,200 measures, 4,400 ranks, 4,400 states, 21 episodes, and 30 handoffs: 86,051 total gold records.
 - Second corrected report: `reports/report-rotation-20260907t005617z/rotation_report.md`, 18,032 bytes, SHA-256 `495F37D6028EBE30FCAFD58C60D4A5B1599312CEF552F034550BA00A58DA132B`; manifest SHA-256 `CDBA64755468FAD6478C219AAB23D5F90D617A32F0A7D1CD02D52CC8BCD1DF9`.
 
-The first two rejected candidates and all ignored derived artifacts remain preserved. This second correction read the unchanged silver snapshot and wrote only new create-once gold/report directories. It made no network or source request; did not access `M:` or `data/private`; did not read or mutate raw evidence, the marker, warehouse, or silver; and did not change the frozen policy or authorize later work. A new frozen bundle, fresh independent review, and explicit user acceptance are still required.
+The first two rejected candidates and all ignored derived artifacts remain preserved. This second correction read the unchanged silver snapshot and wrote only new create-once gold/report directories. It made no network or source request; did not access `M:` or `data/private`; did not read or mutate raw evidence, the marker, warehouse, or silver; and did not change the frozen policy or authorize later work. Bundle `research_slice_1_second_corrected_final_review_bundle_5f9b1ba.zip` was produced from closure commit `5f9b1ba15381dd6e1dd2f8c940449c7b91aacb18`: 314 entries, 1,413,282 bytes, SHA-256 `6DC366222399835965C382E6122B61891D183076A47AE03FDDA7BECCAC8C9000`; its 264 file-entry paths reconcile exactly to the tracked tree. Fresh independent review and explicit user acceptance are still required.

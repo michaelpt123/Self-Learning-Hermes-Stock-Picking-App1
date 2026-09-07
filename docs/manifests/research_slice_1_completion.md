@@ -3,7 +3,7 @@
 **Checkpoint:** Research Slice 1 — evidence verification, Checkpoint 3D-minimal silver normalization, Phase 4 price/volume-only deterministic baseline, and Phase 5 Markdown transition report ([`ADR 0011`](../adr/0011-content-hash-evidence-invariant-and-tiered-authority.md) Decision 6)
 **Authorization date:** September 6, 2026 (ADR 0011, commit `ef48039`)
 **Completion-candidate date:** September 6, 2026 (America/New_York)
-**Implementation commits on `main`:** `954bea7` (stage 1), `7d92c9b` (Phase 4 pre-registration), `e4a1f98` (stage 2), `d5bf664` (original stage 3), `2d1b580` (original stage 4), `d7d6212` (first independent-review corrections), `97a7337` (record-level provenance correction); record commits `5c2918e`, `313712e`, `d8d7b86`, `2a138e7`
+**Implementation commits on `main`:** `954bea7` (stage 1), `7d92c9b` (Phase 4 pre-registration), `e4a1f98` (stage 2), `d5bf664` (original stage 3), `2d1b580` (original stage 4), `d7d6212` (first independent-review corrections), `97a7337` (record-level provenance correction); record commits `5c2918e`, `313712e`, `d8d7b86`, `2a138e7`, `5f9b1ba`
 **Status:** `SECOND_CORRECTED_COMPLETION_CANDIDATE` — the original candidate was rejected for three P2 and two P3 findings; the first corrected candidate was rejected for one P2 record-level provenance omission. All six findings are corrected under the unchanged frozen policy, the gold/report evidence was rebuilt create-once, and a replacement bundle, fresh independent review, and explicit user acceptance remain required. Nothing in this record is a `VERIFIED` research claim.
 
 ## Authorized scope and what was delivered
@@ -83,7 +83,7 @@ A second vintage or incremental retrieval; Checkpoint 3C; Migration 2 or DuckDB 
 
 ## Review bundle
 
-The original bundle `research_slice_1_final_review_bundle_684958e.zip` (SHA-256 `9076B4BF…`) and first corrected bundle `research_slice_1_corrected_final_review_bundle_2a138e7.zip` (SHA-256 `17E4A98E…`) were independently rejected as recorded in [`research_slice_1_review_corrections.md`](research_slice_1_review_corrections.md). A replacement bundle must be produced from the second corrected closure commit after this record and the canonical status documents are committed; its exact identity will replace this sentence in the bundle-identity commit. Silver, gold, and report outputs remain Git-ignored and are verified through the identities above and the exact commands.
+The original bundle `research_slice_1_final_review_bundle_684958e.zip` (SHA-256 `9076B4BF…`) and first corrected bundle `research_slice_1_corrected_final_review_bundle_2a138e7.zip` (SHA-256 `17E4A98E…`) were independently rejected as recorded in [`research_slice_1_review_corrections.md`](research_slice_1_review_corrections.md). Second corrected bundle `research_slice_1_second_corrected_final_review_bundle_5f9b1ba.zip` (under the Git-ignored `reports/review/`) was produced with `git archive --format=zip HEAD` from closure commit `5f9b1ba15381dd6e1dd2f8c940449c7b91aacb18`: 314 entries representing 264 tracked files plus 50 directories, 1,413,282 bytes, SHA-256 `6DC366222399835965C382E6122B61891D183076A47AE03FDDA7BECCAC8C9000`. Its 264 file-entry paths reconcile exactly to the commit's tracked tree. Silver, gold, and report outputs remain Git-ignored and are verified through the identities above and the exact commands.
 
 ## Acceptance
 
