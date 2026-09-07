@@ -13,7 +13,7 @@ This plan translates the canonical roadmap into visible work packages and decisi
 - Phase 3: Checkpoint 3A complete, accepted, and closed; Checkpoint 3B closed as "candidate rejected, evidence admitted" under ADR 0011 (September 6, 2026) — both implementation candidates were rejected on independent review, the one governed Yahoo/yfinance initial backfill is consumed, and its `COMPLETE` snapshot is admitted as labeled research input.
 - Research Slice 1 (Checkpoint 3D-minimal silver, Phase 4 price/volume-only baseline, Phase 5 Markdown report): complete, independently approved, explicitly accepted, and closed September 6, 2026.
 - Storage/relocation track (ADR 0010, `M:` candidate, Stage B, R5–R11): parked.
-- No implementation checkpoint is active; Checkpoint 3C, incremental retrieval, and Phases 6–11 remain unauthorized.
+- Design checkpoint `IR-D1` is a completed, not-yet-reviewed or accepted candidate defining the incremental-refresh and revision-sensitivity path. No implementation checkpoint is active; Checkpoint 3C, `IR-I1`, incremental retrieval, and Phases 6–11 remain unauthorized.
 - Automated market tasks and scheduled research reports: not implemented.
 
 The Checkpoint 3B run used ordered universe `mrie.core19.v1`, exactly 400 XNYS sessions ending `2026-08-28`, and one explicit command invocation. The complete acquisition-level raw snapshot is labeled `LATEST_REVISED_HISTORY` with quality state `WARN`, and every derived artifact carries the ADR 0011 admission labels. That command must not be run again. Additional Yahoo access and incremental retrieval remain unauthorized; the first research artifacts are descriptive revised-history reconstructions until a second governed vintage exists.

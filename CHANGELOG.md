@@ -323,3 +323,9 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - The user explicitly accepted the independently approved Research Slice 1 completion candidate and authorized recording completion.
 - Added `docs/manifests/research_slice_1_acceptance.md` and updated the controlling status, memory, roadmap, completion plan, README, doctor display, and timeline to `COMPLETE / ACCEPTED / CLOSED` with no active implementation checkpoint.
 - Acceptance grants no second vintage, incremental retrieval, network or source access, Checkpoint 3C, Migration 2, Phase 6+, scheduling, `M:` access, storage re-entry, brokerage connectivity, recommendation, order, or trading authority.
+
+## September 6, 2026 — Incremental-refresh design checkpoint completed as candidate
+
+- Selected the incremental-refresh and revision-sensitivity path as design checkpoint `IR-D1`, the prerequisite to any second governed Yahoo vintage.
+- Defined complete-vintage append-only lineage, deterministic revision comparison, snapshot-scoped precedence without “latest retrieved wins,” paired same-policy sensitivity analysis, and an unchanged `INFERRED` claim ceiling.
+- Separated future offline implementation (`IR-I1`), one exact Tier 1 live retrieval (`IR-R1`), and project-local paired analysis (`IR-A1`). The design candidate awaits independent review and explicit acceptance; none of those stages is authorized.
