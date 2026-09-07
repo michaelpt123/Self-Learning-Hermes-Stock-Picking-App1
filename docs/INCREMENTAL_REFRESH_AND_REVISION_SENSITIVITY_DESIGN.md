@@ -1,10 +1,11 @@
-# MRIE Incremental Refresh and Revision-Sensitivity Design v1
+# MRIE Incremental Refresh and Revision-Sensitivity Design v1.1
 
 **Design checkpoint:** `IR-D1`
 **Canonical phase:** Phase 3 — Minimal Market-Data Pipeline
 **Status:** Design completion candidate; not independently reviewed or accepted
 **Date:** September 6, 2026
 **Live authority:** None
+**User numeric-materiality rule:** Mean absolute revision below 1% of the prior value is not concerning, subject to the structural safeguards below
 
 ## 1. Purpose
 
@@ -122,14 +123,26 @@ The comparison report must include:
 8. exact changes in reported absolute and SPY-relative returns; and
 9. every Research Slice 1 report statement whose underlying value or classification changes.
 
-No numeric difference is silently rounded away for classification. The report may display rounded values, but it must retain exact machine-readable differences. Structural materiality is automatic if any sector rank, threshold result, leadership state, episode, handoff, entry/exit date, or report classification changes. Numeric-only differences are reported without inventing a universal materiality threshold; any decision that they are immaterial requires explicit human governance.
+No numeric difference is silently rounded away for classification. The report may display rounded values, but it must retain exact machine-readable differences.
+
+The user's September 6, 2026 numeric-materiality rule is implemented as follows:
+
+- for every changed, comparable numeric overlap record whose prior value is nonzero, compute `absolute_revision_ratio = abs(later_value - prior_value) / abs(prior_value)` from the canonical decimal values;
+- compute the unweighted mean across changed comparable records, without diluting it with unchanged records;
+- also report the same mean and the maximum by canonical field and instrument so the aggregate cannot hide a concentrated change;
+- exclude added, omitted, not-comparable, and prior-zero records from the percentage denominator and report them as separate counts with their exact absolute differences where defined; and
+- annotate the paired result `USER_NUMERIC_TOLERANCE_MET` when the aggregate mean is strictly below `0.01`.
+
+This threshold is a triage rule, not an evidence-deletion rule. Every difference remains preserved for later review. A mean at or above 1% receives `USER_NUMERIC_REVIEW_REQUIRED`.
+
+Structural materiality overrides the numeric tolerance: any change in sector rank, threshold result, leadership state, episode, handoff, entry/exit date, as-of leader set, or report classification produces `REVISION_SENSITIVE` even when the numeric mean is below 1%. A prior-zero percentage, omission, or not-comparable record cannot be declared immaterial by the 1% rule; it remains separately visible and may require review if it affects a governed output.
 
 ## 9. Result states and claim ceiling
 
 The paired analysis ends in one of these states:
 
 - `NO_OBSERVED_REVISION`: no overlapping canonical value changed or disappeared;
-- `REVISION_OBSERVED_OUTPUT_STABLE`: input changes exist, but no governed structural output changed;
+- `REVISION_OBSERVED_OUTPUT_STABLE`: input changes exist, but no governed structural output changed; it also records either `USER_NUMERIC_TOLERANCE_MET` or `USER_NUMERIC_REVIEW_REQUIRED`;
 - `REVISION_SENSITIVE`: at least one governed structural output changed;
 - `DATA_INSUFFICIENT`: the second snapshot or comparison is incomplete, invalid, or not comparable.
 
@@ -145,6 +158,9 @@ Promotion means only that the user may accept a conclusion as empirically stable
 
 - exact-repeat retrievals with distinct retrieval manifests;
 - one-field price, adjusted-close, volume, distribution, and split changes;
+- changed-record mean absolute revision below, exactly at, and above 1%, including proof that unchanged records do not dilute the mean;
+- prior-zero, added, omitted, and not-comparable records excluded from the percentage denominator and retained separately;
+- a sub-1% numeric mean that still becomes `REVISION_SENSITIVE` when a rank, threshold, leadership, episode, handoff, or report classification changes;
 - disappearing and newly appearing sparse events;
 - newly added sessions separated from revisions to overlap sessions;
 - missing instruments, sessions, and fields;
