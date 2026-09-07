@@ -332,3 +332,9 @@ All notable MRIE engineering-foundation changes are recorded here. Research resu
 - Amended the design to v1.1 after the user declared mean absolute changed-record revisions below 1% not concerning. The metric excludes unchanged records from dilution, preserves prior-zero/added/omitted cases separately, reports concentration, and cannot override a changed rank, threshold, leadership state, episode, handoff, or report classification. The user authorized fresh review and conditional continuation into offline `IR-I1` if approved.
 - Fresh review rejected exact v1.1 commit `efdcb60a` for two P1 and two P2 findings: the frozen policy could not accept a later snapshot, new sessions were confounded with revisions, omitted-side lineage required nonexistent identities, and the all-excluded percentage denominator had no state.
 - Corrected v1.2 introduces a truthfully named comparison contract, freezes revision sensitivity to the original 400 sessions, separates extension data, defines nullable side lineage and a not-evaluable numeric state, and adds child-publication, versioned-inventory, and exact-decimal requirements. It awaits fresh review; `IR-I1` remains inactive.
+
+## September 6, 2026 — IR-D1 v1.2 independent review and v1.3 correction
+
+- Fresh independent review of exact v1.2 commit `d76fc6d` confirmed every prior P1/P2 correction and found one remaining P2: 19 logical symbol requests were not distinguished from the retry layer's possible 57 governed transport attempts.
+- Corrected v1.3 freezes exactly 19 logical requests, no more than three governed attempts per symbol or 57 total, durable pre-contact attempt accounting, actual-count reconciliation, and refusal of uncounted library egress.
+- v1.3 awaits independent correction verification. `IR-I1` remains inactive; no raw/private data, network/source, second-vintage, `M:`, host/security, dependency, or later-phase action occurred.

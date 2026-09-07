@@ -1,4 +1,4 @@
-# IR-D1 Independent Review and v1.2 Corrections
+# IR-D1 Independent Reviews and v1.3 Corrections
 
 **Rejected candidate:** IR-D1 v1.1
 **Rejected commit:** `efdcb60ab72d8f168ad2872159416bf8ba3768b6`
@@ -6,7 +6,12 @@
 **Rejected design SHA-256:** `D8EC9AF741F8F600494F9D27AAB74D93F26A94BC9B867F820F876ED9A44EB1FF`
 **Review date:** September 6, 2026
 **Verdict:** `REJECT / TWO_P1 / TWO_P2 / ZERO_P3`
-**Corrected candidate:** IR-D1 v1.2, awaiting fresh independent review
+**Second rejected candidate:** IR-D1 v1.2
+**Second rejected commit:** `d76fc6dc7e13a8895d7df99bafdec29b7b1d6610`
+**Second rejected design bytes:** 21,189
+**Second rejected design SHA-256:** `55935452872CE9E9B2C68D222D0B5AF9630C78C141747054891BE06954B47B1C`
+**Second verdict:** `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`
+**Corrected candidate:** IR-D1 v1.3, awaiting correction verification
 
 ## Independent findings
 
@@ -38,4 +43,12 @@ IR-D1 v1.2:
 6. requires a child-aware append-only publisher because the current publish-last path is initial-run-only; and
 7. replaces the doctor's original-singleton raw inventory assumption with versioned per-vintage and union reconciliation while preserving the original 62-file baseline.
 
-The rejected v1.1 remains preserved in Git. No code implementation, raw/private data access, network request, second vintage, `M:` contact, or other external action occurred. Conditional `IR-I1` authority did not trigger from the rejection. The corrected v1.2 requires a fresh independent approval before acceptance and offline implementation.
+## v1.2 independent finding
+
+The second independent reviewer confirmed that v1.2 adequately resolved every original P1 and P2, including the comparison contract, common-window isolation, nullable missing-side lineage, zero denominator, child publication, versioned inventory, and exact-decimal evidence. It found one remaining P2: the phrase “19-request sequence” described logical symbol work but did not freeze the possible three transport attempts per symbol. The design therefore did not state the maximum 57 transport contacts, require actual-count evidence, or require fail-before-contact enforcement at both ceilings.
+
+## v1.3 correction
+
+IR-D1 v1.3 separately freezes exactly 19 logical symbol requests, no more than three governed transport attempts for any symbol, and no more than 57 governed transport attempts for the run. It defines the pre-contact counting boundary, requires a durable append-only attempt ledger and actual-count reconciliation, and fails before transport when either ceiling would be exceeded. Library-internal retries are disabled; any enabled redirect, crumb, cookie, or other lower-level HTTP egress must pass through an instrumented counter and separately frozen ceiling. Fixture rehearsal must prove that no enabled path bypasses the counters.
+
+The rejected v1.1 and v1.2 remain preserved in Git. No code implementation, raw/private data access, network request, second vintage, `M:` contact, or other external action occurred. Conditional `IR-I1` authority did not trigger from either rejection. The corrected v1.3 requires independent correction verification before acceptance and offline implementation.
