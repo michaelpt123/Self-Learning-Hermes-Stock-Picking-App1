@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 import mrie.sources.incremental_run as incremental_run_module
+import mrie.sources.verification as verification_module
 import mrie.sources.yfinance_live as yfinance_live_module
 from mrie.errors import (
     ImmutableWriteError,
@@ -85,6 +86,9 @@ from mrie.sources.incremental_run import (
 from mrie.sources.manifests import (
     ChildSnapshotManifest,
     ImmutableManifestStore,
+    ManifestKind,
+    QualityManifest,
+    RunManifest,
     YFinanceRequestManifest,
 )
 from mrie.sources.models import HistoryRequest, ProviderPage, SourceClientMode, SourceManifestStatus
@@ -95,10 +99,13 @@ from mrie.sources.verification import (
     ADMITTED_RAW_INVENTORY,
     ADMITTED_RAW_SNAPSHOT_ID,
     PublishedRawInventorySet,
+    RawInventoryActivationMode,
     RawInventoryReport,
+    RawUnionInventoryManifest,
     RawVintageInventoryManifest,
     build_raw_vintage_inventory,
     inventory_raw_tree,
+    publish_versioned_raw_inventory,
     raw_inventory_file_identities,
 )
 from mrie.sources.yfinance_live import (
@@ -1600,10 +1607,16 @@ def _validated_authority(
     )
 
 
-def _synthetic_live_parent(root: Path) -> incremental_run_module.LiveParentEvidence:
+def _synthetic_live_parent(
+    root: Path,
+    *,
+    admitted_identity: bool = False,
+) -> incremental_run_module.LiveParentEvidence:
     """Publish a complete isolated 400-session parent for production-shaped proof."""
     parent_run_id = "parent-ir-r1-offline-proof-20260904"
-    parent_snapshot_id = f"snapshot-{parent_run_id}"
+    parent_snapshot_id = (
+        ADMITTED_RAW_SNAPSHOT_ID if admitted_identity else f"snapshot-{parent_run_id}"
+    )
     clock = _DeterministicClock(NOW - timedelta(minutes=1))
     sessions = xnys_sessions(FROZEN_HISTORY_START, FROZEN_PARENT_CUTOFF)
     policy = IncrementalRehearsalPolicy(
@@ -1646,10 +1659,16 @@ def _synthetic_live_parent(root: Path) -> incremental_run_module.LiveParentEvide
         tuple(publications),
         snapshot_id=parent_snapshot_id,
     )
+    if admitted_identity:
+        (destination.raw_path / ADMITTED_RAW_INVENTORY.attempt_marker_name).write_bytes(
+            b'{"synthetic":"real-loader-parent"}\n'
+        )
     entries, findings = inventory_raw_tree(root, destination.raw_path)
     assert findings == ()
     baseline = build_raw_vintage_inventory(
-        inventory_id=f"raw-inventory-{parent_snapshot_id}",
+        inventory_id=(
+            ADMITTED_RAW_BASELINE_ID if admitted_identity else f"raw-inventory-{parent_snapshot_id}"
+        ),
         snapshot_id=parent_snapshot_id,
         snapshot_manifest_sha256=graph.snapshot_manifest.content_sha256,
         entries=raw_inventory_file_identities(entries),
@@ -1658,6 +1677,97 @@ def _synthetic_live_parent(root: Path) -> incremental_run_module.LiveParentEvide
         graph=graph,
         baseline_inventory=baseline,
         baseline_report=None,
+    )
+
+
+def _real_loader_authority(
+    _monkeypatch: pytest.MonkeyPatch,
+    _parent: incremental_run_module.LiveParentEvidence,
+) -> ValidatedIRR1Authority:
+    """Return frozen authority while the real loader uses an isolated active anchor."""
+    return _validated_authority()
+
+
+def _activate_real_loader_baseline(
+    root: Path,
+    parent: incremental_run_module.LiveParentEvidence,
+    *,
+    union_inventory_id: str = incremental_run_module.IR_R1_BASELINE_UNION_ID,
+) -> None:
+    """Publish the isolated baseline activation that precedes every RUN WIP state."""
+    union = verification_module.build_raw_union_inventory(
+        union_inventory_id=union_inventory_id,
+        vintages=(parent.baseline_inventory,),
+    )
+    verification_module.publish_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=root / "data/raw/yahoo",
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=(parent.baseline_inventory,),
+        union=union,
+    )
+
+
+def _activate_foreign_two_vintage_union(
+    root: Path,
+    parent: incremental_run_module.LiveParentEvidence,
+    *,
+    current_plan: IncrementalAcquisitionPlan | None = None,
+    foreign_ledger: bool = False,
+) -> None:
+    """Publish a structurally valid second vintage unrelated to current authority."""
+    raw_path = root / "data/raw/yahoo"
+    if current_plan is not None:
+        ImmutableManifestStore(root, raw_path / "manifests").publish(current_plan)
+    if foreign_ledger:
+        assert current_plan is not None
+        foreign_run_id = "foreign-active-ledger-20260904"
+        ledger = ImmutableAttemptLedger(
+            root,
+            raw_path / "attempt-ledgers" / foreign_run_id,
+            run_id=foreign_run_id,
+            plan_sha256=current_plan.content_sha256,
+        )
+        request = current_plan.requests[0]
+        ledger.reserve_adapter(
+            symbol=request.symbol,
+            logical_request_ordinal=1,
+            endpoint_identity=endpoint_identity_for(request.symbol),
+            started_at=NOW,
+        )
+    foreign_snapshot = parent.graph.snapshot_model.model_copy(
+        update={
+            "snapshot_id": "snapshot-foreign-active-child-20260904",
+            "parent_snapshot_id": parent.graph.snapshot_model.snapshot_id,
+            "run_id": "foreign-active-child-20260904",
+        }
+    )
+    publication = ImmutableManifestStore(root, raw_path / "manifests").publish(foreign_snapshot)
+    entries, findings = inventory_raw_tree(root, raw_path)
+    assert findings == ()
+    baseline_paths = {entry.relative_path for entry in parent.baseline_inventory.entries}
+    foreign_entries = tuple(entry for entry in entries if entry.relative_path not in baseline_paths)
+    assert publication.path.relative_to(root).as_posix() in {
+        entry.relative_path for entry in foreign_entries
+    }
+    foreign_vintage = build_raw_vintage_inventory(
+        inventory_id="raw-inventory-foreign-active-child-20260904",
+        snapshot_id=foreign_snapshot.snapshot_id,
+        snapshot_manifest_sha256=publication.content_sha256,
+        entries=raw_inventory_file_identities(foreign_entries),
+    )
+    union = verification_module.build_raw_union_inventory(
+        union_inventory_id="raw-union-foreign-active-child-20260904",
+        vintages=(parent.baseline_inventory, foreign_vintage),
+    )
+    verification_module.publish_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=raw_path,
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=(parent.baseline_inventory, foreign_vintage),
+        union=union,
     )
 
 
@@ -2675,8 +2785,10 @@ def test_execute_frozen_ir_r1_recovers_no_contact_unsealed_and_sealed_lifecycle(
         observed_root: Path,
         *,
         allow_child_evidence: bool,
+        wip_anchor: object | None = None,
     ) -> incremental_run_module.LiveParentEvidence:
         assert observed_root == root
+        assert wip_anchor is None or allow_child_evidence
         observed_parent_modes.append(allow_child_evidence)
         return parent
 
@@ -2858,12 +2970,814 @@ def test_execute_frozen_ir_r1_recovers_no_contact_unsealed_and_sealed_lifecycle(
     assert observed_parent_modes == [False, True, True, True]
 
 
+def test_real_loader_refuses_foreign_baseline_union_before_any_current_run_write(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An activated baseline is resumable only under its exact frozen union identity."""
+    root = create_governed_root(
+        tmp_path / "real-loader-foreign-baseline-union",
+        synthetic_rehearsal=True,
+    )
+    parent = _synthetic_live_parent(root)
+    _activate_real_loader_baseline(
+        root,
+        parent,
+        union_inventory_id="raw-union-foreign-baseline-20260904",
+    )
+    authority = _real_loader_authority(monkeypatch, parent)
+    permit = incremental_run_module._issue_ir_r1_synthetic_execution_permit(root, authority)
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_runtime_binding",
+        lambda _settings, _authority, _runtime: root,
+    )
+    clock = AdvancingClock()
+    runtime_collector = lambda _settings, _authority: cast(  # noqa: E731
+        incremental_run_module.IRR1RuntimeEvidence,
+        object(),
+    )
+    raw_path = root / "data/raw/yahoo"
+    inventory_path = root / "data/manifests/raw-inventory"
+    plan_path = incremental_run_module._manifest_identity_path(
+        raw_path,
+        ManifestKind.PLAN,
+        authority.plan.plan_manifest_id,
+    )
+    ledger_path = raw_path / "attempt-ledgers" / RUN_ID
+    raw_before = _namespace_snapshot(raw_path)
+    inventory_before = _namespace_snapshot(inventory_path)
+    constructed: list[bool] = []
+
+    def forbidden_factory(
+        _ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        constructed.append(True)
+        raise AssertionError("foreign baseline activation constructed a client")
+
+    with pytest.raises(ImmutableWriteError, match="active baseline anchor changed"):
+        incremental_run_module.execute_frozen_ir_r1(
+            cast(Settings, object()),
+            authority,
+            clock=clock,
+            runtime_collector=runtime_collector,
+            client_factory=forbidden_factory,
+            synthetic_execution_permit=permit,
+        )
+
+    assert constructed == []
+    assert not plan_path.exists()
+    assert not ledger_path.exists()
+    assert _namespace_snapshot(raw_path) == raw_before
+    assert _namespace_snapshot(inventory_path) == inventory_before
+
+
+@pytest.mark.parametrize(
+    ("publish_current_plan", "foreign_ledger"),
+    [(False, False), (True, False), (True, True)],
+    ids=("no-current-evidence", "exact-plan-no-ledger", "exact-plan-foreign-ledger"),
+)
+def test_real_loader_refuses_foreign_two_vintage_union_before_any_current_run_write(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    publish_current_plan: bool,
+    foreign_ledger: bool,
+) -> None:
+    """A valid unrelated child union cannot bootstrap the current frozen run."""
+    root = create_governed_root(
+        tmp_path / "real-loader-foreign-two-vintage",
+        synthetic_rehearsal=True,
+    )
+    parent = _synthetic_live_parent(root)
+    _activate_real_loader_baseline(root, parent)
+    authority = _real_loader_authority(monkeypatch, parent)
+    _activate_foreign_two_vintage_union(
+        root,
+        parent,
+        current_plan=authority.plan if publish_current_plan else None,
+        foreign_ledger=foreign_ledger,
+    )
+    permit = incremental_run_module._issue_ir_r1_synthetic_execution_permit(root, authority)
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_runtime_binding",
+        lambda _settings, _authority, _runtime: root,
+    )
+    clock = AdvancingClock()
+    runtime_collector = lambda _settings, _authority: cast(  # noqa: E731
+        incremental_run_module.IRR1RuntimeEvidence,
+        object(),
+    )
+    raw_path = root / "data/raw/yahoo"
+    inventory_path = root / "data/manifests/raw-inventory"
+    plan_path = incremental_run_module._manifest_identity_path(
+        raw_path,
+        ManifestKind.PLAN,
+        authority.plan.plan_manifest_id,
+    )
+    ledger_path = raw_path / "attempt-ledgers" / RUN_ID
+    raw_before = _namespace_snapshot(raw_path)
+    inventory_before = _namespace_snapshot(inventory_path)
+    constructed: list[bool] = []
+
+    def forbidden_factory(
+        _ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        constructed.append(True)
+        raise AssertionError("foreign completed activation constructed a client")
+
+    with pytest.raises(
+        ImmutableWriteError,
+        match="lacks exact current completion evidence",
+    ):
+        incremental_run_module.execute_frozen_ir_r1(
+            cast(Settings, object()),
+            authority,
+            clock=clock,
+            runtime_collector=runtime_collector,
+            client_factory=forbidden_factory,
+            synthetic_execution_permit=permit,
+        )
+
+    assert constructed == []
+    assert plan_path.exists() is publish_current_plan
+    assert not ledger_path.exists()
+    assert _namespace_snapshot(raw_path) == raw_before
+    assert _namespace_snapshot(inventory_path) == inventory_before
+
+
+@pytest.mark.parametrize(
+    "active_variant",
+    ["wrong-union", "wrong-child", "extra-third"],
+)
+def test_real_loader_refuses_nonexact_completed_activation_without_mutation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    active_variant: str,
+) -> None:
+    """Only the exact authority-bound two-vintage completion is recoverable."""
+    root = create_governed_root(
+        tmp_path / f"real-loader-completed-{active_variant}",
+        synthetic_rehearsal=True,
+    )
+    parent = _synthetic_live_parent(root)
+    _activate_real_loader_baseline(root, parent)
+    authority = _real_loader_authority(monkeypatch, parent)
+    permit = incremental_run_module._issue_ir_r1_synthetic_execution_permit(root, authority)
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_runtime_binding",
+        lambda _settings, _authority, _runtime: root,
+    )
+    clock = AdvancingClock()
+    runtime_collector = lambda _settings, _authority: cast(  # noqa: E731
+        incremental_run_module.IRR1RuntimeEvidence,
+        object(),
+    )
+
+    def offline_factory(
+        ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        return cast(
+            GovernedIncrementalHistoryClient[PendingHistoryLike],
+            ScriptedLiveClient(
+                ledger,
+                xnys_sessions(FROZEN_HISTORY_START, CUTOFF),
+                clock,
+                inject_failures=False,
+            ),
+        )
+
+    real_publish_inventory = publish_versioned_raw_inventory
+
+    def interrupt_before_activation(
+        observed_root: Path,
+        manifest_path: Path,
+        *,
+        raw_path: Path,
+        activation_mode: RawInventoryActivationMode,
+        vintages: tuple[RawVintageInventoryManifest, ...],
+        union: RawUnionInventoryManifest,
+        admitted_baseline_report: RawInventoryReport | None = None,
+    ) -> PublishedRawInventorySet:
+        if len(vintages) == 2:
+            raise KeyboardInterrupt("synthetic interruption before exact activation")
+        return real_publish_inventory(
+            observed_root,
+            manifest_path,
+            raw_path=raw_path,
+            activation_mode=activation_mode,
+            vintages=vintages,
+            union=union,
+            admitted_baseline_report=admitted_baseline_report,
+        )
+
+    with monkeypatch.context() as interruption:
+        interruption.setattr(
+            incremental_run_module,
+            "publish_versioned_raw_inventory",
+            interrupt_before_activation,
+        )
+        with pytest.raises(KeyboardInterrupt, match="before exact activation"):
+            incremental_run_module.execute_frozen_ir_r1(
+                cast(Settings, object()),
+                authority,
+                clock=clock,
+                sleep=lambda _seconds: None,
+                jitter_fraction=lambda: 0.0,
+                runtime_collector=runtime_collector,
+                client_factory=offline_factory,
+                synthetic_execution_permit=permit,
+            )
+
+    raw_path = root / "data/raw/yahoo"
+    inventory_path = root / "data/manifests/raw-inventory"
+    entries, findings = inventory_raw_tree(root, raw_path)
+    assert findings == ()
+    baseline_paths = {entry.relative_path for entry in parent.baseline_inventory.entries}
+    child_path = incremental_run_module._manifest_identity_path(
+        raw_path,
+        ManifestKind.CHILD_SNAPSHOT,
+        authority.authority.snapshot_id,
+    )
+    child_payload = child_path.read_bytes()
+    exact_child = build_raw_vintage_inventory(
+        inventory_id=f"raw-inventory-{authority.authority.snapshot_id}",
+        snapshot_id=authority.authority.snapshot_id,
+        snapshot_manifest_sha256=hashlib.sha256(child_payload).hexdigest().upper(),
+        entries=raw_inventory_file_identities(
+            tuple(entry for entry in entries if entry.relative_path not in baseline_paths)
+        ),
+    )
+    activated_child = (
+        dataclass_replace(
+            exact_child,
+            inventory_id="raw-inventory-wrong-current-child-20260904",
+        )
+        if active_variant == "wrong-child"
+        else exact_child
+    )
+    initial_union = verification_module.build_raw_union_inventory(
+        union_inventory_id=(
+            "raw-union-wrong-current-run-20260904"
+            if active_variant == "wrong-union"
+            else f"raw-union-{RUN_ID}"
+        ),
+        vintages=(parent.baseline_inventory, activated_child),
+    )
+    verification_module.publish_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+        raw_path=raw_path,
+        activation_mode="SYNTHETIC_REHEARSAL",
+        vintages=(parent.baseline_inventory, activated_child),
+        union=initial_union,
+    )
+
+    if active_variant == "extra-third":
+        foreign_snapshot = parent.graph.snapshot_model.model_copy(
+            update={
+                "snapshot_id": "snapshot-foreign-third-20260904",
+                "parent_snapshot_id": parent.graph.snapshot_model.snapshot_id,
+                "run_id": "foreign-third-20260904",
+            }
+        )
+        publication = ImmutableManifestStore(root, raw_path / "manifests").publish(foreign_snapshot)
+        third = build_raw_vintage_inventory(
+            inventory_id="raw-inventory-foreign-third-20260904",
+            snapshot_id=foreign_snapshot.snapshot_id,
+            snapshot_manifest_sha256=publication.content_sha256,
+            entries=raw_inventory_file_identities(
+                tuple(
+                    entry
+                    for entry in inventory_raw_tree(root, raw_path)[0]
+                    if entry.relative_path
+                    not in {item.relative_path for item in initial_union.entries}
+                )
+            ),
+        )
+        extended_union = verification_module.build_raw_union_inventory(
+            union_inventory_id=f"raw-union-{RUN_ID}-foreign-third",
+            vintages=(parent.baseline_inventory, exact_child, third),
+        )
+        verification_module.publish_versioned_raw_inventory(
+            root,
+            Path("data/manifests/raw-inventory"),
+            raw_path=raw_path,
+            activation_mode="SYNTHETIC_REHEARSAL",
+            vintages=(parent.baseline_inventory, exact_child, third),
+            union=extended_union,
+        )
+
+    loaded = verification_module.load_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+    )
+    assert loaded is not None
+    report = verification_module.verify_versioned_raw_inventory(
+        root,
+        raw_path,
+        vintages=loaded[0],
+        union=loaded[1],
+    )
+    assert report.status == "PASS"
+    assert report.findings == ()
+
+    ledger_path = raw_path / "attempt-ledgers" / RUN_ID
+    raw_before = _namespace_snapshot(raw_path)
+    inventory_before = _namespace_snapshot(inventory_path)
+    egress_before = _namespace_snapshot(ledger_path / "egress")
+    constructed: list[bool] = []
+
+    def forbidden_factory(
+        _ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        constructed.append(True)
+        raise AssertionError("nonexact completed activation constructed a client")
+
+    with pytest.raises(ImmutableWriteError, match="exact current"):
+        incremental_run_module.execute_frozen_ir_r1(
+            cast(Settings, object()),
+            authority,
+            clock=clock,
+            runtime_collector=runtime_collector,
+            client_factory=forbidden_factory,
+            synthetic_execution_permit=permit,
+        )
+
+    assert constructed == []
+    assert _namespace_snapshot(raw_path) == raw_before
+    assert _namespace_snapshot(inventory_path) == inventory_before
+    assert _namespace_snapshot(ledger_path / "egress") == egress_before
+
+
+def test_real_loader_recovers_after_plan_publication_without_unintended_network(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A baseline-plus-plan WIP tree is exact, resumable, and rejects residue."""
+    root = create_governed_root(
+        tmp_path / "real-loader-plan",
+        synthetic_rehearsal=True,
+    )
+    parent = _synthetic_live_parent(root)
+    _activate_real_loader_baseline(root, parent)
+    authority = _real_loader_authority(monkeypatch, parent)
+    permit = incremental_run_module._issue_ir_r1_synthetic_execution_permit(root, authority)
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_runtime_binding",
+        lambda _settings, _authority, _runtime: root,
+    )
+    clock = AdvancingClock()
+    runtime_collector = lambda _settings, _authority: cast(  # noqa: E731
+        incremental_run_module.IRR1RuntimeEvidence,
+        object(),
+    )
+    real_publish = ImmutableManifestStore.publish
+    interrupted = False
+
+    def interrupt_after_plan(
+        store: ImmutableManifestStore,
+        manifest: object,
+    ) -> object:
+        nonlocal interrupted
+        published = real_publish(store, cast(Any, manifest))
+        if manifest == authority.plan and not interrupted:
+            interrupted = True
+            raise KeyboardInterrupt("synthetic interruption after plan publication")
+        return published
+
+    with monkeypatch.context() as interruption:
+        interruption.setattr(ImmutableManifestStore, "publish", interrupt_after_plan)
+        with pytest.raises(KeyboardInterrupt, match="after plan publication"):
+            incremental_run_module.execute_frozen_ir_r1(
+                cast(Settings, object()),
+                authority,
+                clock=clock,
+                runtime_collector=runtime_collector,
+                client_factory=lambda _ledger: pytest.fail(
+                    "plan-publication interruption constructed a client"
+                ),
+                synthetic_execution_permit=permit,
+            )
+
+    assert interrupted is True
+    raw_path = root / "data/raw/yahoo"
+    assert not (raw_path / "attempt-ledgers" / RUN_ID).exists()
+    loaded = verification_module.load_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+    )
+    assert loaded is not None and len(loaded[0]) == 1
+
+    foreign = raw_path / "foreign-recovery-residue.bin"
+    foreign.write_bytes(b"foreign")
+    with pytest.raises(ImmutableWriteError, match="foreign, missing, or unbound"):
+        incremental_run_module.execute_frozen_ir_r1(
+            cast(Settings, object()),
+            authority,
+            clock=clock,
+            runtime_collector=runtime_collector,
+            client_factory=lambda _ledger: pytest.fail("foreign WIP residue constructed a client"),
+            synthetic_execution_permit=permit,
+        )
+    foreign.unlink()
+
+    clients: list[ScriptedLiveClient] = []
+
+    def offline_factory(
+        ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        client = ScriptedLiveClient(
+            ledger,
+            xnys_sessions(FROZEN_HISTORY_START, CUTOFF),
+            clock,
+            inject_failures=False,
+        )
+        clients.append(client)
+        return cast(GovernedIncrementalHistoryClient[PendingHistoryLike], client)
+
+    result = incremental_run_module.execute_frozen_ir_r1(
+        cast(Settings, object()),
+        authority,
+        clock=clock,
+        sleep=lambda _seconds: None,
+        jitter_fraction=lambda: 0.0,
+        runtime_collector=runtime_collector,
+        client_factory=offline_factory,
+        synthetic_execution_permit=permit,
+    )
+    assert result.inventory_status == "PASS"
+    assert result.recovered_without_contact is False
+    assert len(clients) == 1
+    assert clients[0].calls == [(symbol, 1) for symbol in CORE_UNIVERSE_SYMBOLS]
+
+
+def test_real_loader_recovers_sealed_summary_without_client_or_new_egress(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A sealed complete ledger can finalize from exact immutable response evidence."""
+    root = create_governed_root(
+        tmp_path / "real-loader-summary",
+        synthetic_rehearsal=True,
+    )
+    parent = _synthetic_live_parent(root)
+    _activate_real_loader_baseline(root, parent)
+    authority = _real_loader_authority(monkeypatch, parent)
+    permit = incremental_run_module._issue_ir_r1_synthetic_execution_permit(root, authority)
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_runtime_binding",
+        lambda _settings, _authority, _runtime: root,
+    )
+    clock = AdvancingClock()
+    runtime_collector = lambda _settings, _authority: cast(  # noqa: E731
+        incremental_run_module.IRR1RuntimeEvidence,
+        object(),
+    )
+
+    def offline_factory(
+        ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        return cast(
+            GovernedIncrementalHistoryClient[PendingHistoryLike],
+            ScriptedLiveClient(
+                ledger,
+                xnys_sessions(FROZEN_HISTORY_START, CUTOFF),
+                clock,
+                inject_failures=False,
+            ),
+        )
+
+    def interrupt_after_summary(
+        _destination: LiveIncrementalRawDestination,
+        _plan: IncrementalAcquisitionPlan,
+        _publications: tuple[InstrumentPublication, ...],
+        summary: object,
+    ) -> str:
+        assert cast(Any, summary).path.is_file()
+        raise KeyboardInterrupt("synthetic interruption after sealed summary")
+
+    with monkeypatch.context() as interruption:
+        interruption.setattr(
+            LiveIncrementalRawDestination,
+            "publish_complete",
+            interrupt_after_summary,
+        )
+        with pytest.raises(KeyboardInterrupt, match="after sealed summary"):
+            incremental_run_module.execute_frozen_ir_r1(
+                cast(Settings, object()),
+                authority,
+                clock=clock,
+                sleep=lambda _seconds: None,
+                jitter_fraction=lambda: 0.0,
+                runtime_collector=runtime_collector,
+                client_factory=offline_factory,
+                synthetic_execution_permit=permit,
+            )
+
+    ledger_path = root / "data/raw/yahoo/attempt-ledgers" / RUN_ID
+    before_egress = _namespace_snapshot(ledger_path / "egress")
+    summary_bytes = (ledger_path / "summary.json").read_bytes()
+    constructed: list[bool] = []
+
+    def forbidden_factory(
+        _ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        constructed.append(True)
+        raise AssertionError("sealed-summary recovery constructed a client")
+
+    recovered = incremental_run_module.execute_frozen_ir_r1(
+        cast(Settings, object()),
+        authority,
+        clock=clock,
+        runtime_collector=runtime_collector,
+        client_factory=forbidden_factory,
+        synthetic_execution_permit=permit,
+    )
+    assert recovered.recovered_without_contact is True
+    assert recovered.inventory_status == "PASS"
+    assert constructed == []
+    assert _namespace_snapshot(ledger_path / "egress") == before_egress
+    assert (ledger_path / "summary.json").read_bytes() == summary_bytes
+
+
+@pytest.mark.parametrize(
+    "terminal_prefix",
+    ["quality", "quality-and-run"],
+)
+def test_real_loader_recovers_terminal_manifest_prefix_without_client_or_new_egress(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    terminal_prefix: str,
+) -> None:
+    """Ordered quality/run prefixes remain exact non-contact recovery states."""
+    root = create_governed_root(
+        tmp_path / f"real-loader-{terminal_prefix}",
+        synthetic_rehearsal=True,
+    )
+    parent = _synthetic_live_parent(root)
+    _activate_real_loader_baseline(root, parent)
+    authority = _real_loader_authority(monkeypatch, parent)
+    permit = incremental_run_module._issue_ir_r1_synthetic_execution_permit(root, authority)
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_runtime_binding",
+        lambda _settings, _authority, _runtime: root,
+    )
+    clock = AdvancingClock()
+    runtime_collector = lambda _settings, _authority: cast(  # noqa: E731
+        incremental_run_module.IRR1RuntimeEvidence,
+        object(),
+    )
+
+    def offline_factory(
+        ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        return cast(
+            GovernedIncrementalHistoryClient[PendingHistoryLike],
+            ScriptedLiveClient(
+                ledger,
+                xnys_sessions(FROZEN_HISTORY_START, CUTOFF),
+                clock,
+                inject_failures=False,
+            ),
+        )
+
+    real_publish = ImmutableManifestStore.publish
+    interrupted = False
+
+    def interrupt_after_terminal_prefix(
+        store: ImmutableManifestStore,
+        manifest: object,
+    ) -> object:
+        nonlocal interrupted
+        published = real_publish(store, cast(Any, manifest))
+        reached_prefix = (terminal_prefix == "quality" and type(manifest) is QualityManifest) or (
+            terminal_prefix == "quality-and-run"
+            and type(manifest) is RunManifest
+            and manifest.status == "COMPLETE"
+        )
+        if reached_prefix and not interrupted:
+            interrupted = True
+            raise KeyboardInterrupt(f"synthetic interruption after {terminal_prefix}")
+        return published
+
+    with monkeypatch.context() as interruption:
+        interruption.setattr(
+            ImmutableManifestStore,
+            "publish",
+            interrupt_after_terminal_prefix,
+        )
+        with pytest.raises(KeyboardInterrupt, match=f"after {terminal_prefix}"):
+            incremental_run_module.execute_frozen_ir_r1(
+                cast(Settings, object()),
+                authority,
+                clock=clock,
+                sleep=lambda _seconds: None,
+                jitter_fraction=lambda: 0.0,
+                runtime_collector=runtime_collector,
+                client_factory=offline_factory,
+                synthetic_execution_permit=permit,
+            )
+
+    assert interrupted is True
+    loaded_before = verification_module.load_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+    )
+    assert loaded_before is not None and len(loaded_before[0]) == 1
+    ledger_path = root / "data/raw/yahoo/attempt-ledgers" / RUN_ID
+    before_egress = _namespace_snapshot(ledger_path / "egress")
+    constructed: list[bool] = []
+
+    def forbidden_factory(
+        _ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        constructed.append(True)
+        raise AssertionError("terminal-prefix recovery constructed a client")
+
+    recovered = incremental_run_module.execute_frozen_ir_r1(
+        cast(Settings, object()),
+        authority,
+        clock=clock,
+        runtime_collector=runtime_collector,
+        client_factory=forbidden_factory,
+        synthetic_execution_permit=permit,
+    )
+    assert recovered.recovered_without_contact is True
+    assert recovered.inventory_status == "PASS"
+    assert constructed == []
+    assert _namespace_snapshot(ledger_path / "egress") == before_egress
+    loaded_after = verification_module.load_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+    )
+    assert loaded_after is not None and len(loaded_after[0]) == 2
+
+
+def test_real_loader_recovers_child_before_inventory_activation_without_client(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A publish-last child remains recoverable while its baseline union is active."""
+    root = create_governed_root(
+        tmp_path / "real-loader-child",
+        synthetic_rehearsal=True,
+    )
+    parent = _synthetic_live_parent(root)
+    _activate_real_loader_baseline(root, parent)
+    authority = _real_loader_authority(monkeypatch, parent)
+    permit = incremental_run_module._issue_ir_r1_synthetic_execution_permit(root, authority)
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_runtime_binding",
+        lambda _settings, _authority, _runtime: root,
+    )
+    clock = AdvancingClock()
+    runtime_collector = lambda _settings, _authority: cast(  # noqa: E731
+        incremental_run_module.IRR1RuntimeEvidence,
+        object(),
+    )
+
+    def offline_factory(
+        ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        return cast(
+            GovernedIncrementalHistoryClient[PendingHistoryLike],
+            ScriptedLiveClient(
+                ledger,
+                xnys_sessions(FROZEN_HISTORY_START, CUTOFF),
+                clock,
+                inject_failures=False,
+            ),
+        )
+
+    real_publish_inventory = publish_versioned_raw_inventory
+
+    def interrupt_before_child_activation(
+        observed_root: Path,
+        manifest_path: Path,
+        *,
+        raw_path: Path,
+        activation_mode: RawInventoryActivationMode,
+        vintages: tuple[RawVintageInventoryManifest, ...],
+        union: RawUnionInventoryManifest,
+        admitted_baseline_report: RawInventoryReport | None = None,
+    ) -> PublishedRawInventorySet:
+        if len(vintages) == 2:
+            child_path = incremental_run_module._manifest_identity_path(
+                root / "data/raw/yahoo",
+                ManifestKind.CHILD_SNAPSHOT,
+                authority.authority.snapshot_id,
+            )
+            assert child_path.is_file()
+            raise KeyboardInterrupt("synthetic interruption before child inventory activation")
+        return real_publish_inventory(
+            observed_root,
+            manifest_path,
+            raw_path=raw_path,
+            activation_mode=activation_mode,
+            vintages=vintages,
+            union=union,
+            admitted_baseline_report=admitted_baseline_report,
+        )
+
+    with monkeypatch.context() as interruption:
+        interruption.setattr(
+            incremental_run_module,
+            "publish_versioned_raw_inventory",
+            interrupt_before_child_activation,
+        )
+        with pytest.raises(KeyboardInterrupt, match="before child inventory activation"):
+            incremental_run_module.execute_frozen_ir_r1(
+                cast(Settings, object()),
+                authority,
+                clock=clock,
+                sleep=lambda _seconds: None,
+                jitter_fraction=lambda: 0.0,
+                runtime_collector=runtime_collector,
+                client_factory=offline_factory,
+                synthetic_execution_permit=permit,
+            )
+
+    loaded_before = verification_module.load_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+    )
+    assert loaded_before is not None and len(loaded_before[0]) == 1
+    ledger_path = root / "data/raw/yahoo/attempt-ledgers" / RUN_ID
+    before_egress = _namespace_snapshot(ledger_path / "egress")
+    constructed: list[bool] = []
+
+    def forbidden_factory(
+        _ledger: ImmutableAttemptLedger,
+    ) -> GovernedIncrementalHistoryClient[PendingHistoryLike]:
+        constructed.append(True)
+        raise AssertionError("post-child recovery constructed a client")
+
+    recovered = incremental_run_module.execute_frozen_ir_r1(
+        cast(Settings, object()),
+        authority,
+        clock=clock,
+        runtime_collector=runtime_collector,
+        client_factory=forbidden_factory,
+        synthetic_execution_permit=permit,
+    )
+    assert recovered.recovered_without_contact is True
+    assert recovered.inventory_status == "PASS"
+    assert constructed == []
+    assert _namespace_snapshot(ledger_path / "egress") == before_egress
+    loaded_after = verification_module.load_versioned_raw_inventory(
+        root,
+        Path("data/manifests/raw-inventory"),
+    )
+    assert loaded_after is not None and len(loaded_after[0]) == 2
+
+    raw_before_completed_reentry = _namespace_snapshot(root / "data/raw/yahoo")
+    inventory_before_completed_reentry = _namespace_snapshot(root / "data/manifests/raw-inventory")
+    completed_reentry = incremental_run_module.execute_frozen_ir_r1(
+        cast(Settings, object()),
+        authority,
+        clock=clock,
+        runtime_collector=runtime_collector,
+        client_factory=forbidden_factory,
+        synthetic_execution_permit=permit,
+    )
+    assert completed_reentry == recovered
+    assert constructed == []
+    assert _namespace_snapshot(root / "data/raw/yahoo") == raw_before_completed_reentry
+    assert (
+        _namespace_snapshot(root / "data/manifests/raw-inventory")
+        == inventory_before_completed_reentry
+    )
+
+    foreign = root / "data/raw/yahoo/foreign-after-active-union.bin"
+    foreign.write_bytes(b"foreign")
+    with pytest.raises(
+        ImmutableWriteError,
+        match=r"foreign, missing, or unbound|active raw-inventory chain did not verify",
+    ):
+        incremental_run_module.execute_frozen_ir_r1(
+            cast(Settings, object()),
+            authority,
+            clock=clock,
+            runtime_collector=runtime_collector,
+            client_factory=forbidden_factory,
+            synthetic_execution_permit=permit,
+        )
+    assert constructed == []
+
+
 def _seed_terminal_recovery_state(
     root: Path,
     authority: ValidatedIRR1Authority,
     recovery_kind: AttemptLedgerRecoveryKind,
     clock: AdvancingClock,
 ) -> ImmutableAttemptLedger:
+    ImmutableManifestStore(root, root / "data/raw/yahoo/manifests").publish(authority.plan)
     ledger = ImmutableAttemptLedger(
         root,
         root / "data/raw/yahoo/attempt-ledgers" / RUN_ID,
@@ -2969,6 +3883,11 @@ def test_execute_frozen_ir_r1_terminal_recovery_states_never_construct_client(
         incremental_run_module,
         "load_versioned_raw_inventory",
         lambda *_args, **_kwargs: cast(PublishedRawInventorySet, object()),
+    )
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_authenticate_ir_r1_existing_activation",
+        lambda *_args, **_kwargs: None,
     )
 
     def load_parent(

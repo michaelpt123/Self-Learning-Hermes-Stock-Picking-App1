@@ -97,6 +97,7 @@ from mrie.sources.manifests import (
     DispositionCounts,
     ImmutableManifestStore,
     ManifestKind,
+    ManifestModel,
     PublishedManifest,
     QualityFlagCount,
     QualityManifest,
@@ -109,6 +110,7 @@ from mrie.sources.manifests import (
     SnapshotManifest,
     SnapshotPartition,
     YFinanceRequestManifest,
+    canonical_manifest_bytes,
     run_manifest_identity,
 )
 from mrie.sources.models import (
@@ -131,7 +133,9 @@ from mrie.sources.verification import (
     ADMITTED_RAW_INVENTORY,
     ADMITTED_RAW_SNAPSHOT_ID,
     AGGREGATE_RULE,
+    RawInventoryEntry,
     RawInventoryReport,
+    RawUnionInventoryManifest,
     RawVintageInventoryManifest,
     VersionedRawInventoryReport,
     build_raw_union_inventory,
@@ -218,6 +222,7 @@ _GIT_STAGE_ENTRY_PATTERN: Final[re.Pattern[str]] = re.compile(
 _AUTHORITY_SEAL: Final[object] = object()
 _SOURCE_RUNTIME_PERMIT_SEAL: Final[object] = object()
 _SYNTHETIC_EXECUTION_PERMIT_SEAL: Final[object] = object()
+_WIP_RECOVERY_ANCHOR_SEAL: Final[object] = object()
 _IR_R1_SOURCE_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v1"
 _IR_R1_BYTECODE_SUFFIXES: Final[frozenset[str]] = frozenset(
     {
@@ -3077,6 +3082,17 @@ class LiveParentEvidence:
     baseline_report: RawInventoryReport | None
 
 
+@dataclass(frozen=True, slots=True)
+class _AuthenticatedIRR1WIPAnchor:
+    """Exact baseline-only activation and current-run raw WIP inventory."""
+
+    root: Path
+    baseline_inventory: RawVintageInventoryManifest
+    union: RawUnionInventoryManifest
+    entries: tuple[RawInventoryEntry, ...]
+    _seal: object
+
+
 def _parent_payload(
     raw_store: ImmutablePayloadStore,
     partition: SnapshotPartition,
@@ -3097,10 +3113,48 @@ def _load_live_parent_evidence(
     root: Path,
     *,
     allow_child_evidence: bool,
+    wip_anchor: _AuthenticatedIRR1WIPAnchor | None = None,
 ) -> LiveParentEvidence:
     """Reconstruct the exact admitted parent without trusting later child files."""
+    if wip_anchor is not None and not allow_child_evidence:
+        raise ImmutableWriteError("IR-R1 WIP recovery requires continuation mode.")
     validated_root = validate_project_root(root)
     raw_path = validated_root / Path(IR_R1_RAW_DESTINATION)
+    production_parent = _is_production_root(validated_root)
+    expected_parent_snapshot_id = IR_R1_PARENT_SNAPSHOT_ID
+    expected_parent_snapshot_sha256 = IR_R1_PARENT_SNAPSHOT_SHA256
+    expected_baseline_inventory_id = ADMITTED_RAW_BASELINE_ID
+    if not production_parent and allow_child_evidence:
+        try:
+            synthetic_active = load_versioned_raw_inventory(
+                validated_root,
+                Path(IR_R1_INVENTORY_DESTINATION),
+            )
+        except (TypeError, ValueError) as exc:
+            raise ImmutableWriteError(
+                "IR-R1 synthetic recovery active raw-inventory chain is invalid."
+            ) from exc
+        if synthetic_active is None:
+            raise ImmutableWriteError(
+                "IR-R1 synthetic recovery requires an existing active baseline."
+            )
+        synthetic_vintages, _synthetic_union = synthetic_active
+        synthetic_parent_candidates = tuple(
+            vintage
+            for vintage in synthetic_vintages
+            if any(
+                "/manifests/snapshots/identity-sha256/" in f"/{entry.relative_path}"
+                for entry in vintage.entries
+            )
+        )
+        if len(synthetic_parent_candidates) != 1:
+            raise ImmutableWriteError(
+                "IR-R1 synthetic recovery lacks one initial parent inventory."
+            )
+        synthetic_parent = synthetic_parent_candidates[0]
+        expected_parent_snapshot_id = synthetic_parent.snapshot_id
+        expected_parent_snapshot_sha256 = synthetic_parent.snapshot_manifest_sha256
+        expected_baseline_inventory_id = synthetic_parent.inventory_id
     raw_store = ImmutablePayloadStore(validated_root, raw_path / "responses")
     manifest_store = ImmutableManifestStore(validated_root, raw_path / "manifests")
     snapshot_publication, snapshot = _load_published_manifest(
@@ -3108,15 +3162,15 @@ def _load_live_parent_evidence(
         raw_path,
         manifest_store,
         kind=ManifestKind.SNAPSHOT,
-        identity=IR_R1_PARENT_SNAPSHOT_ID,
+        identity=expected_parent_snapshot_id,
         model_class=SnapshotManifest,
         identity_of=lambda model: model.snapshot_id,
     )
     if (
-        snapshot_publication.content_sha256 != IR_R1_PARENT_SNAPSHOT_SHA256
+        snapshot_publication.content_sha256 != expected_parent_snapshot_sha256
         or snapshot.publication_status != "COMPLETE"
         or snapshot.parent_snapshot_id is not None
-        or snapshot.snapshot_id != IR_R1_PARENT_SNAPSHOT_ID
+        or snapshot.snapshot_id != expected_parent_snapshot_id
         or snapshot.universe_version_id != CORE_UNIVERSE_VERSION_ID
         or len(snapshot.source_manifest_ids) != len(CORE_UNIVERSE_SYMBOLS)
         or len(snapshot.partitions) != len(CORE_UNIVERSE_SYMBOLS)
@@ -3241,7 +3295,8 @@ def _load_live_parent_evidence(
                 snapshot_manifest_sha256=ADMITTED_RAW_INVENTORY.snapshot_manifest_sha256,
                 entries=raw_inventory_file_identities(baseline_report.entries),
             )
-            validate_admitted_live_baseline(baseline, baseline_report)
+            if production_parent:
+                validate_admitted_live_baseline(baseline, baseline_report)
             if (
                 load_versioned_raw_inventory(validated_root, Path(IR_R1_INVENTORY_DESTINATION))
                 is not None
@@ -3262,24 +3317,58 @@ def _load_live_parent_evidence(
                     "IR-R1 recovery requires an existing ADMITTED_LIVE baseline activation."
                 )
             vintages, union = loaded
-            active_report = verify_versioned_raw_inventory(
-                validated_root,
-                raw_path,
-                vintages=vintages,
-                union=union,
-            )
-            if active_report.status not in {"PASS", "WARN"} or active_report.findings:
-                raise ImmutableWriteError(
-                    "IR-R1 recovery active raw-inventory chain did not verify."
+            if wip_anchor is None:
+                active_report = verify_versioned_raw_inventory(
+                    validated_root,
+                    raw_path,
+                    vintages=vintages,
+                    union=union,
+                )
+                if active_report.status not in {"PASS", "WARN"} or active_report.findings:
+                    raise ImmutableWriteError(
+                        "IR-R1 recovery active raw-inventory chain did not verify."
+                    )
+            else:
+                if (
+                    type(wip_anchor) is not _AuthenticatedIRR1WIPAnchor
+                    or wip_anchor._seal is not _WIP_RECOVERY_ANCHOR_SEAL
+                    or wip_anchor.root != validated_root
+                    or vintages != (wip_anchor.baseline_inventory,)
+                    or union != wip_anchor.union
+                ):
+                    raise ImmutableWriteError("IR-R1 recovery WIP anchor is foreign or changed.")
+                observed_entries, observed_findings = inventory_raw_tree(
+                    validated_root,
+                    raw_path,
+                )
+                if observed_findings or observed_entries != wip_anchor.entries:
+                    raise ImmutableWriteError(
+                        "IR-R1 recovery WIP raw tree changed after authentication."
+                    )
+                active_report = VersionedRawInventoryReport(
+                    root=str(validated_root),
+                    raw_path=str(raw_path),
+                    status="PASS",
+                    union_inventory_id=union.union_inventory_id,
+                    file_count=len(observed_entries),
+                    byte_total=sum(item.byte_count for item in observed_entries),
+                    aggregate_sha256=None,
+                    findings=(),
+                    warnings=(),
+                    entries=observed_entries,
                 )
             baseline_matches = tuple(
-                item for item in vintages if item.inventory_id == ADMITTED_RAW_BASELINE_ID
+                item for item in vintages if item.inventory_id == expected_baseline_inventory_id
             )
             if len(baseline_matches) != 1:
                 raise ImmutableWriteError(
                     "IR-R1 recovery lacks one exact admitted baseline inventory."
                 )
             baseline = baseline_matches[0]
+            if baseline.snapshot_manifest_sha256 != graph.snapshot_manifest.content_sha256:
+                raise ImmutableWriteError(
+                    "IR-R1 recovery baseline does not bind the admitted parent manifest."
+                )
             observed_by_path = {item.relative_path: item for item in active_report.entries}
             if any(item.relative_path not in observed_by_path for item in baseline.entries):
                 raise ImmutableWriteError("IR-R1 recovery admitted parent evidence is incomplete.")
@@ -3304,7 +3393,8 @@ def _load_live_parent_evidence(
                 warnings=warnings,
                 entries=parent_entries,
             )
-            validate_admitted_live_baseline(baseline, baseline_report)
+            if production_parent:
+                validate_admitted_live_baseline(baseline, baseline_report)
     return LiveParentEvidence(graph, baseline, baseline_report)
 
 
@@ -3657,6 +3747,552 @@ def _validate_precontact_raw_namespace(
         )
     if any(entry_by_path[path].link_count != 1 for path in exclusive_paths):
         raise ImmutableWriteError("IR-R1 pre-contact child evidence lacks a unique file identity.")
+
+
+def _load_exact_ir_r1_plan_publication(
+    root: Path,
+    raw_path: Path,
+    manifest_store: ImmutableManifestStore,
+    authority: ValidatedIRR1Authority,
+) -> PublishedManifest:
+    """Authenticate the exact frozen plan before using it as recovery lineage."""
+    publication, model = _load_published_manifest(
+        root,
+        raw_path,
+        manifest_store,
+        kind=ManifestKind.PLAN,
+        identity=authority.plan.plan_manifest_id,
+        model_class=IncrementalAcquisitionPlan,
+        identity_of=lambda item: item.plan_manifest_id,
+    )
+    if (
+        model != authority.plan
+        or publication.content_sha256 != authority.plan.content_sha256
+        or publication.byte_count != len(authority.plan.canonical_bytes())
+    ):
+        raise ImmutableWriteError("Recovered IR-R1 plan does not bind its authority.")
+    return publication
+
+
+def _ledger_wip_paths(
+    root: Path,
+    ledger: ImmutableAttemptLedger,
+    state: AttemptLedgerRecoveryState,
+) -> set[str]:
+    """Derive every immutable ledger file justified by its verified state."""
+    ledger_base = ledger.base_path.relative_to(root).as_posix()
+    paths = {
+        *(
+            f"{ledger_base}/adapter/reservations/{ordinal:06d}.json"
+            for ordinal in range(1, state.adapter_reservation_count + 1)
+        ),
+        *(
+            f"{ledger_base}/adapter/outcomes/{ordinal:06d}.json"
+            for ordinal in range(1, state.adapter_outcome_count + 1)
+        ),
+        *(
+            f"{ledger_base}/egress/reservations/{ordinal:06d}.json"
+            for ordinal in range(1, state.egress_reservation_count + 1)
+        ),
+        *(
+            f"{ledger_base}/egress/dispositions/{ordinal:06d}.json"
+            for ordinal in range(1, state.egress_disposition_count + 1)
+        ),
+    }
+    if state.kind in {
+        AttemptLedgerRecoveryKind.SEALED_COMPLETE,
+        AttemptLedgerRecoveryKind.SEALED_INCOMPLETE,
+    }:
+        paths.add(f"{ledger_base}/summary.json")
+    return paths
+
+
+def _expected_recovered_terminal_models(
+    authority: ValidatedIRR1Authority,
+    *,
+    sessions: tuple[XNYSSession, ...],
+    baseline_inventory: RawVintageInventoryManifest,
+    publications: tuple[InstrumentPublication, ...],
+    summary: PublishedAttemptLedgerSummary,
+    first_adapter_reserved_at: datetime,
+) -> tuple[QualityManifest, RunManifest, ChildSnapshotManifest]:
+    """Rebuild the exact publish-last terminal graph without writing it."""
+    frozen = _require_validated_authority(authority)
+    finalized_at = summary.summary.recorded_at.astimezone(UTC)
+    source_ids = tuple(item.source_manifest.manifest_id for item in publications)
+    quality = _live_quality_manifest(
+        run_id=frozen.run_id,
+        snapshot_id=frozen.snapshot_id,
+        sessions=sessions,
+        evaluated_at=finalized_at,
+    )
+    run = RunManifest(
+        run_id=frozen.run_id,
+        started_at=first_adapter_reserved_at.astimezone(UTC),
+        completed_at=finalized_at,
+        data_cutoff_at=sessions[-1].close_time,
+        decision_eligible_at=finalized_at,
+        code_identity=frozen.implementation_commit,
+        configuration_fingerprint=frozen.configuration_fingerprint,
+        dependency_lock_sha256=frozen.dependency_lock_sha256,
+        warehouse_schema_version=1,
+        command_identity=_run_manifest_command_identity(frozen.command_identity),
+        input_source_manifest_ids=source_ids,
+        output_snapshot_id=frozen.snapshot_id,
+        status="COMPLETE",
+        validation_summary=RunValidationSummary(
+            expected_instrument_count=len(CORE_UNIVERSE_SYMBOLS),
+            complete_source_manifest_count=len(source_ids),
+            partial_source_manifest_count=0,
+            failed_source_manifest_count=0,
+            invalid_source_manifest_count=0,
+            warning_count=3,
+        ),
+        created_at=finalized_at,
+    )
+    child = ChildSnapshotManifest(
+        snapshot_id=frozen.snapshot_id,
+        parent_snapshot_id=baseline_inventory.snapshot_id,
+        run_id=frozen.run_id,
+        code_identity=frozen.implementation_commit,
+        configuration_fingerprint=frozen.configuration_fingerprint,
+        data_cutoff_at=sessions[-1].close_time,
+        decision_eligible_at=finalized_at,
+        universe_version_id=CORE_UNIVERSE_VERSION_ID,
+        source_manifest_ids=source_ids,
+        partitions=tuple(item.partition for item in publications),
+        quality_manifest_id=quality.quality_manifest_id,
+        quality_state="WARN",
+        created_at=finalized_at,
+        parent_snapshot_manifest_sha256=baseline_inventory.snapshot_manifest_sha256,
+        attempt_ledger_summary_id=summary.summary.summary_id,
+        attempt_ledger_summary_sha256=summary.content_sha256,
+        attempt_ledger_summary_byte_count=summary.byte_count,
+        attempt_plan_sha256=authority.plan.content_sha256,
+    )
+    return quality, run, child
+
+
+def _load_optional_exact_terminal_manifest[ModelT: BaseModel](
+    root: Path,
+    raw_path: Path,
+    manifest_store: ImmutableManifestStore,
+    *,
+    kind: str,
+    identity: str,
+    model_class: type[ModelT],
+    identity_of: Callable[[ModelT], str],
+    expected_model: ModelT,
+) -> PublishedManifest | None:
+    """Authenticate one optional terminal WIP publication by canonical bytes."""
+    terminal_path = _manifest_identity_path(raw_path, kind, identity)
+    if safe_read_bytes(terminal_path, root, required=False) is None:
+        return None
+    publication, _model = _load_published_manifest(
+        root,
+        raw_path,
+        manifest_store,
+        kind=kind,
+        identity=identity,
+        model_class=model_class,
+        identity_of=identity_of,
+    )
+    if safe_read_bytes(publication.path, root) != canonical_manifest_bytes(
+        cast(ManifestModel, expected_model)
+    ):
+        raise ImmutableWriteError(f"IR-R1 WIP terminal {kind} manifest changed.")
+    return publication
+
+
+def _authenticate_ir_r1_baseline_wip(
+    root: Path,
+    *,
+    authority: ValidatedIRR1Authority,
+    sessions: tuple[XNYSSession, ...],
+    loaded_inventory: tuple[
+        tuple[RawVintageInventoryManifest, ...],
+        RawUnionInventoryManifest,
+    ],
+    plan_publication: PublishedManifest | None,
+    ledger: ImmutableAttemptLedger | None,
+    state: AttemptLedgerRecoveryState,
+) -> _AuthenticatedIRR1WIPAnchor:
+    """Authenticate one exact run-specific WIP tree over the immutable baseline."""
+    frozen = _require_validated_authority(authority)
+    vintages, union = loaded_inventory
+    if type(vintages) is not tuple or len(vintages) != 1:
+        raise ImmutableWriteError("IR-R1 WIP recovery requires one baseline-only activation.")
+    baseline = vintages[0]
+    try:
+        rebuilt = build_raw_union_inventory(
+            union_inventory_id=union.union_inventory_id,
+            vintages=(baseline,),
+        )
+    except ValueError as exc:
+        raise ImmutableWriteError("IR-R1 WIP active baseline is invalid.") from exc
+    production_execution = _is_production_root(root)
+    production_parent_binding_changed = production_execution and (
+        baseline.inventory_id != frozen.parent_inventory_id
+        or baseline.snapshot_id != frozen.parent_snapshot_id
+        or baseline.snapshot_manifest_sha256 != frozen.parent_snapshot_manifest_sha256
+        or baseline.aggregate_sha256 != frozen.parent_inventory_aggregate_sha256
+    )
+    if (
+        type(baseline) is not RawVintageInventoryManifest
+        or type(union) is not RawUnionInventoryManifest
+        or (production_execution and baseline.inventory_id != ADMITTED_RAW_BASELINE_ID)
+        or (production_execution and baseline.snapshot_id != ADMITTED_RAW_SNAPSHOT_ID)
+        or (
+            production_execution
+            and baseline.snapshot_manifest_sha256 != ADMITTED_RAW_INVENTORY.snapshot_manifest_sha256
+        )
+        or (
+            production_execution
+            and baseline.aggregate_sha256 != ADMITTED_RAW_INVENTORY.aggregate_sha256
+        )
+        or production_parent_binding_changed
+        or union.union_inventory_id != IR_R1_BASELINE_UNION_ID
+        or rebuilt != union
+        or union.entries != baseline.entries
+    ):
+        raise ImmutableWriteError("IR-R1 WIP active baseline anchor changed.")
+    raw_path = root / Path(IR_R1_RAW_DESTINATION)
+    if plan_publication is not None and (
+        plan_publication.path
+        != _manifest_identity_path(
+            raw_path,
+            ManifestKind.PLAN,
+            authority.plan.plan_manifest_id,
+        )
+        or plan_publication.content_sha256 != authority.plan.content_sha256
+    ):
+        raise ImmutableWriteError("IR-R1 WIP plan publication is foreign.")
+
+    expected_paths = {item.relative_path for item in baseline.entries}
+    if plan_publication is not None:
+        expected_paths.add(plan_publication.path.relative_to(root).as_posix())
+    manifest_store = ImmutableManifestStore(root, raw_path / "manifests")
+    reservations: tuple[AdapterAttemptReservation, ...] = ()
+    request_publications: tuple[tuple[str, PublishedManifest], ...] = ()
+    if ledger is None:
+        if state.kind is not AttemptLedgerRecoveryKind.EMPTY or any(
+            (
+                state.adapter_reservation_count,
+                state.adapter_outcome_count,
+                state.egress_reservation_count,
+                state.egress_disposition_count,
+            )
+        ):
+            raise ImmutableWriteError("IR-R1 WIP ledger state is missing its exact namespace.")
+    else:
+        if plan_publication is None:
+            raise ImmutableWriteError("IR-R1 WIP ledger exists without its exact frozen plan.")
+        expected_ledger_path = raw_path / "attempt-ledgers" / frozen.run_id
+        if ledger.base_path != expected_ledger_path or ledger.recovery_state() != state:
+            raise ImmutableWriteError("IR-R1 WIP ledger identity changed.")
+        expected_paths.update(_ledger_wip_paths(root, ledger, state))
+        reservations = ledger.verified_adapter_reservations()
+        request_publications = _recover_precontact_requests(
+            root,
+            authority=authority,
+            ledger=ledger,
+        )
+        expected_paths.update(
+            publication.path.relative_to(root).as_posix()
+            for _symbol, publication in request_publications
+        )
+
+    request_models: dict[str, YFinanceRequestManifest] = {}
+    for symbol, expected_publication in request_publications:
+        publication, model = _load_published_manifest(
+            root,
+            raw_path,
+            manifest_store,
+            kind=ManifestKind.REQUEST,
+            identity=f"request-{frozen.run_id}-{symbol.casefold()}",
+            model_class=YFinanceRequestManifest,
+            identity_of=lambda item: item.request_manifest_id,
+        )
+        if publication != expected_publication:
+            raise ImmutableWriteError("IR-R1 WIP request publication identity changed.")
+        request_models[symbol] = model
+
+    all_source_statuses = (
+        SourceManifestStatus.COMPLETE,
+        SourceManifestStatus.PARTIAL,
+        SourceManifestStatus.INVALID,
+        SourceManifestStatus.FAILED,
+    )
+    for reservation in reservations:
+        loaded_source = _load_response_source_for_attempt(
+            root,
+            raw_path,
+            manifest_store,
+            run_id=frozen.run_id,
+            symbol=reservation.symbol,
+            attempt_number=reservation.symbol_attempt_ordinal,
+            allowed_statuses=all_source_statuses,
+        )
+        if loaded_source is None:
+            continue
+        request_model = request_models.get(reservation.symbol)
+        if (
+            request_model is None
+            or ledger is None
+            or ledger.egress_disposition_for(reservation) is not EgressDisposition.CONTACTED
+        ):
+            raise ImmutableWriteError(
+                "IR-R1 WIP response lacks exact request and CONTACTED lineage."
+            )
+        source_publication, source_model = loaded_source
+        _validate_recovered_live_source(
+            source_model,
+            request=request_model,
+            reservation=reservation,
+        )
+        raw_store = ImmutablePayloadStore(root, raw_path / "responses")
+        stored = _load_response_payload(root, raw_store, source_model)
+        expected_paths.update(
+            {
+                source_publication.path.relative_to(root).as_posix(),
+                stored.path.relative_to(root).as_posix(),
+            }
+        )
+
+    if state.kind is AttemptLedgerRecoveryKind.SEALED_COMPLETE:
+        if ledger is None:  # pragma: no cover - excluded by state validation above
+            raise ImmutableWriteError("IR-R1 COMPLETE WIP lacks its ledger.")
+        (
+            publications,
+            _response_attempts,
+            recovered_requests,
+            summary,
+            first_adapter_reserved_at,
+        ) = _recover_live_responses(
+            root,
+            authority=authority,
+            sessions=sessions,
+            ledger=ledger,
+        )
+        if recovered_requests != request_publications:
+            raise ImmutableWriteError("IR-R1 COMPLETE WIP request graph changed.")
+        quality, run, child = _expected_recovered_terminal_models(
+            authority,
+            sessions=sessions,
+            baseline_inventory=baseline,
+            publications=publications,
+            summary=summary,
+            first_adapter_reserved_at=first_adapter_reserved_at,
+        )
+        quality_publication = _load_optional_exact_terminal_manifest(
+            root,
+            raw_path,
+            manifest_store,
+            kind=ManifestKind.QUALITY,
+            identity=quality.quality_manifest_id,
+            model_class=QualityManifest,
+            identity_of=lambda item: item.quality_manifest_id,
+            expected_model=quality,
+        )
+        run_publication = _load_optional_exact_terminal_manifest(
+            root,
+            raw_path,
+            manifest_store,
+            kind=ManifestKind.RUN,
+            identity=run_manifest_identity(frozen.run_id, "COMPLETE"),
+            model_class=RunManifest,
+            identity_of=lambda item: run_manifest_identity(item.run_id, item.status),
+            expected_model=run,
+        )
+        child_publication = _load_optional_exact_terminal_manifest(
+            root,
+            raw_path,
+            manifest_store,
+            kind=ManifestKind.CHILD_SNAPSHOT,
+            identity=child.snapshot_id,
+            model_class=ChildSnapshotManifest,
+            identity_of=lambda item: item.snapshot_id,
+            expected_model=child,
+        )
+        terminal_publications = tuple(
+            publication
+            for publication in (
+                quality_publication,
+                run_publication,
+                child_publication,
+            )
+            if publication is not None
+        )
+        expected_paths.update(
+            publication.path.relative_to(root).as_posix() for publication in terminal_publications
+        )
+        if (run_publication is not None and quality_publication is None) or (
+            child_publication is not None
+            and (quality_publication is None or run_publication is None)
+        ):
+            raise ImmutableWriteError("IR-R1 WIP terminal publication order is invalid.")
+
+    entries, findings = inventory_raw_tree(root, raw_path)
+    if findings:
+        raise ImmutableWriteError("IR-R1 WIP raw tree cannot be enumerated safely.")
+    entry_by_path = {item.relative_path: item for item in entries}
+    if set(entry_by_path) != expected_paths:
+        raise ImmutableWriteError(
+            "IR-R1 WIP raw tree contains foreign, missing, or unbound evidence."
+        )
+    baseline_by_path = {item.relative_path: item for item in baseline.entries}
+    for relative_path, identity in baseline_by_path.items():
+        observed = entry_by_path[relative_path]
+        if observed.byte_count != identity.byte_count or observed.sha256 != identity.sha256:
+            raise ImmutableWriteError("IR-R1 WIP admitted baseline identity changed.")
+    if any(entry_by_path[path].link_count != 1 for path in expected_paths - set(baseline_by_path)):
+        raise ImmutableWriteError("IR-R1 WIP evidence lacks a unique file identity.")
+    return _AuthenticatedIRR1WIPAnchor(
+        root=root,
+        baseline_inventory=baseline,
+        union=union,
+        entries=entries,
+        _seal=_WIP_RECOVERY_ANCHOR_SEAL,
+    )
+
+
+def _authenticate_ir_r1_active_completion(
+    root: Path,
+    *,
+    authority: ValidatedIRR1Authority,
+    sessions: tuple[XNYSSession, ...],
+    loaded_inventory: tuple[
+        tuple[RawVintageInventoryManifest, ...],
+        RawUnionInventoryManifest,
+    ],
+    plan_publication: PublishedManifest,
+    ledger: ImmutableAttemptLedger,
+    state: AttemptLedgerRecoveryState,
+) -> None:
+    """Bind an already-active union to this authority's exact completed child."""
+    frozen = _require_validated_authority(authority)
+    vintages, union = loaded_inventory
+    if len(vintages) != 2 or state.kind is not AttemptLedgerRecoveryKind.SEALED_COMPLETE:
+        raise ImmutableWriteError(
+            "IR-R1 active inventory is not the exact current completed union."
+        )
+    baseline_candidates = tuple(
+        vintage
+        for vintage in vintages
+        if any(
+            "/manifests/snapshots/identity-sha256/" in f"/{entry.relative_path}"
+            for entry in vintage.entries
+        )
+    )
+    if len(baseline_candidates) != 1:
+        raise ImmutableWriteError("IR-R1 active inventory lacks one exact initial parent vintage.")
+    baseline = baseline_candidates[0]
+    try:
+        baseline_union = build_raw_union_inventory(
+            union_inventory_id=IR_R1_BASELINE_UNION_ID,
+            vintages=(baseline,),
+        )
+    except ValueError as exc:
+        raise ImmutableWriteError("IR-R1 active parent vintage is invalid.") from exc
+    anchor = _authenticate_ir_r1_baseline_wip(
+        root,
+        authority=authority,
+        sessions=sessions,
+        loaded_inventory=((baseline,), baseline_union),
+        plan_publication=plan_publication,
+        ledger=ledger,
+        state=state,
+    )
+
+    raw_path = root / Path(IR_R1_RAW_DESTINATION)
+    child_path = _manifest_identity_path(
+        raw_path,
+        ManifestKind.CHILD_SNAPSHOT,
+        frozen.snapshot_id,
+    )
+    child_payload = safe_read_bytes(child_path, root, required=False)
+    if child_payload is None:
+        raise ImmutableWriteError(
+            "IR-R1 active inventory lacks the exact current child publication."
+        )
+    child_sha256 = hashlib.sha256(child_payload).hexdigest().upper()
+    baseline_paths = {entry.relative_path for entry in baseline.entries}
+    child_entries = raw_inventory_file_identities(
+        tuple(entry for entry in anchor.entries if entry.relative_path not in baseline_paths)
+    )
+    expected_child = build_raw_vintage_inventory(
+        inventory_id=f"raw-inventory-{frozen.snapshot_id}",
+        snapshot_id=frozen.snapshot_id,
+        snapshot_manifest_sha256=child_sha256,
+        entries=child_entries,
+    )
+    expected_union = build_raw_union_inventory(
+        union_inventory_id=f"raw-union-{frozen.run_id}",
+        vintages=(baseline, expected_child),
+    )
+    observed_by_id = {vintage.inventory_id: vintage for vintage in vintages}
+    expected_by_id = {
+        baseline.inventory_id: baseline,
+        expected_child.inventory_id: expected_child,
+    }
+    if observed_by_id != expected_by_id or union != expected_union:
+        raise ImmutableWriteError("IR-R1 active inventory is not bound to the exact current child.")
+    report = verify_versioned_raw_inventory(
+        root,
+        raw_path,
+        vintages=vintages,
+        union=union,
+    )
+    if report.status not in {"PASS", "WARN"} or report.findings:
+        raise ImmutableWriteError("IR-R1 exact current completed inventory did not verify.")
+
+
+def _authenticate_ir_r1_existing_activation(
+    root: Path,
+    *,
+    authority: ValidatedIRR1Authority,
+    sessions: tuple[XNYSSession, ...],
+    loaded_inventory: tuple[
+        tuple[RawVintageInventoryManifest, ...],
+        RawUnionInventoryManifest,
+    ]
+    | None,
+    plan_publication: PublishedManifest | None,
+    ledger: ImmutableAttemptLedger | None,
+    state: AttemptLedgerRecoveryState,
+) -> _AuthenticatedIRR1WIPAnchor | None:
+    """Classify NONE, exact baseline-only, or exact completed activation."""
+    if loaded_inventory is None:
+        if plan_publication is not None or ledger is not None:
+            raise ImmutableWriteError(
+                "IR-R1 current-run evidence exists without its active baseline."
+            )
+        return None
+    vintages, _union = loaded_inventory
+    if len(vintages) == 1:
+        return _authenticate_ir_r1_baseline_wip(
+            root,
+            authority=authority,
+            sessions=sessions,
+            loaded_inventory=loaded_inventory,
+            plan_publication=plan_publication,
+            ledger=ledger,
+            state=state,
+        )
+    if plan_publication is None or ledger is None:
+        raise ImmutableWriteError(
+            "IR-R1 foreign active inventory lacks exact current completion evidence."
+        )
+    _authenticate_ir_r1_active_completion(
+        root,
+        authority=authority,
+        sessions=sessions,
+        loaded_inventory=loaded_inventory,
+        plan_publication=plan_publication,
+        ledger=ledger,
+        state=state,
+    )
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -4012,6 +4648,17 @@ def execute_frozen_ir_r1(
         authority.plan.plan_manifest_id,
     )
     plan_exists = safe_read_bytes(plan_identity_path, root, required=False) is not None
+    manifest_store = ImmutableManifestStore(root, raw_path / "manifests")
+    plan_publication = (
+        _load_exact_ir_r1_plan_publication(
+            root,
+            raw_path,
+            manifest_store,
+            authority,
+        )
+        if plan_exists
+        else None
+    )
     try:
         active_inventory = load_versioned_raw_inventory(
             root,
@@ -4020,15 +4667,52 @@ def execute_frozen_ir_r1(
     except (TypeError, ValueError) as exc:
         raise ImmutableWriteError("IR-R1 active raw-inventory chain is invalid.") from exc
     active_inventory_exists = active_inventory is not None
-    ledger_exists = summary_exists or first_adapter_exists
-    run_specific_continuation = ledger_exists or plan_exists
-    if not ledger_exists:
+    ledger_has_events = summary_exists or first_adapter_exists
+    run_specific_continuation = ledger_has_events or plan_exists
+    if not ledger_has_events:
         _validate_latest_prior_session(frozen.cutoff, execution_started_at)
-    continuation_evidence = run_specific_continuation or active_inventory_exists
-    parent = _load_live_parent_evidence(
-        root,
-        allow_child_evidence=continuation_evidence,
+    ledger_namespace_exists = os.path.lexists(ledger_path)
+    if ledger_namespace_exists and plan_publication is None:
+        raise ImmutableWriteError("IR-R1 WIP ledger exists without its exact frozen plan.")
+    ledger: ImmutableAttemptLedger | None = None
+    recovery = AttemptLedgerRecoveryState(
+        kind=AttemptLedgerRecoveryKind.EMPTY,
+        adapter_reservation_count=0,
+        adapter_outcome_count=0,
+        egress_reservation_count=0,
+        egress_disposition_count=0,
     )
+    if ledger_namespace_exists:
+        ledger = ImmutableAttemptLedger(
+            root,
+            ledger_path,
+            run_id=frozen.run_id,
+            plan_sha256=authority.plan.content_sha256,
+            create_missing_directories=False,
+        )
+        recovery = ledger.recovery_state()
+
+    continuation_evidence = run_specific_continuation or active_inventory_exists
+    wip_anchor = _authenticate_ir_r1_existing_activation(
+        root,
+        authority=authority,
+        sessions=sessions,
+        loaded_inventory=active_inventory,
+        plan_publication=plan_publication,
+        ledger=ledger,
+        state=recovery,
+    )
+    if wip_anchor is None:
+        parent = _load_live_parent_evidence(
+            root,
+            allow_child_evidence=continuation_evidence,
+        )
+    else:
+        parent = _load_live_parent_evidence(
+            root,
+            allow_child_evidence=True,
+            wip_anchor=wip_anchor,
+        )
     if not continuation_evidence:
         baseline_union = build_raw_union_inventory(
             union_inventory_id=IR_R1_BASELINE_UNION_ID,
@@ -4043,20 +4727,20 @@ def execute_frozen_ir_r1(
             union=baseline_union,
             admitted_baseline_report=(parent.baseline_report if production_execution else None),
         )
-    manifest_store = ImmutableManifestStore(root, raw_path / "manifests")
-    plan_publication = manifest_store.publish(authority.plan)
+    if plan_publication is None:
+        plan_publication = manifest_store.publish(authority.plan)
     if (
         plan_publication.content_sha256 != authority.plan.content_sha256
         or plan_publication.byte_count != len(authority.plan.canonical_bytes())
     ):
         raise ImmutableWriteError("IR-R1 plan publication does not bind its authority.")
-    ledger = ImmutableAttemptLedger(
-        root,
-        ledger_path,
-        run_id=frozen.run_id,
-        plan_sha256=authority.plan.content_sha256,
-        create_missing_directories=not ledger_exists,
-    )
+    if ledger is None:
+        ledger = ImmutableAttemptLedger(
+            root,
+            ledger_path,
+            run_id=frozen.run_id,
+            plan_sha256=authority.plan.content_sha256,
+        )
     policy = _policy_from_authority(frozen)
     recovery = ledger.recovery_state()
 
