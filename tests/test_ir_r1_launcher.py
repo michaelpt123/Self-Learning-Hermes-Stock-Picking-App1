@@ -35,6 +35,8 @@ LAUNCHER_SHA256 = "A" * 64
 PYTHON_EXECUTABLE_SHA256 = "B" * 64
 DEPENDENCY_RUNTIME_SHA256 = "C" * 64
 PYTHON_RUNTIME_SHA256 = "D" * 64
+BOOTSTRAP_ATTESTATION_SHA256 = "E" * 64
+WINDOWS_ROOT = Path(os.environ.get("SYSTEMROOT") or r"C:\Windows")
 CURRENT_PHASE_IR_R1_BYTES = (
     b"# MRIE Current Phase\n\n"
     b"**Active checkpoint:** `IR-R1 \xe2\x80\x94 Governed Incremental Refresh Live Retrieval`.\n"
@@ -1452,6 +1454,7 @@ def test_dependency_mutation_after_first_gate_is_blocked_before_client_or_egress
         root,
         sources,
         launcher_sha256=LAUNCHER_SHA256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         dependency_runtime=dependency_runtime,
     )
     reached: list[str] = []
@@ -1482,6 +1485,7 @@ def test_dependency_mutation_after_first_gate_is_blocked_before_client_or_egress
         root,
         finder,
         launcher_sha256=LAUNCHER_SHA256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         inventory_sha256=finder.mrie_source_only_inventory_sha256,
         dependency_runtime_inventory_sha256=dependency_runtime.inventory_sha256,
         python_executable_sha256=dependency_runtime.python_executable_sha256,
@@ -1496,6 +1500,14 @@ def test_dependency_mutation_after_first_gate_is_blocked_before_client_or_egress
 
 def test_launcher_and_runtime_authority_construct_the_same_exact_command() -> None:
     launcher_sha256 = "1" * 64
+    assert launcher._IN_MEMORY_BOOTSTRAP == incremental_run_module._IR_R1_IN_MEMORY_BOOTSTRAP
+    assert (
+        launcher._BOOTSTRAP_ATTESTATION_SCHEMA
+        == incremental_run_module._IR_R1_BOOTSTRAP_ATTESTATION_SCHEMA
+    )
+    assert (
+        launcher._BOOTSTRAP_PROFILE_SCHEMA == incremental_run_module._IR_R1_BOOTSTRAP_PROFILE_SCHEMA
+    )
     expected = launcher.exact_launcher_command(
         launcher_sha256=launcher_sha256,
         python_executable_sha256=PYTHON_EXECUTABLE_SHA256,
@@ -1525,10 +1537,406 @@ def test_launcher_and_runtime_authority_construct_the_same_exact_command() -> No
     assert expected.index("$pythonAfterStart") > expected.index("$process.Start()")
     assert f"if ($actual -cne '{launcher_sha256}')" in expected
     assert "$psi.RedirectStandardInput=$true" in expected
+    assert "$e=$psi.EnvironmentVariables;$e.Clear()" in expected
+    assert "$e['SystemRoot']=$w;$e['WINDIR']=$w" in expected
+    assert launcher._BOOTSTRAP_PROFILE_ENV in expected
     assert "$process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)" in expected
     assert "ToBase64String" not in expected
     assert len(expected) < 4_096
+    assert len(expected.encode("utf-16-le")) // 2 < 4_096
     assert not expected.startswith("mrie ")
+
+
+@pytest.mark.parametrize("json_output", [False, True], ids=["text", "json"])
+def test_process_start_info_round_trip_attests_exact_scrubbed_child(
+    tmp_path: Path,
+    json_output: bool,
+) -> None:
+    launcher_path = tmp_path / "safe-bootstrap-probe.py"
+    probe_payload = (
+        b"import json,os,sys\n"
+        b"s=__mrie_ir_r1_stage_zero__\n"
+        b"print(json.dumps({"
+        b"'active_argv':sys.argv,'base_executable':sys._base_executable,"
+        b"'cwd':os.getcwd(),'entry_argv':s[2],'environment_snapshot':s[5],"
+        b"'executable':sys.executable,'file':__file__,'flags':s[3],"
+        b"'launcher_byte_count':__launcher_byte_count__,"
+        b"'launcher_stdin_sha256':__launcher_stdin_sha256__,"
+        b"'live_environment':dict(os.environ),"
+        b"'main_identity':globals() is vars(sys.modules['__main__']),"
+        b"'marker':s[4],'original_argv':sys.orig_argv,'schema':s[0]},sort_keys=True))\n"
+    )
+    launcher_path.write_bytes(probe_payload)
+    launcher_sha256 = hashlib.sha256(probe_payload).hexdigest().upper()
+    python_executable = Path(sys.executable)
+    python_executable_sha256 = hashlib.sha256(python_executable.read_bytes()).hexdigest().upper()
+    process_argv = launcher._launcher_process_argv(
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff="2026-09-04",
+        run_id="ir-r1-offline-proof-20260904",
+        destination="data/raw/yahoo",
+        json_output=json_output,
+    )
+    process_arguments = subprocess.list2cmdline(process_argv)
+    expected_profile_sha256 = launcher._bootstrap_profile_sha256(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        working_directory=tmp_path,
+        process_arguments=process_arguments,
+    )
+    command = launcher.verified_launcher_bootstrap_command(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff="2026-09-04",
+        run_id="ir-r1-offline-proof-20260904",
+        destination="data/raw/yahoo",
+        json_output=json_output,
+        working_directory=tmp_path,
+    )
+    parent_environment = dict(os.environ)
+    parent_environment.update(
+        {
+            launcher._BOOTSTRAP_PROFILE_ENV: "PRESEEDED",
+            "GIT_DIR": r"C:\hostile-git",
+            "HTTPS_PROXY": "http://127.0.0.1:1",
+            "MRIE_HOSTILE": "present",
+            "PATH": r"C:\hostile-path",
+            "PYTHONPATH": r"C:\hostile-python",
+        }
+    )
+    powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
+
+    completed = subprocess.run(
+        [str(powershell), "-NoProfile", "-NonInteractive", "-Command", command],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        env=parent_environment,
+        timeout=30,
+    )
+
+    assert completed.returncode == 0, completed.stderr.decode(errors="replace")
+    observed = json.loads(completed.stdout)
+    assert observed["main_identity"] is True
+    assert observed["schema"] == launcher._BOOTSTRAP_ATTESTATION_SCHEMA
+    assert observed["active_argv"] == ["-c", *process_argv[7:]]
+    assert observed["entry_argv"] == ["-c", str(launcher_path), *process_argv[7:]]
+    assert observed["original_argv"][1:] == list(process_argv)
+    assert os.path.normcase(os.path.abspath(observed["base_executable"])) == os.path.normcase(
+        os.path.abspath(sys._base_executable)
+    )
+    assert os.path.normcase(os.path.abspath(observed["executable"])) == os.path.normcase(
+        os.path.abspath(python_executable)
+    )
+    assert os.path.normcase(os.path.abspath(observed["cwd"])) == os.path.normcase(
+        os.path.abspath(tmp_path)
+    )
+    assert observed["file"] == str(launcher_path)
+    assert observed["flags"] == [1, 1, 1, True]
+    assert observed["launcher_byte_count"] == len(probe_payload)
+    assert observed["launcher_stdin_sha256"] == launcher_sha256
+    assert observed["marker"] == expected_profile_sha256
+    assert {name.casefold() for name in observed["live_environment"]} == {
+        "systemroot",
+        "windir",
+    }
+    assert {name.casefold() for name, _value in observed["environment_snapshot"]} == {
+        "systemroot",
+        "windir",
+        launcher._BOOTSTRAP_PROFILE_ENV.casefold(),
+    }
+    assert len(command.encode("utf-16-le")) // 2 < 4_096
+
+
+def _exact_current_launcher_process() -> tuple[Path, str, tuple[str, ...]]:
+    launcher_path = Path(launcher.__file__)
+    launcher_sha256 = hashlib.sha256(launcher_path.read_bytes()).hexdigest().upper()
+    process_argv = launcher._launcher_process_argv(
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=(
+            hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest().upper()
+        ),
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff="2026-09-04",
+        run_id="ir-r1-offline-proof-20260904",
+        destination="data/raw/yahoo",
+        json_output=True,
+    )
+    return launcher_path, launcher_sha256, process_argv
+
+
+def _run_current_launcher_bootstrap(
+    *,
+    executable: Path | None = None,
+    observed_process_argv: tuple[str, ...] | None = None,
+    marker: str | None = "expected",
+    payload: bytes | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    launcher_path, _launcher_sha256, expected_process_argv = _exact_current_launcher_process()
+    python_executable = Path(sys.executable)
+    profile_sha256 = launcher._bootstrap_profile_sha256(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        working_directory=launcher.EXPECTED_ROOT,
+        process_arguments=subprocess.list2cmdline(expected_process_argv),
+    )
+    windows = str(WINDOWS_ROOT)
+    environment = {"SystemRoot": windows, "WINDIR": windows}
+    if marker is not None:
+        environment[launcher._BOOTSTRAP_PROFILE_ENV] = (
+            profile_sha256 if marker == "expected" else marker
+        )
+    return subprocess.run(
+        [
+            str(python_executable if executable is None else executable),
+            *(expected_process_argv if observed_process_argv is None else observed_process_argv),
+        ],
+        cwd=launcher.EXPECTED_ROOT,
+        env=environment,
+        input=launcher_path.read_bytes() if payload is None else payload,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+
+
+def test_direct_file_entry_refuses_before_git_source_dependency_or_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _launcher_path, _launcher_sha256, process_argv = _exact_current_launcher_process()
+    arguments = process_argv[7:]
+    reached: list[str] = []
+
+    def forbidden(*_args: object, **_kwargs: object) -> bytes:
+        reached.append("forbidden")
+        raise AssertionError("unattested entry crossed the first runtime gate")
+
+    monkeypatch.setattr(launcher, "_git", forbidden)
+    monkeypatch.setattr(launcher, "_prepare_source_only_imports", forbidden)
+    monkeypatch.setattr(launcher, "attest_dependency_runtime", forbidden)
+
+    with pytest.raises(SystemExit, match="exact Python stage-zero command"):
+        launcher._run_frozen_live(arguments)
+
+    assert reached == []
+
+
+def test_direct_file_process_refuses_before_governed_behavior() -> None:
+    launcher_path, _launcher_sha256, process_argv = _exact_current_launcher_process()
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            "-B",
+            "-P",
+            str(launcher_path),
+            *process_argv[7:],
+        ],
+        cwd=launcher.EXPECTED_ROOT,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+
+    assert completed.returncode != 0
+    assert b"exact Python stage-zero command" in completed.stderr
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["base-python", "altered-c", "reordered-flags", "missing-flag", "extra-flag"],
+)
+def test_bootstrap_command_or_runtime_drift_refuses_before_governed_behavior(
+    mutation: str,
+) -> None:
+    _launcher_path, _launcher_sha256, process_argv = _exact_current_launcher_process()
+    executable: Path | None = None
+    observed = process_argv
+    if mutation == "base-python":
+        executable = Path(sys._base_executable)
+    elif mutation == "altered-c":
+        observed = (*process_argv[:5], "pass;" + process_argv[5], *process_argv[6:])
+    elif mutation == "reordered-flags":
+        observed = ("-S", "-I", "-B", "-P", *process_argv[4:])
+    elif mutation == "missing-flag":
+        observed = (*process_argv[:3], *process_argv[4:])
+    elif mutation == "extra-flag":
+        observed = ("-E", *process_argv)
+
+    completed = _run_current_launcher_bootstrap(
+        executable=executable,
+        observed_process_argv=observed,
+    )
+
+    assert completed.returncode != 0
+    assert b"IR-R1" in completed.stderr
+
+
+@pytest.mark.parametrize(
+    ("marker", "expected_error"),
+    [
+        (None, b"stage-zero bootstrap attestation failed"),
+        ("0" * 64, b"child environment attestation is invalid"),
+        (("A" * 64).lower(), b"stage-zero bootstrap attestation failed"),
+    ],
+    ids=["missing", "wrong", "lowercase-value"],
+)
+def test_bootstrap_marker_drift_refuses_before_governed_behavior(
+    marker: str | None,
+    expected_error: bytes,
+) -> None:
+    completed = _run_current_launcher_bootstrap(marker=marker)
+
+    assert completed.returncode != 0
+    assert expected_error in completed.stderr
+
+
+@pytest.mark.parametrize("payload_kind", ["modified", "truncated", "empty"])
+def test_stage_zero_rejects_changed_stdin_before_payload_behavior(
+    tmp_path: Path,
+    payload_kind: str,
+) -> None:
+    marker = tmp_path / "changed-stdin-executed"
+    malicious = (
+        f"from pathlib import Path\nPath({str(marker)!r}).write_text('reached', encoding='utf-8')\n"
+    ).encode()
+    if payload_kind == "modified":
+        payload = malicious
+    elif payload_kind == "truncated":
+        payload = malicious[:-1]
+    else:
+        payload = b""
+
+    completed = _run_current_launcher_bootstrap(payload=payload)
+
+    assert completed.returncode != 0
+    assert b"stage-zero bootstrap attestation failed" in completed.stderr
+    assert not marker.exists()
+
+
+def test_power_shell_byte_mutation_after_hash_is_rejected_before_payload_behavior(
+    tmp_path: Path,
+) -> None:
+    launcher_path = tmp_path / "reviewed-safe-launcher.py"
+    reviewed = b"VALUE = 'reviewed-safe'\n"
+    launcher_path.write_bytes(reviewed)
+    marker = tmp_path / "mutated-stdin-executed"
+    malicious = (
+        f"__import__('pathlib').Path({str(marker)!r}).write_text('reached',encoding='utf-8')"
+    )
+    python_executable = Path(sys.executable)
+    command = launcher.verified_launcher_bootstrap_command(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        launcher_sha256=hashlib.sha256(reviewed).hexdigest().upper(),
+        python_executable_sha256=(
+            hashlib.sha256(python_executable.read_bytes()).hexdigest().upper()
+        ),
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff="2026-09-04",
+        run_id="ir-r1-offline-proof-20260904",
+        destination="data/raw/yahoo",
+        json_output=True,
+        working_directory=tmp_path,
+    )
+    write_marker = "$process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length);"
+    assert command.count(write_marker) == 1
+    attack = (
+        f"$bytes=[System.Text.Encoding]::UTF8.GetBytes({launcher._powershell_literal(malicious)});"
+    )
+    attacked_command = command.replace(write_marker, attack + write_marker)
+    powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
+
+    completed = subprocess.run(
+        [
+            str(powershell),
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            attacked_command,
+        ],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+
+    assert completed.returncode != 0
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize(
+    ("mutation", "expected_error"),
+    [
+        ("file-name", b"project-local runtime"),
+        ("arguments", b"exact Python stage-zero command"),
+        ("working-directory", b"bootstrap attestation is invalid"),
+    ],
+)
+def test_process_start_info_drift_is_rejected_before_governed_behavior(
+    tmp_path: Path,
+    mutation: str,
+    expected_error: bytes,
+) -> None:
+    launcher_path, launcher_sha256, process_argv = _exact_current_launcher_process()
+    python_executable = Path(sys.executable)
+    python_sha256 = hashlib.sha256(python_executable.read_bytes()).hexdigest().upper()
+    command = launcher.verified_launcher_bootstrap_command(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_sha256,
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff="2026-09-04",
+        run_id="ir-r1-offline-proof-20260904",
+        destination="data/raw/yahoo",
+        json_output=True,
+        working_directory=launcher.EXPECTED_ROOT,
+    )
+    if mutation == "file-name":
+        command = command.replace(
+            "$psi.FileName=$python;",
+            f"$psi.FileName={launcher._powershell_literal(sys._base_executable)};",
+        )
+    elif mutation == "arguments":
+        exact_arguments = subprocess.list2cmdline(process_argv)
+        changed_arguments = subprocess.list2cmdline(("-E", *process_argv))
+        command = command.replace(
+            f"$psi.Arguments={launcher._powershell_literal(exact_arguments)};",
+            f"$psi.Arguments={launcher._powershell_literal(changed_arguments)};",
+        )
+    else:
+        command = command.replace(
+            f"$psi.WorkingDirectory={launcher._powershell_literal(str(launcher.EXPECTED_ROOT))};",
+            f"$psi.WorkingDirectory={launcher._powershell_literal(str(tmp_path))};",
+        )
+    powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
+
+    completed = subprocess.run(
+        [str(powershell), "-NoProfile", "-NonInteractive", "-Command", command],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+
+    assert completed.returncode != 0
+    assert expected_error in completed.stderr
 
 
 def test_shared_entry_module_dispatches_rehearsal_without_live_path(
@@ -1874,6 +2282,7 @@ def test_runtime_guard_refuses_a_higher_priority_finder(
         root,
         sources,
         launcher_sha256=LAUNCHER_SHA256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         dependency_runtime=dependency_runtime,
     )
     monkeypatch.setattr(
@@ -1887,6 +2296,7 @@ def test_runtime_guard_refuses_a_higher_priority_finder(
             root,
             finder,
             launcher_sha256=LAUNCHER_SHA256,
+            bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
             inventory_sha256=finder.mrie_source_only_inventory_sha256,
             dependency_runtime_inventory_sha256=(dependency_runtime.inventory_sha256),
             python_executable_sha256=dependency_runtime.python_executable_sha256,
@@ -1906,6 +2316,7 @@ def test_runtime_guard_refuses_seeded_approved_module_with_foreign_loader(
         root,
         sources,
         launcher_sha256=LAUNCHER_SHA256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         dependency_runtime=dependency_runtime,
     )
     module_name = "mrie.sources.incremental_run"
@@ -1941,6 +2352,7 @@ def test_runtime_guard_refuses_seeded_approved_module_with_foreign_loader(
             root,
             finder,
             launcher_sha256=LAUNCHER_SHA256,
+            bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
             inventory_sha256=finder.mrie_source_only_inventory_sha256,
             dependency_runtime_inventory_sha256=(dependency_runtime.inventory_sha256),
             python_executable_sha256=dependency_runtime.python_executable_sha256,

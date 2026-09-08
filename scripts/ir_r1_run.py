@@ -293,13 +293,28 @@ _PARENT_AGGREGATE_SHA256: Final[str] = (
     "E7D601353F536044D35693E5ACB3EB74F5001BF8CBA1D98F9D5B73C3CD2DE59B"
 )
 _HISTORY_START: Final[date] = date(2025, 1, 27)
+_BOOTSTRAP_ATTESTATION_SCHEMA: Final[str] = "mrie.ir_r1_bootstrap_attestation.v1"
+_BOOTSTRAP_PROFILE_SCHEMA: Final[str] = "mrie.ir_r1_process_start_profile.v1"
+_BOOTSTRAP_PROFILE_ENV: Final[str] = "MRIE_IR_R1_BOOTSTRAP_PROFILE_SHA256"
 _IN_MEMORY_BOOTSTRAP: Final[str] = (
-    "import sys;"
-    "p=sys.argv.pop(1);"
-    "b=sys.stdin.buffer.read();"
-    "g={'__name__':'__main__','__file__':p,'__package__':None,'__cached__':None,"
-    "'__launcher_byte_count__':len(b)};"
-    "exec(compile(b,p,'exec',dont_inherit=True),g,g)"
+    "import hashlib,os,sys;"
+    "a=tuple(sys.argv);o=tuple(sys.orig_argv);F=sys.flags;"
+    "f=(F.isolated,F.no_site,F.dont_write_bytecode,bool(getattr(F,'safe_path',0)));"
+    "p=a[1] if len(a)>1 else '';b=sys.stdin.buffer.read();"
+    "h=hashlib.sha256(b).hexdigest().upper();"
+    "z='MRIE_IR_R1_BOOTSTRAP_PROFILE_SHA256';e=os.environ.pop(z,None);"
+    "v=tuple(os.environ.items())+((z,e),);q={k.casefold() for k in os.environ};"
+    "(len(a)in(18,19) and a[0]=='-c' and a[10]=='--launcher-sha256' and "
+    "h==a[11] and type(e)is str and len(e)==64 and "
+    "set(e)<=set('0123456789ABCDEF') and q=={'systemroot','windir'} and "
+    "f==(1,1,1,True)) or "
+    "sys.exit('IR-R1 stage-zero bootstrap attestation failed');"
+    "sys.argv.pop(1);g=vars(sys.modules['__main__']);"
+    "s='mrie.ir_r1_bootstrap_attestation.v1';"
+    "g.update(__file__=p,__package__=None,__cached__=None,"
+    "__launcher_byte_count__=len(b),__launcher_stdin_sha256__=h,"
+    "__mrie_ir_r1_stage_zero__=(s,o,a,f,e,v,os.getcwd(),p,len(b),h));"
+    "c=compile(b,p,'exec',dont_inherit=True);del b;exec(c,g,g)"
 )
 
 
@@ -456,6 +471,118 @@ def _powershell_literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def _launcher_process_argv(
+    *,
+    launcher_path: Path,
+    launcher_sha256: str,
+    python_executable_sha256: str,
+    dependency_runtime_inventory_sha256: str,
+    python_runtime_identity_sha256: str,
+    cutoff: str,
+    run_id: str,
+    destination: str,
+    json_output: bool,
+) -> tuple[str, ...]:
+    return (
+        "-I",
+        "-S",
+        "-B",
+        "-P",
+        "-c",
+        _IN_MEMORY_BOOTSTRAP,
+        str(launcher_path),
+        "--mode",
+        "RUN",
+        "--cutoff",
+        cutoff,
+        "--run-id",
+        run_id,
+        "--destination",
+        destination,
+        "--launcher-sha256",
+        launcher_sha256,
+        "--python-executable-sha256",
+        python_executable_sha256,
+        "--dependency-runtime-sha256",
+        dependency_runtime_inventory_sha256,
+        "--python-runtime-sha256",
+        python_runtime_identity_sha256,
+        *(("--json",) if json_output else ()),
+    )
+
+
+def _bootstrap_profile_sha256(
+    *,
+    python_executable: Path,
+    launcher_path: Path,
+    working_directory: Path,
+    process_arguments: str,
+) -> str:
+    profile = {
+        "arguments": process_arguments,
+        "environment_keys": ["MRIE_IR_R1_BOOTSTRAP_PROFILE_SHA256", "SYSTEMROOT", "WINDIR"],
+        "environment_policy": "CLEAR_THEN_WINDOWS_ESSENTIALS_AND_RESERVED_PROFILE_MARKER",
+        "file_name": str(python_executable),
+        "load_user_profile": False,
+        "redirect_standard_input": True,
+        "schema_version": _BOOTSTRAP_PROFILE_SCHEMA,
+        "stdin_protocol": "EXACT_LAUNCHER_BYTES_TO_EOF",
+        "use_shell_execute": False,
+        "working_directory": str(working_directory),
+    }
+    payload = json.dumps(
+        profile,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest().upper()
+
+
+def _bootstrap_attestation_sha256(
+    *,
+    active_argv: Sequence[str],
+    base_executable: str,
+    entry_argv: Sequence[str],
+    flags: tuple[int, int, int, bool],
+    launcher_byte_count: int,
+    launcher_path: Path,
+    launcher_sha256: str,
+    original_argv: Sequence[str],
+    post_pop_environment: Mapping[str, str],
+    profile_environment: Mapping[str, str],
+    profile_sha256: str,
+    python_executable: Path,
+    working_directory: Path,
+) -> str:
+    document = {
+        "active_argv": tuple(active_argv),
+        "base_executable": base_executable,
+        "entry_argv": tuple(entry_argv),
+        "flags": flags,
+        "launcher_byte_count": launcher_byte_count,
+        "launcher_path": str(launcher_path),
+        "launcher_stdin_sha256": launcher_sha256,
+        "original_argv": tuple(original_argv),
+        "post_pop_environment": tuple(sorted(post_pop_environment.items())),
+        "profile_environment": tuple(sorted(profile_environment.items())),
+        "profile_marker_sha256": profile_sha256,
+        "process_profile_sha256": profile_sha256,
+        "python_executable": os.path.normcase(os.path.abspath(python_executable)),
+        "schema_version": _BOOTSTRAP_ATTESTATION_SCHEMA,
+        "working_directory": str(working_directory),
+    }
+    payload = json.dumps(
+        document,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest().upper()
+
+
 def verified_launcher_bootstrap_command(
     *,
     python_executable: Path,
@@ -468,6 +595,7 @@ def verified_launcher_bootstrap_command(
     run_id: str,
     destination: str,
     json_output: bool,
+    working_directory: Path | None = None,
 ) -> str:
     """Build a read-once, hash-before-execution PowerShell command."""
     if (
@@ -489,6 +617,14 @@ def verified_launcher_bootstrap_command(
         or type(json_output) is not bool
     ):
         _refuse("the external launcher identity is invalid")
+    effective_working_directory = (
+        launcher_path.parent if working_directory is None else working_directory
+    )
+    if (
+        not isinstance(effective_working_directory, Path)
+        or not effective_working_directory.is_absolute()
+    ):
+        _refuse("the external launcher working directory is invalid")
     values = tuple(
         _powershell_literal(value)
         for value in (
@@ -501,33 +637,23 @@ def verified_launcher_bootstrap_command(
             destination,
         )
     )
-    process_arguments = subprocess.list2cmdline(
-        [
-            "-I",
-            "-S",
-            "-B",
-            "-P",
-            "-c",
-            _IN_MEMORY_BOOTSTRAP,
-            str(launcher_path),
-            "--mode",
-            "RUN",
-            "--cutoff",
-            cutoff,
-            "--run-id",
-            run_id,
-            "--destination",
-            destination,
-            "--launcher-sha256",
-            launcher_sha256,
-            "--python-executable-sha256",
-            python_executable_sha256,
-            "--dependency-runtime-sha256",
-            dependency_runtime_inventory_sha256,
-            "--python-runtime-sha256",
-            python_runtime_identity_sha256,
-            *(("--json",) if json_output else ()),
-        ]
+    process_argv = _launcher_process_argv(
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
+    process_arguments = subprocess.list2cmdline(process_argv)
+    profile_sha256 = _bootstrap_profile_sha256(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        working_directory=effective_working_directory,
+        process_arguments=process_arguments,
     )
     command = (
         "& {$ErrorActionPreference='Stop';$python="
@@ -539,7 +665,7 @@ def verified_launcher_bootstrap_command(
         "try {$pythonActual=([System.BitConverter]::ToString("
         "$sha.ComputeHash($pythonStream))).Replace('-','')} finally {$sha.Dispose()};"
         f"if ($pythonActual -cne {values[1]}) "
-        "{throw 'IR-R1 Python executable hash mismatch'};"
+        "{throw 'IR-R1 python hash'};"
         "$pythonStream.Position=0;"
         "$launcher="
         f"{_powershell_literal(str(launcher_path))};"
@@ -548,18 +674,25 @@ def verified_launcher_bootstrap_command(
         "try {$actual=([System.BitConverter]::ToString($sha.ComputeHash($bytes)))."
         "Replace('-','')} finally {$sha.Dispose()};"
         f"if ($actual -cne {values[0]}) "
-        "{throw 'IR-R1 launcher hash mismatch'};"
+        "{throw 'IR-R1 launcher hash'};"
         "$psi=[System.Diagnostics.ProcessStartInfo]::new();"
         "$psi.FileName=$python;"
         f"$psi.Arguments={_powershell_literal(process_arguments)};"
-        "$psi.UseShellExecute=$false;$psi.RedirectStandardInput=$true;"
+        f"$psi.WorkingDirectory={_powershell_literal(str(effective_working_directory))};"
+        "$psi.UseShellExecute=$false;$psi.LoadUserProfile=$false;"
+        "$psi.RedirectStandardInput=$true;"
+        "$e=$psi.EnvironmentVariables;$e.Clear();"
+        "$w=[System.IO.Directory]::GetParent([System.Environment]::SystemDirectory).FullName;"
+        "$e['SystemRoot']=$w;$e['WINDIR']=$w;"
+        f"$e[{_powershell_literal(_BOOTSTRAP_PROFILE_ENV)}]="
+        f"{_powershell_literal(profile_sha256)};"
         "$process=[System.Diagnostics.Process]::new();$process.StartInfo=$psi;"
-        "if (-not $process.Start()) {throw 'IR-R1 Python process did not start'};"
+        "if (-not $process.Start()) {throw 'IR-R1 start'};"
         "$pythonStream.Position=0;$sha=[System.Security.Cryptography.SHA256]::Create();"
         "try {$pythonAfterStart=([System.BitConverter]::ToString("
         "$sha.ComputeHash($pythonStream))).Replace('-','')} finally {$sha.Dispose()};"
         f"if ($pythonAfterStart -cne {values[1]}) "
-        "{throw 'IR-R1 Python executable identity changed during process start'};"
+        "{throw 'IR-R1 python drift'};"
         "$exitCode=$null;"
         "$process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length);"
         "$process.StandardInput.BaseStream.Flush();$process.StandardInput.Close();"
@@ -595,6 +728,7 @@ def exact_launcher_command(
         run_id=run_id,
         destination=destination,
         json_output=json_output,
+        working_directory=EXPECTED_ROOT,
     )
 
 
@@ -659,6 +793,151 @@ def _parse_exact_arguments(
         python_runtime_identity_sha256,
         json_output,
     )
+
+
+def _validate_bootstrap_attestation(
+    argv: Sequence[str],
+    *,
+    launcher_sha256: str,
+    python_executable_sha256: str,
+    dependency_runtime_inventory_sha256: str,
+    python_runtime_identity_sha256: str,
+    cutoff: str,
+    run_id: str,
+    destination: str,
+    json_output: bool,
+) -> str:
+    """Bind the live entry to the exact observable stage-zero protocol."""
+    arguments = tuple(argv)
+    launcher_path = EXPECTED_ROOT / Path(LAUNCHER_RELATIVE_PATH)
+    python_executable = EXPECTED_ROOT / Path(PYTHON_EXECUTABLE_RELATIVE_PATH)
+    try:
+        current_executable = Path(os.path.abspath(sys.executable))
+    except (OSError, TypeError, ValueError):
+        _refuse("the stage-zero Python executable identity is invalid")
+    if os.path.normcase(str(current_executable)) != os.path.normcase(str(python_executable)):
+        _refuse("the stage-zero Python executable is not the exact project-local runtime")
+    process_argv = _launcher_process_argv(
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
+    process_arguments = subprocess.list2cmdline(process_argv)
+    profile_sha256 = _bootstrap_profile_sha256(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        working_directory=EXPECTED_ROOT,
+        process_arguments=process_arguments,
+    )
+    base_executable = getattr(sys, "_base_executable", None)
+    original_argv = getattr(sys, "orig_argv", None)
+    flags = (
+        sys.flags.isolated,
+        sys.flags.no_site,
+        sys.flags.dont_write_bytecode,
+        bool(getattr(sys.flags, "safe_path", False)),
+    )
+    expected_entry_argv = ("-c", str(launcher_path), *arguments)
+    expected_active_argv = ("-c", *arguments)
+    if (
+        type(base_executable) is not str
+        or not base_executable
+        or not os.path.isabs(base_executable)
+        or type(original_argv) is not list
+        or tuple(original_argv) != (base_executable, *process_argv)
+        or tuple(sys.argv) != expected_active_argv
+        or flags != (1, 1, 1, True)
+        or _BOOTSTRAP_PROFILE_ENV in os.environ
+    ):
+        _refuse("the exact Python stage-zero command was not retained")
+
+    main_module = sys.modules.get("__main__")
+    stage_zero = globals().get("__mrie_ir_r1_stage_zero__")
+    launcher_byte_count = globals().get("__launcher_byte_count__")
+    launcher_stdin_sha256 = globals().get("__launcher_stdin_sha256__")
+    if type(stage_zero) is not tuple or len(stage_zero) != 10:
+        _refuse("the in-memory launcher bootstrap attestation is invalid")
+    environment_snapshot = stage_zero[5]
+    if type(environment_snapshot) is not tuple or any(
+        type(item) is not tuple
+        or len(item) != 2
+        or type(item[0]) is not str
+        or type(item[1]) is not str
+        for item in environment_snapshot
+    ):
+        _refuse("the stage-zero child environment attestation is invalid")
+    environment_by_name = {name.casefold(): value for name, value in environment_snapshot}
+    active_environment_by_name = {name.casefold(): value for name, value in os.environ.items()}
+    expected_environment_names = {
+        _BOOTSTRAP_PROFILE_ENV.casefold(),
+        "systemroot",
+        "windir",
+    }
+    if (
+        len(environment_by_name) != len(environment_snapshot)
+        or set(environment_by_name) != expected_environment_names
+        or set(active_environment_by_name) != {"systemroot", "windir"}
+        or environment_by_name[_BOOTSTRAP_PROFILE_ENV.casefold()] != profile_sha256
+        or active_environment_by_name
+        != {
+            "systemroot": environment_by_name["systemroot"],
+            "windir": environment_by_name["windir"],
+        }
+        or not os.path.isabs(environment_by_name["systemroot"])
+        or os.path.normcase(os.path.abspath(environment_by_name["systemroot"]))
+        != os.path.normcase(os.path.abspath(environment_by_name["windir"]))
+    ):
+        _refuse("the stage-zero child environment attestation is invalid")
+    if (
+        type(main_module) is not ModuleType
+        or vars(main_module) is not globals()
+        or stage_zero[:5]
+        != (
+            _BOOTSTRAP_ATTESTATION_SCHEMA,
+            (base_executable, *process_argv),
+            expected_entry_argv,
+            flags,
+            profile_sha256,
+        )
+        or stage_zero[6:]
+        != (
+            str(EXPECTED_ROOT),
+            str(launcher_path),
+            launcher_byte_count,
+            launcher_sha256,
+        )
+        or globals().get("__file__") != str(launcher_path)
+        or type(launcher_byte_count) is not int
+        or launcher_byte_count <= 0
+        or launcher_stdin_sha256 != launcher_sha256
+        or os.path.normcase(os.path.abspath(os.getcwd()))
+        != os.path.normcase(os.path.abspath(EXPECTED_ROOT))
+    ):
+        _refuse("the in-memory launcher bootstrap attestation is invalid")
+
+    attestation_sha256 = _bootstrap_attestation_sha256(
+        active_argv=expected_active_argv,
+        base_executable=base_executable,
+        entry_argv=expected_entry_argv,
+        flags=flags,
+        launcher_byte_count=launcher_byte_count,
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        original_argv=(base_executable, *process_argv),
+        post_pop_environment=active_environment_by_name,
+        profile_environment=environment_by_name,
+        profile_sha256=profile_sha256,
+        python_executable=current_executable,
+        working_directory=EXPECTED_ROOT,
+    )
+    globals()["__mrie_ir_r1_bootstrap_attestation_sha256__"] = attestation_sha256
+    return attestation_sha256
 
 
 def _canonical_json_document(payload: bytes, *, label: str) -> dict[str, object]:
@@ -2283,6 +2562,7 @@ class ExactMrieSourceFinder(importlib.abc.MetaPathFinder):
         sources: Mapping[str, bytes],
         *,
         launcher_sha256: str,
+        bootstrap_attestation_sha256: str | None = None,
         dependency_runtime: DependencyRuntimeAttestation | None = None,
     ) -> None:
         if (
@@ -2291,6 +2571,12 @@ class ExactMrieSourceFinder(importlib.abc.MetaPathFinder):
             or any(character not in _SHA256_HEX for character in launcher_sha256)
         ):
             _refuse("the verified launcher identity is invalid")
+        if bootstrap_attestation_sha256 is not None and (
+            type(bootstrap_attestation_sha256) is not str
+            or len(bootstrap_attestation_sha256) != 64
+            or any(character not in _SHA256_HEX for character in bootstrap_attestation_sha256)
+        ):
+            _refuse("the verified bootstrap attestation is invalid")
         files = [
             {
                 "path": path,
@@ -2314,6 +2600,7 @@ class ExactMrieSourceFinder(importlib.abc.MetaPathFinder):
         )
         self.mrie_source_only_schema_version = SOURCE_ONLY_SCHEMA_VERSION
         self.mrie_source_only_launcher_sha256 = launcher_sha256
+        self.mrie_bootstrap_attestation_sha256 = bootstrap_attestation_sha256
         self.mrie_source_only_inventory_sha256 = inventory_sha256
         self.mrie_source_only_inventory = tuple(
             (item["path"], item["byte_count"], item["sha256"]) for item in files
@@ -2461,6 +2748,7 @@ def _validate_loaded_source_runtime(
     finder: ExactMrieSourceFinder,
     *,
     launcher_sha256: str,
+    bootstrap_attestation_sha256: str,
     inventory_sha256: str,
     dependency_runtime_inventory_sha256: str,
     python_executable_sha256: str,
@@ -2479,6 +2767,8 @@ def _validate_loaded_source_runtime(
     if (
         getattr(finder, "mrie_source_only_schema_version", None) != SOURCE_ONLY_SCHEMA_VERSION
         or getattr(finder, "mrie_source_only_launcher_sha256", None) != launcher_sha256
+        or getattr(finder, "mrie_bootstrap_attestation_sha256", None)
+        != bootstrap_attestation_sha256
         or getattr(finder, "mrie_source_only_inventory_sha256", None) != inventory_sha256
         or getattr(finder, "mrie_dependency_runtime_schema_version", None)
         != DEPENDENCY_RUNTIME_SCHEMA_VERSION
@@ -2558,6 +2848,7 @@ def _assert_isolated_interpreter_for_runtime() -> None:
 def _prepare_source_only_imports(
     *,
     root: Path,
+    bootstrap_attestation_sha256: str,
     expected_command: str,
     expected_python_executable_sha256: str,
     expected_dependency_runtime_inventory_sha256: str,
@@ -2661,6 +2952,7 @@ def _prepare_source_only_imports(
         root,
         sources,
         launcher_sha256=launcher_sha256,
+        bootstrap_attestation_sha256=bootstrap_attestation_sha256,
         dependency_runtime=dependency_runtime,
     )
     sys.meta_path.insert(0, finder)
@@ -2811,6 +3103,17 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         python_runtime_identity_sha256,
         json_output,
     ) = _parse_exact_arguments(argv)
+    bootstrap_attestation_sha256 = _validate_bootstrap_attestation(
+        argv,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
     expected_command = exact_launcher_command(
         launcher_sha256=launcher_sha256,
         python_executable_sha256=python_executable_sha256,
@@ -2823,6 +3126,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
     )
     _authority_document, finder = _prepare_source_only_imports(
         root=EXPECTED_ROOT,
+        bootstrap_attestation_sha256=bootstrap_attestation_sha256,
         expected_command=expected_command,
         expected_python_executable_sha256=python_executable_sha256,
         expected_dependency_runtime_inventory_sha256=(dependency_runtime_inventory_sha256),
@@ -2833,6 +3137,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         EXPECTED_ROOT,
         finder,
         launcher_sha256=launcher_sha256,
+        bootstrap_attestation_sha256=bootstrap_attestation_sha256,
         inventory_sha256=inventory_sha256,
         dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
         python_executable_sha256=python_executable_sha256,
@@ -2862,6 +3167,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
             EXPECTED_ROOT,
             finder,
             launcher_sha256=launcher_sha256,
+            bootstrap_attestation_sha256=bootstrap_attestation_sha256,
             inventory_sha256=inventory_sha256,
             dependency_runtime_inventory_sha256=(dependency_runtime_inventory_sha256),
             python_executable_sha256=python_executable_sha256,
@@ -2888,6 +3194,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         runtime_permit = _issue_ir_r1_source_runtime_permit(
             authority,
             launcher_sha256=launcher_sha256,
+            bootstrap_attestation_sha256=bootstrap_attestation_sha256,
             inventory_sha256=inventory_sha256,
             dependency_runtime_inventory_sha256=(dependency_runtime_inventory_sha256),
             python_executable_sha256=python_executable_sha256,

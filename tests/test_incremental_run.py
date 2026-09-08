@@ -127,6 +127,7 @@ IMPLEMENTATION_COMMIT = "e" * 40
 PYTHON_EXECUTABLE_SHA256 = "2" * 64
 DEPENDENCY_RUNTIME_SHA256 = "3" * 64
 PYTHON_RUNTIME_SHA256 = "4" * 64
+BOOTSTRAP_ATTESTATION_SHA256 = "5" * 64
 CURRENT_PHASE_IR_I1_BYTES = (
     b"# MRIE Current Phase\n\n**Active checkpoint:** `IR-I1 \xe2\x80\x94 Offline Implementation`.\n"
 )
@@ -292,9 +293,24 @@ def test_stale_plan_only_continuation_is_refused_without_namespace_mutation(
     assert constructed == []
 
 
-def test_stale_pending_no_contact_is_refused_before_reconciliation_mutation(
+@pytest.mark.parametrize(
+    ("authenticated_baseline", "expected_error", "message"),
+    [
+        (
+            False,
+            ImmutableWriteError,
+            "current-run evidence exists without its active baseline",
+        ),
+        (True, SourceAccessNotAuthorizedError, "latest completed XNYS"),
+    ],
+    ids=["missing-active-baseline", "stale-authenticated-baseline"],
+)
+def test_pending_no_contact_is_refused_before_reconciliation_mutation(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    authenticated_baseline: bool,
+    expected_error: type[Exception],
+    message: str,
 ) -> None:
     authority = _validated_authority()
     root = create_governed_root(
@@ -351,12 +367,18 @@ def test_stale_pending_no_contact_is_refused_before_reconciliation_mutation(
         "_load_live_parent_evidence",
         lambda *_args, **_kwargs: SimpleNamespace(),
     )
+    if authenticated_baseline:
+        monkeypatch.setattr(
+            incremental_run_module,
+            "_authenticate_ir_r1_existing_activation",
+            lambda *_args, **_kwargs: cast(Any, object()),
+        )
 
     def client_factory(_ledger: ImmutableAttemptLedger) -> ScriptedLiveClient:
         constructed.append(True)
         raise AssertionError("stale pending NO_CONTACT constructed a client")
 
-    with pytest.raises(SourceAccessNotAuthorizedError, match="latest completed XNYS"):
+    with pytest.raises(expected_error, match=message):
         incremental_run_module.execute_frozen_ir_r1(
             cast(Settings, object()),
             authority,
@@ -430,6 +452,7 @@ def test_production_root_rejects_foreign_source_runtime_permit_before_transport(
         run_id=frozen.run_id,
         authority_sha256=authority.content_sha256,
         launcher_sha256=frozen.launcher_sha256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         inventory_sha256="A" * 64,
         dependency_runtime_schema_version=frozen.dependency_runtime_schema_version,
         python_executable_sha256=frozen.python_executable_sha256,
@@ -471,6 +494,7 @@ def test_source_runtime_permit_rejects_dependency_hash_outside_authority() -> No
         run_id=frozen.run_id,
         authority_sha256=authority.content_sha256,
         launcher_sha256=frozen.launcher_sha256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         inventory_sha256="A" * 64,
         dependency_runtime_schema_version=frozen.dependency_runtime_schema_version,
         python_executable_sha256=frozen.python_executable_sha256,
@@ -697,14 +721,94 @@ def _synthetic_source_runtime(
             incremental_run_module._IR_R1_SOURCE_RUNTIME_SCHEMA_VERSION
         ),
         mrie_source_only_launcher_sha256=launcher_sha256,
+        mrie_bootstrap_attestation_sha256="",
         mrie_source_only_inventory_sha256=inventory_sha256,
         mrie_source_only_inventory=inventory,
         mrie_source_only_attestations=attestations,
     )
     launcher = ModuleType("__main__")
-    launcher.__file__ = str(root / incremental_run_module.IR_R1_LAUNCHER_RELATIVE_PATH)
+    launcher_path = root / incremental_run_module.IR_R1_LAUNCHER_RELATIVE_PATH
+    launcher.__file__ = str(launcher_path)
     vars(launcher)["__launcher_byte_count__"] = len(launcher_payload)
+    vars(launcher)["__launcher_stdin_sha256__"] = launcher_sha256
+    active_argv = ["-c", "--mode", "RUN"]
+    original_argv = [
+        r"C:\Python312\python.exe",
+        "-I",
+        "-S",
+        "-B",
+        "-P",
+        "-c",
+        incremental_run_module._IR_R1_IN_MEMORY_BOOTSTRAP,
+        str(launcher_path),
+        "--mode",
+        "RUN",
+    ]
+    python_executable = root / incremental_run_module.IR_R1_PYTHON_EXECUTABLE_RELATIVE_PATH
+    profile_sha256 = incremental_run_module._ir_r1_bootstrap_profile_sha256(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        working_directory=root,
+        process_arguments=subprocess.list2cmdline(tuple(original_argv[1:])),
+    )
+    environment_snapshot = tuple(
+        sorted(
+            (
+                (
+                    incremental_run_module._IR_R1_BOOTSTRAP_PROFILE_ENV,
+                    profile_sha256,
+                ),
+                ("SystemRoot", r"C:\Windows"),
+                ("WINDIR", r"C:\Windows"),
+            ),
+            key=lambda item: item[0].casefold(),
+        )
+    )
+    vars(launcher)["__mrie_ir_r1_stage_zero__"] = (
+        incremental_run_module._IR_R1_BOOTSTRAP_ATTESTATION_SCHEMA,
+        tuple(original_argv),
+        ("-c", str(launcher_path), *active_argv[1:]),
+        (1, 1, 1, True),
+        profile_sha256,
+        environment_snapshot,
+        str(root),
+        str(launcher_path),
+        len(launcher_payload),
+        launcher_sha256,
+    )
+    profile_environment = {name.casefold(): value for name, value in environment_snapshot}
+    post_pop_environment = {
+        "systemroot": r"C:\Windows",
+        "windir": r"C:\Windows",
+    }
+    bootstrap_attestation_sha256 = incremental_run_module._ir_r1_bootstrap_attestation_sha256(
+        active_argv=tuple(active_argv),
+        base_executable=original_argv[0],
+        entry_argv=("-c", str(launcher_path), *active_argv[1:]),
+        flags=(1, 1, 1, True),
+        launcher_byte_count=len(launcher_payload),
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        original_argv=tuple(original_argv),
+        post_pop_environment=post_pop_environment,
+        profile_environment=profile_environment,
+        profile_sha256=profile_sha256,
+        python_executable=python_executable,
+        working_directory=root,
+    )
+    finder.mrie_bootstrap_attestation_sha256 = bootstrap_attestation_sha256
+    vars(launcher)["__mrie_ir_r1_bootstrap_attestation_sha256__"] = bootstrap_attestation_sha256
     runtime_sys = SimpleNamespace(
+        argv=active_argv,
+        orig_argv=original_argv,
+        _base_executable=original_argv[0],
+        executable=str(python_executable),
+        flags=SimpleNamespace(
+            isolated=1,
+            no_site=1,
+            dont_write_bytecode=1,
+            safe_path=True,
+        ),
         meta_path=[finder],
         modules={"__main__": launcher, **modules},
     )
@@ -717,12 +821,19 @@ def _synthetic_source_runtime(
 
     monkeypatch.setattr(incremental_run_module, "AUTHORIZED_ROOT", root)
     monkeypatch.setattr(incremental_run_module, "sys", runtime_sys)
+    monkeypatch.setattr(incremental_run_module.os, "getcwd", lambda: str(root))
+    monkeypatch.setattr(
+        incremental_run_module.os,
+        "environ",
+        {"SystemRoot": r"C:\Windows", "WINDIR": r"C:\Windows"},
+    )
     monkeypatch.setattr(incremental_run_module, "safe_read_bytes", read_launcher)
     monkeypatch.setattr(incremental_run_module, "_require_ir_r1_isolated_interpreter", lambda: None)
     permit = incremental_run_module.IRR1SourceRuntimePermit(
         run_id=RUN_ID,
         authority_sha256="A" * 64,
         launcher_sha256=launcher_sha256,
+        bootstrap_attestation_sha256=bootstrap_attestation_sha256,
         inventory_sha256=inventory_sha256,
         dependency_runtime_schema_version=retained_identity[0],
         python_executable_sha256=retained_identity[2],
@@ -754,11 +865,130 @@ def test_source_runtime_environment_accepts_exact_synthetic_attestation(
 
 
 @pytest.mark.parametrize(
+    "mutation",
+    [
+        "cwd",
+        "environment",
+        "argv",
+        "orig-argv",
+        "coherent-vectors",
+        "executable",
+        "main",
+        "finder",
+        "digest",
+    ],
+)
+def test_runtime_client_rejects_process_drift_at_last_pre_egress_gate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mutation: str,
+) -> None:
+    runtime = _synthetic_source_runtime(tmp_path, monkeypatch)
+    fetched: list[bool] = []
+
+    class BoundaryClient:
+        @property
+        def mode(self) -> SourceClientMode:
+            return SourceClientMode.LIVE
+
+        def fetch_governed(
+            self,
+            _request: HistoryRequest,
+            _adapter_reservation: AdapterAttemptReservation,
+        ) -> PendingHistoryLike:
+            fetched.append(True)
+            return cast(PendingHistoryLike, object())
+
+    def validate_at_boundary(
+        _authority: object,
+        _permit: object,
+        *,
+        required_modules: tuple[str, ...],
+    ) -> None:
+        assert "mrie.sources.yfinance_live" in required_modules
+        incremental_run_module._validate_ir_r1_source_runtime_environment(
+            runtime.permit,
+            required_modules=("mrie", "mrie.runtime"),
+        )
+
+    monkeypatch.setattr(
+        incremental_run_module,
+        "_validate_ir_r1_source_runtime_permit",
+        validate_at_boundary,
+    )
+    client = incremental_run_module._RuntimeValidatedIRR1Client(
+        client=cast(GovernedIncrementalHistoryClient[PendingHistoryLike], BoundaryClient()),
+        authority=cast(ValidatedIRR1Authority, object()),
+        permit=runtime.permit,
+    )
+    if mutation == "cwd":
+        monkeypatch.setattr(incremental_run_module.os, "getcwd", lambda: r"C:\foreign")
+    elif mutation == "environment":
+        incremental_run_module.os.environ["PATH"] = r"C:\foreign"
+    elif mutation == "argv":
+        runtime.runtime_sys.argv.append("--foreign")
+    elif mutation == "orig-argv":
+        runtime.runtime_sys.orig_argv.append("--foreign")
+    elif mutation == "coherent-vectors":
+        runtime.runtime_sys.argv.append("--foreign")
+        runtime.runtime_sys.orig_argv.append("--foreign")
+        main_namespace = vars(runtime.runtime_sys.modules["__main__"])
+        stage_zero = main_namespace["__mrie_ir_r1_stage_zero__"]
+        changed_profile_sha256 = incremental_run_module._ir_r1_bootstrap_profile_sha256(
+            python_executable=Path(runtime.runtime_sys.executable),
+            launcher_path=Path(main_namespace["__file__"]),
+            working_directory=incremental_run_module.AUTHORIZED_ROOT,
+            process_arguments=subprocess.list2cmdline(tuple(runtime.runtime_sys.orig_argv[1:])),
+        )
+        changed_environment = tuple(
+            (
+                name,
+                changed_profile_sha256
+                if name.casefold() == incremental_run_module._IR_R1_BOOTSTRAP_PROFILE_ENV.casefold()
+                else value,
+            )
+            for name, value in stage_zero[5]
+        )
+        main_namespace["__mrie_ir_r1_stage_zero__"] = (
+            stage_zero[0],
+            tuple(runtime.runtime_sys.orig_argv),
+            (
+                "-c",
+                main_namespace["__file__"],
+                *runtime.runtime_sys.argv[1:],
+            ),
+            stage_zero[3],
+            changed_profile_sha256,
+            changed_environment,
+            *stage_zero[6:],
+        )
+    elif mutation == "executable":
+        runtime.runtime_sys.executable = r"C:\foreign\python.exe"
+    elif mutation == "main":
+        runtime.runtime_sys.modules["__main__"] = ModuleType("__main__")
+    elif mutation == "finder":
+        runtime.runtime_sys.meta_path[0] = object()
+    else:
+        vars(runtime.runtime_sys.modules["__main__"])[
+            "__mrie_ir_r1_bootstrap_attestation_sha256__"
+        ] = "0" * 64
+
+    with pytest.raises(SourceAccessNotAuthorizedError):
+        client.fetch_governed(
+            cast(HistoryRequest, object()),
+            cast(AdapterAttemptReservation, object()),
+        )
+
+    assert fetched == []
+
+
+@pytest.mark.parametrize(
     ("corruption", "message"),
     [
         ("displaced-finder", "source-only finder was displaced"),
         ("dependency-identity", "dependency runtime changed"),
         ("finder-identity", "finder identity changed"),
+        ("bootstrap-finder-identity", "finder identity changed"),
         ("inventory-list", "inventory is absent"),
         ("attestations-absent", "inventory is absent"),
         ("malformed-entry", "inventory is invalid"),
@@ -768,7 +998,16 @@ def test_source_runtime_environment_accepts_exact_synthetic_attestation(
         ("unsorted-inventory", "inventory is not canonical"),
         ("changed-inventory-hash", "inventory hash changed"),
         ("launcher-absent", "launcher runtime is absent"),
-        ("launcher-identity", "launcher identity changed"),
+        ("launcher-identity", "bootstrap attestation changed"),
+        ("bootstrap-main-digest", "launcher identity changed"),
+        ("bootstrap-original-argv", "bootstrap attestation changed"),
+        ("bootstrap-active-argv", "bootstrap attestation changed"),
+        ("bootstrap-main-globals", "bootstrap attestation changed"),
+        ("bootstrap-environment", "bootstrap attestation changed"),
+        ("bootstrap-marker-reseeded", "bootstrap attestation changed"),
+        ("bootstrap-live-cwd", "bootstrap attestation changed"),
+        ("bootstrap-live-environment", "bootstrap attestation changed"),
+        ("bootstrap-live-executable", "bootstrap attestation changed"),
         ("invalid-loaded-module", "invalid runtime identity"),
         ("missing-module-origin", "lacks an exact source-only origin"),
         ("changed-module-attestation", "lacks exact source-only attestation"),
@@ -792,6 +1031,8 @@ def test_source_runtime_environment_rejects_each_attestation_boundary(
         runtime.finder.mrie_python_executable_sha256 = "0" * 64
     elif corruption == "finder-identity":
         runtime.finder.mrie_source_only_launcher_sha256 = "0" * 64
+    elif corruption == "bootstrap-finder-identity":
+        runtime.finder.mrie_bootstrap_attestation_sha256 = "0" * 64
     elif corruption == "inventory-list":
         runtime.finder.mrie_source_only_inventory = list(runtime.inventory)
     elif corruption == "attestations-absent":
@@ -825,6 +1066,40 @@ def test_source_runtime_environment_rejects_each_attestation_boundary(
         runtime.runtime_sys.modules["__main__"] = object()
     elif corruption == "launcher-identity":
         vars(runtime.runtime_sys.modules["__main__"])["__launcher_byte_count__"] = -1
+    elif corruption == "bootstrap-main-digest":
+        vars(runtime.runtime_sys.modules["__main__"])[
+            "__mrie_ir_r1_bootstrap_attestation_sha256__"
+        ] = "0" * 64
+    elif corruption == "bootstrap-original-argv":
+        runtime.runtime_sys.orig_argv = [*runtime.runtime_sys.orig_argv, "--foreign"]
+    elif corruption == "bootstrap-active-argv":
+        runtime.runtime_sys.argv = [*runtime.runtime_sys.argv, "--foreign"]
+    elif corruption == "bootstrap-main-globals":
+        stage_zero = vars(runtime.runtime_sys.modules["__main__"])["__mrie_ir_r1_stage_zero__"]
+        vars(runtime.runtime_sys.modules["__main__"])["__mrie_ir_r1_stage_zero__"] = (
+            *stage_zero[:6],
+            r"C:\foreign-root",
+            *stage_zero[7:],
+        )
+    elif corruption == "bootstrap-environment":
+        stage_zero = vars(runtime.runtime_sys.modules["__main__"])["__mrie_ir_r1_stage_zero__"]
+        vars(runtime.runtime_sys.modules["__main__"])["__mrie_ir_r1_stage_zero__"] = (
+            *stage_zero[:5],
+            (("PATH", r"C:\foreign"),),
+            *stage_zero[6:],
+        )
+    elif corruption == "bootstrap-marker-reseeded":
+        monkeypatch.setenv(incremental_run_module._IR_R1_BOOTSTRAP_PROFILE_ENV, "0" * 64)
+    elif corruption == "bootstrap-live-cwd":
+        monkeypatch.setattr(
+            incremental_run_module.os,
+            "getcwd",
+            lambda: r"C:\foreign-root",
+        )
+    elif corruption == "bootstrap-live-environment":
+        incremental_run_module.os.environ["PATH"] = r"C:\foreign"
+    elif corruption == "bootstrap-live-executable":
+        runtime.runtime_sys.executable = r"C:\foreign\python.exe"
     elif corruption == "invalid-loaded-module":
         runtime.runtime_sys.modules["mrie"] = object()
     elif corruption == "missing-module-origin":
@@ -893,7 +1168,7 @@ def test_source_runtime_permit_issue_and_validation_bind_every_identity(
 ) -> None:
     authority = _validated_authority()
     frozen = authority.authority
-    finder = object()
+    finder = SimpleNamespace(mrie_bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256)
     validations: list[tuple[incremental_run_module.IRR1SourceRuntimePermit, tuple[str, ...]]] = []
     monkeypatch.setattr(incremental_run_module, "sys", SimpleNamespace(meta_path=[finder]))
     monkeypatch.setattr(
@@ -905,6 +1180,7 @@ def test_source_runtime_permit_issue_and_validation_bind_every_identity(
     permit = incremental_run_module._issue_ir_r1_source_runtime_permit(
         authority,
         launcher_sha256=frozen.launcher_sha256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         inventory_sha256="A" * 64,
         dependency_runtime_inventory_sha256=frozen.dependency_runtime_inventory_sha256,
         python_executable_sha256=frozen.python_executable_sha256,
@@ -926,6 +1202,7 @@ def test_source_runtime_permit_issue_and_validation_bind_every_identity(
     "corruption",
     [
         "launcher",
+        "bootstrap",
         "inventory",
         "dependency-inventory",
         "python-executable",
@@ -941,6 +1218,7 @@ def test_source_runtime_permit_issue_rejects_unbound_identity(
     frozen = authority.authority
     values = {
         "launcher_sha256": frozen.launcher_sha256,
+        "bootstrap_attestation_sha256": BOOTSTRAP_ATTESTATION_SHA256,
         "inventory_sha256": "A" * 64,
         "dependency_runtime_inventory_sha256": frozen.dependency_runtime_inventory_sha256,
         "python_executable_sha256": frozen.python_executable_sha256,
@@ -948,6 +1226,8 @@ def test_source_runtime_permit_issue_rejects_unbound_identity(
     }
     if corruption == "launcher":
         values["launcher_sha256"] = "0" * 64
+    elif corruption == "bootstrap":
+        values["bootstrap_attestation_sha256"] = "invalid"
     elif corruption == "inventory":
         values["inventory_sha256"] = "invalid"
     elif corruption == "dependency-inventory":
@@ -956,10 +1236,11 @@ def test_source_runtime_permit_issue_rejects_unbound_identity(
         values["python_executable_sha256"] = "0" * 64
     elif corruption == "python-identity":
         values["python_runtime_identity_sha256"] = "0" * 64
+    finder = SimpleNamespace(mrie_bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256)
     monkeypatch.setattr(
         incremental_run_module,
         "sys",
-        SimpleNamespace(meta_path=[] if corruption == "finder-absent" else [object()]),
+        SimpleNamespace(meta_path=[] if corruption == "finder-absent" else [finder]),
     )
     monkeypatch.setattr(
         incremental_run_module,
@@ -983,6 +1264,7 @@ def test_source_runtime_permit_issue_rejects_unbound_identity(
         "run-id",
         "authority",
         "launcher",
+        "bootstrap",
         "inventory",
         "schema",
         "python-executable",
@@ -999,6 +1281,7 @@ def test_source_runtime_permit_validation_rejects_each_foreign_binding(
         run_id=frozen.run_id,
         authority_sha256=authority.content_sha256,
         launcher_sha256=frozen.launcher_sha256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         inventory_sha256="A" * 64,
         dependency_runtime_schema_version=frozen.dependency_runtime_schema_version,
         python_executable_sha256=frozen.python_executable_sha256,
@@ -1020,6 +1303,8 @@ def test_source_runtime_permit_validation_rejects_each_foreign_binding(
         permit = dataclass_replace(valid_permit, authority_sha256="0" * 64)
     elif corruption == "launcher":
         permit = dataclass_replace(valid_permit, launcher_sha256="0" * 64)
+    elif corruption == "bootstrap":
+        permit = dataclass_replace(valid_permit, bootstrap_attestation_sha256="invalid")
     elif corruption == "inventory":
         permit = dataclass_replace(valid_permit, inventory_sha256="invalid")
     elif corruption == "schema":
@@ -1373,6 +1658,7 @@ def test_dependency_mutation_after_first_gate_refuses_before_raw_client_or_egres
         run_id=frozen.run_id,
         authority_sha256=authority.content_sha256,
         launcher_sha256=frozen.launcher_sha256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         inventory_sha256="A" * 64,
         dependency_runtime_schema_version=dependency_runtime.schema_version,
         python_executable_sha256=dependency_runtime.python_executable_sha256,
@@ -2076,6 +2362,7 @@ def test_current_phase_drift_is_rechecked_at_last_pre_egress_runtime_gate(
         run_id=authority_model.run_id,
         authority_sha256=validated.content_sha256,
         launcher_sha256=authority_model.launcher_sha256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
         inventory_sha256="A" * 64,
         dependency_runtime_schema_version=authority_model.dependency_runtime_schema_version,
         python_executable_sha256=authority_model.python_executable_sha256,
