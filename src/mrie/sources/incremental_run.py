@@ -160,6 +160,7 @@ IR_R1_USER_AUTHORIZATION_RELATIVE_PATH: Final[Path] = Path(
 )
 IR_R1_CURRENT_PHASE_RELATIVE_PATH: Final[Path] = Path("docs/CURRENT_PHASE.md")
 IR_R1_LAUNCHER_RELATIVE_PATH: Final[Path] = Path("scripts/ir_r1_run.py")
+IR_R1_CONTROLLER_RELATIVE_PATH: Final[Path] = Path("scripts/ir_r1_controller.ps1")
 IR_R1_SOURCE_IMPORT_POLICY: Final[Literal["EXACT_TRACKED_PY_SOURCE_ONLY"]] = (
     "EXACT_TRACKED_PY_SOURCE_ONLY"
 )
@@ -206,6 +207,8 @@ _ACTIVE_IR_R1_CHECKPOINT_IDENTITY: Final[str] = (
 _IR_R1_BOOTSTRAP_ATTESTATION_SCHEMA: Final[str] = "mrie.ir_r1_bootstrap_attestation.v1"
 _IR_R1_BOOTSTRAP_PROFILE_SCHEMA: Final[str] = "mrie.ir_r1_process_start_profile.v1"
 _IR_R1_BOOTSTRAP_PROFILE_ENV: Final[str] = "MRIE_IR_R1_BOOTSTRAP_PROFILE_SHA256"
+_IR_R1_DIAGNOSTIC_SCOPE_SCHEMA: Final[str] = "mrie.ir_r1_diagnostic_scope.v1"
+_IR_R1_DIAGNOSTIC_ROOT_RELATIVE_PATH: Final[Path] = Path("reports/ir-r1-runtime-diagnostics")
 _IR_R1_IN_MEMORY_BOOTSTRAP: Final[str] = (
     "import hashlib,os,sys;"
     "a=tuple(sys.argv);o=tuple(sys.orig_argv);F=sys.flags;"
@@ -825,6 +828,41 @@ def _ir_r1_bootstrap_profile_sha256(
     return hashlib.sha256(payload).hexdigest().upper()
 
 
+def _ir_r1_diagnostic_token(
+    *,
+    controller_sha256: str,
+    launcher_sha256: str,
+    python_executable_sha256: str,
+    dependency_runtime_inventory_sha256: str,
+    python_runtime_identity_sha256: str,
+    cutoff: str,
+    run_id: str,
+    destination: str,
+    json_output: bool,
+) -> str:
+    """Derive the exact filesystem-safe diagnostic namespace for one launch scope."""
+    document = {
+        "controller_sha256": controller_sha256,
+        "cutoff": cutoff,
+        "dependency_runtime_inventory_sha256": dependency_runtime_inventory_sha256,
+        "destination": destination,
+        "json_output": json_output,
+        "launcher_sha256": launcher_sha256,
+        "python_executable_sha256": python_executable_sha256,
+        "python_runtime_identity_sha256": python_runtime_identity_sha256,
+        "run_id": run_id,
+        "schema_version": _IR_R1_DIAGNOSTIC_SCOPE_SCHEMA,
+    }
+    canonical = json.dumps(
+        document,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest().upper()
+
+
 def _ir_r1_bootstrap_attestation_sha256(
     *,
     active_argv: tuple[str, ...],
@@ -899,6 +937,17 @@ def _exact_cli_command(
 
     python_executable = AUTHORIZED_ROOT / ".venv/Scripts/python.exe"
     launcher_path = AUTHORIZED_ROOT / IR_R1_LAUNCHER_RELATIVE_PATH
+    controller_path = AUTHORIZED_ROOT / IR_R1_CONTROLLER_RELATIVE_PATH
+    try:
+        controller_bytes = controller_path.read_bytes()
+        controller_bytes.decode("utf-8", errors="strict")
+    except (OSError, UnicodeError) as exc:
+        raise SourceAccessNotAuthorizedError(
+            "The IR-R1 external launcher controller is invalid."
+        ) from exc
+    if not controller_bytes or len(controller_bytes) > 128 * 1024:
+        raise SourceAccessNotAuthorizedError("The IR-R1 external launcher controller is invalid.")
+    controller_sha256 = hashlib.sha256(controller_bytes).hexdigest().upper()
     launcher_hash_literal = powershell_literal(launcher_sha256)
     python_hash_literal = powershell_literal(python_executable_sha256)
     process_argv = _ir_r1_launcher_process_argv(
@@ -919,52 +968,63 @@ def _exact_cli_command(
         working_directory=AUTHORIZED_ROOT,
         process_arguments=process_arguments,
     )
+    diagnostic_token = _ir_r1_diagnostic_token(
+        controller_sha256=controller_sha256,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff.isoformat(),
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
     command = (
-        "& {$ErrorActionPreference='Stop';$y="
-        f"{powershell_literal(str(python_executable))};"
-        "$s=[System.IO.File]::Open($y,[System.IO.FileMode]::Open,"
-        "[System.IO.FileAccess]::Read,[System.IO.FileShare]::Read);"
-        "$p=$null;try {"
-        "$sha=[System.Security.Cryptography.SHA256]::Create();"
-        "try {$h=([System.BitConverter]::ToString("
-        "$sha.ComputeHash($s))).Replace('-','')} finally {$sha.Dispose()};"
-        f"if ($h -cne {python_hash_literal}) "
-        "{throw 'IR-R1 python hash'};"
-        "$s.Position=0;"
-        "$l="
-        f"{powershell_literal(str(launcher_path))};"
-        "$b=[System.IO.File]::ReadAllBytes($l);"
-        "$sha=[System.Security.Cryptography.SHA256]::Create();"
-        "try {$a=([System.BitConverter]::ToString($sha.ComputeHash($b)))."
-        "Replace('-','')} finally {$sha.Dispose()};"
-        f"if ($a -cne {launcher_hash_literal}) "
-        "{throw 'IR-R1 launcher hash'};"
-        "$i=[System.Diagnostics.ProcessStartInfo]::new();"
-        "$i.FileName=$y;"
-        f"$i.Arguments={powershell_literal(process_arguments)};"
-        f"$i.WorkingDirectory={powershell_literal(str(AUTHORIZED_ROOT))};"
-        "$i.UseShellExecute=$false;$i.LoadUserProfile=$false;"
-        "$i.RedirectStandardInput=$true;"
-        "$e=$i.EnvironmentVariables;$e.Clear();"
-        "$w=[System.IO.Directory]::GetParent([System.Environment]::SystemDirectory).FullName;"
-        "$e['SystemRoot']=$w;$e['WINDIR']=$w;"
-        f"$e[{powershell_literal(_IR_R1_BOOTSTRAP_PROFILE_ENV)}]="
-        f"{powershell_literal(profile_sha256)};"
-        "$p=[System.Diagnostics.Process]::new();$p.StartInfo=$i;"
-        "if (-not $p.Start()) {throw 'IR-R1 start'};"
-        "$s.Position=0;$sha=[System.Security.Cryptography.SHA256]::Create();"
-        "try {$j=([System.BitConverter]::ToString("
-        "$sha.ComputeHash($s))).Replace('-','')} finally {$sha.Dispose()};"
-        f"if ($j -cne {python_hash_literal}) "
-        "{throw 'IR-R1 python drift'};"
-        "$r=$null;"
-        "$p.StandardInput.BaseStream.Write($b,0,$b.Length);"
-        "$p.StandardInput.BaseStream.Flush();$p.StandardInput.Close();"
-        "$p.WaitForExit();$r=$p.ExitCode;"
-        'if ($r -ne 0) {throw "IR-R1 launcher exited $r"}'
-        "} finally {if ($null -ne $p) {"
-        "try {$p.StandardInput.Close()} catch {};$p.Dispose()};"
-        "$s.Dispose()}"
+        "& {$ErrorActionPreference='Stop';"
+        f"$w={powershell_literal(str(AUTHORIZED_ROOT))};"
+        "$p=Join-Path $w '.venv\\Scripts\\python.exe';"
+        "$l=Join-Path $w 'scripts\\ir_r1_run.py';"
+        f"$x={powershell_literal(diagnostic_token)};"
+        "$r=Join-Path $w 'reports';"
+        "$k=Join-Path $r 'ir-r1-runtime-diagnostics';$d=Join-Path $k $x;"
+        "$n=$null;$g='WRAPPER_ENTRY';"
+        "function e($p){while(1){if(-not[IO.Directory]::Exists($p)-or"
+        "([IO.File]::GetAttributes($p)-band1024)){throw 1};"
+        "if($p-eq$w){break};$p=[IO.Path]::GetDirectoryName($p);if(!$p){throw 1}}};"
+        "function q($v,$t,$m){$z=if($t-eq'FAIL'){'WRAPPER_FAILURE'}else{'NONE'};"
+        "$o=[ordered]@{schema_version='mrie.ir_r1_diagnostic.v1';"
+        "writer='WRAPPER';diagnostic_token=$x;"
+        "slot=$n;event=$v;stage=$g;status=$t;reason=$z;"
+        "child_exit_code=$null;"
+        "contact_evidence='ATTEMPT_LEDGER_ONLY'};"
+        "$b=[Text.UTF8Encoding]::new($false).GetBytes(($o|ConvertTo-Json -Compress));"
+        "if($b.Length-gt2048){throw 'IR-R1 wrapper diagnostic bound'};"
+        "e $d;"
+        "$f=[IO.File]::Open((Join-Path $d (('wrapper-{0:D2}-'-f$n)+$m+'.json')),"
+        "[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read);"
+        "try{$f.Write($b,0,$b.Length);$f.Flush($true)}finally{$f.Dispose()};e $d};"
+        "try{e $r;[IO.Directory]::CreateDirectory($k)|Out-Null;e $k;"
+        "[IO.Directory]::CreateDirectory($d)|Out-Null;e $d;"
+        "foreach($n in 1..3){try{q 'RESERVED' 'STARTED' 'reserved';break}"
+        "catch [IO.IOException]{$n=$null}};"
+        "if($null-eq$n){throw 'IR-R1 wrapper diagnostic slots'};"
+        "$g='CONTROLLER_READ';"
+        "$c=Join-Path $w 'scripts\\ir_r1_controller.ps1';"
+        "$b=[IO.File]::ReadAllBytes($c);$g='CONTROLLER_HASH';"
+        "$s=[Security.Cryptography.SHA256]::Create();"
+        "try{$h=([BitConverter]::ToString($s.ComputeHash($b))).Replace('-','')}"
+        "finally{$s.Dispose()};"
+        f"if($h-cne{powershell_literal(controller_sha256)})"
+        "{throw 'IR-R1 controller hash'};"
+        "$g='CONTROLLER_DECODE';"
+        "$u=[Text.UTF8Encoding]::new($false,$true).GetString($b);"
+        "$g='CONTROLLER_INVOKE';"
+        "&([scriptblock]::Create($u)) "
+        f"$p {python_hash_literal} $l {launcher_hash_literal} "
+        f"{powershell_literal(process_arguments)} "
+        "$w "
+        f"{powershell_literal(profile_sha256)} $x"
+        "}catch{if($null-ne$n){try{q 'TERMINAL' 'FAIL' 'terminal'}catch{}};throw}"
     )
     return command + "}"
 
@@ -1738,6 +1798,20 @@ def _ir_r1_runtime_metadata_identity(
     )
 
 
+def _ir_r1_runtime_directory_metadata_identity(
+    metadata: os.stat_result,
+) -> tuple[int, int, int, int, int, int]:
+    """Exclude only Windows' enumeration-dependent directory size."""
+    return (
+        metadata.st_mode,
+        metadata.st_dev,
+        metadata.st_ino,
+        0,
+        metadata.st_nlink,
+        metadata.st_mtime_ns,
+    )
+
+
 def _ir_r1_runtime_directory_identity(path: Path) -> tuple[int, int]:
     try:
         metadata = os.lstat(path)
@@ -1778,11 +1852,14 @@ def _ir_r1_dependency_tree_snapshot(
                 "The IR-R1 dependency runtime contains a case-fold path collision."
             )
         casefold_paths[folded] = relative
-        identity = (kind, *_ir_r1_runtime_metadata_identity(metadata))
+        metadata_identity = (
+            _ir_r1_runtime_directory_metadata_identity(metadata)
+            if kind == "DIRECTORY"
+            else _ir_r1_runtime_metadata_identity(metadata)
+        )
+        identity = (kind, *metadata_identity)
         prior_identity = snapshots.get(relative)
-        if prior_identity is not None and (
-            prior_identity[:4] != identity[:4] or (kind == "FILE" and prior_identity != identity)
-        ):
+        if prior_identity is not None and prior_identity != identity:
             raise SourceAccessNotAuthorizedError(
                 "An IR-R1 dependency runtime entry changed during enumeration."
             )
@@ -1862,7 +1939,12 @@ def _ir_r1_dependency_tree_snapshot(
             raise SourceAccessNotAuthorizedError(
                 "An IR-R1 dependency runtime directory changed during enumeration."
             ) from exc
-        if _ir_r1_runtime_metadata_identity(before) != (_ir_r1_runtime_metadata_identity(after)):
+        if (
+            not stat.S_ISDIR(after.st_mode)
+            or is_reparse_stat(after)
+            or _ir_r1_runtime_directory_metadata_identity(before)
+            != _ir_r1_runtime_directory_metadata_identity(after)
+        ):
             raise SourceAccessNotAuthorizedError(
                 "An IR-R1 dependency runtime directory changed during enumeration."
             )

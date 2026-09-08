@@ -22,6 +22,7 @@ import stat
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -30,6 +31,7 @@ from typing import Any, Final, NoReturn, cast
 
 EXPECTED_ROOT: Final[Path] = Path(r"C:\Projects\Market Rotation Intelligence Engine")
 LAUNCHER_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath("scripts/ir_r1_run.py")
+CONTROLLER_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath("scripts/ir_r1_controller.ps1")
 AUTHORITY_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(
     "docs/manifests/ir_r1_runtime_authority.json"
 )
@@ -296,6 +298,40 @@ _HISTORY_START: Final[date] = date(2025, 1, 27)
 _BOOTSTRAP_ATTESTATION_SCHEMA: Final[str] = "mrie.ir_r1_bootstrap_attestation.v1"
 _BOOTSTRAP_PROFILE_SCHEMA: Final[str] = "mrie.ir_r1_process_start_profile.v1"
 _BOOTSTRAP_PROFILE_ENV: Final[str] = "MRIE_IR_R1_BOOTSTRAP_PROFILE_SHA256"
+_DIAGNOSTIC_SCOPE_SCHEMA: Final[str] = "mrie.ir_r1_diagnostic_scope.v1"
+_DIAGNOSTIC_ROOT_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(
+    "reports/ir-r1-runtime-diagnostics"
+)
+_DIAGNOSTIC_RECORD_MAX_BYTES: Final[int] = 2_048
+_DIAGNOSTIC_SLOT_COUNT: Final[int] = 3
+_DIAGNOSTIC_EVENTS: Final[frozenset[str]] = frozenset(
+    {"RESERVED", "RUNTIME_ATTESTED", "EXECUTION_ENTERED", "TERMINAL"}
+)
+_DIAGNOSTIC_STATUSES: Final[frozenset[str]] = frozenset({"STARTED", "PASS", "FAIL"})
+_DIAGNOSTIC_STAGES: Final[frozenset[str]] = frozenset(
+    {
+        "ARGUMENTS_PARSED",
+        "BOOTSTRAP_VALIDATION",
+        "COMMAND_RECONSTRUCTION",
+        "PREDEPENDENCY_GOVERNANCE",
+        "SOURCE_RUNTIME_VALIDATION",
+        "RUNTIME_AUTHORITY",
+        "SETTINGS",
+        "SOURCE_PERMIT",
+        "EXECUTION_ENTERED",
+        "RESULT_RENDER",
+    }
+)
+_DIAGNOSTIC_MARKER_NAMES: Final[frozenset[str]] = frozenset(
+    {"reserved", "runtime-attested", "execution-entered", "terminal"}
+)
+_DIAGNOSTIC_FAILURE_KINDS: Final[frozenset[str]] = frozenset(
+    {"CONTROLLED_EXIT", "UNHANDLED_EXCEPTION"}
+)
+_DIAGNOSTIC_REASONS: Final[frozenset[str]] = frozenset(
+    {"NONE"}
+    | {f"{stage}_{kind}" for stage in _DIAGNOSTIC_STAGES for kind in _DIAGNOSTIC_FAILURE_KINDS}
+)
 _IN_MEMORY_BOOTSTRAP: Final[str] = (
     "import hashlib,os,sys;"
     "a=tuple(sys.argv);o=tuple(sys.orig_argv);F=sys.flags;"
@@ -316,6 +352,20 @@ _IN_MEMORY_BOOTSTRAP: Final[str] = (
     "__mrie_ir_r1_stage_zero__=(s,o,a,f,e,v,os.getcwd(),p,len(b),h));"
     "c=compile(b,p,'exec',dont_inherit=True);del b;exec(c,g,g)"
 )
+
+
+@dataclass(slots=True)
+class _LiveDiagnosticState:
+    """In-process state for one bounded create-once launcher journal."""
+
+    token: str | None = None
+    directory: Path | None = None
+    slot: int | None = None
+    stage: str = "NOT_INITIALIZED"
+    terminal_written: bool = False
+
+
+_LIVE_DIAGNOSTIC_STATE: Final[_LiveDiagnosticState] = _LiveDiagnosticState()
 
 
 @dataclass(frozen=True, slots=True)
@@ -414,7 +464,12 @@ class DependencyRuntimeGuard:
             observed = os.lstat(path)
         except OSError:
             _refuse("a frozen dependency runtime file is no longer addressable")
-        if _metadata_identity(observed) != retained.metadata_identity:
+        if (
+            not stat.S_ISREG(observed.st_mode)
+            or bool(getattr(observed, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
+            or observed.st_nlink != 1
+            or _metadata_identity(observed) != retained.metadata_identity
+        ):
             _refuse("a frozen dependency runtime file identity changed")
         stream = retained.stream
         if (
@@ -436,7 +491,11 @@ class DependencyRuntimeGuard:
             observed = os.lstat(path)
         except OSError:
             _refuse("a frozen dependency runtime directory is no longer addressable")
-        if _metadata_identity(observed) != retained.metadata_identity:
+        if (
+            not stat.S_ISDIR(observed.st_mode)
+            or bool(getattr(observed, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
+            or _directory_metadata_identity(observed) != retained.metadata_identity
+        ):
             _refuse("a frozen dependency runtime directory identity changed")
         stream = retained.stream
         if (
@@ -540,6 +599,240 @@ def _bootstrap_profile_sha256(
     return hashlib.sha256(payload).hexdigest().upper()
 
 
+def _diagnostic_token(
+    *,
+    controller_sha256: str,
+    launcher_sha256: str,
+    python_executable_sha256: str,
+    dependency_runtime_inventory_sha256: str,
+    python_runtime_identity_sha256: str,
+    cutoff: str,
+    run_id: str,
+    destination: str,
+    json_output: bool,
+) -> str:
+    """Derive one filesystem-safe diagnostic namespace from the exact launch scope."""
+    document = {
+        "controller_sha256": controller_sha256,
+        "cutoff": cutoff,
+        "dependency_runtime_inventory_sha256": dependency_runtime_inventory_sha256,
+        "destination": destination,
+        "json_output": json_output,
+        "launcher_sha256": launcher_sha256,
+        "python_executable_sha256": python_executable_sha256,
+        "python_runtime_identity_sha256": python_runtime_identity_sha256,
+        "run_id": run_id,
+        "schema_version": _DIAGNOSTIC_SCOPE_SCHEMA,
+    }
+    canonical = json.dumps(
+        document,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest().upper()
+
+
+def _is_direct_directory(path: Path) -> bool:
+    try:
+        metadata = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(metadata.st_mode) and not bool(
+        getattr(metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE
+    )
+
+
+def _is_direct_directory_chain(path: Path, root: Path) -> bool:
+    try:
+        candidate = Path(os.path.abspath(path))
+        boundary = Path(os.path.abspath(root))
+    except (OSError, TypeError, ValueError):
+        return False
+    try:
+        candidate.relative_to(boundary)
+    except ValueError:
+        return False
+    while True:
+        if not _is_direct_directory(candidate):
+            return False
+        if candidate == boundary:
+            return True
+        candidate = candidate.parent
+
+
+def _ensure_direct_diagnostic_directory(path: Path, parent: Path) -> None:
+    if not _is_direct_directory_chain(parent, EXPECTED_ROOT):
+        raise OSError("diagnostic parent is unavailable")
+    with suppress(FileExistsError):
+        os.mkdir(path)
+    if not _is_direct_directory_chain(path, EXPECTED_ROOT):
+        raise OSError("diagnostic directory is unavailable")
+
+
+def _diagnostic_record_bytes(
+    *,
+    event: str,
+    status_value: str,
+    reason: str,
+    child_exit_code: int | None = None,
+) -> bytes:
+    state = _LIVE_DIAGNOSTIC_STATE
+    if (
+        state.token is None
+        or state.slot is None
+        or event not in _DIAGNOSTIC_EVENTS
+        or status_value not in _DIAGNOSTIC_STATUSES
+        or reason not in _DIAGNOSTIC_REASONS
+        or state.stage not in _DIAGNOSTIC_STAGES
+        or (child_exit_code is not None and type(child_exit_code) is not int)
+        or (child_exit_code is not None and not (-(2**31) <= child_exit_code < 2**31))
+    ):
+        raise OSError("diagnostic state is invalid")
+    record = {
+        "schema_version": "mrie.ir_r1_diagnostic.v1",
+        "writer": "LAUNCHER",
+        "diagnostic_token": state.token,
+        "slot": state.slot,
+        "event": event,
+        "stage": state.stage,
+        "status": status_value,
+        "reason": reason,
+        "child_exit_code": child_exit_code,
+        "contact_evidence": "ATTEMPT_LEDGER_ONLY",
+    }
+    payload = json.dumps(
+        record,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=False,
+    ).encode("utf-8")
+    if len(payload) > _DIAGNOSTIC_RECORD_MAX_BYTES:
+        raise OSError("diagnostic record exceeds its byte bound")
+    return payload
+
+
+def _write_create_new_diagnostic(path: Path, payload: bytes) -> None:
+    parent = path.parent
+    if not _is_direct_directory_chain(parent, EXPECTED_ROOT):
+        raise OSError("diagnostic record parent is unavailable")
+    descriptor: int | None = None
+    try:
+        descriptor = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0),
+            0o600,
+        )
+        offset = 0
+        while offset < len(payload):
+            written = os.write(descriptor, payload[offset:])
+            if written < 1:
+                raise OSError("diagnostic record write stopped")
+            offset += written
+        os.fsync(descriptor)
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+        if not _is_direct_directory_chain(parent, EXPECTED_ROOT):
+            raise OSError("diagnostic record parent changed")
+
+
+def _initialize_live_diagnostics(token: str) -> None:
+    state = _LIVE_DIAGNOSTIC_STATE
+    if (
+        state.slot is not None
+        or len(token) != 64
+        or any(character not in _SHA256_HEX for character in token)
+    ):
+        raise OSError("diagnostic initialization is invalid")
+    reports = EXPECTED_ROOT / "reports"
+    diagnostic_root = EXPECTED_ROOT / Path(_DIAGNOSTIC_ROOT_RELATIVE_PATH)
+    diagnostic_directory = diagnostic_root / token
+    if not _is_direct_directory_chain(
+        EXPECTED_ROOT, EXPECTED_ROOT
+    ) or not _is_direct_directory_chain(reports, EXPECTED_ROOT):
+        raise OSError("diagnostic root is unavailable")
+    _ensure_direct_diagnostic_directory(diagnostic_root, reports)
+    _ensure_direct_diagnostic_directory(diagnostic_directory, diagnostic_root)
+    state.token = token
+    state.directory = diagnostic_directory
+    state.stage = "ARGUMENTS_PARSED"
+    for slot in range(1, _DIAGNOSTIC_SLOT_COUNT + 1):
+        state.slot = slot
+        payload = _diagnostic_record_bytes(
+            event="RESERVED",
+            status_value="STARTED",
+            reason="NONE",
+        )
+        try:
+            _write_create_new_diagnostic(
+                diagnostic_directory / f"launcher-{slot:02d}-reserved.json",
+                payload,
+            )
+        except FileExistsError:
+            state.slot = None
+            continue
+        return
+    raise OSError("diagnostic slots are exhausted")
+
+
+def _write_live_diagnostic_marker(
+    *,
+    name: str,
+    event: str,
+    status_value: str,
+    reason: str,
+    child_exit_code: int | None = None,
+) -> None:
+    state = _LIVE_DIAGNOSTIC_STATE
+    if state.directory is None or state.slot is None or name not in _DIAGNOSTIC_MARKER_NAMES:
+        raise OSError("diagnostic slot is unavailable")
+    payload = _diagnostic_record_bytes(
+        event=event,
+        status_value=status_value,
+        reason=reason,
+        child_exit_code=child_exit_code,
+    )
+    _write_create_new_diagnostic(
+        state.directory / f"launcher-{state.slot:02d}-{name}.json",
+        payload,
+    )
+
+
+def _write_live_terminal_diagnostic(
+    *,
+    status_value: str,
+    reason: str,
+    child_exit_code: int | None,
+) -> None:
+    state = _LIVE_DIAGNOSTIC_STATE
+    if state.slot is None or state.terminal_written:
+        return
+    try:
+        _write_live_diagnostic_marker(
+            name="terminal",
+            event="TERMINAL",
+            status_value=status_value,
+            reason=reason,
+            child_exit_code=child_exit_code,
+        )
+    except OSError:
+        return
+    state.terminal_written = True
+
+
+def _live_failure_reason(exc: BaseException) -> str:
+    """Return one fixed, non-sensitive stage/classification code."""
+    state = _LIVE_DIAGNOSTIC_STATE
+    kind = "CONTROLLED_EXIT" if isinstance(exc, SystemExit) else "UNHANDLED_EXCEPTION"
+    reason = f"{state.stage}_{kind}"
+    if kind not in _DIAGNOSTIC_FAILURE_KINDS or reason not in _DIAGNOSTIC_REASONS:
+        return "ARGUMENTS_PARSED_UNHANDLED_EXCEPTION"
+    return reason
+
+
 def _bootstrap_attestation_sha256(
     *,
     active_argv: Sequence[str],
@@ -596,8 +889,9 @@ def verified_launcher_bootstrap_command(
     destination: str,
     json_output: bool,
     working_directory: Path | None = None,
+    controller_path: Path | None = None,
 ) -> str:
-    """Build a read-once, hash-before-execution PowerShell command."""
+    """Build the hash-verified in-memory PowerShell controller command."""
     if (
         not isinstance(python_executable, Path)
         or not isinstance(launcher_path, Path)
@@ -620,11 +914,26 @@ def verified_launcher_bootstrap_command(
     effective_working_directory = (
         launcher_path.parent if working_directory is None else working_directory
     )
+    effective_controller_path = (
+        EXPECTED_ROOT / Path(CONTROLLER_RELATIVE_PATH)
+        if controller_path is None
+        else controller_path
+    )
     if (
         not isinstance(effective_working_directory, Path)
         or not effective_working_directory.is_absolute()
+        or not isinstance(effective_controller_path, Path)
+        or not effective_controller_path.is_absolute()
     ):
         _refuse("the external launcher working directory is invalid")
+    try:
+        controller_bytes = effective_controller_path.read_bytes()
+        controller_bytes.decode("utf-8", errors="strict")
+    except (OSError, UnicodeError):
+        _refuse("the external launcher controller is invalid")
+    if not controller_bytes or len(controller_bytes) > 128 * 1024:
+        _refuse("the external launcher controller is invalid")
+    controller_sha256 = hashlib.sha256(controller_bytes).hexdigest().upper()
     values = tuple(
         _powershell_literal(value)
         for value in (
@@ -655,52 +964,86 @@ def verified_launcher_bootstrap_command(
         working_directory=effective_working_directory,
         process_arguments=process_arguments,
     )
+    diagnostic_token = _diagnostic_token(
+        controller_sha256=controller_sha256,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
+    use_root_relative_runtime_paths = (
+        python_executable == effective_working_directory / Path(PYTHON_EXECUTABLE_RELATIVE_PATH)
+        and launcher_path == effective_working_directory / Path(LAUNCHER_RELATIVE_PATH)
+        and effective_controller_path
+        == effective_working_directory / Path(CONTROLLER_RELATIVE_PATH)
+    )
+    runtime_path_declarations = (
+        "$p=Join-Path $w '.venv\\Scripts\\python.exe';$l=Join-Path $w 'scripts\\ir_r1_run.py';"
+        if use_root_relative_runtime_paths
+        else ""
+    )
+    controller_path_declaration = (
+        "$c=Join-Path $w 'scripts\\ir_r1_controller.ps1';"
+        if use_root_relative_runtime_paths
+        else f"$c={_powershell_literal(str(effective_controller_path))};"
+    )
+    runtime_path_arguments = (
+        f"$p {values[1]} $l {values[0]} "
+        if use_root_relative_runtime_paths
+        else (
+            f"{_powershell_literal(str(python_executable))} {values[1]} "
+            f"{_powershell_literal(str(launcher_path))} {values[0]} "
+        )
+    )
     command = (
-        "& {$ErrorActionPreference='Stop';$y="
-        f"{_powershell_literal(str(python_executable))};"
-        "$s=[System.IO.File]::Open($y,[System.IO.FileMode]::Open,"
-        "[System.IO.FileAccess]::Read,[System.IO.FileShare]::Read);"
-        "$p=$null;try {"
-        "$sha=[System.Security.Cryptography.SHA256]::Create();"
-        "try {$h=([System.BitConverter]::ToString("
-        "$sha.ComputeHash($s))).Replace('-','')} finally {$sha.Dispose()};"
-        f"if ($h -cne {values[1]}) "
-        "{throw 'IR-R1 python hash'};"
-        "$s.Position=0;"
-        "$l="
-        f"{_powershell_literal(str(launcher_path))};"
-        "$b=[System.IO.File]::ReadAllBytes($l);"
-        "$sha=[System.Security.Cryptography.SHA256]::Create();"
-        "try {$a=([System.BitConverter]::ToString($sha.ComputeHash($b)))."
-        "Replace('-','')} finally {$sha.Dispose()};"
-        f"if ($a -cne {values[0]}) "
-        "{throw 'IR-R1 launcher hash'};"
-        "$i=[System.Diagnostics.ProcessStartInfo]::new();"
-        "$i.FileName=$y;"
-        f"$i.Arguments={_powershell_literal(process_arguments)};"
-        f"$i.WorkingDirectory={_powershell_literal(str(effective_working_directory))};"
-        "$i.UseShellExecute=$false;$i.LoadUserProfile=$false;"
-        "$i.RedirectStandardInput=$true;"
-        "$e=$i.EnvironmentVariables;$e.Clear();"
-        "$w=[System.IO.Directory]::GetParent([System.Environment]::SystemDirectory).FullName;"
-        "$e['SystemRoot']=$w;$e['WINDIR']=$w;"
-        f"$e[{_powershell_literal(_BOOTSTRAP_PROFILE_ENV)}]="
-        f"{_powershell_literal(profile_sha256)};"
-        "$p=[System.Diagnostics.Process]::new();$p.StartInfo=$i;"
-        "if (-not $p.Start()) {throw 'IR-R1 start'};"
-        "$s.Position=0;$sha=[System.Security.Cryptography.SHA256]::Create();"
-        "try {$j=([System.BitConverter]::ToString("
-        "$sha.ComputeHash($s))).Replace('-','')} finally {$sha.Dispose()};"
-        f"if ($j -cne {values[1]}) "
-        "{throw 'IR-R1 python drift'};"
-        "$r=$null;"
-        "$p.StandardInput.BaseStream.Write($b,0,$b.Length);"
-        "$p.StandardInput.BaseStream.Flush();$p.StandardInput.Close();"
-        "$p.WaitForExit();$r=$p.ExitCode;"
-        'if ($r -ne 0) {throw "IR-R1 launcher exited $r"}'
-        "} finally {if ($null -ne $p) {"
-        "try {$p.StandardInput.Close()} catch {};$p.Dispose()};"
-        "$s.Dispose()}"
+        "& {$ErrorActionPreference='Stop';"
+        f"$w={_powershell_literal(str(effective_working_directory))};"
+        f"{runtime_path_declarations}"
+        f"$x={_powershell_literal(diagnostic_token)};"
+        "$r=Join-Path $w 'reports';"
+        "$k=Join-Path $r 'ir-r1-runtime-diagnostics';$d=Join-Path $k $x;"
+        "$n=$null;$g='WRAPPER_ENTRY';"
+        "function e($p){while(1){if(-not[IO.Directory]::Exists($p)-or"
+        "([IO.File]::GetAttributes($p)-band1024)){throw 1};"
+        "if($p-eq$w){break};$p=[IO.Path]::GetDirectoryName($p);if(!$p){throw 1}}};"
+        "function q($v,$t,$m){$z=if($t-eq'FAIL'){'WRAPPER_FAILURE'}else{'NONE'};"
+        "$o=[ordered]@{schema_version='mrie.ir_r1_diagnostic.v1';"
+        "writer='WRAPPER';diagnostic_token=$x;"
+        "slot=$n;event=$v;stage=$g;status=$t;reason=$z;"
+        "child_exit_code=$null;"
+        "contact_evidence='ATTEMPT_LEDGER_ONLY'};"
+        "$b=[Text.UTF8Encoding]::new($false).GetBytes(($o|ConvertTo-Json -Compress));"
+        "if($b.Length-gt2048){throw 'IR-R1 wrapper diagnostic bound'};"
+        "e $d;"
+        "$f=[IO.File]::Open((Join-Path $d (('wrapper-{0:D2}-'-f$n)+$m+'.json')),"
+        "[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read);"
+        "try{$f.Write($b,0,$b.Length);$f.Flush($true)}finally{$f.Dispose()};e $d};"
+        "try{e $r;[IO.Directory]::CreateDirectory($k)|Out-Null;e $k;"
+        "[IO.Directory]::CreateDirectory($d)|Out-Null;e $d;"
+        "foreach($n in 1..3){try{q 'RESERVED' 'STARTED' 'reserved';break}"
+        "catch [IO.IOException]{$n=$null}};"
+        "if($null-eq$n){throw 'IR-R1 wrapper diagnostic slots'};"
+        "$g='CONTROLLER_READ';"
+        f"{controller_path_declaration}"
+        "$b=[IO.File]::ReadAllBytes($c);$g='CONTROLLER_HASH';"
+        "$s=[Security.Cryptography.SHA256]::Create();"
+        "try{$h=([BitConverter]::ToString($s.ComputeHash($b))).Replace('-','')}"
+        "finally{$s.Dispose()};"
+        f"if($h-cne{_powershell_literal(controller_sha256)})"
+        "{throw 'IR-R1 controller hash'};"
+        "$g='CONTROLLER_DECODE';"
+        "$u=[Text.UTF8Encoding]::new($false,$true).GetString($b);"
+        "$g='CONTROLLER_INVOKE';"
+        "&([scriptblock]::Create($u)) "
+        f"{runtime_path_arguments}"
+        f"{_powershell_literal(process_arguments)} "
+        "$w "
+        f"{_powershell_literal(profile_sha256)} $x"
+        "}catch{if($null-ne$n){try{q 'TERMINAL' 'FAIL' 'terminal'}catch{}};throw}"
     )
     return command + "}"
 
@@ -1782,6 +2125,20 @@ def _metadata_identity(metadata: os.stat_result) -> tuple[int, int, int, int, in
     )
 
 
+def _directory_metadata_identity(
+    metadata: os.stat_result,
+) -> tuple[int, int, int, int, int, int]:
+    """Exclude only Windows' enumeration-dependent directory size."""
+    return (
+        metadata.st_mode,
+        metadata.st_dev,
+        metadata.st_ino,
+        0,
+        metadata.st_nlink,
+        metadata.st_mtime_ns,
+    )
+
+
 @dataclass(slots=True)
 class _WindowsFrozenStream:
     """Minimal owner for one CreateFileW handle opened with only FILE_SHARE_READ."""
@@ -1939,7 +2296,21 @@ def _retain_runtime_entry(
     verification_stream: _WindowsFrozenStream | None = None
     try:
         observed = os.lstat(path)
-        if _metadata_identity(observed) != expected_metadata:
+        if directory:
+            if not stat.S_ISDIR(observed.st_mode) or bool(
+                getattr(observed, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE
+            ):
+                _refuse("a dependency runtime directory changed before it could be retained")
+        elif (
+            not stat.S_ISREG(observed.st_mode)
+            or bool(getattr(observed, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
+            or observed.st_nlink != 1
+        ):
+            _refuse("a dependency runtime file changed before it could be retained")
+        observed_identity = (
+            _directory_metadata_identity(observed) if directory else _metadata_identity(observed)
+        )
+        if observed_identity != expected_metadata:
             _refuse("a dependency runtime entry changed before it could be retained")
         verification_stream = _open_frozen_windows_handle(path, directory=directory)
         if stream.identity() != verification_stream.identity():
@@ -1988,11 +2359,14 @@ def _runtime_tree_snapshot(
         if prior_path is not None and prior_path != relative:
             _refuse("the dependency runtime contains a case-fold path collision")
         casefold_paths[folded] = relative
-        identity = (kind, *_metadata_identity(metadata))
+        metadata_identity = (
+            _directory_metadata_identity(metadata)
+            if kind == "DIRECTORY"
+            else _metadata_identity(metadata)
+        )
+        identity = (kind, *metadata_identity)
         prior_identity = snapshots.get(relative)
-        if prior_identity is not None and (
-            prior_identity[:4] != identity[:4] or (kind == "FILE" and prior_identity != identity)
-        ):
+        if prior_identity is not None and prior_identity != identity:
             _refuse("a dependency runtime entry changed during enumeration")
         snapshots[relative] = identity
 
@@ -2052,7 +2426,11 @@ def _runtime_tree_snapshot(
             after = os.lstat(directory)
         except OSError:
             _refuse("a dependency runtime directory changed during enumeration")
-        if _metadata_identity(before) != _metadata_identity(after):
+        if (
+            not stat.S_ISDIR(after.st_mode)
+            or bool(getattr(after, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
+            or _directory_metadata_identity(before) != _directory_metadata_identity(after)
+        ):
             _refuse("a dependency runtime directory changed during enumeration")
     ordered_files = tuple(sorted(files, key=lambda path: path.relative_to(project_root).as_posix()))
     ordered_snapshot = tuple(
@@ -3103,6 +3481,24 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         python_runtime_identity_sha256,
         json_output,
     ) = _parse_exact_arguments(argv)
+    controller_bytes = _read_unique_regular(
+        EXPECTED_ROOT / Path(CONTROLLER_RELATIVE_PATH),
+        EXPECTED_ROOT,
+    )
+    controller_sha256 = hashlib.sha256(controller_bytes).hexdigest().upper()
+    diagnostic_token = _diagnostic_token(
+        controller_sha256=controller_sha256,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=python_executable_sha256,
+        dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
+        python_runtime_identity_sha256=python_runtime_identity_sha256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=json_output,
+    )
+    _initialize_live_diagnostics(diagnostic_token)
+    _LIVE_DIAGNOSTIC_STATE.stage = "BOOTSTRAP_VALIDATION"
     bootstrap_attestation_sha256 = _validate_bootstrap_attestation(
         argv,
         launcher_sha256=launcher_sha256,
@@ -3114,6 +3510,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         destination=destination,
         json_output=json_output,
     )
+    _LIVE_DIAGNOSTIC_STATE.stage = "COMMAND_RECONSTRUCTION"
     expected_command = exact_launcher_command(
         launcher_sha256=launcher_sha256,
         python_executable_sha256=python_executable_sha256,
@@ -3124,6 +3521,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         destination=destination,
         json_output=json_output,
     )
+    _LIVE_DIAGNOSTIC_STATE.stage = "PREDEPENDENCY_GOVERNANCE"
     _authority_document, finder = _prepare_source_only_imports(
         root=EXPECTED_ROOT,
         bootstrap_attestation_sha256=bootstrap_attestation_sha256,
@@ -3132,6 +3530,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         expected_dependency_runtime_inventory_sha256=(dependency_runtime_inventory_sha256),
         expected_python_runtime_identity_sha256=python_runtime_identity_sha256,
     )
+    _LIVE_DIAGNOSTIC_STATE.stage = "SOURCE_RUNTIME_VALIDATION"
     inventory_sha256 = finder.mrie_source_only_inventory_sha256
     _validate_loaded_source_runtime(
         EXPECTED_ROOT,
@@ -3142,6 +3541,12 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
         dependency_runtime_inventory_sha256=dependency_runtime_inventory_sha256,
         python_executable_sha256=python_executable_sha256,
         python_runtime_identity_sha256=python_runtime_identity_sha256,
+    )
+    _write_live_diagnostic_marker(
+        name="runtime-attested",
+        event="RUNTIME_ATTESTED",
+        status_value="STARTED",
+        reason="NONE",
     )
 
     from datetime import UTC, datetime
@@ -3178,6 +3583,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
     require_source_only_runtime()
 
     try:
+        _LIVE_DIAGNOSTIC_STATE.stage = "RUNTIME_AUTHORITY"
         authority = validate_ir_r1_cli_authority(
             cutoff_text=cutoff,
             run_id=run_id,
@@ -3186,11 +3592,13 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
             now=datetime.now(UTC),
         )
         require_source_only_runtime()
+        _LIVE_DIAGNOSTIC_STATE.stage = "SETTINGS"
         settings = load_settings(
             explicit={"source": {"network_enabled": True}},
             inspect_source_storage=False,
         )
         require_source_only_runtime()
+        _LIVE_DIAGNOSTIC_STATE.stage = "SOURCE_PERMIT"
         runtime_permit = _issue_ir_r1_source_runtime_permit(
             authority,
             launcher_sha256=launcher_sha256,
@@ -3201,6 +3609,13 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
             python_runtime_identity_sha256=python_runtime_identity_sha256,
         )
         require_source_only_runtime()
+        _LIVE_DIAGNOSTIC_STATE.stage = "EXECUTION_ENTERED"
+        _write_live_diagnostic_marker(
+            name="execution-entered",
+            event="EXECUTION_ENTERED",
+            status_value="STARTED",
+            reason="NONE",
+        )
         result = execute_frozen_ir_r1(
             settings,
             authority,
@@ -3209,6 +3624,7 @@ def _run_frozen_live(argv: Sequence[str]) -> None:
     except MrieError as exc:
         print(f"MRIE incremental vintage RUN refused: {exc}", file=sys.stderr)
         raise SystemExit(2) from None
+    _LIVE_DIAGNOSTIC_STATE.stage = "RESULT_RENDER"
     print(result.to_json() if json_output else render_ir_r1_result(result))
 
 
@@ -3228,4 +3644,22 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    live_entry = tuple(sys.argv[1:3]) == ("--mode", "RUN")
+    try:
+        main()
+    except BaseException as exc:
+        if live_entry:
+            exit_code = exc.code if isinstance(exc, SystemExit) and type(exc.code) is int else None
+            _write_live_terminal_diagnostic(
+                status_value="FAIL",
+                reason=_live_failure_reason(exc),
+                child_exit_code=exit_code,
+            )
+        raise
+    else:
+        if live_entry:
+            _write_live_terminal_diagnostic(
+                status_value="PASS",
+                reason="NONE",
+                child_exit_code=0,
+            )

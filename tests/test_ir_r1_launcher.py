@@ -7,16 +7,22 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
+import time
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
+from mrie.errors import SourceAccessNotAuthorizedError
+from mrie.paths import safe_read_bytes
+from mrie.settings import load_settings
 from mrie.sources import incremental_run as incremental_run_module
 from mrie.sources.calendar import xnys_sessions
 from mrie.sources.incremental_acquisition import (
@@ -42,6 +48,47 @@ CURRENT_PHASE_IR_R1_BYTES = (
     b"# MRIE Current Phase\n\n"
     b"**Active checkpoint:** `IR-R1 \xe2\x80\x94 Governed Incremental Refresh Live Retrieval`.\n"
 )
+IR_R1_FREEZE_RELATIVE_PATH = Path("docs/manifests/ir_r1_live_retrieval_freeze.json")
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    document: dict[str, object] = {}
+    for key, value in pairs:
+        if key in document:
+            raise ValueError(f"duplicate JSON key: {key}")
+        document[key] = value
+    return document
+
+
+def _ir_r1_freeze_document() -> tuple[bytes, dict[str, Any]]:
+    payload = safe_read_bytes(
+        launcher.EXPECTED_ROOT / IR_R1_FREEZE_RELATIVE_PATH,
+        launcher.EXPECTED_ROOT,
+    )
+    document = json.loads(
+        payload.decode("utf-8", errors="strict"),
+        object_pairs_hook=_reject_duplicate_json_keys,
+    )
+    assert isinstance(document, dict)
+    return payload, cast(dict[str, Any], document)
+
+
+@pytest.fixture(autouse=True)
+def _remove_only_new_project_diagnostic_namespaces() -> Iterator[None]:
+    """Keep offline subprocess tests from consuming the three live diagnostic slots."""
+    root = launcher.EXPECTED_ROOT / Path(launcher._DIAGNOSTIC_ROOT_RELATIVE_PATH)
+    before = set(root.iterdir()) if root.is_dir() else set()
+    yield
+    after = set(root.iterdir()) if root.is_dir() else set()
+    for candidate in after - before:
+        if (
+            candidate.parent == root
+            and len(candidate.name) == 64
+            and all(character in launcher._SHA256_HEX for character in candidate.name)
+            and candidate.is_dir()
+            and not candidate.is_symlink()
+        ):
+            shutil.rmtree(candidate)
 
 
 def _source_tree(tmp_path: Path) -> tuple[Path, dict[str, bytes]]:
@@ -72,6 +119,73 @@ def _run_fixture_git(
         stdin=subprocess.DEVNULL,
         capture_output=True,
         check=True,
+        timeout=30,
+    )
+
+
+def _controller_probe_command(
+    tmp_path: Path,
+    *,
+    launcher_payload: bytes,
+    controller_path: Path | None = None,
+    python_executable: Path | None = None,
+    python_executable_sha256: str | None = None,
+) -> tuple[str, Path, Path]:
+    (tmp_path / "reports").mkdir(exist_ok=True)
+    launcher_path = tmp_path / "controller-probe.py"
+    launcher_path.write_bytes(launcher_payload)
+    effective_python = Path(sys.executable) if python_executable is None else python_executable
+    effective_python_sha256 = (
+        hashlib.sha256(effective_python.read_bytes()).hexdigest().upper()
+        if python_executable_sha256 is None
+        else python_executable_sha256
+    )
+    effective_controller = (
+        launcher.EXPECTED_ROOT / Path(launcher.CONTROLLER_RELATIVE_PATH)
+        if controller_path is None
+        else controller_path
+    )
+    controller_sha256 = hashlib.sha256(effective_controller.read_bytes()).hexdigest().upper()
+    launcher_sha256 = hashlib.sha256(launcher_payload).hexdigest().upper()
+    cutoff = "2026-09-04"
+    run_id = "ir-r1-controller-probe-20260904"
+    destination = "data/raw/yahoo"
+    command = launcher.verified_launcher_bootstrap_command(
+        python_executable=effective_python,
+        launcher_path=launcher_path,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=effective_python_sha256,
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=True,
+        working_directory=tmp_path,
+        controller_path=effective_controller,
+    )
+    token = launcher._diagnostic_token(
+        controller_sha256=controller_sha256,
+        launcher_sha256=launcher_sha256,
+        python_executable_sha256=effective_python_sha256,
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff=cutoff,
+        run_id=run_id,
+        destination=destination,
+        json_output=True,
+    )
+    diagnostic_directory = tmp_path / Path(launcher._DIAGNOSTIC_ROOT_RELATIVE_PATH) / token
+    return command, diagnostic_directory, launcher_path
+
+
+def _run_windows_power_shell(command: str) -> subprocess.CompletedProcess[bytes]:
+    powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    return subprocess.run(
+        [str(powershell), "-NoProfile", "-NonInteractive", "-Command", command],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
         timeout=30,
     )
 
@@ -343,6 +457,722 @@ def test_launcher_and_runtime_share_exact_v3_authority_and_phase_scope_schema() 
     )
 
 
+def test_ir_r1_live_retrieval_freeze_is_canonical_and_non_authorizing() -> None:
+    payload, document = _ir_r1_freeze_document()
+
+    assert payload[:1] == b"{"
+    assert payload[-1:] == b"}"
+    assert not payload.startswith(b"\xef\xbb\xbf")
+    assert b"\r" not in payload
+    assert b"\n" not in payload
+    assert payload == json.dumps(
+        document,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    assert set(document) == {
+        "accepted_design",
+        "accepted_ir_i1",
+        "authority_boundary",
+        "checkpoint_id",
+        "derived_identities",
+        "diagnostics_contract",
+        "evidence_ledger_contract",
+        "execution_scope",
+        "execution_scope_sha256",
+        "explicit_prohibitions",
+        "future_record_contract",
+        "input_identities",
+        "limit_interpretation",
+        "offline_verification_contract",
+        "prepared_at",
+        "record_type",
+        "runtime_identity",
+        "runtime_trust_boundary",
+        "schema_version",
+        "status",
+    }
+    assert document["schema_version"] == "mrie.ir_r1_live_retrieval_freeze.v1"
+    assert document["checkpoint_id"] == "IR-R1"
+    assert document["record_type"] == "NON_AUTHORIZING_OFFLINE_FREEZE"
+    assert document["status"] == "PREPARED_FOR_INDEPENDENT_REVIEW"
+    assert cast(str, document["prepared_at"]).endswith("Z")
+    datetime.fromisoformat(cast(str, document["prepared_at"]).replace("Z", "+00:00"))
+
+    authority = cast(dict[str, Any], document["authority_boundary"])
+    assert set(authority) == {
+        "armed",
+        "authority_consumed",
+        "executed",
+        "http_egress_authorized",
+        "live_retrieval_authorized",
+        "records_present_at_freeze",
+        "scope",
+        "source_contact_authorized",
+    }
+    for field in (
+        "armed",
+        "authority_consumed",
+        "executed",
+        "http_egress_authorized",
+        "live_retrieval_authorized",
+        "source_contact_authorized",
+    ):
+        assert authority[field] is False
+    assert authority["scope"] == (
+        "OFFLINE_FREEZE_PREPARATION_VERIFICATION_AND_INDEPENDENT_REVIEW_ONLY"
+    )
+    records_at_freeze = cast(dict[str, Any], authority["records_present_at_freeze"])
+    assert records_at_freeze == {
+        "independent_review": False,
+        "runtime_authority": False,
+        "user_authorization": False,
+    }
+
+    forbidden_keys = {
+        "implementation_commit",
+        "implementation_surface_sha256",
+        "freeze_sha256",
+        "freeze_byte_count",
+        "authorization_record_sha256",
+        "independent_review_record_sha256",
+        "authorized_at",
+        "reviewed_at",
+        "decision",
+        "state",
+    }
+
+    def all_keys(value: object) -> set[str]:
+        if isinstance(value, dict):
+            return {
+                *(str(key) for key in value),
+                *(key for item in value.values() for key in all_keys(item)),
+            }
+        if isinstance(value, list):
+            return {key for item in value for key in all_keys(item)}
+        return set()
+
+    assert forbidden_keys.isdisjoint(all_keys(document))
+    assert IR_R1_FREEZE_RELATIVE_PATH.as_posix() not in (
+        incremental_run_module._IR_R1_MUTABLE_GOVERNANCE_PATHS
+    )
+    assert not (
+        launcher.EXPECTED_ROOT / incremental_run_module.IR_R1_AUTHORITY_RELATIVE_PATH
+    ).exists()
+    assert not (
+        launcher.EXPECTED_ROOT / incremental_run_module.IR_R1_USER_AUTHORIZATION_RELATIVE_PATH
+    ).exists()
+
+
+def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
+    _payload, document = _ir_r1_freeze_document()
+
+    expected_keys: dict[tuple[str, ...], set[str]] = {
+        ("accepted_design",): {"acceptance_record", "commit", "document"},
+        ("accepted_design", "acceptance_record"): {"byte_count", "path", "sha256"},
+        ("accepted_design", "document"): {"byte_count", "path", "sha256"},
+        ("accepted_ir_i1",): {
+            "acceptance_record",
+            "accepted_candidate_commit",
+            "approval_evidence_commit",
+            "evidence_commit",
+            "independent_review_record",
+        },
+        ("accepted_ir_i1", "acceptance_record"): {"byte_count", "path", "sha256"},
+        ("accepted_ir_i1", "independent_review_record"): {
+            "byte_count",
+            "path",
+            "sha256",
+        },
+        ("derived_identities",): {
+            "command_character_count",
+            "command_identity_utf8_sha256",
+            "command_utf16_code_unit_count",
+            "diagnostic_token",
+            "expected_child_observation_count",
+            "extension_session_count",
+            "json_output",
+            "parent_session_count",
+            "plan_manifest_id",
+            "source_manifest_id_template",
+            "source_manifest_statuses",
+        },
+        ("diagnostics_contract",): {
+            "authoritative_contact_evidence",
+            "best_effort_after_required_reservation",
+            "child_output_capture",
+            "contact_evidence_value",
+            "create_once",
+            "field_names",
+            "maximum_files_per_token",
+            "record_maximum_bytes",
+            "root_relative_path",
+            "schema_version",
+            "slot_count_per_writer",
+            "token_schema_version",
+            "writers",
+        },
+        ("evidence_ledger_contract",): {
+            "adapter_attempt_ceiling_per_symbol",
+            "adapter_attempt_ceiling_total",
+            "adapter_outcome_schema_version",
+            "adapter_outcomes",
+            "adapter_reservation_schema_version",
+            "aggregate_rule",
+            "authority_consumption_rule",
+            "base_path",
+            "canonical_json_required",
+            "create_once",
+            "egress_disposition_schema_version",
+            "egress_dispositions",
+            "egress_reservation_schema_version",
+            "http_egress_ceiling_total",
+            "ledger_family_schema_version",
+            "one_egress_per_adapter_attempt",
+            "path_patterns",
+            "reservation_before_client_invocation",
+            "reservation_before_transport",
+            "summary_path",
+            "summary_schema_version",
+        },
+        ("evidence_ledger_contract", "path_patterns"): {
+            "adapter_outcomes",
+            "adapter_reservations",
+            "egress_dispositions",
+            "egress_reservations",
+        },
+        ("future_record_contract",): {
+            "clean_committed_main_worktree_required",
+            "current_phase_bytes_must_remain_exact",
+            "freeze_in_implementation_surface",
+            "independent_review",
+            "reviewed_implementation_must_be_strict_ancestor",
+            "runtime_authority",
+            "runtime_record_creation_requires_fresh_user_authorization",
+            "single_reconciled_authorization_timestamp",
+            "split_binding_model",
+            "user_authorization",
+        },
+        ("future_record_contract", "independent_review"): {
+            "path",
+            "schema_version",
+            "status_at_freeze",
+        },
+        ("future_record_contract", "runtime_authority"): {
+            "path",
+            "schema_version",
+            "status_at_freeze",
+        },
+        ("future_record_contract", "user_authorization"): {
+            "path",
+            "schema_version",
+            "status_at_freeze",
+        },
+        ("input_identities",): {
+            "base_configuration",
+            "controller",
+            "current_phase",
+            "dependency_lock",
+            "launcher",
+            "pyproject",
+            "runtime_trust_boundary_document",
+            "source_mapping",
+            "source_mapping_document",
+        },
+        ("limit_interpretation",): {
+            "aggregate_response_byte_counter_implemented",
+            "cookie_or_crumb_bootstrap_enabled",
+            "derived_maximum_retained_decompressed_response_prefix_bytes_total",
+            "library_internal_retry_enabled",
+            "max_response_bytes_scope",
+            "redirect_following_enabled",
+            "request_timeout_is_whole_run_deadline",
+            "request_timeout_seconds",
+            "whole_run_wall_clock_deadline_seconds",
+        },
+        ("offline_verification_contract",): {
+            "complete_gate",
+            "fixture_rehearsal",
+            "fresh_independent_review",
+            "runtime_identity_must_reconcile_after_verification",
+        },
+        ("offline_verification_contract", "complete_gate"): {
+            "command",
+            "live_destination_access",
+            "network_access",
+            "required_result",
+        },
+        ("offline_verification_contract", "fixture_rehearsal"): {
+            "command",
+            "expected_adapter_attempt_count",
+            "expected_authority_consumed",
+            "expected_contact_possible_count",
+            "expected_contacted_count",
+            "expected_egress_reservation_count",
+            "expected_instrument_count",
+            "expected_inventory_status",
+            "expected_no_contact_count",
+            "expected_session_count_per_symbol",
+            "expected_total_record_count",
+            "live_destination_access",
+            "network_access",
+        },
+        ("offline_verification_contract", "fresh_independent_review"): {
+            "record_path",
+            "required",
+            "required_decision",
+            "required_severity_counts",
+        },
+        (
+            "offline_verification_contract",
+            "fresh_independent_review",
+            "required_severity_counts",
+        ): {"P1", "P2", "P3"},
+        ("runtime_identity",): {
+            "canonical_report_byte_count",
+            "canonical_report_sha256",
+            "dependency_runtime_byte_total",
+            "dependency_runtime_file_count",
+            "dependency_runtime_inventory_sha256",
+            "dependency_runtime_schema_version",
+            "python_executable_byte_count",
+            "python_executable_relative_path",
+            "python_executable_sha256",
+            "python_runtime_identity_sha256",
+            "source_import_policy",
+            "source_only_runtime_schema_version",
+        },
+        ("runtime_trust_boundary",): {
+            "abrupt_termination_may_prevent_terminal_diagnostics",
+            "atomic_namespace_guarantee",
+            "atomic_snapshot_guarantee",
+            "classification",
+            "document_identity_key",
+            "project_local_venv_role",
+            "recovery_evidence",
+            "same_account_concurrent_mutation_assumption",
+            "same_account_concurrent_mutation_protection",
+            "trusted_host_components",
+        },
+    }
+
+    for path, keys in expected_keys.items():
+        value: object = document
+        for component in path:
+            assert isinstance(value, dict)
+            value = value[component]
+        assert isinstance(value, dict)
+        assert set(value) == keys
+
+    diagnostics = cast(dict[str, Any], document["diagnostics_contract"])
+    assert diagnostics["field_names"] == [
+        "schema_version",
+        "writer",
+        "diagnostic_token",
+        "slot",
+        "event",
+        "stage",
+        "status",
+        "reason",
+        "child_exit_code",
+        "contact_evidence",
+    ]
+    assert diagnostics["maximum_files_per_token"] == 30
+    assert diagnostics["record_maximum_bytes"] == 2_048
+    assert diagnostics["slot_count_per_writer"] == 3
+    assert diagnostics["child_output_capture"] == "NONE"
+    assert diagnostics["contact_evidence_value"] == "ATTEMPT_LEDGER_ONLY"
+    writers = cast(dict[str, Any], diagnostics["writers"])
+    assert writers == {
+        "CONTROLLER": {"maximum_records_per_slot": 4, "maximum_records_total": 12},
+        "LAUNCHER": {"maximum_records_per_slot": 4, "maximum_records_total": 12},
+        "WRAPPER": {"maximum_records_per_slot": 2, "maximum_records_total": 6},
+    }
+
+    ledger = cast(dict[str, Any], document["evidence_ledger_contract"])
+    assert ledger["adapter_attempt_ceiling_per_symbol"] == 3
+    assert ledger["adapter_attempt_ceiling_total"] == 57
+    assert ledger["http_egress_ceiling_total"] == 57
+    assert ledger["adapter_outcomes"] == [
+        "SUCCEEDED",
+        "RETRYABLE_FAILURE",
+        "TERMINAL_FAILURE",
+        "LOCAL_PRE_EGRESS_FAILURE",
+    ]
+    assert ledger["egress_dispositions"] == ["CONTACTED", "NO_CONTACT", "CONTACT_POSSIBLE"]
+    assert ledger["base_path"] == ("data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260904")
+    assert ledger["summary_path"] == (
+        "data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260904/summary.json"
+    )
+    assert ledger["authority_consumption_rule"] == (
+        "CONTACTED_OR_CONTACT_POSSIBLE_CONSUMES__DIAGNOSTICS_NEVER_CONSUME"
+    )
+    assert ledger["canonical_json_required"] is True
+    assert ledger["create_once"] is True
+    assert ledger["reservation_before_client_invocation"] is True
+    assert ledger["reservation_before_transport"] is True
+    assert ledger["one_egress_per_adapter_attempt"] is True
+
+    limits = cast(dict[str, Any], document["limit_interpretation"])
+    assert limits == {
+        "aggregate_response_byte_counter_implemented": False,
+        "cookie_or_crumb_bootstrap_enabled": False,
+        "derived_maximum_retained_decompressed_response_prefix_bytes_total": 1_425_000_000,
+        "library_internal_retry_enabled": False,
+        "max_response_bytes_scope": "PER_RESPONSE_RETAINED_DECOMPRESSED_BODY",
+        "redirect_following_enabled": False,
+        "request_timeout_is_whole_run_deadline": False,
+        "request_timeout_seconds": 10.0,
+        "whole_run_wall_clock_deadline_seconds": None,
+    }
+    trust = cast(dict[str, Any], document["runtime_trust_boundary"])
+    assert trust["classification"] == "NOT_SEALED__DRIFT_DETECTION_ONLY"
+    assert trust["atomic_namespace_guarantee"] is False
+    assert trust["atomic_snapshot_guarantee"] is False
+    assert trust["same_account_concurrent_mutation_protection"] is False
+    assert trust["same_account_concurrent_mutation_assumption"] == ("ABSENT_DURING_GOVERNED_RUN")
+
+
+def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> None:
+    _payload, document = _ir_r1_freeze_document()
+    accepted_design = cast(dict[str, Any], document["accepted_design"])
+    accepted_ir_i1 = cast(dict[str, Any], document["accepted_ir_i1"])
+    input_identities = cast(dict[str, Any], document["input_identities"])
+
+    def require_file_identity(identity: dict[str, Any], expected_relative: str) -> bytes:
+        assert set(identity) == {"byte_count", "path", "sha256"}
+        assert identity["path"] == expected_relative
+        relative = Path(expected_relative)
+        assert not relative.is_absolute()
+        assert relative.parts
+        assert all(component not in {"", ".", ".."} for component in relative.parts)
+        path = launcher.EXPECTED_ROOT / relative
+        payload = safe_read_bytes(path, launcher.EXPECTED_ROOT)
+        assert len(payload) == identity["byte_count"]
+        assert hashlib.sha256(payload).hexdigest().upper() == identity["sha256"]
+        return payload
+
+    assert accepted_design["commit"] == incremental_run_module.IR_R1_ACCEPTED_DESIGN_COMMIT
+    require_file_identity(
+        cast(dict[str, Any], accepted_design["document"]),
+        "docs/INCREMENTAL_REFRESH_AND_REVISION_SENSITIVITY_DESIGN.md",
+    )
+    require_file_identity(
+        cast(dict[str, Any], accepted_design["acceptance_record"]),
+        "docs/manifests/incremental_refresh_design_acceptance.md",
+    )
+    assert accepted_ir_i1["accepted_candidate_commit"] == (
+        "a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8"
+    )
+    assert accepted_ir_i1["evidence_commit"] == "8d55d3aa42328651773b673a203574f4aafb9b90"
+    assert accepted_ir_i1["approval_evidence_commit"] == (
+        "c8e74869232d35710d45ce37f4669c7f6fe22695"
+    )
+    require_file_identity(
+        cast(dict[str, Any], accepted_ir_i1["acceptance_record"]),
+        "docs/manifests/incremental_refresh_offline_implementation_acceptance.md",
+    )
+    require_file_identity(
+        cast(dict[str, Any], accepted_ir_i1["independent_review_record"]),
+        "docs/manifests/incremental_refresh_offline_implementation_independent_review.md",
+    )
+    expected_input_paths = {
+        "base_configuration": "config/base.yaml",
+        "controller": "scripts/ir_r1_controller.ps1",
+        "current_phase": "docs/CURRENT_PHASE.md",
+        "dependency_lock": "requirements.lock",
+        "launcher": "scripts/ir_r1_run.py",
+        "pyproject": "pyproject.toml",
+        "runtime_trust_boundary_document": "docs/sources/IR_R1_RUNTIME_TRUST_BOUNDARY.md",
+        "source_mapping": "config/sources/yfinance.v1.yaml",
+        "source_mapping_document": "docs/sources/YFINANCE_SOURCE_MAPPING_V1.md",
+    }
+    for name, expected_relative in expected_input_paths.items():
+        require_file_identity(cast(dict[str, Any], input_identities[name]), expected_relative)
+
+    scope = cast(dict[str, object], document["execution_scope"])
+    assert set(scope) == set(incremental_run_module._IR_R1_EXECUTION_SCOPE_FIELDS)
+    assert (
+        incremental_run_module.ir_r1_execution_scope_sha256(scope)
+        == (document["execution_scope_sha256"])
+    )
+    assert document["execution_scope_sha256"] == (
+        "24F787B59A780990650E57B800B1356188183B7445E3E8CB1B4B2D79832617F9"
+    )
+    assert (
+        scope["configuration_fingerprint"]
+        == "4ADB94DECA5D1434D2B4E6BFEB3AF1345E16984D8BDB4164EFEE56C9C1F820F4"
+    )
+    settings = load_settings(
+        explicit={"source": {"network_enabled": True}},
+        environment={},
+        inspect_source_storage=False,
+    )
+    assert settings.source.network_enabled is True
+    assert settings.fingerprint() == scope["configuration_fingerprint"]
+
+    cutoff = date.fromisoformat(cast(str, scope["cutoff"]))
+    first_session = date.fromisoformat(cast(str, scope["first_session"]))
+    request_end = date.fromisoformat(cast(str, scope["request_end"]))
+    sessions = xnys_sessions(first_session, cutoff)
+    plan = build_incremental_plan(
+        run_id=cast(str, scope["run_id"]),
+        mode=IncrementalAcquisitionMode.RUN,
+        start=first_session,
+        end=request_end,
+    )
+    assert len(sessions) == scope["xnys_session_count"] == 405
+    assert sessions[0].session_date == first_session
+    assert sessions[-1].session_date == cutoff
+    assert plan.content_sha256 == scope["plan_sha256"]
+
+    runtime = cast(dict[str, Any], document["runtime_identity"])
+    command = incremental_run_module._exact_cli_command(
+        launcher_sha256=cast(str, scope["launcher_sha256"]),
+        python_executable_sha256=cast(str, runtime["python_executable_sha256"]),
+        dependency_runtime_inventory_sha256=cast(
+            str, runtime["dependency_runtime_inventory_sha256"]
+        ),
+        python_runtime_identity_sha256=cast(str, runtime["python_runtime_identity_sha256"]),
+        cutoff=cutoff,
+        run_id=cast(str, scope["run_id"]),
+        destination=cast(str, scope["destination"]),
+        json_output=True,
+    )
+    expected_scope: dict[str, object] = {
+        "action_count": 1,
+        "allowed_hosts": ["query2.finance.yahoo.com"],
+        "allowed_path_prefixes": ["/v8/finance/chart/"],
+        "authority_consumption_hook": (
+            "GovernedYahooSession.request:egress-reservation-before-super.request"
+        ),
+        "checkpoint_id": "IR-R1",
+        "client_library": "yfinance",
+        "client_version": "1.7.0",
+        "command_identity": command,
+        "configuration_fingerprint": settings.fingerprint(),
+        "current_phase_sha256": input_identities["current_phase"]["sha256"],
+        "cutoff": "2026-09-04",
+        "dependency_runtime_inventory_sha256": runtime["dependency_runtime_inventory_sha256"],
+        "dependency_runtime_schema_version": "mrie.ir_r1_dependency_runtime.v1",
+        "destination": "data/raw/yahoo",
+        "disk_cache_policy": "DISABLED_IN_MEMORY_NO_PATH",
+        "first_session": "2025-01-27",
+        "history_basis": "LATEST_REVISED_HISTORY",
+        "inventory_destination": "data/manifests/raw-inventory",
+        "launcher_relative_path": "scripts/ir_r1_run.py",
+        "launcher_sha256": input_identities["launcher"]["sha256"],
+        "licensing_status": "UNKNOWN",
+        "logical_request_count": 19,
+        "max_adapter_attempts_per_symbol": 3,
+        "max_adapter_attempts_total": 57,
+        "max_http_egresses_total": 57,
+        "max_requests_per_minute": 6,
+        "max_response_bytes": 25_000_000,
+        "mode": "RUN",
+        "ordered_symbols": list(CORE_UNIVERSE_SYMBOLS),
+        "parent_inventory_aggregate_sha256": ADMITTED_RAW_INVENTORY.aggregate_sha256,
+        "parent_inventory_id": ADMITTED_RAW_BASELINE_ID,
+        "parent_snapshot_id": ADMITTED_RAW_SNAPSHOT_ID,
+        "parent_snapshot_manifest_sha256": incremental_run_module.IR_R1_PARENT_SNAPSHOT_SHA256,
+        "plan_sha256": plan.content_sha256,
+        "provider_id": "yahoo_finance",
+        "python_executable_sha256": runtime["python_executable_sha256"],
+        "python_runtime_identity_sha256": runtime["python_runtime_identity_sha256"],
+        "quality_manifest_id": "quality-ir-r1-vintage-20260904",
+        "read_timeout_seconds": 10.0,
+        "request_end": "2026-09-05",
+        "request_manifest_ids": [
+            f"request-ir-r1-vintage-20260904-{symbol.casefold()}"
+            for symbol in CORE_UNIVERSE_SYMBOLS
+        ],
+        "retry_policy": {
+            "base_backoff_seconds": 1.0,
+            "jitter_seconds": 0.25,
+            "max_attempts": 3,
+            "max_backoff_seconds": 8.0,
+        },
+        "run_id": "ir-r1-vintage-20260904",
+        "snapshot_id": "snapshot-ir-r1-vintage-20260904",
+        "source_import_policy": "EXACT_TRACKED_PY_SOURCE_ONLY",
+        "source_mapping_version": "mrie.yfinance.v1",
+        "source_schema_version": "yahoo.finance.chart.v8.raw_json",
+        "universe_sha256": incremental_run_module.IR_R1_UNIVERSE_SHA256,
+        "universe_version_id": "mrie.core19.v1",
+        "xnys_session_count": 405,
+    }
+    assert scope == expected_scope
+    assert command == scope["command_identity"]
+    derived = cast(dict[str, Any], document["derived_identities"])
+    assert len(command) == derived["command_character_count"]
+    assert len(command.encode("utf-16-le")) // 2 == derived["command_utf16_code_unit_count"]
+    assert derived["command_utf16_code_unit_count"] <= 4_096
+    assert (
+        hashlib.sha256(command.encode("utf-8")).hexdigest().upper()
+        == (derived["command_identity_utf8_sha256"])
+    )
+    controller_identity = cast(dict[str, Any], input_identities["controller"])
+    assert (
+        incremental_run_module._ir_r1_diagnostic_token(
+            controller_sha256=cast(str, controller_identity["sha256"]),
+            launcher_sha256=cast(str, scope["launcher_sha256"]),
+            python_executable_sha256=cast(str, runtime["python_executable_sha256"]),
+            dependency_runtime_inventory_sha256=cast(
+                str, runtime["dependency_runtime_inventory_sha256"]
+            ),
+            python_runtime_identity_sha256=cast(str, runtime["python_runtime_identity_sha256"]),
+            cutoff=cutoff.isoformat(),
+            run_id=cast(str, scope["run_id"]),
+            destination=cast(str, scope["destination"]),
+            json_output=True,
+        )
+        == derived["diagnostic_token"]
+    )
+    assert derived["plan_manifest_id"] == plan.plan_manifest_id
+    assert derived["parent_session_count"] == 400
+    assert derived["extension_session_count"] == 5
+    assert derived["expected_child_observation_count"] == 7_695
+    assert derived["json_output"] is True
+    assert derived["source_manifest_id_template"] == (
+        "source-{run_id}-{symbol.casefold()}-attempt-{attempt_number}-{status.value.casefold()}"
+    )
+    assert derived["source_manifest_statuses"] == ["COMPLETE", "PARTIAL", "FAILED", "INVALID"]
+
+    ledger = cast(dict[str, Any], document["evidence_ledger_contract"])
+    assert (
+        scope["max_adapter_attempts_per_symbol"] == (ledger["adapter_attempt_ceiling_per_symbol"])
+    )
+    assert scope["max_adapter_attempts_total"] == ledger["adapter_attempt_ceiling_total"]
+    assert scope["max_http_egresses_total"] == ledger["http_egress_ceiling_total"]
+    assert ledger["base_path"] == f"{scope['destination']}/attempt-ledgers/{scope['run_id']}"
+    assert ledger["summary_path"] == f"{ledger['base_path']}/summary.json"
+    assert ledger["ledger_family_schema_version"] == "mrie.incremental_attempt_ledger.v1"
+    assert ledger["adapter_reservation_schema_version"] == ("mrie.incremental_adapter_attempt.v1")
+    assert ledger["adapter_outcome_schema_version"] == "mrie.incremental_adapter_outcome.v1"
+    assert ledger["egress_reservation_schema_version"] == ("mrie.incremental_egress_reservation.v1")
+    assert ledger["egress_disposition_schema_version"] == ("mrie.incremental_egress_disposition.v1")
+    assert ledger["summary_schema_version"] == "mrie.incremental_attempt_summary.v1"
+    assert ledger["path_patterns"] == {
+        "adapter_outcomes": "adapter/outcomes/{adapter_attempt_ordinal:06d}.json",
+        "adapter_reservations": "adapter/reservations/{adapter_attempt_ordinal:06d}.json",
+        "egress_dispositions": "egress/dispositions/{actual_http_ordinal:06d}.json",
+        "egress_reservations": "egress/reservations/{actual_http_ordinal:06d}.json",
+    }
+    assert ledger["aggregate_rule"] == (
+        "RELATIVE_PATH_UTF8+NUL+DECIMAL_BYTE_COUNT_ASCII+NUL+"
+        "UPPER_CONTENT_SHA256_ASCII+LF__SORTED_BY_RELATIVE_PATH"
+    )
+
+    limits = cast(dict[str, Any], document["limit_interpretation"])
+    assert limits["request_timeout_seconds"] == scope["read_timeout_seconds"]
+    assert limits["derived_maximum_retained_decompressed_response_prefix_bytes_total"] == (
+        cast(int, scope["max_response_bytes"]) * cast(int, scope["max_http_egresses_total"])
+    )
+    assert limits["aggregate_response_byte_counter_implemented"] is False
+    assert limits["whole_run_wall_clock_deadline_seconds"] is None
+    assert limits["request_timeout_is_whole_run_deadline"] is False
+    assert limits["library_internal_retry_enabled"] is False
+    assert limits["redirect_following_enabled"] is False
+    assert limits["cookie_or_crumb_bootstrap_enabled"] is False
+
+    assert scope["current_phase_sha256"] == input_identities["current_phase"]["sha256"]
+    assert scope["launcher_sha256"] == input_identities["launcher"]["sha256"]
+    assert (
+        scope["dependency_runtime_schema_version"] == (runtime["dependency_runtime_schema_version"])
+    )
+    assert (
+        scope["dependency_runtime_inventory_sha256"]
+        == (runtime["dependency_runtime_inventory_sha256"])
+    )
+    assert scope["python_executable_sha256"] == runtime["python_executable_sha256"]
+    assert scope["python_runtime_identity_sha256"] == runtime["python_runtime_identity_sha256"]
+    assert scope["source_import_policy"] == runtime["source_import_policy"]
+
+    prohibitions = cast(list[str], document["explicit_prohibitions"])
+    assert prohibitions == [
+        "NETWORK_OR_SOURCE_CONTACT",
+        "LIVE_SECOND_VINTAGE",
+        "RAW_OR_PRIVATE_CONTENT_ACCESS",
+        "LIVE_RAW_DESTINATION_ACCESS",
+        "M_DRIVE_ACCESS",
+        "GIT_REMOTE_OR_FETCH_ACCESS",
+        "DEPENDENCY_INSTALLATION_OR_CHANGE",
+        "HOST_STORAGE_SECURITY_OR_PRIVILEGE_MUTATION",
+        "MIGRATION_OR_CUTOVER",
+        "IR_A1",
+        "CHECKPOINT_3C",
+        "PHASE_6_OR_LATER",
+        "SCHEDULING",
+        "BROKERAGE_CONNECTION",
+        "RECOMMENDATION_ORDER_OR_TRADE",
+        "USER_OR_RUNTIME_AUTHORITY_RECORD_CREATION",
+    ]
+    future = cast(dict[str, Any], document["future_record_contract"])
+    assert future["split_binding_model"] == (
+        "FREEZE_BINDS_ACCEPTED_DESIGN_AND_SCOPE__LATER_REVIEW_BINDS_EXACT_"
+        "IMPLEMENTATION_COMMIT_AND_SURFACE"
+    )
+    assert future["runtime_record_creation_requires_fresh_user_authorization"] is True
+    assert future["reviewed_implementation_must_be_strict_ancestor"] is True
+    assert future["current_phase_bytes_must_remain_exact"] is True
+
+    offline = cast(dict[str, Any], document["offline_verification_contract"])
+    gate = cast(dict[str, Any], offline["complete_gate"])
+    rehearsal = cast(dict[str, Any], offline["fixture_rehearsal"])
+    assert gate == {
+        "command": ".\\scripts\\check.ps1 -IrI1OfflineVerification",
+        "live_destination_access": False,
+        "network_access": False,
+        "required_result": "PASS",
+    }
+    assert rehearsal["command"] == (
+        ".\\.venv\\Scripts\\python.exe -I -S -B -P scripts\\ir_r1_run.py "
+        "--mode REHEARSE --cutoff 2026-09-04 --run-id "
+        "ir-r1-freeze-proof-20260904 --destination ir-r1-freeze-proof --json"
+    )
+    assert rehearsal["network_access"] is False
+    assert rehearsal["live_destination_access"] is False
+    assert {key: value for key, value in rehearsal.items() if key.startswith("expected_")} == {
+        "expected_adapter_attempt_count": 19,
+        "expected_authority_consumed": False,
+        "expected_contact_possible_count": 0,
+        "expected_contacted_count": 0,
+        "expected_egress_reservation_count": 19,
+        "expected_instrument_count": 19,
+        "expected_inventory_status": "PASS",
+        "expected_no_contact_count": 19,
+        "expected_session_count_per_symbol": 405,
+        "expected_total_record_count": 7_695,
+    }
+
+
+def test_ir_r1_live_retrieval_freeze_reconciles_exact_dependency_runtime() -> None:
+    _payload, document = _ir_r1_freeze_document()
+    frozen = cast(dict[str, Any], document["runtime_identity"])
+    attestation = launcher.attest_dependency_runtime(launcher.EXPECTED_ROOT)
+    try:
+        report = launcher.canonical_dependency_runtime_report(attestation).encode("utf-8")
+        assert attestation.schema_version == frozen["dependency_runtime_schema_version"]
+        assert len(attestation.inventory) == frozen["dependency_runtime_file_count"]
+        assert (
+            sum(item[1] for item in attestation.inventory)
+            == (frozen["dependency_runtime_byte_total"])
+        )
+        assert attestation.inventory_sha256 == frozen["dependency_runtime_inventory_sha256"]
+        assert attestation.python_executable_sha256 == frozen["python_executable_sha256"]
+        assert attestation.python_identity_sha256 == frozen["python_runtime_identity_sha256"]
+        assert len(report) == frozen["canonical_report_byte_count"]
+        assert hashlib.sha256(report).hexdigest().upper() == frozen["canonical_report_sha256"]
+    finally:
+        attestation.close()
+    python_executable = launcher.EXPECTED_ROOT / cast(
+        str, frozen["python_executable_relative_path"]
+    )
+    assert python_executable.stat().st_size == frozen["python_executable_byte_count"]
+
+
 def test_dependency_runtime_inventory_matches_runtime_side_and_reports_exact_files(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -405,12 +1235,31 @@ def test_dependency_runtime_revalidation_refuses_file_addition_or_removal(
         launcher.validate_dependency_runtime(root, attestation)
 
 
+@pytest.mark.parametrize(
+    ("scanner", "expected_error"),
+    [
+        (launcher._runtime_tree_snapshot, SystemExit),
+        (
+            incremental_run_module._ir_r1_dependency_tree_snapshot,
+            SourceAccessNotAuthorizedError,
+        ),
+    ],
+    ids=("launcher", "runtime"),
+)
+@pytest.mark.parametrize(
+    "changed_field",
+    ("st_mode", "st_dev", "st_ino", "st_nlink", "st_mtime_ns", "reparse"),
+)
 def test_dependency_runtime_refuses_mid_scan_directory_identity_change(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    scanner: Callable[[Path, Path], tuple[tuple[Path, ...], tuple[tuple[object, ...], ...]]],
+    expected_error: type[BaseException],
+    changed_field: str,
 ) -> None:
     root, _sources = _source_tree(tmp_path)
-    _dependency_runtime(root, monkeypatch)
+    attestation = _dependency_runtime(root, monkeypatch)
+    attestation.close()
     site_root = root / ".venv/Lib/site-packages"
     original_lstat = os.lstat
     site_calls = 0
@@ -421,20 +1270,109 @@ def test_dependency_runtime_refuses_mid_scan_directory_identity_change(
         if os.path.normcase(os.path.abspath(path)) != os.path.normcase(os.path.abspath(site_root)):
             return observed
         site_calls += 1
+        changes = {
+            "st_mode": observed.st_mode ^ stat.S_IXUSR,
+            "st_dev": observed.st_dev + 1,
+            "st_ino": observed.st_ino + 1,
+            "st_nlink": observed.st_nlink + 1,
+            "st_mtime_ns": observed.st_mtime_ns + 1,
+        }
         return SimpleNamespace(
-            st_mode=observed.st_mode,
-            st_dev=observed.st_dev,
-            st_ino=observed.st_ino + (1 if site_calls > 1 else 0),
+            st_mode=(
+                changes["st_mode"]
+                if site_calls > 1 and changed_field == "st_mode"
+                else observed.st_mode
+            ),
+            st_dev=(
+                changes["st_dev"]
+                if site_calls > 1 and changed_field == "st_dev"
+                else observed.st_dev
+            ),
+            st_ino=(
+                changes["st_ino"]
+                if site_calls > 1 and changed_field == "st_ino"
+                else observed.st_ino
+            ),
             st_size=observed.st_size,
-            st_nlink=observed.st_nlink,
-            st_mtime_ns=observed.st_mtime_ns,
-            st_file_attributes=getattr(observed, "st_file_attributes", 0),
+            st_nlink=(
+                changes["st_nlink"]
+                if site_calls > 1 and changed_field == "st_nlink"
+                else observed.st_nlink
+            ),
+            st_mtime_ns=(
+                changes["st_mtime_ns"]
+                if site_calls > 1 and changed_field == "st_mtime_ns"
+                else observed.st_mtime_ns
+            ),
+            st_file_attributes=(
+                getattr(observed, "st_file_attributes", 0) | launcher._REPARSE_ATTRIBUTE
+                if site_calls > 1 and changed_field == "reparse"
+                else getattr(observed, "st_file_attributes", 0)
+            ),
         )
 
     monkeypatch.setattr(os, "lstat", swapping_lstat)
 
-    with pytest.raises(SystemExit, match="changed during enumeration"):
-        launcher.attest_dependency_runtime(root)
+    with pytest.raises(expected_error):
+        scanner(root, root / ".venv")
+
+
+def test_dependency_runtime_ignores_windows_directory_size_materialization(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, _sources = _source_tree(tmp_path)
+    initial = _dependency_runtime(root, monkeypatch)
+    initial.close()
+    tree_root = root / ".venv"
+    original_lstat = os.lstat
+
+    def scan_with_materializing_size(
+        scanner: Callable[[Path, Path], tuple[tuple[Path, ...], tuple[tuple[object, ...], ...]]],
+    ) -> tuple[tuple[Path, ...], tuple[tuple[object, ...], ...]]:
+        tree_root_calls = 0
+
+        def materializing_lstat(path: str | os.PathLike[str]) -> object:
+            nonlocal tree_root_calls
+            observed = original_lstat(path)
+            if os.path.normcase(os.path.abspath(path)) != os.path.normcase(
+                os.path.abspath(tree_root)
+            ):
+                return observed
+            tree_root_calls += 1
+            return SimpleNamespace(
+                st_mode=observed.st_mode,
+                st_dev=observed.st_dev,
+                st_ino=observed.st_ino,
+                st_size=0 if tree_root_calls == 1 else 4096,
+                st_nlink=observed.st_nlink,
+                st_mtime_ns=observed.st_mtime_ns,
+                st_file_attributes=getattr(observed, "st_file_attributes", 0),
+            )
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(os, "lstat", materializing_lstat)
+            files, snapshot = scanner(root, tree_root)
+        assert tree_root_calls >= 2
+        return files, snapshot
+
+    launcher_files, launcher_snapshot = scan_with_materializing_size(
+        launcher._runtime_tree_snapshot
+    )
+    runtime_files, runtime_snapshot = scan_with_materializing_size(
+        incremental_run_module._ir_r1_dependency_tree_snapshot
+    )
+
+    assert tuple(path.relative_to(root).as_posix() for path in launcher_files) == tuple(
+        path.relative_to(root).as_posix() for path in runtime_files
+    )
+    assert launcher_snapshot == runtime_snapshot
+    tree_entry = next(entry for entry in launcher_snapshot if entry[0] == ".venv")
+    assert tree_entry[1] == "DIRECTORY"
+    tree_root_metadata = os.lstat(tree_root)
+    assert tree_entry[5] == 0
+    assert tree_entry[6] == tree_root_metadata.st_nlink
+    assert tree_entry[7] == tree_root_metadata.st_mtime_ns
 
 
 def test_retained_handle_must_match_a_second_path_open(
@@ -1532,20 +2470,60 @@ def test_launcher_and_runtime_authority_construct_the_same_exact_command() -> No
     )
     assert "-I -S -B -P -c" in expected
     assert "scripts\\ir_r1_run.py" in expected
-    assert "[System.IO.File]::ReadAllBytes($l)" in expected
-    assert "[System.IO.FileShare]::Read" in expected
-    assert "$j" in expected
-    assert expected.index("$j") > expected.index("$p.Start()")
-    assert f"if ($a -cne '{launcher_sha256}')" in expected
-    assert "$i.RedirectStandardInput=$true" in expected
-    assert "$e=$i.EnvironmentVariables;$e.Clear()" in expected
-    assert "$e['SystemRoot']=$w;$e['WINDIR']=$w" in expected
+    assert "scripts\\ir_r1_controller.ps1" in expected
+    assert "[IO.File]::ReadAllBytes($c)" in expected
+    assert "[Text.UTF8Encoding]::new($false,$true).GetString($b)" in expected
+    assert "[scriptblock]::Create($u)" in expected
+    assert "[IO.FileMode]::CreateNew" in expected
+    assert "ATTEMPT_LEDGER_ONLY" in expected
+    assert "if($p-eq$w){break}" in expected
+    controller_text = (launcher.EXPECTED_ROOT / Path(launcher.CONTROLLER_RELATIVE_PATH)).read_text(
+        encoding="utf-8"
+    )
+    assert "[System.IO.File]::ReadAllBytes($LauncherPath)" in controller_text
+    assert "[System.IO.FileShare]::Read" in controller_text
+    assert controller_text.index("$postStartPythonSha256") > controller_text.index(
+        "$childProcess.Start()"
+    )
+    assert "$startInfo.RedirectStandardInput = $true" in controller_text
+    assert "$childEnvironment.Clear()" in controller_text
+    assert "$childEnvironment['SystemRoot'] = $windowsRoot" in controller_text
+    assert "$childEnvironment['WINDIR'] = $windowsRoot" in controller_text
+    assert "if ($candidate -ieq $boundary)" in controller_text
+    assert controller_text.index("if ($candidate -ieq $boundary)") < controller_text.index(
+        "$candidate = [System.IO.Path]::GetDirectoryName($candidate)"
+    )
     assert launcher._BOOTSTRAP_PROFILE_ENV in expected
-    assert "$p.StandardInput.BaseStream.Write($b,0,$b.Length)" in expected
+    assert "$childProcess.StandardInput.BaseStream.Write(" in controller_text
     assert "ToBase64String" not in expected
+    assert "ReadToEnd" not in expected
+    assert "ReadToEnd" not in controller_text
     assert len(expected) < 4_096
     assert len(expected.encode("utf-16-le")) // 2 < 4_096
     assert not expected.startswith("mrie ")
+
+
+def test_diagnostic_chain_validation_never_probes_above_authorized_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "project"
+    reports = root / "reports"
+    reports.mkdir(parents=True)
+    observed: list[Path] = []
+    original = launcher._is_direct_directory
+
+    def recording_check(path: Path) -> bool:
+        observed.append(path)
+        return original(path)
+
+    monkeypatch.setattr(launcher, "_is_direct_directory", recording_check)
+
+    assert launcher._is_direct_directory_chain(reports, root)
+    assert observed == [reports, root]
+    observed.clear()
+    assert not launcher._is_direct_directory_chain(root.parent, root)
+    assert observed == []
 
 
 @pytest.mark.parametrize("json_output", [False, True], ids=["text", "json"])
@@ -1553,6 +2531,7 @@ def test_process_start_info_round_trip_attests_exact_scrubbed_child(
     tmp_path: Path,
     json_output: bool,
 ) -> None:
+    (tmp_path / "reports").mkdir()
     launcher_path = tmp_path / "safe-bootstrap-probe.py"
     probe_payload = (
         b"import json,os,sys\n"
@@ -1655,6 +2634,379 @@ def test_process_start_info_round_trip_attests_exact_scrubbed_child(
         launcher._BOOTSTRAP_PROFILE_ENV.casefold(),
     }
     assert len(command.encode("utf-16-le")) // 2 < 4_096
+
+
+def test_wrapper_rejects_controller_substitution_with_bounded_diagnostic(
+    tmp_path: Path,
+) -> None:
+    marker = tmp_path / "substituted-controller-ran"
+    controller_path = tmp_path / "ir_r1_controller.ps1"
+    controller_path.write_bytes(
+        (launcher.EXPECTED_ROOT / Path(launcher.CONTROLLER_RELATIVE_PATH)).read_bytes()
+    )
+    command, diagnostic_directory, _launcher_path = _controller_probe_command(
+        tmp_path,
+        launcher_payload=b"VALUE = 'reviewed launcher'\n",
+        controller_path=controller_path,
+    )
+    sentinel = "SENTINEL_CONTROLLER_SUBSTITUTION"
+    controller_path.write_text(
+        f"Set-Content -LiteralPath {str(marker)!r} -Value {sentinel!r}\n",
+        encoding="utf-8",
+    )
+
+    completed = _run_windows_power_shell(command)
+
+    assert completed.returncode != 0
+    assert not marker.exists()
+    reservation = diagnostic_directory / "wrapper-01-reserved.json"
+    terminal = diagnostic_directory / "wrapper-01-terminal.json"
+    assert reservation.is_file()
+    assert terminal.is_file()
+    observed = json.loads(terminal.read_bytes())
+    assert observed["writer"] == "WRAPPER"
+    assert observed["stage"] == "CONTROLLER_HASH"
+    assert observed["status"] == "FAIL"
+    assert observed["reason"] == "WRAPPER_FAILURE"
+    assert observed["contact_evidence"] == "ATTEMPT_LEDGER_ONLY"
+    assert sentinel.encode() not in terminal.read_bytes()
+    assert terminal.stat().st_size <= launcher._DIAGNOSTIC_RECORD_MAX_BYTES
+
+
+def test_controller_records_child_failure_without_persisting_child_output(
+    tmp_path: Path,
+) -> None:
+    sentinel = "SENTINEL_SECRET https://example.invalid cookie=secret"
+    command, diagnostic_directory, _launcher_path = _controller_probe_command(
+        tmp_path,
+        launcher_payload=f"raise SystemExit({sentinel!r})\n".encode(),
+    )
+
+    completed = _run_windows_power_shell(command)
+
+    assert completed.returncode != 0
+    expected_names = {
+        "controller-01-reserved.json",
+        "controller-01-child-started.json",
+        "controller-01-stdin-closed.json",
+        "controller-01-terminal.json",
+        "wrapper-01-reserved.json",
+        "wrapper-01-terminal.json",
+    }
+    assert {path.name for path in diagnostic_directory.iterdir()} == expected_names
+    terminal = diagnostic_directory / "controller-01-terminal.json"
+    observed = json.loads(terminal.read_bytes())
+    assert observed["writer"] == "CONTROLLER"
+    assert observed["event"] == "TERMINAL"
+    assert observed["stage"] == "CHILD_EXIT"
+    assert observed["status"] == "FAIL"
+    assert observed["reason"] == "CHILD_FAILED_BEFORE_LAUNCHER_JOURNAL"
+    assert observed["child_exit_code"] == 1
+    assert observed["contact_evidence"] == "ATTEMPT_LEDGER_ONLY"
+    assert set(observed) == {
+        "schema_version",
+        "writer",
+        "diagnostic_token",
+        "slot",
+        "event",
+        "stage",
+        "status",
+        "reason",
+        "child_exit_code",
+        "contact_evidence",
+    }
+    for path in diagnostic_directory.iterdir():
+        payload = path.read_bytes()
+        assert len(payload) <= launcher._DIAGNOSTIC_RECORD_MAX_BYTES
+        assert sentinel.encode() not in payload
+        assert b"example.invalid" not in payload
+        assert b"cookie=secret" not in payload
+
+
+def test_stale_launcher_reservation_is_not_current_child_evidence(tmp_path: Path) -> None:
+    sentinel = "SENTINEL_STALE_RESERVATION"
+    command, diagnostic_directory, _launcher_path = _controller_probe_command(
+        tmp_path,
+        launcher_payload=f"raise SystemExit({sentinel!r})\n".encode(),
+    )
+    diagnostic_directory.mkdir(parents=True)
+    stale = diagnostic_directory / "launcher-01-reserved.json"
+    stale.write_bytes(b"immutable-stale-reservation")
+
+    completed = _run_windows_power_shell(command)
+
+    assert completed.returncode != 0
+    assert stale.read_bytes() == b"immutable-stale-reservation"
+    terminal = diagnostic_directory / "controller-01-terminal.json"
+    observed = json.loads(terminal.read_bytes())
+    assert observed["reason"] == "CHILD_FAILED_BEFORE_LAUNCHER_JOURNAL"
+    assert sentinel.encode() not in terminal.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("include_terminal", "expected_reason"),
+    [
+        (False, "CHILD_FAILED_WITHOUT_LAUNCHER_TERMINAL"),
+        (True, "CHILD_FAILED_SEE_LAUNCHER_TERMINAL"),
+    ],
+)
+def test_controller_classifies_only_new_launcher_journal_files(
+    tmp_path: Path,
+    include_terminal: bool,
+    expected_reason: str,
+) -> None:
+    diagnostic_root = launcher._DIAGNOSTIC_ROOT_RELATIVE_PATH.as_posix()
+    terminal_write = (
+        "(d / 'launcher-01-terminal.json').open('xb').write(b'terminal')\n"
+        if include_terminal
+        else ""
+    )
+    payload = (
+        "from pathlib import Path\n"
+        f"root = Path({diagnostic_root!r})\n"
+        "d = next(path for path in root.iterdir() if path.is_dir())\n"
+        "(d / 'launcher-01-reserved.json').open('xb').write(b'reserved')\n"
+        f"{terminal_write}"
+        "raise SystemExit(2)\n"
+    ).encode()
+    command, diagnostic_directory, _launcher_path = _controller_probe_command(
+        tmp_path,
+        launcher_payload=payload,
+    )
+
+    completed = _run_windows_power_shell(command)
+
+    assert completed.returncode != 0
+    terminal = diagnostic_directory / "controller-01-terminal.json"
+    observed = json.loads(terminal.read_bytes())
+    assert observed["reason"] == expected_reason
+    assert observed["child_exit_code"] == 2
+
+
+def test_post_start_marker_collision_does_not_detach_or_fail_valid_child(
+    tmp_path: Path,
+) -> None:
+    completion = tmp_path / "child-completed"
+    payload = (
+        "from pathlib import Path\n"
+        f"Path({str(completion)!r}).write_text('complete', encoding='utf-8')\n"
+    ).encode()
+    command, diagnostic_directory, _launcher_path = _controller_probe_command(
+        tmp_path,
+        launcher_payload=payload,
+    )
+    diagnostic_directory.mkdir(parents=True)
+    collision = diagnostic_directory / "controller-01-stdin-closed.json"
+    collision.write_bytes(b"immutable-collision")
+
+    completed = _run_windows_power_shell(command)
+
+    assert completed.returncode == 0, completed.stderr.decode(errors="replace")
+    assert completion.read_text(encoding="utf-8") == "complete"
+    assert collision.read_bytes() == b"immutable-collision"
+    terminal = diagnostic_directory / "controller-01-terminal.json"
+    observed = json.loads(terminal.read_bytes())
+    assert observed["status"] == "PASS"
+    assert observed["reason"] == "NONE"
+    assert observed["child_exit_code"] == 0
+
+
+def test_fatal_post_start_controller_failure_kills_and_reconciles_child(
+    tmp_path: Path,
+) -> None:
+    marker = tmp_path / "detached-child-marker"
+    controller_path = tmp_path / "ir_r1_controller.ps1"
+    controller_text = (launcher.EXPECTED_ROOT / Path(launcher.CONTROLLER_RELATIVE_PATH)).read_text(
+        encoding="utf-8"
+    )
+    child_wait = "    $diagnosticStage = 'CHILD_WAIT'\n"
+    assert controller_text.count(child_wait) == 1
+    controller_path.write_text(
+        controller_text.replace(
+            child_wait,
+            "    throw 'synthetic fatal after stdin close'\n" + child_wait,
+        ),
+        encoding="utf-8",
+    )
+    payload = (
+        "import time\n"
+        "from pathlib import Path\n"
+        "time.sleep(1.0)\n"
+        f"Path({str(marker)!r}).write_text('detached', encoding='utf-8')\n"
+    ).encode()
+    command, diagnostic_directory, _launcher_path = _controller_probe_command(
+        tmp_path,
+        launcher_payload=payload,
+        controller_path=controller_path,
+    )
+
+    completed = _run_windows_power_shell(command)
+    time.sleep(1.2)
+
+    assert completed.returncode != 0
+    assert not marker.exists()
+    terminal = diagnostic_directory / "controller-01-terminal.json"
+    observed = json.loads(terminal.read_bytes())
+    assert observed["stage"] == "STDIN_CLOSED"
+    assert observed["reason"] == "CONTROLLER_FAILURE"
+    assert observed["child_exit_code"] is not None
+
+
+def test_exhausted_wrapper_slots_block_before_controller_and_preserve_bytes(
+    tmp_path: Path,
+) -> None:
+    marker = tmp_path / "controller-ran"
+    controller_path = tmp_path / "ir_r1_controller.ps1"
+    controller_path.write_text(
+        f"Set-Content -LiteralPath {str(marker)!r} -Value 'reached'\n",
+        encoding="utf-8",
+    )
+    command, diagnostic_directory, _launcher_path = _controller_probe_command(
+        tmp_path,
+        launcher_payload=b"VALUE = 'must not run'\n",
+        controller_path=controller_path,
+    )
+    diagnostic_directory.mkdir(parents=True)
+    originals: dict[Path, bytes] = {}
+    for slot in range(1, launcher._DIAGNOSTIC_SLOT_COUNT + 1):
+        path = diagnostic_directory / f"wrapper-{slot:02d}-reserved.json"
+        originals[path] = f"immutable-{slot}".encode()
+        path.write_bytes(originals[path])
+
+    completed = _run_windows_power_shell(command)
+
+    assert completed.returncode != 0
+    assert not marker.exists()
+    assert {path: path.read_bytes() for path in originals} == originals
+    assert set(diagnostic_directory.iterdir()) == set(originals)
+
+
+def test_python_diagnostic_journal_is_bounded_create_once_and_fixed_code_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "reports").mkdir()
+    monkeypatch.setattr(launcher, "EXPECTED_ROOT", tmp_path)
+    state = launcher._LIVE_DIAGNOSTIC_STATE
+    original = (
+        state.token,
+        state.directory,
+        state.slot,
+        state.stage,
+        state.terminal_written,
+    )
+    state.token = None
+    state.directory = None
+    state.slot = None
+    state.stage = "NOT_INITIALIZED"
+    state.terminal_written = False
+    try:
+        launcher._initialize_live_diagnostics("A" * 64)
+        launcher._write_live_diagnostic_marker(
+            name="runtime-attested",
+            event="RUNTIME_ATTESTED",
+            status_value="STARTED",
+            reason="NONE",
+        )
+        marker = cast(Path, state.directory) / "launcher-01-runtime-attested.json"
+        before = marker.read_bytes()
+        with pytest.raises(FileExistsError):
+            launcher._write_live_diagnostic_marker(
+                name="runtime-attested",
+                event="RUNTIME_ATTESTED",
+                status_value="STARTED",
+                reason="NONE",
+            )
+        assert marker.read_bytes() == before
+        with pytest.raises(OSError, match="diagnostic state is invalid"):
+            launcher._diagnostic_record_bytes(
+                event="TERMINAL",
+                status_value="FAIL",
+                reason="SENTINEL SECRET URL",
+            )
+        with pytest.raises(OSError, match="diagnostic slot is unavailable"):
+            launcher._write_live_diagnostic_marker(
+                name="../escaped",
+                event="TERMINAL",
+                status_value="FAIL",
+                reason="ARGUMENTS_PARSED_CONTROLLED_EXIT",
+            )
+        launcher._write_live_terminal_diagnostic(
+            status_value="FAIL",
+            reason="ARGUMENTS_PARSED_CONTROLLED_EXIT",
+            child_exit_code=2,
+        )
+        terminal = cast(Path, state.directory) / "launcher-01-terminal.json"
+        observed = json.loads(terminal.read_bytes())
+        assert observed["stage"] == "ARGUMENTS_PARSED"
+        assert observed["reason"] == "ARGUMENTS_PARSED_CONTROLLED_EXIT"
+        assert observed["child_exit_code"] == 2
+        assert set(observed) == {
+            "schema_version",
+            "writer",
+            "diagnostic_token",
+            "slot",
+            "event",
+            "stage",
+            "status",
+            "reason",
+            "child_exit_code",
+            "contact_evidence",
+        }
+        assert terminal.stat().st_size <= launcher._DIAGNOSTIC_RECORD_MAX_BYTES
+    finally:
+        (
+            state.token,
+            state.directory,
+            state.slot,
+            state.stage,
+            state.terminal_written,
+        ) = original
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction proof")
+def test_wrapper_refuses_junction_ancestor_before_diagnostic_creation(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "target"
+    (target / "reports").mkdir(parents=True)
+    linked_root = tmp_path / "linked-root"
+    linked = subprocess.run(
+        ["cmd.exe", "/d", "/c", "mklink", "/J", str(linked_root), str(target)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    if linked.returncode != 0:
+        pytest.skip(
+            "directory junction capability unavailable: " + linked.stderr.decode(errors="replace")
+        )
+    launcher_path = target / "probe.py"
+    launcher_payload = b"VALUE = 'must not run'\n"
+    launcher_path.write_bytes(launcher_payload)
+    python_executable = Path(sys.executable)
+    command = launcher.verified_launcher_bootstrap_command(
+        python_executable=python_executable,
+        launcher_path=launcher_path,
+        launcher_sha256=hashlib.sha256(launcher_payload).hexdigest().upper(),
+        python_executable_sha256=hashlib.sha256(python_executable.read_bytes()).hexdigest().upper(),
+        dependency_runtime_inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
+        python_runtime_identity_sha256=PYTHON_RUNTIME_SHA256,
+        cutoff="2026-09-04",
+        run_id="ir-r1-reparse-proof-20260904",
+        destination="data/raw/yahoo",
+        json_output=True,
+        working_directory=linked_root,
+    )
+
+    try:
+        completed = _run_windows_power_shell(command)
+
+        assert completed.returncode != 0
+        assert not (target / "reports/ir-r1-runtime-diagnostics").exists()
+    finally:
+        os.rmdir(linked_root)
 
 
 def _exact_current_launcher_process() -> tuple[Path, str, tuple[str, ...]]:
@@ -1831,12 +3183,27 @@ def test_stage_zero_rejects_changed_stdin_before_payload_behavior(
 def test_power_shell_byte_mutation_after_hash_is_rejected_before_payload_behavior(
     tmp_path: Path,
 ) -> None:
+    (tmp_path / "reports").mkdir()
     launcher_path = tmp_path / "reviewed-safe-launcher.py"
     reviewed = b"VALUE = 'reviewed-safe'\n"
     launcher_path.write_bytes(reviewed)
     marker = tmp_path / "mutated-stdin-executed"
     malicious = (
         f"__import__('pathlib').Path({str(marker)!r}).write_text('reached',encoding='utf-8')"
+    )
+    controller_path = tmp_path / "ir_r1_controller.ps1"
+    controller_text = (launcher.EXPECTED_ROOT / Path(launcher.CONTROLLER_RELATIVE_PATH)).read_text(
+        encoding="utf-8"
+    )
+    transfer_marker = "    $childProcess.StandardInput.BaseStream.Write(\n"
+    assert controller_text.count(transfer_marker) == 1
+    attack = (
+        "    $launcherBytes = [System.Text.Encoding]::UTF8.GetBytes("
+        f"{launcher._powershell_literal(malicious)})\n"
+    )
+    controller_path.write_text(
+        controller_text.replace(transfer_marker, attack + transfer_marker),
+        encoding="utf-8",
     )
     python_executable = Path(sys.executable)
     command = launcher.verified_launcher_bootstrap_command(
@@ -1853,11 +3220,8 @@ def test_power_shell_byte_mutation_after_hash_is_rejected_before_payload_behavio
         destination="data/raw/yahoo",
         json_output=True,
         working_directory=tmp_path,
+        controller_path=controller_path,
     )
-    write_marker = "$p.StandardInput.BaseStream.Write($b,0,$b.Length);"
-    assert command.count(write_marker) == 1
-    attack = f"$b=[System.Text.Encoding]::UTF8.GetBytes({launcher._powershell_literal(malicious)});"
-    attacked_command = command.replace(write_marker, attack + write_marker)
     powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
     completed = subprocess.run(
@@ -1866,7 +3230,7 @@ def test_power_shell_byte_mutation_after_hash_is_rejected_before_payload_behavio
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            attacked_command,
+            command,
         ],
         stdin=subprocess.DEVNULL,
         capture_output=True,
@@ -1894,6 +3258,27 @@ def test_process_start_info_drift_is_rejected_before_governed_behavior(
     launcher_path, launcher_sha256, process_argv = _exact_current_launcher_process()
     python_executable = Path(sys.executable)
     python_sha256 = hashlib.sha256(python_executable.read_bytes()).hexdigest().upper()
+    controller_path = tmp_path / "ir_r1_controller.ps1"
+    controller_text = (launcher.EXPECTED_ROOT / Path(launcher.CONTROLLER_RELATIVE_PATH)).read_text(
+        encoding="utf-8"
+    )
+    if mutation == "file-name":
+        controller_text = controller_text.replace(
+            "$startInfo.FileName = $PythonExecutable",
+            f"$startInfo.FileName = {launcher._powershell_literal(BASE_PYTHON_EXECUTABLE)}",
+        )
+    elif mutation == "arguments":
+        changed_arguments = subprocess.list2cmdline(("-E", *process_argv))
+        controller_text = controller_text.replace(
+            "$startInfo.Arguments = $ProcessArguments",
+            f"$startInfo.Arguments = {launcher._powershell_literal(changed_arguments)}",
+        )
+    else:
+        controller_text = controller_text.replace(
+            "$startInfo.WorkingDirectory = $WorkingDirectory",
+            f"$startInfo.WorkingDirectory = {launcher._powershell_literal(str(tmp_path))}",
+        )
+    controller_path.write_text(controller_text, encoding="utf-8")
     command = launcher.verified_launcher_bootstrap_command(
         python_executable=python_executable,
         launcher_path=launcher_path,
@@ -1906,24 +3291,8 @@ def test_process_start_info_drift_is_rejected_before_governed_behavior(
         destination="data/raw/yahoo",
         json_output=True,
         working_directory=launcher.EXPECTED_ROOT,
+        controller_path=controller_path,
     )
-    if mutation == "file-name":
-        command = command.replace(
-            "$i.FileName=$y;",
-            f"$i.FileName={launcher._powershell_literal(BASE_PYTHON_EXECUTABLE)};",
-        )
-    elif mutation == "arguments":
-        exact_arguments = subprocess.list2cmdline(process_argv)
-        changed_arguments = subprocess.list2cmdline(("-E", *process_argv))
-        command = command.replace(
-            f"$i.Arguments={launcher._powershell_literal(exact_arguments)};",
-            f"$i.Arguments={launcher._powershell_literal(changed_arguments)};",
-        )
-    else:
-        command = command.replace(
-            f"$i.WorkingDirectory={launcher._powershell_literal(str(launcher.EXPECTED_ROOT))};",
-            f"$i.WorkingDirectory={launcher._powershell_literal(str(tmp_path))};",
-        )
     powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
     completed = subprocess.run(
@@ -1973,6 +3342,7 @@ def test_shared_entry_module_dispatches_rehearsal_without_live_path(
 def test_external_hash_gate_refuses_modified_launcher_before_any_behavior(
     tmp_path: Path,
 ) -> None:
+    (tmp_path / "reports").mkdir()
     launcher_path = tmp_path / "ir_r1_run.py"
     marker = tmp_path / "live-behavior-was-reached"
     reviewed = b"raise AssertionError('reviewed placeholder')\n"
@@ -2018,6 +3388,7 @@ def test_external_hash_gate_refuses_modified_launcher_before_any_behavior(
 def test_external_hash_gate_refuses_python_substitution_before_launcher_behavior(
     tmp_path: Path,
 ) -> None:
+    (tmp_path / "reports").mkdir()
     python_path = tmp_path / "python.exe"
     launcher_path = tmp_path / "ir_r1_run.py"
     marker = tmp_path / "launcher-was-reached"
@@ -2059,6 +3430,7 @@ def test_external_hash_gate_refuses_python_substitution_before_launcher_behavior
 def test_retained_python_handle_blocks_mutation_after_hash_before_process_start(
     tmp_path: Path,
 ) -> None:
+    (tmp_path / "reports").mkdir()
     python_path = tmp_path / "python.exe"
     launcher_path = tmp_path / "ir_r1_run.py"
     marker = tmp_path / "launcher-was-reached"
@@ -2068,6 +3440,20 @@ def test_retained_python_handle_blocks_mutation_after_hash_before_process_start(
     ).encode()
     python_path.write_bytes(python_payload)
     launcher_path.write_bytes(launcher_payload)
+    controller_path = tmp_path / "ir_r1_controller.ps1"
+    controller_text = (launcher.EXPECTED_ROOT / Path(launcher.CONTROLLER_RELATIVE_PATH)).read_text(
+        encoding="utf-8"
+    )
+    process_marker = "    $diagnosticStage = 'LAUNCHER_READ'\n"
+    assert controller_text.count(process_marker) == 1
+    attack = (
+        "    $attackBytes = [System.Text.Encoding]::ASCII.GetBytes('substituted')\n"
+        "    [System.IO.File]::WriteAllBytes($PythonExecutable, $attackBytes)\n"
+    )
+    controller_path.write_text(
+        controller_text.replace(process_marker, attack + process_marker),
+        encoding="utf-8",
+    )
     command = launcher.verified_launcher_bootstrap_command(
         python_executable=python_path,
         launcher_path=launcher_path,
@@ -2079,16 +3465,9 @@ def test_retained_python_handle_blocks_mutation_after_hash_before_process_start(
         run_id="ir-r1-offline-proof-20260904",
         destination="data/raw/yahoo",
         json_output=True,
+        working_directory=tmp_path,
+        controller_path=controller_path,
     )
-    process_marker = "$i=[System.Diagnostics.ProcessStartInfo]::new();"
-    assert command.count(process_marker) == 1
-    attack = (
-        "$attack=[System.Text.Encoding]::ASCII.GetBytes('substituted');"
-        "[System.IO.File]::WriteAllBytes($y,$attack);"
-    )
-    attacked_command = command.replace(process_marker, attack + process_marker)
-    assert attacked_command.index(attack) > attacked_command.index("$h")
-    assert attacked_command.index(attack) < attacked_command.index("$p.Start()")
 
     completed = subprocess.run(
         [
@@ -2096,7 +3475,7 @@ def test_retained_python_handle_blocks_mutation_after_hash_before_process_start(
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            attacked_command,
+            command,
         ],
         stdin=subprocess.DEVNULL,
         capture_output=True,
@@ -2111,6 +3490,7 @@ def test_retained_python_handle_blocks_mutation_after_hash_before_process_start(
 def test_external_hash_gate_streams_current_launcher_size_without_argv_growth(
     tmp_path: Path,
 ) -> None:
+    (tmp_path / "reports").mkdir()
     current_launcher = Path(launcher.__file__).read_bytes()
     launcher_path = tmp_path / "same-size-safe-launcher.py"
     marker = tmp_path / "received-byte-count"

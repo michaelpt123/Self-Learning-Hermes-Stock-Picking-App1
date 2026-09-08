@@ -6,6 +6,8 @@ from typing import NoReturn
 
 import pytest
 
+SYNTHETIC_IR_R1_CONTROLLER_BYTES = b"# synthetic hash-only IR-R1 controller fixture\n"
+
 
 def skip_windows_symlink_privilege_error(exc: OSError, *, kind: str) -> NoReturn:
     """Skip only the documented Windows privilege denial; fail on every other error."""
@@ -29,6 +31,8 @@ def create_governed_root(
         (root / "docs/ARCHITECTURE_BLUEPRINT.md").write_bytes(
             b"# Disposable MRIE IR-I1 synthetic rehearsal marker\n"
         )
+        (root / "scripts").mkdir(exist_ok=True)
+        (root / "scripts/ir_r1_controller.ps1").write_bytes(SYNTHETIC_IR_R1_CONTROLLER_BYTES)
     else:
         (root / "AGENTS.md").write_text("# Test marker\n", encoding="utf-8")
         (root / "pyproject.toml").write_text("[project]\nname='test'\n", encoding="utf-8")

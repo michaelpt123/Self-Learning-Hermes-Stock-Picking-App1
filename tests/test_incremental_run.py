@@ -114,7 +114,7 @@ from mrie.sources.yfinance_live import (
     YahooChartReceipt,
     YFinanceLiveClient,
 )
-from tests.support import create_governed_root
+from tests.support import SYNTHETIC_IR_R1_CONTROLLER_BYTES, create_governed_root
 
 NOW = datetime(2026, 9, 7, 12, 0, tzinfo=UTC)
 CUTOFF = date(2026, 9, 4)
@@ -2156,6 +2156,7 @@ def _tracked_governance_root(
     (root / "scripts").mkdir()
     launcher_payload = b"# reviewed source-only launcher\n"
     (root / "scripts/ir_r1_run.py").write_bytes(launcher_payload)
+    (root / "scripts/ir_r1_controller.ps1").write_bytes(SYNTHETIC_IR_R1_CONTROLLER_BYTES)
     (root / "docs/CURRENT_PHASE.md").write_bytes(CURRENT_PHASE_IR_I1_BYTES)
     (root / "docs/PROJECT_MEMORY.md").write_bytes(b"# implementation memory\n")
     (root / "docs/timeline").mkdir()

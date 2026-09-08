@@ -1,21 +1,44 @@
 # IR-R1 Runtime Trust Boundary
 
-**Status:** Offline IR-I1 implementation note; no live authority
-**Scope:** Future exact IR-R1 launcher only
+**Status:** IR-R1 offline freeze candidate; no live authority
+**Scope:** Exact reviewed IR-R1 wrapper, controller, launcher, and runtime only
 
-The future live launcher treats the project-local `.venv` as an exactly
+The proposed live launcher treats the project-local `.venv` as an exactly
 inventoried, content-addressed **drift-detection boundary**. It is not an
 adversarially sealed namespace. Before that boundary is scanned or exposed to
-Python imports, a fixed stage-zero protocol and the launcher use only the
-Python standard library. PowerShell hashes a retained read-only handle for the
-exact project-local `python.exe`, reads and hashes the launcher, and starts an
-absolute `ProcessStartInfo` with the reviewed argument string and project
-working directory. It disables shell execution and user-profile loading,
-redirects standard input, clears the inherited environment, restores only
-`SystemRoot` and `WINDIR`, and adds one reserved profile-hash marker. Host
-`MRIE_*`, `GIT_*`, `PYTHON*`, proxy, `PATH`, temporary-directory, and other
-ambient variables therefore do not enter the Python child. The absolute Git
-executable was separately exercised under the resulting minimal environment.
+Python imports, the outer PowerShell wrapper, a hash-verified project-local
+PowerShell controller, a fixed Python stage-zero protocol, and the launcher use
+only host facilities and the Python standard library.
+
+The outer wrapper validates the existing `reports`-to-project-root lexical
+directory chain, stopping at the exact authorized root without inspecting its
+parent, before creating the diagnostic subdirectories. It validates each new
+subdirectory back to that same root after creation and revalidates the chain
+around each create-once diagnostic write. It then reads the controller bytes
+once, checks their exact SHA-256, strictly decodes those same bytes as UTF-8,
+and invokes the resulting script block in memory. The controller independently
+rechecks the same root-bounded chain, reserves its diagnostic slot, records the
+pre-child state of exactly three launcher reservation and terminal filenames,
+hashes a retained read-only handle for the exact project-local `python.exe`,
+and reads and hashes the launcher. It starts an absolute `ProcessStartInfo`
+with the reviewed argument string and project working directory. It disables
+shell execution and user-profile loading, redirects standard input, clears the
+inherited environment, restores only `SystemRoot` and `WINDIR`, and adds one
+reserved profile-hash marker. Host `MRIE_*`, `GIT_*`, `PYTHON*`, proxy,
+`PATH`, temporary-directory, and other ambient variables therefore do not
+enter the Python child. The absolute Git executable was separately exercised
+under the resulting minimal environment.
+
+After child creation the controller's progress-marker writes are best-effort;
+a marker collision cannot convert a successful child into a false failure or
+leave it detached. Every handled fatal path, including controller exceptions
+after process start and the controller's final cleanup path, closes standard
+input, terminates a still-running child, waits for reconciliation, and only then
+returns. A nonzero child exit is classified without capturing child output by
+comparing only the exact pre-recorded and post-exit launcher journal filenames:
+before launcher journal, journal without launcher terminal, launcher terminal
+present, or journal state unknown. These categories are operational diagnostics,
+not source-contact evidence.
 
 The `-I -S -B -P -c` stage-zero code reads standard input exactly once and
 checks its SHA-256 against the launcher hash argument before compilation. It
@@ -38,6 +61,25 @@ record, exact tracked `docs/CURRENT_PHASE.md` bytes with one canonical active
 IR-R1 declaration, reviewed Git ancestry, and complete non-governance
 implementation surface.
 
+## Bounded non-authoritative diagnostics
+
+The wrapper, controller, and launcher use the same fixed field set under
+`mrie.ir_r1_diagnostic.v1`: schema version, writer, diagnostic token, slot,
+event, stage, status, fixed reason code, child exit code (nullable), and
+`contact_evidence=ATTEMPT_LEDGER_ONLY`. Events, stages, reasons, statuses, and
+marker filenames are finite allowlists. Records never contain exception text,
+standard output, standard error, commands, environment values, URLs, headers,
+cookies, or response bytes. Child output is not redirected or retained.
+
+Each writer has three create-once slots and each record is at most 2,048 bytes.
+The wrapper can create at most two records per slot (six total), the controller
+at most four per slot (12 total), and the launcher at most four per slot (12
+total): no more than 30 bounded files for one diagnostic token. A required
+reservation failure blocks before child creation; later progress or terminal
+record failures are best-effort so diagnostics cannot strand a live child.
+Only the immutable adapter-attempt and egress ledger can establish source
+contact or authority consumption. Diagnostic records explicitly cannot do so.
+
 After governance passes, the launcher enumerates and hashes every regular file
 under `.venv` exactly once. The inventory therefore includes `Scripts`, `Lib`,
 `Lib/site-packages`, bytecode, extension modules, DLLs, metadata, and other
@@ -50,6 +92,14 @@ finder/loader that requires an inventoried entry and checks retained identities
 before and after module execution. Each possible provider fetch performs
 bounded handle, import-boundary, and loaded-module checks; it does not re-hash
 the dependency tree.
+
+Directory path comparisons bind type/mode, volume/device, file identity, link
+count, and modification time while excluding only directory size. On Windows,
+an unmodified directory's reported size can materialize from zero to an
+allocation-sized value merely because it was enumerated. The complete directory
+and file set is still inventoried twice, every regular file retains its full
+metadata and content identity, reparse status is checked explicitly, and each
+directory's retained Windows handles must agree with one another.
 
 The external PowerShell bootstrap keeps `python.exe` open with read-only sharing
 from its first SHA-256 calculation through child creation, then hashes that same
@@ -67,19 +117,26 @@ consequences where possible. A malicious parent able to replace the bootstrap
 and forge all observable state remains outside this design's threat boundary.
 
 This design therefore explicitly trusts that no concurrent same-account process
-mutates or substitutes the MRIE project, `.venv`, its ancestor namespace, or
-new dependency/resource/DLL names during the one governed run. That assumption
-is appropriate for the dedicated single-user machine and is a conscious limit,
-not a hidden security claim. The installed base CPython runtime to which the
-virtual environment delegates, the Windows kernel and loader, system DLLs,
-PowerShell, .NET process creation, the absolute Git executable, device/storage
-firmware, and all other host components outside the authorized project root are
-also trusted host assumptions. These checks do not provide a kernel-mediated
-atomic snapshot or an atomic namespace guarantee.
+mutates or substitutes the MRIE project, `.venv`, its ancestor namespace, the
+diagnostic namespace, or new dependency/resource/DLL names during the one
+governed run. The wrapper, controller, and launcher perform full lexical
+ancestor validation and revalidation, but those checks are not atomic against
+an active same-account namespace attacker. The assumption is appropriate for
+the dedicated single-user machine and is a conscious limit, not a hidden
+security claim. The installed base CPython runtime to which the virtual
+environment delegates, the Windows kernel and loader, system DLLs, PowerShell,
+.NET process creation, the absolute Git executable, device/storage firmware,
+and all other host components outside the authorized project root are also
+trusted host assumptions. These checks do not provide a kernel-mediated atomic
+snapshot or an atomic namespace guarantee. Abrupt host-process termination,
+power loss, or kernel failure can also prevent final diagnostics or child
+cleanup; post-event truth then comes only from the immutable attempt/egress
+ledger and governed recovery inspection.
 
 If protection against an actively malicious same-account process is ever made a
 requirement, this launcher is insufficient. MRIE would then need a separately
 owned and ACL-protected runtime plus protected ancestor chain under a distinct
-execution principal. The future IR-R1 review and freeze must repeat the present
-trust boundary explicitly; neither this note nor the inventory may be described
-as an atomic snapshot or sealed runtime.
+execution principal. The exact IR-R1 review and freeze repeat this trust
+boundary explicitly; neither this note nor the inventory may be described as an
+atomic snapshot or sealed runtime. This document and the proposed freeze grant
+no network or live-run authority.
