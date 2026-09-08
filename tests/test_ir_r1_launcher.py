@@ -1531,16 +1531,16 @@ def test_launcher_and_runtime_authority_construct_the_same_exact_command() -> No
     )
     assert "-I -S -B -P -c" in expected
     assert "scripts\\ir_r1_run.py" in expected
-    assert "[System.IO.File]::ReadAllBytes($launcher)" in expected
+    assert "[System.IO.File]::ReadAllBytes($l)" in expected
     assert "[System.IO.FileShare]::Read" in expected
-    assert "$pythonAfterStart" in expected
-    assert expected.index("$pythonAfterStart") > expected.index("$process.Start()")
-    assert f"if ($actual -cne '{launcher_sha256}')" in expected
-    assert "$psi.RedirectStandardInput=$true" in expected
-    assert "$e=$psi.EnvironmentVariables;$e.Clear()" in expected
+    assert "$j" in expected
+    assert expected.index("$j") > expected.index("$p.Start()")
+    assert f"if ($a -cne '{launcher_sha256}')" in expected
+    assert "$i.RedirectStandardInput=$true" in expected
+    assert "$e=$i.EnvironmentVariables;$e.Clear()" in expected
     assert "$e['SystemRoot']=$w;$e['WINDIR']=$w" in expected
     assert launcher._BOOTSTRAP_PROFILE_ENV in expected
-    assert "$process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)" in expected
+    assert "$p.StandardInput.BaseStream.Write($b,0,$b.Length)" in expected
     assert "ToBase64String" not in expected
     assert len(expected) < 4_096
     assert len(expected.encode("utf-16-le")) // 2 < 4_096
@@ -1853,11 +1853,9 @@ def test_power_shell_byte_mutation_after_hash_is_rejected_before_payload_behavio
         json_output=True,
         working_directory=tmp_path,
     )
-    write_marker = "$process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length);"
+    write_marker = "$p.StandardInput.BaseStream.Write($b,0,$b.Length);"
     assert command.count(write_marker) == 1
-    attack = (
-        f"$bytes=[System.Text.Encoding]::UTF8.GetBytes({launcher._powershell_literal(malicious)});"
-    )
+    attack = f"$b=[System.Text.Encoding]::UTF8.GetBytes({launcher._powershell_literal(malicious)});"
     attacked_command = command.replace(write_marker, attack + write_marker)
     powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
@@ -1910,20 +1908,20 @@ def test_process_start_info_drift_is_rejected_before_governed_behavior(
     )
     if mutation == "file-name":
         command = command.replace(
-            "$psi.FileName=$python;",
-            f"$psi.FileName={launcher._powershell_literal(sys._base_executable)};",
+            "$i.FileName=$y;",
+            f"$i.FileName={launcher._powershell_literal(sys._base_executable)};",
         )
     elif mutation == "arguments":
         exact_arguments = subprocess.list2cmdline(process_argv)
         changed_arguments = subprocess.list2cmdline(("-E", *process_argv))
         command = command.replace(
-            f"$psi.Arguments={launcher._powershell_literal(exact_arguments)};",
-            f"$psi.Arguments={launcher._powershell_literal(changed_arguments)};",
+            f"$i.Arguments={launcher._powershell_literal(exact_arguments)};",
+            f"$i.Arguments={launcher._powershell_literal(changed_arguments)};",
         )
     else:
         command = command.replace(
-            f"$psi.WorkingDirectory={launcher._powershell_literal(str(launcher.EXPECTED_ROOT))};",
-            f"$psi.WorkingDirectory={launcher._powershell_literal(str(tmp_path))};",
+            f"$i.WorkingDirectory={launcher._powershell_literal(str(launcher.EXPECTED_ROOT))};",
+            f"$i.WorkingDirectory={launcher._powershell_literal(str(tmp_path))};",
         )
     powershell = WINDOWS_ROOT / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
@@ -2081,15 +2079,15 @@ def test_retained_python_handle_blocks_mutation_after_hash_before_process_start(
         destination="data/raw/yahoo",
         json_output=True,
     )
-    process_marker = "$psi=[System.Diagnostics.ProcessStartInfo]::new();"
+    process_marker = "$i=[System.Diagnostics.ProcessStartInfo]::new();"
     assert command.count(process_marker) == 1
     attack = (
         "$attack=[System.Text.Encoding]::ASCII.GetBytes('substituted');"
-        "[System.IO.File]::WriteAllBytes($python,$attack);"
+        "[System.IO.File]::WriteAllBytes($y,$attack);"
     )
     attacked_command = command.replace(process_marker, attack + process_marker)
-    assert attacked_command.index(attack) > attacked_command.index("$pythonActual")
-    assert attacked_command.index(attack) < attacked_command.index("$process.Start()")
+    assert attacked_command.index(attack) > attacked_command.index("$h")
+    assert attacked_command.index(attack) < attacked_command.index("$p.Start()")
 
     completed = subprocess.run(
         [
