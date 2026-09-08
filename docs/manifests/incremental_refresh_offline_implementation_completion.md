@@ -9,7 +9,7 @@
 **Primary implementation commit:** `a79adae8618f008d8533449cad41ed9a0b19f795`
 **Exact completion-candidate commit:** `86611fb667b1d78501e47a8643db445bf4ce0564`
 **Completion-candidate date:** September 7, 2026 (America/New_York)
-**Status:** `COMPLETION_CANDIDATE / NOT_ACCEPTED / AWAITING_FRESH_INDEPENDENT_REVIEW`
+**Status:** `REJECTED / NOT_ACCEPTED / SUPERSEDED_AS_CANDIDATE_BY_CORRECTION_IN_PROGRESS`
 **Live authority:** `NONE`
 **IR-R1 state:** `UNAUTHORIZED / NOT_ARMED / NOT_EXECUTED / AUTHORITY_NOT_CONSUMED`
 
@@ -17,7 +17,7 @@
 
 Accepted IR-D1 v1.4 activated only project-local, offline implementation, synthetic fixtures, dry/rehearsal paths, documentation, and tests. Primary implementation `a79adae8618f008d8533449cad41ed9a0b19f795` implements that scope. Exact clean candidate `86611fb667b1d78501e47a8643db445bf4ce0564` additionally moves the temporary coverage JSON away from coverage.py's reserved `.coverage.*` namespace, tests the corrected name, and removes the prior nonfatal reserved-artifact warning.
 
-This record is completion-candidate evidence only. It is not independent implementation approval, user acceptance, checkpoint closure, an IR-R1 execution freeze, or authority to contact Yahoo or any other source. IR-I1 remains active only for fresh review and project-local offline corrections.
+This record preserves the first completion-candidate evidence. Fresh independent review rejected its exact bundle with four P1 and one P2 finding; [`incremental_refresh_offline_implementation_review_corrections.md`](incremental_refresh_offline_implementation_review_corrections.md) is controlling for the rejection and corrective scope. This record is not implementation approval, user acceptance, checkpoint closure, an IR-R1 execution freeze, or authority to contact Yahoo or any other source. IR-I1 remains active only for project-local offline corrections, proof, and fresh review.
 
 ## Offline implementation delivered
 
@@ -218,6 +218,6 @@ No network/source request, Yahoo access, live second vintage, `data/raw/yahoo` a
 
 ## Mandatory next gate
 
-A fresh independent reviewer may now review an exact completion bundle containing candidate `86611fb667b1d78501e47a8643db445bf4ce0564` and this evidence record. Approval would still not accept or close IR-I1 and would not authorize retrieval.
+The first exact completion bundle containing candidate `86611fb667b1d78501e47a8643db445bf4ce0564` was independently rejected with four P1 and one P2 finding. It remains preserved at the identity recorded in the correction record. A corrected clean implementation, complete gate, sealed rehearsal, new exact bundle, and different fresh independent review are required. Approval would still not accept or close IR-I1 and would not authorize retrieval.
 
 Any future IR-R1 proposal must separately freeze the exact cutoff and expected session count, command, host/root/destination, byte/time bounds, 19/3/57/57 ceilings, implementation/runtime/launcher/current-phase identities, independent-review record, and user-authorization record. The user must then give fresh explicit authorization before the first possible HTTP egress.
