@@ -1,0 +1,1 @@
+{"schema_version":"mrie.ir_r1_diagnostic.v1","writer":"CONTROLLER","diagnostic_token":"9E0BC4EE902B2AB46240DAB8A75C13EFC1F3E7BB2E54CCD1900E1150F6509E22","slot":1,"event":"STDIN_CLOSED","stage":"STDIN_CLOSED","status":"STARTED","reason":"NONE","child_exit_code":null,"contact_evidence":"ATTEMPT_LEDGER_ONLY"}
