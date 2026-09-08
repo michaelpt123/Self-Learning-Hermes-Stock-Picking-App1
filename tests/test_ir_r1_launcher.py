@@ -55,6 +55,72 @@ def _source_tree(tmp_path: Path) -> tuple[Path, dict[str, bytes]]:
     return root, sources
 
 
+def _run_fixture_git(
+    root: Path,
+    *arguments: str,
+    environment: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    if not launcher.GIT_EXECUTABLE.is_file():
+        pytest.skip("the frozen Git executable is unavailable")
+    return subprocess.run(
+        [str(launcher.GIT_EXECUTABLE), *arguments],
+        cwd=root,
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+
+
+def _initialize_fixture_git(root: Path) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    _run_fixture_git(root, "init", "--quiet", "-b", "main")
+    _run_fixture_git(root, "config", "core.autocrlf", "false")
+
+
+def _commit_fixture_git(root: Path, message: str) -> str:
+    _run_fixture_git(root, "add", "--all")
+    _run_fixture_git(
+        root,
+        "-c",
+        "user.name=MRIE Test",
+        "-c",
+        "user.email=mrie-test@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        message,
+    )
+    return _run_fixture_git(root, "rev-parse", "HEAD").stdout.decode("ascii").strip()
+
+
+def _implementation_surface_sha256(root: Path, revision: str) -> str:
+    tree = launcher._tree_entries(root, revision)
+    surface: list[dict[str, object]] = []
+    for path in sorted(tree):
+        if path in launcher._MUTABLE_GOVERNANCE_PATHS:
+            continue
+        mode, object_id = tree[path]
+        payload = launcher._git(root, "cat-file", "blob", object_id)
+        surface.append(
+            {
+                "byte_count": len(payload),
+                "mode": mode,
+                "path": path,
+                "sha256": hashlib.sha256(payload).hexdigest().upper(),
+            }
+        )
+    canonical = json.dumps(
+        surface,
+        allow_nan=False,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest().upper()
+
+
 def _dependency_runtime(
     root: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -703,6 +769,419 @@ def test_every_fetch_validation_has_one_full_scan_and_bounded_lightweight_checks
     assert attestation.guard.full_scan_count == 1
     assert attestation.guard.lightweight_validation_count == 57
     attestation.close()
+
+
+def test_predependency_surface_allows_canonical_docs_to_predate_runtime_records(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "production-shaped-project"
+    _initialize_fixture_git(root)
+    implementation_files = {
+        "AGENTS.md": "# Permanent project rules\n",
+        "docs/CURRENT_PHASE.md": "# Offline implementation checkpoint\n",
+        "docs/PROJECT_MEMORY.md": "# Operational handoff\n",
+        "docs/timeline/PROJECT_TIMELINE.md": "# Append-only timeline\n",
+        "scripts/ir_r1_run.py": "# reviewed launcher\n",
+        "src/mrie/__init__.py": "# reviewed package\n",
+    }
+    for relative, content in implementation_files.items():
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    implementation_commit = _commit_fixture_git(root, "reviewed implementation")
+    surface_sha256 = _implementation_surface_sha256(root, implementation_commit)
+
+    for relative in launcher._POST_IMPLEMENTATION_RUNTIME_RECORD_PATHS:
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("{}", encoding="utf-8")
+    (root / "AGENTS.md").write_text("# Permanent rules plus live state\n", encoding="utf-8")
+    (root / "docs/CURRENT_PHASE.md").write_text("# IR-R1 live checkpoint\n", encoding="utf-8")
+    (root / "docs/PROJECT_MEMORY.md").write_text("# Updated handoff\n", encoding="utf-8")
+    (root / "docs/timeline/PROJECT_TIMELINE.md").write_text(
+        "# Append-only timeline\n\nIR-R1 governance recorded.\n",
+        encoding="utf-8",
+    )
+    _commit_fixture_git(root, "post-review runtime governance")
+
+    implementation_tree = launcher._tree_entries(root, implementation_commit)
+    head_tree = launcher._tree_entries(root, "HEAD")
+    assert {
+        "AGENTS.md",
+        "docs/CURRENT_PHASE.md",
+        "docs/PROJECT_MEMORY.md",
+        "docs/timeline/PROJECT_TIMELINE.md",
+    }.issubset(implementation_tree)
+    assert launcher._POST_IMPLEMENTATION_RUNTIME_RECORD_PATHS.isdisjoint(implementation_tree)
+    assert launcher._POST_IMPLEMENTATION_RUNTIME_RECORD_PATHS.issubset(head_tree)
+
+    launcher._validate_predependency_implementation_surface(
+        root,
+        {
+            "implementation_commit": implementation_commit,
+            "implementation_surface_sha256": surface_sha256,
+        },
+    )
+
+
+def test_git_ignores_inherited_redirection_and_uses_exact_local_namespace(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "trusted-project"
+    decoy = tmp_path / "outside-decoy"
+    _initialize_fixture_git(root)
+    _initialize_fixture_git(decoy)
+    (root / "identity.txt").write_bytes(b"TRUSTED\n")
+    trusted_head = _commit_fixture_git(root, "trusted identity")
+    (decoy / "identity.txt").write_bytes(b"DECOY\n")
+    _commit_fixture_git(decoy, "decoy identity")
+    injected_excludes = tmp_path / "outside-excludes"
+    injected_excludes.write_text("*\n", encoding="utf-8")
+    injected_config = tmp_path / "outside-git-config"
+    injected_config.write_text(
+        "[core]\n"
+        f"\texcludesFile = {injected_excludes.as_posix()}\n"
+        f"\thooksPath = {(tmp_path / 'outside-hooks').as_posix()}\n",
+        encoding="utf-8",
+    )
+    inherited_attacks = {
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(decoy / ".git/objects"),
+        "GIT_COMMON_DIR": str(decoy / ".git"),
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_GLOBAL": str(injected_config),
+        "GIT_CONFIG_KEY_0": "core.excludesFile",
+        "GIT_CONFIG_NOSYSTEM": "0",
+        "GIT_CONFIG_PARAMETERS": "'core.hooksPath=outside-hooks'",
+        "GIT_CONFIG_SYSTEM": str(injected_config),
+        "GIT_CONFIG_VALUE_0": str(injected_excludes),
+        "GIT_DIR": str(decoy / ".git"),
+        "GIT_INDEX_FILE": str(tmp_path / "outside-index"),
+        "GIT_NAMESPACE": "outside",
+        "GIT_OBJECT_DIRECTORY": str(decoy / ".git/objects"),
+        "GIT_OPTIONAL_LOCKS": "1",
+        "GIT_PAGER": str(tmp_path / "outside-pager.exe"),
+        "GIT_REPLACE_REF_BASE": "refs/outside-replace",
+        "GIT_WORK_TREE": str(decoy),
+        "HOME": str(tmp_path / "outside-home"),
+    }
+    for name, value in inherited_attacks.items():
+        monkeypatch.setenv(name, value)
+
+    calls: list[tuple[list[str], Path, dict[str, str]]] = []
+    original_run = subprocess.run
+
+    def recording_run(
+        command: list[str],
+        *,
+        cwd: Path,
+        env: dict[str, str],
+        stdin: int,
+        stdout: int,
+        stderr: int,
+        check: bool,
+        timeout: int,
+    ) -> subprocess.CompletedProcess[bytes]:
+        calls.append((command, cwd, env))
+        return original_run(
+            command,
+            cwd=cwd,
+            env=env,
+            stdin=stdin,
+            stdout=stdout,
+            stderr=stderr,
+            check=check,
+            timeout=timeout,
+        )
+
+    monkeypatch.setattr(subprocess, "run", recording_run)
+    observed_head = launcher._decode_git_line(
+        launcher._git(root, "rev-parse", "HEAD"),
+        label="trusted HEAD",
+    )
+    observed_blob_id = launcher._decode_git_line(
+        launcher._git(root, "rev-parse", "HEAD:identity.txt"),
+        label="trusted blob",
+    )
+    observed_payload = launcher._git(root, "cat-file", "blob", observed_blob_id)
+    (root / "visible-untracked.txt").write_text("visible\n", encoding="utf-8")
+    status = launcher._git(root, "status", "--porcelain=v1", "--untracked-files=all")
+
+    assert observed_head == trusted_head
+    assert observed_payload == b"TRUSTED\n"
+    assert b"visible-untracked.txt" in status
+    expected_environment_keys = set(launcher._GIT_FIXED_ENVIRONMENT)
+    expected_environment_keys.update(
+        name
+        for name in launcher._GIT_HOST_ENVIRONMENT_ALLOWLIST
+        if os.environ.get(name) is not None
+    )
+    assert calls
+    for command, cwd, environment in calls:
+        assert cwd == root
+        assert set(environment) == expected_environment_keys
+        assert environment["GIT_CONFIG_NOSYSTEM"] == "1"
+        assert environment["GIT_CONFIG_GLOBAL"] == os.devnull
+        assert environment["GIT_CONFIG_SYSTEM"] == os.devnull
+        assert environment["GIT_NO_REPLACE_OBJECTS"] == "1"
+        assert environment["GIT_PAGER"] == "cat"
+        assert "HOME" not in environment
+        assert "GIT_DIR" not in environment
+        assert "GIT_WORK_TREE" not in environment
+        assert "GIT_OBJECT_DIRECTORY" not in environment
+        assert "GIT_ALTERNATE_OBJECT_DIRECTORIES" not in environment
+        assert "GIT_CONFIG_COUNT" not in environment
+        assert "GIT_CONFIG_PARAMETERS" not in environment
+        assert "--no-pager" in command
+        assert "--literal-pathspecs" in command
+        assert "--no-replace-objects" in command
+        assert f"--git-dir={root / '.git'}" in command
+        assert f"--work-tree={root}" in command
+        assert f"core.hooksPath={os.devnull}" in command
+        assert f"core.attributesFile={os.devnull}" in command
+        assert f"core.excludesFile={os.devnull}" in command
+        assert str(decoy) not in command
+
+
+def test_git_ignores_repository_replacement_refs_and_refuses_alternate_store(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "replace-proof"
+    decoy = tmp_path / "alternate-store"
+    _initialize_fixture_git(root)
+    _initialize_fixture_git(decoy)
+    (root / "identity.txt").write_bytes(b"ORIGINAL\n")
+    original_commit = _commit_fixture_git(root, "original identity")
+    (root / "identity.txt").write_bytes(b"REPLACEMENT\n")
+    replacement_commit = _commit_fixture_git(root, "replacement identity")
+    _run_fixture_git(root, "replace", original_commit, replacement_commit)
+
+    assert _run_fixture_git(root, "show", f"{original_commit}:identity.txt").stdout == (
+        b"REPLACEMENT\n"
+    )
+    assert launcher._git(root, "show", f"{original_commit}:identity.txt") == b"ORIGINAL\n"
+
+    (decoy / "outside.txt").write_text("outside\n", encoding="utf-8")
+    _commit_fixture_git(decoy, "outside object")
+    alternates = root / ".git/objects/info/alternates"
+    alternates.write_text(str(decoy / ".git/objects"), encoding="utf-8")
+    with pytest.raises(SystemExit, match="Git redirection metadata is prohibited"):
+        launcher._git(root, "rev-parse", "HEAD")
+
+
+def test_git_refuses_repository_local_external_config_include(tmp_path: Path) -> None:
+    root = tmp_path / "local-config-proof"
+    _initialize_fixture_git(root)
+    (root / "identity.txt").write_bytes(b"TRUSTED\n")
+    _commit_fixture_git(root, "trusted identity")
+    outside_config = tmp_path / "outside-included-config"
+    outside_config.write_text("[core]\n\tbare = true\n", encoding="utf-8")
+    local_config = root / ".git/config"
+    local_config.write_bytes(
+        local_config.read_bytes()
+        + b"\n[include]\n\tpath = "
+        + outside_config.as_posix().encode("utf-8")
+        + b"\n"
+    )
+
+    with pytest.raises(SystemExit, match="external Git configuration includes are prohibited"):
+        launcher._git(root, "rev-parse", "HEAD")
+
+
+def test_read_unique_regular_refuses_mocked_ancestor_reparse_before_content(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "project"
+    target = root / "docs/manifests/authority.json"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"outside bytes must not be observed")
+    reparsed_ancestor = root / "docs"
+    original_lstat = os.lstat
+    reads: list[Path] = []
+
+    def reparse_lstat(path: str | os.PathLike[str]) -> object:
+        observed = original_lstat(path)
+        if os.path.normcase(os.path.abspath(path)) != os.path.normcase(
+            os.path.abspath(reparsed_ancestor)
+        ):
+            return observed
+        return SimpleNamespace(
+            st_mode=observed.st_mode,
+            st_dev=observed.st_dev,
+            st_ino=observed.st_ino,
+            st_file_attributes=(
+                getattr(observed, "st_file_attributes", 0) | launcher._REPARSE_ATTRIBUTE
+            ),
+        )
+
+    def forbidden_read(path: Path) -> bytes:
+        reads.append(path)
+        raise AssertionError("content access occurred through a reparsed ancestor")
+
+    monkeypatch.setattr(os, "lstat", reparse_lstat)
+    monkeypatch.setattr(Path, "read_bytes", forbidden_read)
+
+    with pytest.raises(SystemExit, match="ancestor is not a direct regular directory"):
+        launcher._read_unique_regular(target, root)
+
+    assert reads == []
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        str(launcher.LAUNCHER_RELATIVE_PATH),
+        str(launcher.AUTHORITY_RELATIVE_PATH),
+        str(launcher.REVIEW_RELATIVE_PATH),
+        str(launcher.USER_AUTHORIZATION_RELATIVE_PATH),
+        str(launcher.CURRENT_PHASE_RELATIVE_PATH),
+    ],
+)
+def test_every_predependency_worktree_read_refuses_reparsed_parent_without_content(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    relative: str,
+) -> None:
+    root = tmp_path / "project"
+    target = root / relative
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"worktree bytes must not be observed")
+    reparsed_parent = target.parent
+    original_lstat = os.lstat
+    reads: list[Path] = []
+
+    def reparse_lstat(path: str | os.PathLike[str]) -> object:
+        observed = original_lstat(path)
+        if os.path.normcase(os.path.abspath(path)) != os.path.normcase(
+            os.path.abspath(reparsed_parent)
+        ):
+            return observed
+        return SimpleNamespace(
+            st_mode=observed.st_mode,
+            st_dev=observed.st_dev,
+            st_ino=observed.st_ino,
+            st_file_attributes=(
+                getattr(observed, "st_file_attributes", 0) | launcher._REPARSE_ATTRIBUTE
+            ),
+        )
+
+    def forbidden_read(path: Path) -> bytes:
+        reads.append(path)
+        raise AssertionError("a predependency worktree file was read through a reparse")
+
+    monkeypatch.setattr(os, "lstat", reparse_lstat)
+    monkeypatch.setattr(Path, "read_bytes", forbidden_read)
+    monkeypatch.setattr(launcher, "_git", lambda _root, *_arguments: b"committed bytes")
+    tree = {relative: ("100644", "a" * 40)}
+
+    with pytest.raises(SystemExit, match="ancestor is not a direct regular directory"):
+        launcher._verified_head_bytes(root, relative, tree)
+
+    assert reads == []
+
+
+def test_read_unique_regular_rechecks_ancestor_identity_after_content_read(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "project"
+    target = root / "docs/manifests/authority.json"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"reviewed authority")
+    watched_ancestor = root / "docs"
+    original_lstat = os.lstat
+    ancestor_calls = 0
+
+    def changing_lstat(path: str | os.PathLike[str]) -> object:
+        nonlocal ancestor_calls
+        observed = original_lstat(path)
+        if os.path.normcase(os.path.abspath(path)) != os.path.normcase(
+            os.path.abspath(watched_ancestor)
+        ):
+            return observed
+        ancestor_calls += 1
+        return SimpleNamespace(
+            st_mode=observed.st_mode,
+            st_dev=observed.st_dev,
+            st_ino=observed.st_ino + (1 if ancestor_calls > 1 else 0),
+            st_file_attributes=getattr(observed, "st_file_attributes", 0),
+        )
+
+    monkeypatch.setattr(os, "lstat", changing_lstat)
+
+    with pytest.raises(SystemExit, match="changed during verification"):
+        launcher._read_unique_regular(target, root)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows directory-link proof")
+def test_read_unique_regular_refuses_real_symlink_ancestor_before_content_when_supported(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "project"
+    root.mkdir()
+    outside = tmp_path / "outside-symlink-target"
+    target = outside / "manifests/authority.json"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"outside symlink bytes")
+    linked_docs = root / "docs"
+    try:
+        os.symlink(outside, linked_docs, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"directory symlink capability unavailable: {exc}")
+    reads: list[Path] = []
+
+    def forbidden_read(path: Path) -> bytes:
+        reads.append(path)
+        raise AssertionError("content access occurred through a directory symlink")
+
+    monkeypatch.setattr(Path, "read_bytes", forbidden_read)
+    try:
+        with pytest.raises(SystemExit, match="ancestor is not a direct regular directory"):
+            launcher._read_unique_regular(root / "docs/manifests/authority.json", root)
+        assert reads == []
+    finally:
+        os.unlink(linked_docs)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows junction proof")
+def test_read_unique_regular_refuses_real_junction_ancestor_before_content(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "project"
+    root.mkdir()
+    outside = tmp_path / "outside-junction-target"
+    target = outside / "manifests/authority.json"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"outside junction bytes")
+    linked_docs = root / "docs"
+    completed = subprocess.run(
+        ["cmd.exe", "/d", "/c", "mklink", "/J", str(linked_docs), str(outside)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    if completed.returncode != 0:
+        pytest.skip(
+            "directory junction capability unavailable: "
+            + completed.stderr.decode(errors="replace")
+        )
+    reads: list[Path] = []
+
+    def forbidden_read(path: Path) -> bytes:
+        reads.append(path)
+        raise AssertionError("content access occurred through a directory junction")
+
+    monkeypatch.setattr(Path, "read_bytes", forbidden_read)
+    try:
+        with pytest.raises(SystemExit, match="ancestor is not a direct regular directory"):
+            launcher._read_unique_regular(root / "docs/manifests/authority.json", root)
+        assert reads == []
+    finally:
+        os.rmdir(linked_docs)
 
 
 @pytest.mark.parametrize(

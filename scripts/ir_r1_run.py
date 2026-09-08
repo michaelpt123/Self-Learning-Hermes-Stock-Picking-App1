@@ -184,16 +184,48 @@ _USER_AUTHORIZATION_KEYS: Final[frozenset[str]] = frozenset(
         "authorized_at",
     }
 )
+_POST_IMPLEMENTATION_RUNTIME_RECORD_PATHS: Final[frozenset[str]] = frozenset(
+    {
+        str(AUTHORITY_RELATIVE_PATH),
+        str(REVIEW_RELATIVE_PATH),
+        str(USER_AUTHORIZATION_RELATIVE_PATH),
+    }
+)
 _MUTABLE_GOVERNANCE_PATHS: Final[frozenset[str]] = frozenset(
     {
         "AGENTS.md",
         "docs/CURRENT_PHASE.md",
         "docs/PROJECT_MEMORY.md",
         "docs/timeline/PROJECT_TIMELINE.md",
-        str(AUTHORITY_RELATIVE_PATH),
-        str(REVIEW_RELATIVE_PATH),
-        str(USER_AUTHORIZATION_RELATIVE_PATH),
+        *_POST_IMPLEMENTATION_RUNTIME_RECORD_PATHS,
     }
+)
+_GIT_HOST_ENVIRONMENT_ALLOWLIST: Final[tuple[str, ...]] = (
+    "COMSPEC",
+    "PATH",
+    "PATHEXT",
+    "SYSTEMROOT",
+    "TEMP",
+    "TMP",
+    "WINDIR",
+)
+_GIT_FIXED_ENVIRONMENT: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_SYSTEM": os.devnull,
+        "GIT_LITERAL_PATHSPECS": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_PAGER": "cat",
+        "GIT_TERMINAL_PROMPT": "0",
+        "LANG": "C",
+        "LC_ALL": "C",
+    }
+)
+_GIT_LOCAL_CONFIG_BYTES_LIMIT: Final[int] = 64 * 1024
+_GIT_INCLUDE_SECTION_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r'(?im)^[ \t]*\[[ \t]*include(?:if)?(?:[ \t]+"[^\r\n]*")?[ \t]*\]'
 )
 _EXECUTION_SCOPE_FIELDS: Final[tuple[str, ...]] = (
     "checkpoint_id",
@@ -1131,7 +1163,7 @@ def _validate_predependency_implementation_surface(
 
     implementation_tree = _tree_entries(root, implementation)
     head_tree = _tree_entries(root, head)
-    if any(path in implementation_tree for path in _MUTABLE_GOVERNANCE_PATHS):
+    if any(path in implementation_tree for path in _POST_IMPLEMENTATION_RUNTIME_RECORD_PATHS):
         _refuse("runtime authority records must postdate the reviewed implementation")
     implementation_surface = {
         path: entry
@@ -1228,38 +1260,155 @@ def _assert_isolated_interpreter() -> None:
         _refuse("MRIE was imported before the source-only gate")
 
 
+def _direct_ancestor_identities(
+    path: Path,
+    root: Path,
+) -> tuple[tuple[str, int, int, int], ...]:
+    """Reject existing ancestor redirection and retain its lexical identity."""
+    try:
+        absolute_root = Path(os.path.abspath(root))
+        absolute_path = Path(os.path.abspath(path))
+        relative = absolute_path.relative_to(absolute_root)
+    except (OSError, ValueError):
+        _refuse("a runtime path is outside the exact project root")
+    if not relative.parts or any(part in {"", ".", ".."} for part in relative.parts):
+        _refuse("a runtime path is outside the exact project root")
+
+    identities: list[tuple[str, int, int, int]] = []
+    ancestor = absolute_root
+    for component in relative.parts[:-1]:
+        try:
+            metadata = os.lstat(ancestor)
+        except OSError:
+            _refuse("a runtime path ancestor cannot be inspected")
+        attributes = getattr(metadata, "st_file_attributes", 0)
+        if not stat.S_ISDIR(metadata.st_mode) or bool(attributes & _REPARSE_ATTRIBUTE):
+            _refuse("a runtime path ancestor is not a direct regular directory")
+        identities.append(
+            (
+                os.path.normcase(str(ancestor)),
+                metadata.st_dev,
+                metadata.st_ino,
+                metadata.st_mode,
+            )
+        )
+        ancestor /= component
+
+    try:
+        metadata = os.lstat(ancestor)
+    except OSError:
+        _refuse("a runtime path ancestor cannot be inspected")
+    attributes = getattr(metadata, "st_file_attributes", 0)
+    if not stat.S_ISDIR(metadata.st_mode) or bool(attributes & _REPARSE_ATTRIBUTE):
+        _refuse("a runtime path ancestor is not a direct regular directory")
+    identities.append(
+        (
+            os.path.normcase(str(ancestor)),
+            metadata.st_dev,
+            metadata.st_ino,
+            metadata.st_mode,
+        )
+    )
+    return tuple(identities)
+
+
+def _git_environment() -> dict[str, str]:
+    """Build Git's environment from an exact host-essential allowlist."""
+    environment = {
+        name: value
+        for name in _GIT_HOST_ENVIRONMENT_ALLOWLIST
+        if (value := os.environ.get(name)) is not None
+    }
+    environment.update(_GIT_FIXED_ENVIRONMENT)
+    return environment
+
+
+def _validate_git_local_metadata(root: Path, git_directory: Path) -> None:
+    """Refuse repository-local routes to external config or object stores."""
+    config = _read_unique_regular(git_directory / "config", root)
+    if (
+        len(config) > _GIT_LOCAL_CONFIG_BYTES_LIMIT
+        or config.startswith(b"\xef\xbb\xbf")
+        or b"\x00" in config
+    ):
+        _refuse("the project-local Git configuration is invalid")
+    try:
+        decoded_config = config.decode("utf-8")
+    except UnicodeDecodeError:
+        _refuse("the project-local Git configuration is not canonical UTF-8")
+    if _GIT_INCLUDE_SECTION_PATTERN.search(decoded_config) is not None:
+        _refuse("external Git configuration includes are prohibited")
+
+    prohibited_paths = (
+        git_directory / "config.worktree",
+        git_directory / "objects/info/alternates",
+        git_directory / "objects/info/http-alternates",
+    )
+    for prohibited in prohibited_paths:
+        _direct_ancestor_identities(prohibited, root)
+        try:
+            os.lstat(prohibited)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            _refuse("Git redirection metadata cannot be inspected")
+        _refuse("project-local Git redirection metadata is prohibited")
+
+
 def _git(root: Path, *arguments: str) -> bytes:
     if not GIT_EXECUTABLE.is_file():
         _refuse("the exact Git executable is unavailable")
-    environment = dict(os.environ)
-    environment.update(
-        {
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_OPTIONAL_LOCKS": "0",
-            "GIT_TERMINAL_PROMPT": "0",
-        }
-    )
-    completed = subprocess.run(
-        [
-            str(GIT_EXECUTABLE),
-            "-c",
-            "core.fsmonitor=false",
-            "-c",
-            f"core.hooksPath={os.devnull}",
-            "-c",
-            "core.autocrlf=false",
-            *arguments,
-        ],
-        cwd=root,
-        env=environment,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
+    absolute_root = Path(os.path.abspath(root))
+    git_directory = absolute_root / ".git"
+    _direct_ancestor_identities(git_directory, absolute_root)
+    root_identity = _directory_identity(absolute_root)
+    git_identity = _directory_identity(git_directory)
+    _validate_git_local_metadata(absolute_root, git_directory)
+
+    try:
+        completed = subprocess.run(
+            [
+                str(GIT_EXECUTABLE),
+                "--no-pager",
+                "--literal-pathspecs",
+                "--no-replace-objects",
+                f"--git-dir={git_directory}",
+                f"--work-tree={absolute_root}",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.untrackedCache=false",
+                "-c",
+                f"core.hooksPath={os.devnull}",
+                "-c",
+                f"core.attributesFile={os.devnull}",
+                "-c",
+                f"core.excludesFile={os.devnull}",
+                "-c",
+                "core.autocrlf=false",
+                "-c",
+                "extensions.worktreeConfig=false",
+                "-c",
+                "protocol.allow=never",
+                *arguments,
+            ],
+            cwd=absolute_root,
+            env=_git_environment(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        _refuse("committed Git evidence could not be verified")
     if completed.returncode != 0:
         _refuse("committed Git evidence could not be verified")
+    if (
+        _directory_identity(absolute_root) != root_identity
+        or _directory_identity(git_directory) != git_identity
+    ):
+        _refuse("the project-local Git namespace changed during verification")
     return completed.stdout
 
 
@@ -1303,8 +1452,8 @@ def _tree_entries(root: Path, revision: str, *paths: str) -> dict[str, tuple[str
 
 def _read_unique_regular(path: Path, root: Path) -> bytes:
     try:
-        path.relative_to(root)
-        before = path.lstat()
+        before_ancestors = _direct_ancestor_identities(path, root)
+        before = os.lstat(path)
         if (
             not stat.S_ISREG(before.st_mode)
             or before.st_nlink != 1
@@ -1312,11 +1461,14 @@ def _read_unique_regular(path: Path, root: Path) -> bytes:
         ):
             _refuse("a runtime file lacks a unique regular-file identity")
         payload = path.read_bytes()
-        after = path.lstat()
+        after = os.lstat(path)
+        after_ancestors = _direct_ancestor_identities(path, root)
     except (OSError, ValueError):
         _refuse("a runtime file cannot be read safely")
     if (
-        before.st_dev != after.st_dev
+        before_ancestors != after_ancestors
+        or before.st_mode != after.st_mode
+        or before.st_dev != after.st_dev
         or before.st_ino != after.st_ino
         or before.st_size != after.st_size
         or after.st_size != len(payload)
