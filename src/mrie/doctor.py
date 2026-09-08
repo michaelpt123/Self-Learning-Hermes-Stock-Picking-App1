@@ -49,10 +49,8 @@ from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
 from mrie.sources.verification import verify_current_raw_inventory
 from mrie.warehouse import WarehouseStatus, read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = (
-    "IR-I1 — Incremental Refresh Offline Implementation and Synthetic Proof"
-)
-CURRENT_PHASE_SUBSTRING: Final[str] = "IR-I1 — Incremental Refresh Offline Implementation"
+CURRENT_CHECKPOINT: Final[str] = "No active implementation checkpoint"
+CURRENT_PHASE_SUBSTRING: Final[str] = "**Active checkpoint:** None."
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
 DATA_SUFFIXES: Final[set[str]] = {".duckdb", ".parquet", ".arrow", ".feather"}

@@ -268,6 +268,12 @@ Exact independent evidence is in [`incremental_refresh_offline_implementation_in
 
 ## Mandatory acceptance gate
 
-The next controlling decision is explicit user acceptance or rejection of this exact independently approved candidate. Review approval alone cannot accept or close IR-I1 and cannot authorize IR-R1. The governed future JSON review-gate and authority artifacts remain absent.
+This gate required explicit user acceptance or rejection of the exact independently approved candidate. Review approval alone could not accept or close IR-I1 or authorize IR-R1. The governed future JSON review-gate and authority artifacts remained absent.
+
+## User acceptance and closure
+
+On September 8, 2026, the user explicitly accepted corrected IR-I1 candidate `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` and authorized recording IR-I1 as complete, accepted, and closed. [`incremental_refresh_offline_implementation_acceptance.md`](incremental_refresh_offline_implementation_acceptance.md) is the controlling acceptance record.
+
+IR-I1 is `COMPLETE / ACCEPTED / CLOSED`; no implementation checkpoint is active. The first candidate remains rejected, and IR-R1 remains `UNAUTHORIZED / NOT_ARMED / NOT_EXECUTED / AUTHORITY_NOT_CONSUMED`. Acceptance created no live, network, raw/private-data, `M:`, dependency, host/storage/security, IR-A1, Checkpoint 3C, Phase 6+, brokerage, recommendation, order, trade, or Tier 1 authority.
 
 Any future IR-R1 proposal must separately freeze the exact cutoff and expected session count, command, host/root/destination, byte/time bounds, 19/3/57/57 ceilings, implementation/runtime/launcher/current-phase identities, independent-review record, and user-authorization record. The user must then give fresh explicit authorization before the first possible HTTP egress.

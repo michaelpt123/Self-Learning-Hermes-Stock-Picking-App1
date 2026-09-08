@@ -80,4 +80,8 @@ Result: `62 passed, 4 warnings in 277.70 seconds (0:04:37)`; wrapper wall time w
 
 The formal verdict is `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`, with no unresolved issue blocking presentation of corrected candidate `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` for explicit user acceptance.
 
-This review does not itself accept or close IR-I1. It does not create `docs/manifests/ir_i1_independent_review.json`, an IR-R1 execution freeze, runtime authority, or user-authorization record. It authorizes no network/source contact, second vintage, `data/raw/yahoo`, `data/private`, live destination, `M:`, dependency change, host/storage/security action, IR-A1, Checkpoint 3C, Phase 6+, brokerage action, recommendation, order, trade, or Tier 1 action. IR-R1 remains `UNAUTHORIZED / NOT_ARMED / NOT_EXECUTED / AUTHORITY_NOT_CONSUMED`.
+This review did not itself accept or close IR-I1. It did not create `docs/manifests/ir_i1_independent_review.json`, an IR-R1 execution freeze, runtime authority, or user-authorization record. It authorized no network/source contact, second vintage, `data/raw/yahoo`, `data/private`, live destination, `M:`, dependency change, host/storage/security action, IR-A1, Checkpoint 3C, Phase 6+, brokerage action, recommendation, order, trade, or Tier 1 action. IR-R1 remained `UNAUTHORIZED / NOT_ARMED / NOT_EXECUTED / AUTHORITY_NOT_CONSUMED`.
+
+## Subsequent user acceptance
+
+After this review, the user explicitly accepted corrected candidate `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` on September 8, 2026 and authorized recording IR-I1 as complete, accepted, and closed. Exact acceptance is recorded separately in [`incremental_refresh_offline_implementation_acceptance.md`](incremental_refresh_offline_implementation_acceptance.md). That acceptance did not authorize IR-R1 or any other prohibited action above.

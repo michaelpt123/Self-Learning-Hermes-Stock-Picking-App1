@@ -216,7 +216,7 @@ def test_cli_doctor_human_output() -> None:
     result = RUNNER.invoke(app, ["doctor", "--offline-no-protected-data"])
     assert result.exit_code == 0, result.output
     assert "Overall: PASS" in result.stdout
-    assert "IR-I1 — Incremental Refresh Offline Implementation" in result.stdout
+    assert "No active implementation checkpoint" in result.stdout
     assert "Raw inventory was deliberately not opened" in result.stdout
 
 

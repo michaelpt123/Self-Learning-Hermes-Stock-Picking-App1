@@ -101,4 +101,8 @@ The reviewer traced every original finding through its final implementation and 
 
 Formal verdict: `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. No unresolved issue blocks offering exact corrected candidate `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` for explicit user acceptance. [`incremental_refresh_offline_implementation_independent_review.md`](incremental_refresh_offline_implementation_independent_review.md) is the complete review record.
 
-This fresh review does not accept or close IR-I1 and does not authorize IR-R1. The current disposition is `INDEPENDENTLY_APPROVED / NOT_ACCEPTED / AWAITING_EXPLICIT_USER_ACCEPTANCE`; all prohibitions above remain in force.
+This fresh review did not itself accept or close IR-I1 and did not authorize IR-R1. At that review stage, the disposition was `INDEPENDENTLY_APPROVED / NOT_ACCEPTED / AWAITING_EXPLICIT_USER_ACCEPTANCE`; all prohibitions above remained in force.
+
+## Subsequent acceptance
+
+On September 8, 2026, the user explicitly accepted corrected candidate `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` and authorized recording IR-I1 as complete, accepted, and closed. [`incremental_refresh_offline_implementation_acceptance.md`](incremental_refresh_offline_implementation_acceptance.md) records the exact closure. The first rejected candidate and this correction history remain immutable; IR-R1 remains unauthorized.
