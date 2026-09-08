@@ -36,6 +36,7 @@ PYTHON_EXECUTABLE_SHA256 = "B" * 64
 DEPENDENCY_RUNTIME_SHA256 = "C" * 64
 PYTHON_RUNTIME_SHA256 = "D" * 64
 BOOTSTRAP_ATTESTATION_SHA256 = "E" * 64
+BASE_PYTHON_EXECUTABLE = cast(str, vars(sys)["_base_executable"])
 WINDOWS_ROOT = Path(os.environ.get("SYSTEMROOT") or r"C:\Windows")
 CURRENT_PHASE_IR_R1_BYTES = (
     b"# MRIE Current Phase\n\n"
@@ -1631,7 +1632,7 @@ def test_process_start_info_round_trip_attests_exact_scrubbed_child(
     assert observed["entry_argv"] == ["-c", str(launcher_path), *process_argv[7:]]
     assert observed["original_argv"][1:] == list(process_argv)
     assert os.path.normcase(os.path.abspath(observed["base_executable"])) == os.path.normcase(
-        os.path.abspath(sys._base_executable)
+        os.path.abspath(BASE_PYTHON_EXECUTABLE)
     )
     assert os.path.normcase(os.path.abspath(observed["executable"])) == os.path.normcase(
         os.path.abspath(python_executable)
@@ -1766,7 +1767,7 @@ def test_bootstrap_command_or_runtime_drift_refuses_before_governed_behavior(
     executable: Path | None = None
     observed = process_argv
     if mutation == "base-python":
-        executable = Path(sys._base_executable)
+        executable = Path(BASE_PYTHON_EXECUTABLE)
     elif mutation == "altered-c":
         observed = (*process_argv[:5], "pass;" + process_argv[5], *process_argv[6:])
     elif mutation == "reordered-flags":
@@ -1909,7 +1910,7 @@ def test_process_start_info_drift_is_rejected_before_governed_behavior(
     if mutation == "file-name":
         command = command.replace(
             "$i.FileName=$y;",
-            f"$i.FileName={launcher._powershell_literal(sys._base_executable)};",
+            f"$i.FileName={launcher._powershell_literal(BASE_PYTHON_EXECUTABLE)};",
         )
     elif mutation == "arguments":
         exact_arguments = subprocess.list2cmdline(process_argv)

@@ -821,9 +821,9 @@ def _synthetic_source_runtime(
 
     monkeypatch.setattr(incremental_run_module, "AUTHORIZED_ROOT", root)
     monkeypatch.setattr(incremental_run_module, "sys", runtime_sys)
-    monkeypatch.setattr(incremental_run_module.os, "getcwd", lambda: str(root))
+    monkeypatch.setattr(cast(Any, incremental_run_module).os, "getcwd", lambda: str(root))
     monkeypatch.setattr(
-        incremental_run_module.os,
+        cast(Any, incremental_run_module).os,
         "environ",
         {"SystemRoot": r"C:\Windows", "WINDIR": r"C:\Windows"},
     )
@@ -922,9 +922,13 @@ def test_runtime_client_rejects_process_drift_at_last_pre_egress_gate(
         permit=runtime.permit,
     )
     if mutation == "cwd":
-        monkeypatch.setattr(incremental_run_module.os, "getcwd", lambda: r"C:\foreign")
+        monkeypatch.setattr(
+            cast(Any, incremental_run_module).os,
+            "getcwd",
+            lambda: r"C:\foreign",
+        )
     elif mutation == "environment":
-        incremental_run_module.os.environ["PATH"] = r"C:\foreign"
+        cast(Any, incremental_run_module).os.environ["PATH"] = r"C:\foreign"
     elif mutation == "argv":
         runtime.runtime_sys.argv.append("--foreign")
     elif mutation == "orig-argv":
@@ -937,7 +941,7 @@ def test_runtime_client_rejects_process_drift_at_last_pre_egress_gate(
         changed_profile_sha256 = incremental_run_module._ir_r1_bootstrap_profile_sha256(
             python_executable=Path(runtime.runtime_sys.executable),
             launcher_path=Path(main_namespace["__file__"]),
-            working_directory=incremental_run_module.AUTHORIZED_ROOT,
+            working_directory=cast(Any, incremental_run_module).AUTHORIZED_ROOT,
             process_arguments=subprocess.list2cmdline(tuple(runtime.runtime_sys.orig_argv[1:])),
         )
         changed_environment = tuple(
@@ -1092,12 +1096,12 @@ def test_source_runtime_environment_rejects_each_attestation_boundary(
         monkeypatch.setenv(incremental_run_module._IR_R1_BOOTSTRAP_PROFILE_ENV, "0" * 64)
     elif corruption == "bootstrap-live-cwd":
         monkeypatch.setattr(
-            incremental_run_module.os,
+            cast(Any, incremental_run_module).os,
             "getcwd",
             lambda: r"C:\foreign-root",
         )
     elif corruption == "bootstrap-live-environment":
-        incremental_run_module.os.environ["PATH"] = r"C:\foreign"
+        cast(Any, incremental_run_module).os.environ["PATH"] = r"C:\foreign"
     elif corruption == "bootstrap-live-executable":
         runtime.runtime_sys.executable = r"C:\foreign\python.exe"
     elif corruption == "invalid-loaded-module":
