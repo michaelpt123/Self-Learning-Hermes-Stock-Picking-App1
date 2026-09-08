@@ -216,8 +216,50 @@ No network/source request, Yahoo access, live second vintage, `data/raw/yahoo` a
 - The original raw snapshot and accepted Research Slice 1 artifacts remain immutable.
 - `C:\Projects\Market Rotation Intelligence Engine` remains the sole authoritative root; the storage/relocation track remains parked.
 
+## Corrected completion candidate after first-review rejection
+
+Rejected candidate `86611fb667b1d78501e47a8643db445bf4ce0564` and evidence commit `8a0232cc45a0dc9a2e8a4d046970c204f5b7a67c` remain rejected and are not approval evidence. The corrected implementation chain is:
+
+1. `03615fb96f43eddc569332381daa0858eff5af8a` — corrected valid-implementation acceptance, pre-import Git environment containment, and ancestor-reparse-safe governance reads.
+2. `4ae59a439ed6b35f0350f2009bb8d2965f79c4a6` — corrected authenticated interrupted-run recovery without weakening publish-last or full-union reconciliation.
+3. `e2990ae5d0bbdd26deff91a19e6d0e096e2f187b` — added exact stage-zero bootstrap/runtime attestation and last-pre-egress process-drift validation.
+4. `d4361d830c6c287a981c8452b5491b3d303048d2` — preserved the 4,096-character runtime bound through semantically neutral mirrored PowerShell local-variable compaction.
+5. `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` — corrected the remaining strict-mypy test-runtime typing errors without changing production behavior.
+
+Two complete-gate attempts are retained as failed evidence. The attempt after `e2990ae5d0bbdd26deff91a19e6d0e096e2f187b` stopped with exactly three synthetic authority-fixture construction failures after 1,764 passes; the attempt after `d4361d830c6c287a981c8452b5491b3d303048d2` passed pytest but stopped on 10 strict-mypy test-runtime errors. Neither failed attempt is completion evidence.
+
+The final complete gate ran from the exact authorized root on clean corrected implementation `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8`:
+
+```powershell
+.\scripts\check.ps1 -IrI1OfflineVerification
+```
+
+| Corrected-candidate evidence | Result |
+| --- | --- |
+| Exit / duration | `0` / `3,643 seconds` |
+| Clean HEAD before and after | `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` |
+| Worktree | clean |
+| Pytest collection | 1,779 collected; 2 deliberate `live_raw` deselections; 1,777 selected |
+| Pytest result | 1,767 passed; 10 documented skips; 6 warnings |
+| Statement coverage | `13,896 / 14,577 = 95.3282568429718%` |
+| Branch coverage | `4,377 / 4,802 = 91.149521032903%` |
+| Combined coverage | `18,273 / 19,379 = 94.2927911656948%` |
+| Formatting / Ruff | 220 files already formatted; clean |
+| Strict mypy | 87 source files; clean |
+| Doctor, module invocation | 32 `PASS`; 0 `WARN`; 0 `FAIL`; 4 `INFO`; overall `PASS` |
+| Doctor, installed CLI | 32 `PASS`; 0 `WARN`; 0 `FAIL`; 4 `INFO`; overall `PASS` |
+| Security | passed; 301 tracked files; Git-history signatures clear |
+| Reserved-name coverage warning | absent |
+| Coverage policy | thresholds unchanged; no `omit` entry introduced |
+
+The corrected run retained the first candidate's nine documented skips and added one capability-aware launcher regression skip: `test_read_unique_regular_refuses_real_symlink_ancestor_before_content_when_supported`, because Windows directory-symlink creation was unavailable under the non-elevated test token (WinError 1314). The same six warnings remained: four third-party NumPy-timedelta deprecations from `exchange_calendars`, one deliberate Pydantic serializer warning from the invalid-constructed-mode regression, and one yfinance `raise_errors` deprecation warning.
+
+After the passing gate, the exact documented `REHEARSE` command was run once against corrected implementation `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8`. It returned exit `0` and reproduced the complete JSON object above exactly: 1,362 LF-normalized UTF-8 bytes at SHA-256 `8523BBDCF497308D9D7F1BDC2FABD8FCD4420D69DB1C81A9E4ABE8F78ABB35AF`, or 1,395 captured Windows-CRLF UTF-8 bytes at SHA-256 `D336E4CC57D8DBA53BE3BB989EDB0BD6A02FA06E195B2977134CCF0A68AC1728`. Its semantics remained 19 `NO_CONTACT`, 0 `CONTACTED`, 0 `CONTACT_POSSIBLE`, inventory `PASS`, and `AUTHORITY_NOT_CONSUMED`. Only the exact disposable synthetic target was removed after capture; the rehearsal base returned to zero children and the worktree remained clean.
+
+Corrected implementation `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` is `COMPLETION_CANDIDATE / NOT_ACCEPTED / AWAITING_FRESH_INDEPENDENT_REVIEW`. No network/source request, second vintage, live raw/private-data or `M:` access, dependency change, host/storage/security action, Checkpoint 3C, IR-A1, Phase 6+, brokerage action, recommendation, order, trade, or Tier 1 authority occurred. IR-R1 remains `UNAUTHORIZED / NOT_ARMED / NOT_EXECUTED / AUTHORITY_NOT_CONSUMED`.
+
 ## Mandatory next gate
 
-The first exact completion bundle containing candidate `86611fb667b1d78501e47a8643db445bf4ce0564` was independently rejected with four P1 and one P2 finding. It remains preserved at the identity recorded in the correction record. A corrected clean implementation, complete gate, sealed rehearsal, new exact bundle, and different fresh independent review are required. Approval would still not accept or close IR-I1 and would not authorize retrieval.
+The first exact completion bundle containing candidate `86611fb667b1d78501e47a8643db445bf4ce0564` remains independently rejected with four P1 and one P2 finding. Corrected implementation `a8cf9e82e641f5ce770dc77b1bbb0b81765b5ed8` has passed the complete gate and sealed rehearsal but is not accepted. It must be recorded in a new exact evidence commit, packaged as a new reconciled bundle, and reviewed by a different fresh independent reviewer with no unresolved P1, P2, or P3 finding before it may be offered for explicit user acceptance. Review approval alone cannot accept or close IR-I1 and cannot authorize IR-R1.
 
 Any future IR-R1 proposal must separately freeze the exact cutoff and expected session count, command, host/root/destination, byte/time bounds, 19/3/57/57 ceilings, implementation/runtime/launcher/current-phase identities, independent-review record, and user-authorization record. The user must then give fresh explicit authorization before the first possible HTTP egress.
