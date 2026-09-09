@@ -83,7 +83,8 @@ total): no more than 30 bounded files for one diagnostic token. A required
 reservation failure blocks before child creation; later progress or terminal
 record failures are best-effort so diagnostics cannot strand a live child.
 Only the immutable adapter-attempt and egress ledger can establish source
-contact or authority consumption. Diagnostic records explicitly cannot do so.
+contact or IR-R1 source/network-authority consumption. Diagnostic records
+explicitly cannot do so.
 
 After governance passes, the launcher enumerates and hashes every regular file
 under `.venv` exactly once. The inventory therefore includes `Scripts`, `Lib`,
@@ -276,3 +277,50 @@ Python socket audit hook is installed.
 
 This limitation was confirmed by the September 9, 2026 incident recorded in
 [`../manifests/ir_r1_ungoverned_test_contact_incident_20260909.md`](../manifests/ir_r1_ungoverned_test_contact_incident_20260909.md).
+
+## Selected future IR-S1 host boundary
+
+ADR 0012 selects, for a future separately reviewed and explicitly authorized
+host proof, a temporary host-wide Windows Defender Firewall IPv4-and-IPv6
+outbound deny plus a Job Object-contained non-elevated test tree and a minimal
+elevated firewall broker. Readiness is proved from local policy and lifecycle
+state only; an external connectivity probe is prohibited. The complete gate
+must pass first and the exact same-entry synthetic rehearsal must pass second
+inside one continuously verified boundary, followed by exact cleanup.
+
+See
+[`../adr/0012-ir-r1-offline-windows-egress-boundary.md`](../adr/0012-ir-r1-offline-windows-egress-boundary.md)
+for the threat model, fail-closed lifecycle, evidence contract, recovery rules,
+and required fields for a future Tier 1 authorization. That ADR is presently
+design/documentation only: no firewall or Job Object boundary has been
+activated, no host state has been inspected or changed, no network or source
+contact has occurred, and neither host-boundary nor IR-R1 source/network Tier 1
+authority exists. IR-S1's elevation-free, non-persistent, per-process target is
+not feasible for arbitrary native child processes through the approved
+dependency-free Windows management surfaces. The selected host-wide,
+elevated, persistent-store rule lifecycle is a future Tier 1 design only; it may
+not be activated under current authority and is not current checkpoint
+completion.
+
+Before any Tier 1 host-boundary authority may be requested, the exact
+replacement coordinator and broker entry paths must complete ADR 0012's
+non-elevated `REHEARSE_TOOL` lifecycle against the project-local fake policy
+backend, including its mutate-then-throw, rule-drift, timeout, and parent-death
+cases. The complete IR-S1 gate must then pass, and the exact candidate and
+evidence must receive fresh independent exact-byte approval. That offline tool
+rehearsal is separate from, and cannot replace, the later real-firewall IR-R1
+same-entry synthetic rehearsal. Neither rehearsal permits source or network
+contact.
+
+The offline tool rehearsal reports only `PASS_SYNTHETIC` under its separate
+schema, with `policy_backend = PROJECT_LOCAL_FAKE`, both host-boundary and
+source authority `NOT_GRANTED / NOT_CONSUMED`, and no host mutation.
+`PASS_CLEAN` is reserved for a later authorized real-firewall proof in which
+host-boundary authority was consumed and exact cleanup was verified.
+
+A real-firewall proof cannot transition directly to user acceptance or IR-S1
+closure. Its complete evidence must be placed in a newly frozen exact candidate
+and bundle, followed by fresh independent exact-byte
+`APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. Only then may the user be asked to
+accept that exact post-proof candidate. Even accepted IR-S1 proof creates no
+IR-R1 source/network authority.
