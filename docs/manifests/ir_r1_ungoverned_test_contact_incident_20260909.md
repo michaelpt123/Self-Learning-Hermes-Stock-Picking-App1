@@ -122,3 +122,13 @@ path demonstrates that a response returned.
 `NOT_VERIFIED`: exact HTTP status, response bytes, exact native transfer count,
 and exact transport timestamp. These are deliberately not reconstructed by a
 second contact or by inspecting external host/network history.
+
+## Subsequent offline containment correction
+
+Commit `221408989975315fcefbd1dd322815fe2e97340b` closes the unledgered
+native-transport path and completes the related runtime-closure hardening.
+Fresh exact-commit independent review returned
+`APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. The correction remains not accepted
+and creates no live candidate or authority. Its exact verification and residual
+boundary are recorded in
+[`ir_r1_post_incident_offline_correction_outcome.md`](ir_r1_post_incident_offline_correction_outcome.md).
