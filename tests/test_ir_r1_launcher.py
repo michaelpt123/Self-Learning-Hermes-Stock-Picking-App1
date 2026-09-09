@@ -256,6 +256,88 @@ def _dependency_runtime(
     return launcher.attest_dependency_runtime(root)
 
 
+def _activated_dependency_finder(
+    root: Path,
+    sources: dict[str, bytes],
+    dependency_runtime: launcher.DependencyRuntimeAttestation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[launcher.ExactMrieSourceFinder, launcher.ExactDependencyFinder]:
+    source_finder = launcher.ExactMrieSourceFinder(
+        root,
+        sources,
+        launcher_sha256=LAUNCHER_SHA256,
+        bootstrap_attestation_sha256=BOOTSTRAP_ATTESTATION_SHA256,
+        dependency_runtime=dependency_runtime,
+    )
+    dependency_finder = source_finder.mrie_dependency_finder
+    assert type(dependency_finder) is launcher.ExactDependencyFinder
+    monkeypatch.setattr(sys, "meta_path", [source_finder, dependency_finder, *sys.meta_path])
+    monkeypatch.setattr(
+        sys,
+        "path",
+        [*sys.path, str(root / ".venv/Lib/site-packages")],
+    )
+    source_finder.activate_dependency_runtime()
+    return source_finder, dependency_finder
+
+
+def _load_synthetic_native_parent(
+    root: Path,
+    dependency_finder: launcher.ExactDependencyFinder,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    parent_name: str = "example.native",
+    child_names: tuple[str, ...] = ("child_a", "child_b"),
+    child_factory: Callable[[str, Path], ModuleType] | None = None,
+    fail_after_children: bool = False,
+) -> tuple[ModuleType, dict[str, ModuleType]]:
+    origin = root / ".venv/Lib/site-packages/example/native.pyd"
+    delegate = importlib.machinery.ExtensionFileLoader(parent_name, str(origin))
+    children: dict[str, ModuleType] = {}
+
+    def create_module(
+        _delegate: importlib.machinery.ExtensionFileLoader,
+        _spec: importlib.machinery.ModuleSpec,
+    ) -> None:
+        return None
+
+    def exec_module(
+        _delegate: importlib.machinery.ExtensionFileLoader,
+        parent: ModuleType,
+    ) -> None:
+        for child_name in child_names:
+            fullname = f"{parent_name}.{child_name}"
+            if child_factory is None:
+                child = ModuleType(fullname)
+                child.__file__ = str(origin)
+                child.__spec__ = None
+                child.__loader__ = None
+                child.__package__ = None
+            else:
+                child = child_factory(fullname, origin)
+            children[fullname] = child
+            monkeypatch.setitem(sys.modules, fullname, child)
+            setattr(parent, child_name.rsplit(".", 1)[-1], child)
+        if fail_after_children:
+            raise RuntimeError("synthetic extension initialization failure")
+
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, "create_module", create_module)
+    monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, "exec_module", exec_module)
+    wrapper = launcher._VerifiedDependencyLoader(
+        parent_name,
+        origin,
+        delegate,
+        dependency_finder._guard,
+        dependency_finder._register_extension_pseudo_modules,
+    )
+    spec = importlib.machinery.ModuleSpec(parent_name, wrapper, origin=str(origin))
+    spec.has_location = True
+    parent = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, parent_name, parent)
+    wrapper.exec_module(parent)
+    return parent, children
+
+
 def _predependency_payloads() -> tuple[bytes, bytes, bytes, bytes, bytes, dict[str, str]]:
     cutoff = date(2026, 9, 4)
     run_id = "ir-r1-offline-proof-20260904"
@@ -605,6 +687,8 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
             "child_output_capture",
             "contact_evidence_value",
             "create_once",
+            "failure_detail_maximum_characters",
+            "failure_detail_policy",
             "field_names",
             "maximum_files_per_token",
             "record_maximum_bytes",
@@ -776,12 +860,19 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
         "stage",
         "status",
         "reason",
+        "failure_detail",
         "child_exit_code",
         "contact_evidence",
     ]
     assert diagnostics["maximum_files_per_token"] == 30
     assert diagnostics["record_maximum_bytes"] == 2_048
     assert diagnostics["slot_count_per_writer"] == 3
+    assert diagnostics["schema_version"] == "mrie.ir_r1_diagnostic.v2"
+    assert diagnostics["failure_detail_maximum_characters"] == 768
+    assert diagnostics["failure_detail_policy"] == (
+        "VALIDATED_DEPENDENCY_MODULE_AND_PROJECT_RELATIVE_VENV_PATH_OR_"
+        "DETAIL_REDACTED__TERMINAL_ONLY"
+    )
     assert diagnostics["child_output_capture"] == "NONE"
     assert diagnostics["contact_evidence_value"] == "ATTEMPT_LEDGER_ONLY"
     writers = cast(dict[str, Any], diagnostics["writers"])
@@ -802,9 +893,9 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
         "LOCAL_PRE_EGRESS_FAILURE",
     ]
     assert ledger["egress_dispositions"] == ["CONTACTED", "NO_CONTACT", "CONTACT_POSSIBLE"]
-    assert ledger["base_path"] == ("data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260904")
+    assert ledger["base_path"] == ("data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260908")
     assert ledger["summary_path"] == (
-        "data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260904/summary.json"
+        "data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260908/summary.json"
     )
     assert ledger["authority_consumption_rule"] == (
         "CONTACTED_OR_CONTACT_POSSIBLE_CONSUMES__DIAGNOSTICS_NEVER_CONSUME"
@@ -899,7 +990,7 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         == (document["execution_scope_sha256"])
     )
     assert document["execution_scope_sha256"] == (
-        "24F787B59A780990650E57B800B1356188183B7445E3E8CB1B4B2D79832617F9"
+        "F2FB9E744F062DAE3A409C6A6EA4587A473326DAF325DF1EAD4D41D6B5CD02B4"
     )
     assert (
         scope["configuration_fingerprint"]
@@ -923,7 +1014,7 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         start=first_session,
         end=request_end,
     )
-    assert len(sessions) == scope["xnys_session_count"] == 405
+    assert len(sessions) == scope["xnys_session_count"] == 406
     assert sessions[0].session_date == first_session
     assert sessions[-1].session_date == cutoff
     assert plan.content_sha256 == scope["plan_sha256"]
@@ -954,7 +1045,7 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         "command_identity": command,
         "configuration_fingerprint": settings.fingerprint(),
         "current_phase_sha256": input_identities["current_phase"]["sha256"],
-        "cutoff": "2026-09-04",
+        "cutoff": "2026-09-08",
         "dependency_runtime_inventory_sha256": runtime["dependency_runtime_inventory_sha256"],
         "dependency_runtime_schema_version": "mrie.ir_r1_dependency_runtime.v1",
         "destination": "data/raw/yahoo",
@@ -981,11 +1072,11 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         "provider_id": "yahoo_finance",
         "python_executable_sha256": runtime["python_executable_sha256"],
         "python_runtime_identity_sha256": runtime["python_runtime_identity_sha256"],
-        "quality_manifest_id": "quality-ir-r1-vintage-20260904",
+        "quality_manifest_id": "quality-ir-r1-vintage-20260908",
         "read_timeout_seconds": 10.0,
-        "request_end": "2026-09-05",
+        "request_end": "2026-09-09",
         "request_manifest_ids": [
-            f"request-ir-r1-vintage-20260904-{symbol.casefold()}"
+            f"request-ir-r1-vintage-20260908-{symbol.casefold()}"
             for symbol in CORE_UNIVERSE_SYMBOLS
         ],
         "retry_policy": {
@@ -994,14 +1085,14 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
             "max_attempts": 3,
             "max_backoff_seconds": 8.0,
         },
-        "run_id": "ir-r1-vintage-20260904",
-        "snapshot_id": "snapshot-ir-r1-vintage-20260904",
+        "run_id": "ir-r1-vintage-20260908",
+        "snapshot_id": "snapshot-ir-r1-vintage-20260908",
         "source_import_policy": "EXACT_TRACKED_PY_SOURCE_ONLY",
         "source_mapping_version": "mrie.yfinance.v1",
         "source_schema_version": "yahoo.finance.chart.v8.raw_json",
         "universe_sha256": incremental_run_module.IR_R1_UNIVERSE_SHA256,
         "universe_version_id": "mrie.core19.v1",
-        "xnys_session_count": 405,
+        "xnys_session_count": 406,
     }
     assert scope == expected_scope
     assert command == scope["command_identity"]
@@ -1032,8 +1123,8 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
     )
     assert derived["plan_manifest_id"] == plan.plan_manifest_id
     assert derived["parent_session_count"] == 400
-    assert derived["extension_session_count"] == 5
-    assert derived["expected_child_observation_count"] == 7_695
+    assert derived["extension_session_count"] == 6
+    assert derived["expected_child_observation_count"] == 7_714
     assert derived["json_output"] is True
     assert derived["source_manifest_id_template"] == (
         "source-{run_id}-{symbol.casefold()}-attempt-{attempt_number}-{status.value.casefold()}"
@@ -1089,6 +1180,7 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
     assert scope["python_executable_sha256"] == runtime["python_executable_sha256"]
     assert scope["python_runtime_identity_sha256"] == runtime["python_runtime_identity_sha256"]
     assert scope["source_import_policy"] == runtime["source_import_policy"]
+    assert runtime["source_only_runtime_schema_version"] == ("mrie.ir_r1_source_only_runtime.v2")
 
     prohibitions = cast(list[str], document["explicit_prohibitions"])
     assert prohibitions == [
@@ -1129,8 +1221,8 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
     }
     assert rehearsal["command"] == (
         ".\\.venv\\Scripts\\python.exe -I -S -B -P scripts\\ir_r1_run.py "
-        "--mode REHEARSE --cutoff 2026-09-04 --run-id "
-        "ir-r1-freeze-proof-20260904 --destination ir-r1-freeze-proof --json"
+        "--mode REHEARSE --cutoff 2026-09-08 --run-id "
+        "ir-r1-freeze-proof-20260908 --destination ir-r1-freeze-proof --json"
     )
     assert rehearsal["network_access"] is False
     assert rehearsal["live_destination_access"] is False
@@ -1143,8 +1235,8 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         "expected_instrument_count": 19,
         "expected_inventory_status": "PASS",
         "expected_no_contact_count": 19,
-        "expected_session_count_per_symbol": 405,
-        "expected_total_record_count": 7_695,
+        "expected_session_count_per_symbol": 406,
+        "expected_total_record_count": 7_714,
     }
 
 
@@ -1675,6 +1767,470 @@ def test_retained_runtime_blocks_transient_import_mutation_and_site_root_swap(
         ".venv/Lib/site-packages/example/__init__.py"
     )
     attestation.close()
+
+
+def test_verified_native_loader_registers_only_new_direct_children(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, children = _load_synthetic_native_parent(root, dependency_finder, monkeypatch)
+    origin = root / ".venv/Lib/site-packages/example/native.pyd"
+    expected_attestation = attestation.guard.exact_file_attestation(origin)  # type: ignore[union-attr]
+
+    assert set(dependency_finder._verified_extension_children) == set(children)
+    for name, child in children.items():
+        record = dependency_finder._verified_extension_children[name]
+        assert record.module is child
+        assert record.parent is parent
+        assert record.origin == origin
+        assert record.attestation == expected_attestation
+        assert len(record.attestation) == 4
+        assert child.__name__ == name
+        assert child.__file__ == str(origin)
+        assert child.__spec__ is None
+        assert child.__loader__ is None
+        assert child.__package__ is None
+        assert getattr(parent, record.child_name) is child
+    assert type(parent.__spec__) is importlib.machinery.ModuleSpec
+    assert type(parent.__spec__.loader) is launcher._VerifiedDependencyLoader
+    assert parent.__mrie_dependency_runtime_attestation__ == expected_attestation
+    dependency_finder.validate_loaded_modules()
+    dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_verified_native_loader_refuses_preseeded_descendant(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    monkeypatch.setitem(sys.modules, "example.native.preseeded", ModuleType("preseeded"))
+
+    with pytest.raises(SystemExit, match="extension namespace was pre-seeded"):
+        _load_synthetic_native_parent(root, dependency_finder, monkeypatch)
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+@pytest.mark.parametrize(
+    "shape",
+    ["nested", "missing-origin", "wrong-origin", "normal-spec"],
+)
+def test_verified_native_loader_refuses_malformed_new_descendant(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    shape: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    def malformed_child(fullname: str, origin: Path) -> ModuleType:
+        child = ModuleType(fullname)
+        child.__file__ = str(origin)
+        child.__spec__ = None
+        child.__loader__ = None
+        child.__package__ = None
+        if shape == "missing-origin":
+            del child.__file__
+        elif shape == "wrong-origin":
+            child.__file__ = str(origin.with_name("unattested.pyd"))
+        elif shape == "normal-spec":
+            child.__spec__ = importlib.machinery.ModuleSpec(fullname, loader=None)
+        return child
+
+    child_names = ("nested.child",) if shape == "nested" else ("malformed",)
+    with pytest.raises(SystemExit):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=child_names,
+            child_factory=malformed_child,
+        )
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+def test_failed_native_extension_initialization_never_registers_children(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    with pytest.raises(RuntimeError, match="synthetic extension initialization failure"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            fail_after_children=True,
+        )
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+def test_late_native_child_injection_is_never_registered(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=("initial",),
+    )
+    late_name = "example.native.late"
+    late = ModuleType(late_name)
+    late.__file__ = parent.__file__
+    late.__spec__ = None
+    late.__loader__ = None
+    late.__package__ = None
+    monkeypatch.setitem(sys.modules, late_name, late)
+    monkeypatch.setattr(parent, "late", late, raising=False)
+
+    with pytest.raises(SystemExit, match="lacks exact runtime attestation"):
+        dependency_finder.validate_loaded_modules()
+    assert late_name not in dependency_finder._verified_extension_children
+    attestation.close()
+
+
+def test_source_loader_created_pseudo_module_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    spec = dependency_finder.find_spec("example")
+    assert spec is not None and spec.loader is not None
+    parent = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "example", parent)
+    spec.loader.exec_module(parent)
+    pseudo_name = "example.pseudo"
+    pseudo = ModuleType(pseudo_name)
+    pseudo.__file__ = parent.__file__
+    pseudo.__spec__ = None
+    pseudo.__loader__ = None
+    pseudo.__package__ = None
+    monkeypatch.setitem(sys.modules, pseudo_name, pseudo)
+    monkeypatch.setattr(parent, "pseudo", pseudo, raising=False)
+
+    with pytest.raises(SystemExit, match="lacks exact runtime attestation"):
+        dependency_finder.validate_loaded_modules()
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+def test_extension_parent_attestation_failure_sets_only_bounded_detail(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    origin = root / ".venv/Lib/site-packages/example/native.pyd"
+    expected = attestation.guard.exact_file_attestation(origin)  # type: ignore[union-attr]
+    parent_name = "example.native"
+    parent = ModuleType(parent_name)
+    parent.__file__ = str(origin)
+    parent.__spec__ = importlib.machinery.ModuleSpec(parent_name, loader=None)
+    vars(parent)["__mrie_dependency_runtime_attestation__"] = expected
+    monkeypatch.setitem(sys.modules, parent_name, parent)
+    state = launcher._LIVE_DIAGNOSTIC_STATE
+    original = (state.slot, state.failure_detail)
+    state.slot = 1
+    state.failure_detail = "NONE"
+    try:
+        with pytest.raises(SystemExit, match="extension parent lacks exact runtime attestation"):
+            dependency_finder._register_extension_pseudo_modules(
+                parent_name,
+                origin,
+                parent,
+                expected,
+                {},
+            )
+        assert state.failure_detail == (
+            "DEPENDENCY_RUNTIME_ATTESTATION_MISSING;module=example.native;"
+            "path=.venv/Lib/site-packages/example/native.pyd"
+        )
+    finally:
+        state.slot, state.failure_detail = original
+        attestation.close()
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "delete-child-module",
+        "replace-child-module",
+        "replace-parent-attribute",
+        "child-name",
+        "child-file",
+        "child-spec",
+        "child-loader",
+        "child-package",
+        "delete-parent-module",
+        "replace-parent-module",
+        "parent-name",
+        "parent-file",
+        "parent-spec-name",
+        "parent-spec-loader",
+        "parent-attestation",
+    ],
+)
+def test_registered_native_child_mutations_fail_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mutation: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=("child",),
+    )
+    child_name = "example.native.child"
+    child = children[child_name]
+
+    if mutation == "delete-child-module":
+        monkeypatch.delitem(sys.modules, child_name)
+    elif mutation == "replace-child-module":
+        monkeypatch.setitem(sys.modules, child_name, ModuleType(child_name))
+    elif mutation == "replace-parent-attribute":
+        monkeypatch.setattr(parent, "child", ModuleType(child_name))
+    elif mutation == "child-name":
+        monkeypatch.setattr(child, "__name__", "example.native.changed")
+    elif mutation == "child-file":
+        monkeypatch.setattr(child, "__file__", str(root / ".venv/changed.pyd"))
+    elif mutation == "child-spec":
+        monkeypatch.setattr(
+            child,
+            "__spec__",
+            importlib.machinery.ModuleSpec(child_name, loader=None),
+        )
+    elif mutation == "child-loader":
+        monkeypatch.setattr(child, "__loader__", object())
+    elif mutation == "child-package":
+        monkeypatch.setattr(child, "__package__", "example.native")
+    elif mutation == "delete-parent-module":
+        monkeypatch.delitem(sys.modules, "example.native")
+    elif mutation == "replace-parent-module":
+        monkeypatch.setitem(sys.modules, "example.native", ModuleType("example.native"))
+    elif mutation == "parent-name":
+        monkeypatch.setattr(parent, "__name__", "example.changed")
+    elif mutation == "parent-file":
+        monkeypatch.setattr(parent, "__file__", str(root / ".venv/changed.pyd"))
+    elif mutation == "parent-spec-name":
+        assert parent.__spec__ is not None
+        monkeypatch.setattr(parent.__spec__, "name", "example.changed")
+    elif mutation == "parent-spec-loader":
+        assert parent.__spec__ is not None
+        monkeypatch.setattr(parent.__spec__, "loader", object())
+    else:
+        monkeypatch.setattr(parent, "__mrie_dependency_runtime_attestation__", ("changed",))
+
+    with pytest.raises(
+        SystemExit,
+        match=(
+            r"registered native dependency child changed|"
+            r"lacks exact runtime attestation|"
+            r"outside the frozen runtime inventory"
+        ),
+    ):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_normally_attested_dependency_alias_requires_canonical_object(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    spec = dependency_finder.find_spec("example")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "example", module)
+    spec.loader.exec_module(module)
+    monkeypatch.setitem(sys.modules, "example.compat_alias", module)
+
+    dependency_finder.validate_loaded_modules()
+
+    replacement = ModuleType("example")
+    replacement.__file__ = module.__file__
+    replacement.__spec__ = module.__spec__
+    replacement.__loader__ = module.__loader__
+    vars(replacement)["__mrie_dependency_runtime_attestation__"] = vars(module)[
+        "__mrie_dependency_runtime_attestation__"
+    ]
+    monkeypatch.setitem(sys.modules, "example.compat_alias", replacement)
+    with pytest.raises(SystemExit, match="lacks exact runtime attestation"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="locked MRIE Windows runtime proof")
+def test_real_duckdb_native_pseudo_modules_pass_isolated_runtime_guard() -> None:
+    root = launcher.EXPECTED_ROOT
+    python_executable = root / launcher.PYTHON_EXECUTABLE_RELATIVE_PATH
+    launcher_path = root / launcher.LAUNCHER_RELATIVE_PATH
+    before_bytecode = sorted(
+        path.relative_to(root).as_posix() for path in (root / "src/mrie").rglob("*.pyc")
+    )
+    proof = f"""
+import hashlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+root = Path({str(root)!r})
+launcher_path = Path({str(launcher_path)!r})
+spec = importlib.util.spec_from_file_location('_ir_r1_duckdb_proof', launcher_path)
+assert spec is not None and spec.loader is not None
+launcher = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = launcher
+spec.loader.exec_module(launcher)
+
+def deny_network(event, _arguments):
+    if event in {{'socket.connect', 'socket.getaddrinfo', 'socket.gethostbyaddr', 'socket.gethostbyname'}}:
+        raise RuntimeError('network forbidden in offline DuckDB proof')
+
+sys.addaudithook(deny_network)
+inventory = launcher._walk_source_tree(root / 'src')
+source_paths = tuple(sorted(
+    path.relative_to(root).as_posix()
+    for path in inventory
+    if path.relative_to(root).as_posix().startswith('src/mrie/')
+    and path.name.casefold().endswith('.py')
+))
+sources = {{path: launcher._read_unique_regular(root / path, root) for path in source_paths}}
+launcher_sha256 = hashlib.sha256(launcher_path.read_bytes()).hexdigest().upper()
+runtime = launcher.attest_dependency_runtime(root)
+try:
+    source_finder = launcher.ExactMrieSourceFinder(
+        root,
+        sources,
+        launcher_sha256=launcher_sha256,
+        bootstrap_attestation_sha256='A' * 64,
+        dependency_runtime=runtime,
+    )
+    dependency_finder = source_finder.mrie_dependency_finder
+    assert type(dependency_finder) is launcher.ExactDependencyFinder
+    sys.meta_path.insert(0, source_finder)
+    sys.meta_path.insert(1, dependency_finder)
+    sys.path.append(str(root / '.venv/Lib/site-packages'))
+    source_finder.activate_dependency_runtime()
+    import mrie.errors
+    import mrie.settings
+    import mrie.sources.incremental_run
+    launcher._validate_loaded_source_runtime(
+        root,
+        source_finder,
+        launcher_sha256=launcher_sha256,
+        bootstrap_attestation_sha256='A' * 64,
+        inventory_sha256=source_finder.mrie_source_only_inventory_sha256,
+        dependency_runtime_inventory_sha256=runtime.inventory_sha256,
+        python_executable_sha256=runtime.python_executable_sha256,
+        python_runtime_identity_sha256=runtime.python_identity_sha256,
+    )
+    assert source_finder.mrie_validate_dependency_runtime()[-1] == 1
+    names = sorted(dependency_finder._verified_extension_children)
+    assert names == ['_duckdb._func', '_duckdb._sqltypes']
+    parent = sys.modules['_duckdb']
+    for name in names:
+        record = dependency_finder._verified_extension_children[name]
+        child = sys.modules[name]
+        assert record.module is child
+        assert record.parent is parent
+        assert record.origin == Path(parent.__file__)
+        assert getattr(parent, record.child_name) is child
+        assert child.__file__ == parent.__file__
+        assert child.__spec__ is None
+        assert child.__loader__ is None
+        assert child.__package__ is None
+    print(json.dumps({{'registered_native_children': names, 'status': 'PASS'}}, sort_keys=True))
+finally:
+    runtime.close()
+"""
+
+    completed = subprocess.run(
+        [str(python_executable), "-I", "-S", "-B", "-P", "-c", proof],
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+
+    assert completed.returncode == 0, completed.stderr.decode(errors="replace")
+    assert json.loads(completed.stdout) == {
+        "registered_native_children": ["_duckdb._func", "_duckdb._sqltypes"],
+        "status": "PASS",
+    }
+    after_bytecode = sorted(
+        path.relative_to(root).as_posix() for path in (root / "src/mrie").rglob("*.pyc")
+    )
+    assert after_bytecode == before_bytecode
 
 
 def test_every_fetch_validation_has_one_full_scan_and_bounded_lightweight_checks(
@@ -2664,10 +3220,12 @@ def test_wrapper_rejects_controller_substitution_with_bounded_diagnostic(
     assert reservation.is_file()
     assert terminal.is_file()
     observed = json.loads(terminal.read_bytes())
+    assert observed["schema_version"] == "mrie.ir_r1_diagnostic.v2"
     assert observed["writer"] == "WRAPPER"
     assert observed["stage"] == "CONTROLLER_HASH"
     assert observed["status"] == "FAIL"
     assert observed["reason"] == "WRAPPER_FAILURE"
+    assert observed["failure_detail"] == "NONE"
     assert observed["contact_evidence"] == "ATTEMPT_LEDGER_ONLY"
     assert sentinel.encode() not in terminal.read_bytes()
     assert terminal.stat().st_size <= launcher._DIAGNOSTIC_RECORD_MAX_BYTES
@@ -2696,11 +3254,13 @@ def test_controller_records_child_failure_without_persisting_child_output(
     assert {path.name for path in diagnostic_directory.iterdir()} == expected_names
     terminal = diagnostic_directory / "controller-01-terminal.json"
     observed = json.loads(terminal.read_bytes())
+    assert observed["schema_version"] == "mrie.ir_r1_diagnostic.v2"
     assert observed["writer"] == "CONTROLLER"
     assert observed["event"] == "TERMINAL"
     assert observed["stage"] == "CHILD_EXIT"
     assert observed["status"] == "FAIL"
     assert observed["reason"] == "CHILD_FAILED_BEFORE_LAUNCHER_JOURNAL"
+    assert observed["failure_detail"] == "NONE"
     assert observed["child_exit_code"] == 1
     assert observed["contact_evidence"] == "ATTEMPT_LEDGER_ONLY"
     assert set(observed) == {
@@ -2712,6 +3272,7 @@ def test_controller_records_child_failure_without_persisting_child_output(
         "stage",
         "status",
         "reason",
+        "failure_detail",
         "child_exit_code",
         "contact_evidence",
     }
@@ -2893,12 +3454,14 @@ def test_python_diagnostic_journal_is_bounded_create_once_and_fixed_code_only(
         state.directory,
         state.slot,
         state.stage,
+        state.failure_detail,
         state.terminal_written,
     )
     state.token = None
     state.directory = None
     state.slot = None
     state.stage = "NOT_INITIALIZED"
+    state.failure_detail = "NONE"
     state.terminal_written = False
     try:
         launcher._initialize_live_diagnostics("A" * 64)
@@ -2918,6 +3481,7 @@ def test_python_diagnostic_journal_is_bounded_create_once_and_fixed_code_only(
                 reason="NONE",
             )
         assert marker.read_bytes() == before
+        assert json.loads(before)["failure_detail"] == "NONE"
         with pytest.raises(OSError, match="diagnostic state is invalid"):
             launcher._diagnostic_record_bytes(
                 event="TERMINAL",
@@ -2931,6 +3495,10 @@ def test_python_diagnostic_journal_is_bounded_create_once_and_fixed_code_only(
                 status_value="FAIL",
                 reason="ARGUMENTS_PARSED_CONTROLLED_EXIT",
             )
+        launcher._set_live_dependency_failure_detail(
+            module_name="_duckdb._sqltypes",
+            relative_path=".venv/Lib/site-packages/_duckdb.cp312-win_amd64.pyd",
+        )
         launcher._write_live_terminal_diagnostic(
             status_value="FAIL",
             reason="ARGUMENTS_PARSED_CONTROLLED_EXIT",
@@ -2940,6 +3508,11 @@ def test_python_diagnostic_journal_is_bounded_create_once_and_fixed_code_only(
         observed = json.loads(terminal.read_bytes())
         assert observed["stage"] == "ARGUMENTS_PARSED"
         assert observed["reason"] == "ARGUMENTS_PARSED_CONTROLLED_EXIT"
+        assert observed["failure_detail"] == (
+            "DEPENDENCY_RUNTIME_ATTESTATION_MISSING;"
+            "module=_duckdb._sqltypes;"
+            "path=.venv/Lib/site-packages/_duckdb.cp312-win_amd64.pyd"
+        )
         assert observed["child_exit_code"] == 2
         assert set(observed) == {
             "schema_version",
@@ -2950,6 +3523,7 @@ def test_python_diagnostic_journal_is_bounded_create_once_and_fixed_code_only(
             "stage",
             "status",
             "reason",
+            "failure_detail",
             "child_exit_code",
             "contact_evidence",
         }
@@ -2960,8 +3534,42 @@ def test_python_diagnostic_journal_is_bounded_create_once_and_fixed_code_only(
             state.directory,
             state.slot,
             state.stage,
+            state.failure_detail,
             state.terminal_written,
         ) = original
+
+
+@pytest.mark.parametrize(
+    ("module_name", "relative_path"),
+    [
+        ("_duckdb.bad;field", ".venv/Lib/site-packages/native.pyd"),
+        ("_duckdb.bad\nfield", ".venv/Lib/site-packages/native.pyd"),
+        ("_duckdb.bád", ".venv/Lib/site-packages/native.pyd"),
+        ("_duckdb.bad", "C:/outside/native.pyd"),
+        ("_duckdb.bad", ".venv/../outside/native.pyd"),
+        ("_duckdb.bad", ".venv/Lib/site packages/native.pyd"),
+        ("x" * 257, ".venv/Lib/site-packages/native.pyd"),
+        ("_duckdb.bad", ".venv/" + "x" * 507),
+    ],
+)
+def test_dependency_failure_detail_redacts_unsafe_values(
+    module_name: str,
+    relative_path: str,
+) -> None:
+    state = launcher._LIVE_DIAGNOSTIC_STATE
+    original = (state.slot, state.failure_detail)
+    state.slot = 1
+    state.failure_detail = "NONE"
+    try:
+        launcher._set_live_dependency_failure_detail(
+            module_name=module_name,
+            relative_path=relative_path,
+        )
+        assert state.failure_detail == "DETAIL_REDACTED"
+        assert module_name not in state.failure_detail
+        assert relative_path not in state.failure_detail
+    finally:
+        state.slot, state.failure_detail = original
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows junction proof")

@@ -145,7 +145,7 @@ function ConvertTo-IRR1DiagnosticBytes {
     }
 
     $record = [ordered]@{
-        schema_version = 'mrie.ir_r1_diagnostic.v1'
+        schema_version = 'mrie.ir_r1_diagnostic.v2'
         writer = 'CONTROLLER'
         diagnostic_token = $DiagnosticToken
         slot = $diagnosticState.Slot
@@ -153,6 +153,7 @@ function ConvertTo-IRR1DiagnosticBytes {
         stage = $diagnosticStage
         status = $DiagnosticStatus
         reason = $Reason
+        failure_detail = 'NONE'
         child_exit_code = $diagnosticState.ChildExitCode
         contact_evidence = 'ATTEMPT_LEDGER_ONLY'
     }

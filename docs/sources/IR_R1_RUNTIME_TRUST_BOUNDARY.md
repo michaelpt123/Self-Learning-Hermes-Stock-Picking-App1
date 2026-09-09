@@ -64,12 +64,17 @@ implementation surface.
 ## Bounded non-authoritative diagnostics
 
 The wrapper, controller, and launcher use the same fixed field set under
-`mrie.ir_r1_diagnostic.v1`: schema version, writer, diagnostic token, slot,
-event, stage, status, fixed reason code, child exit code (nullable), and
-`contact_evidence=ATTEMPT_LEDGER_ONLY`. Events, stages, reasons, statuses, and
-marker filenames are finite allowlists. Records never contain exception text,
-standard output, standard error, commands, environment values, URLs, headers,
-cookies, or response bytes. Child output is not redirected or retained.
+`mrie.ir_r1_diagnostic.v2`: schema version, writer, diagnostic token, slot,
+event, stage, status, fixed reason code, bounded failure detail, child exit code
+(nullable), and `contact_evidence=ATTEMPT_LEDGER_ONLY`. Events, stages, reasons,
+statuses, and marker filenames are finite allowlists. Failure detail is normally
+`NONE`; a launcher dependency-attestation refusal may instead retain only a
+validated module name and project-relative `.venv` path, or `DETAIL_REDACTED`.
+That detail is emitted only on a terminal launcher record and is limited to 768
+ASCII characters.
+Records never contain general exception text, standard output, standard error,
+commands, environment values, URLs, headers, cookies, or response bytes. Child
+output is not redirected or retained.
 
 Each writer has three create-once slots and each record is at most 2,048 bytes.
 The wrapper can create at most two records per slot (six total), the controller
@@ -92,6 +97,21 @@ finder/loader that requires an inventoried entry and checks retained identities
 before and after module execution. Each possible provider fetch performs
 bounded handle, import-boundary, and loaded-module checks; it does not re-hash
 the dependency tree.
+
+The locked DuckDB native extension creates two direct child module objects from
+its own binary during successful extension initialization. Those objects do not
+carry normal Python module specs or loaders. The dependency finder therefore
+captures an empty descendant baseline before native module creation and, only
+after the parent binary executes successfully and receives its exact retained
+attestation, registers a newly created direct child when its module name,
+object identity, parent attribute, metadata, and `__file__` all bind it to that
+same retained binary. Every later runtime check revalidates the child and parent
+objects, canonical `sys.modules` entries, attribute binding, metadata, origin,
+loader, and attestation. A pre-seeded descendant, nested pseudo-module,
+different origin, failed parent initialization, deletion, replacement, or
+mutation is refused. This is an object-and-origin proof for native-created
+children, not a DuckDB name allowlist or a general exception for spec-less
+modules.
 
 Directory path comparisons bind type/mode, volume/device, file identity, link
 count, and modification time while excluding only directory size. On Windows,

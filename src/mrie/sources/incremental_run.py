@@ -241,7 +241,7 @@ _AUTHORITY_SEAL: Final[object] = object()
 _SOURCE_RUNTIME_PERMIT_SEAL: Final[object] = object()
 _SYNTHETIC_EXECUTION_PERMIT_SEAL: Final[object] = object()
 _WIP_RECOVERY_ANCHOR_SEAL: Final[object] = object()
-_IR_R1_SOURCE_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v1"
+_IR_R1_SOURCE_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v2"
 _IR_R1_BYTECODE_SUFFIXES: Final[frozenset[str]] = frozenset(
     {
         *(suffix.casefold() for suffix in importlib.machinery.BYTECODE_SUFFIXES),
@@ -992,9 +992,9 @@ def _exact_cli_command(
         "([IO.File]::GetAttributes($p)-band1024)){throw 1};"
         "if($p-eq$w){break};$p=[IO.Path]::GetDirectoryName($p);if(!$p){throw 1}}};"
         "function q($v,$t,$m){$z=if($t-eq'FAIL'){'WRAPPER_FAILURE'}else{'NONE'};"
-        "$o=[ordered]@{schema_version='mrie.ir_r1_diagnostic.v1';"
+        "$o=[ordered]@{schema_version='mrie.ir_r1_diagnostic.v2';"
         "writer='WRAPPER';diagnostic_token=$x;"
-        "slot=$n;event=$v;stage=$g;status=$t;reason=$z;"
+        "slot=$n;event=$v;stage=$g;status=$t;reason=$z;failure_detail='NONE';"
         "child_exit_code=$null;"
         "contact_evidence='ATTEMPT_LEDGER_ONLY'};"
         "$b=[Text.UTF8Encoding]::new($false).GetBytes(($o|ConvertTo-Json -Compress));"

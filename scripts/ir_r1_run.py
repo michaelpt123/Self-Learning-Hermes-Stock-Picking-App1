@@ -21,7 +21,7 @@ import re
 import stat
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -43,7 +43,7 @@ USER_AUTHORIZATION_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(
 )
 CURRENT_PHASE_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath("docs/CURRENT_PHASE.md")
 GIT_EXECUTABLE: Final[Path] = Path(r"C:\Program Files\Git\cmd\git.exe")
-SOURCE_ONLY_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v1"
+SOURCE_ONLY_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v2"
 DEPENDENCY_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_dependency_runtime.v1"
 PYTHON_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_python_runtime.v1"
 PYTHON_EXECUTABLE_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(".venv/Scripts/python.exe")
@@ -299,10 +299,12 @@ _BOOTSTRAP_ATTESTATION_SCHEMA: Final[str] = "mrie.ir_r1_bootstrap_attestation.v1
 _BOOTSTRAP_PROFILE_SCHEMA: Final[str] = "mrie.ir_r1_process_start_profile.v1"
 _BOOTSTRAP_PROFILE_ENV: Final[str] = "MRIE_IR_R1_BOOTSTRAP_PROFILE_SHA256"
 _DIAGNOSTIC_SCOPE_SCHEMA: Final[str] = "mrie.ir_r1_diagnostic_scope.v1"
+_DIAGNOSTIC_RECORD_SCHEMA: Final[str] = "mrie.ir_r1_diagnostic.v2"
 _DIAGNOSTIC_ROOT_RELATIVE_PATH: Final[PurePosixPath] = PurePosixPath(
     "reports/ir-r1-runtime-diagnostics"
 )
 _DIAGNOSTIC_RECORD_MAX_BYTES: Final[int] = 2_048
+_DIAGNOSTIC_DETAIL_MAX_CHARACTERS: Final[int] = 768
 _DIAGNOSTIC_SLOT_COUNT: Final[int] = 3
 _DIAGNOSTIC_EVENTS: Final[frozenset[str]] = frozenset(
     {"RESERVED", "RUNTIME_ATTESTED", "EXECUTION_ENTERED", "TERMINAL"}
@@ -362,6 +364,7 @@ class _LiveDiagnosticState:
     directory: Path | None = None
     slot: int | None = None
     stage: str = "NOT_INITIALIZED"
+    failure_detail: str = "NONE"
     terminal_written: bool = False
 
 
@@ -383,6 +386,25 @@ class DependencyRuntimeAttestation:
         """Release retained namespace handles after the one process ends."""
         if self.guard is not None:
             self.guard.close()
+
+
+@dataclass(frozen=True, slots=True)
+class _VerifiedDependencyPseudoModule:
+    """One loader-created native child bound to its exact attested parent object."""
+
+    name: str
+    parent_name: str
+    child_name: str
+    module: ModuleType
+    parent: ModuleType
+    origin: Path
+    attestation: tuple[str, str, int, str]
+
+
+_PseudoModuleRegistrar = Callable[
+    [str, Path, ModuleType, tuple[str, str, int, str], Mapping[str, object]],
+    None,
+]
 
 
 @dataclass(slots=True)
@@ -479,6 +501,16 @@ class DependencyRuntimeGuard:
             _refuse("a frozen dependency runtime file handle identity changed")
         return relative, expected[0], expected[1]
 
+    def exact_file_attestation(self, path: Path) -> tuple[str, str, int, str]:
+        """Return one schema-tagged identity for a retained dependency file."""
+        relative, byte_count, sha256 = self.validate_file(path)
+        return (
+            DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+            relative,
+            byte_count,
+            sha256,
+        )
+
     def validate_directory(self, path: Path) -> str:
         """Validate one retained directory identity without enumerating its children."""
         if self.closed:
@@ -522,6 +554,38 @@ class DependencyRuntimeGuard:
 
 def _refuse(message: str) -> NoReturn:
     raise SystemExit(f"IR-R1 source-only launcher refused: {message}")
+
+
+def _set_live_dependency_failure_detail(*, module_name: str, relative_path: str) -> None:
+    """Retain one bounded, project-relative dependency identity for diagnostics."""
+    state = _LIVE_DIAGNOSTIC_STATE
+    if state.slot is None:
+        return
+    safe_module = (
+        type(module_name) is str
+        and len(module_name) <= 256
+        and module_name.isascii()
+        and all(part.isidentifier() and part.isascii() for part in module_name.split("."))
+    )
+    try:
+        relative = PurePosixPath(relative_path)
+    except (TypeError, ValueError):
+        relative = PurePosixPath(".")
+    safe_path = (
+        type(relative_path) is str
+        and len(relative_path) <= 512
+        and relative_path.isascii()
+        and relative.as_posix() == relative_path
+        and relative.parts[:1] == (".venv",)
+        and ".." not in relative.parts
+        and all(character.isalnum() or character in "._/+-" for character in relative_path)
+    )
+    if safe_module and safe_path:
+        detail = f"DEPENDENCY_RUNTIME_ATTESTATION_MISSING;module={module_name};path={relative_path}"
+        if len(detail) <= _DIAGNOSTIC_DETAIL_MAX_CHARACTERS:
+            state.failure_detail = detail
+            return
+    state.failure_detail = "DETAIL_REDACTED"
 
 
 def _powershell_literal(value: str) -> str:
@@ -679,6 +743,7 @@ def _diagnostic_record_bytes(
     child_exit_code: int | None = None,
 ) -> bytes:
     state = _LIVE_DIAGNOSTIC_STATE
+    failure_detail = state.failure_detail if event == "TERMINAL" else "NONE"
     if (
         state.token is None
         or state.slot is None
@@ -688,10 +753,14 @@ def _diagnostic_record_bytes(
         or state.stage not in _DIAGNOSTIC_STAGES
         or (child_exit_code is not None and type(child_exit_code) is not int)
         or (child_exit_code is not None and not (-(2**31) <= child_exit_code < 2**31))
+        or type(failure_detail) is not str
+        or not failure_detail.isascii()
+        or not failure_detail.isprintable()
+        or not (1 <= len(failure_detail) <= _DIAGNOSTIC_DETAIL_MAX_CHARACTERS)
     ):
         raise OSError("diagnostic state is invalid")
     record = {
-        "schema_version": "mrie.ir_r1_diagnostic.v1",
+        "schema_version": _DIAGNOSTIC_RECORD_SCHEMA,
         "writer": "LAUNCHER",
         "diagnostic_token": state.token,
         "slot": state.slot,
@@ -699,6 +768,7 @@ def _diagnostic_record_bytes(
         "stage": state.stage,
         "status": status_value,
         "reason": reason,
+        "failure_detail": failure_detail,
         "child_exit_code": child_exit_code,
         "contact_evidence": "ATTEMPT_LEDGER_ONLY",
     }
@@ -759,6 +829,7 @@ def _initialize_live_diagnostics(token: str) -> None:
     state.token = token
     state.directory = diagnostic_directory
     state.stage = "ARGUMENTS_PARSED"
+    state.failure_detail = "NONE"
     for slot in range(1, _DIAGNOSTIC_SLOT_COUNT + 1):
         state.slot = slot
         payload = _diagnostic_record_bytes(
@@ -1011,9 +1082,9 @@ def verified_launcher_bootstrap_command(
         "([IO.File]::GetAttributes($p)-band1024)){throw 1};"
         "if($p-eq$w){break};$p=[IO.Path]::GetDirectoryName($p);if(!$p){throw 1}}};"
         "function q($v,$t,$m){$z=if($t-eq'FAIL'){'WRAPPER_FAILURE'}else{'NONE'};"
-        "$o=[ordered]@{schema_version='mrie.ir_r1_diagnostic.v1';"
+        "$o=[ordered]@{schema_version='mrie.ir_r1_diagnostic.v2';"
         "writer='WRAPPER';diagnostic_token=$x;"
-        "slot=$n;event=$v;stage=$g;status=$t;reason=$z;"
+        "slot=$n;event=$v;stage=$g;status=$t;reason=$z;failure_detail='NONE';"
         "child_exit_code=$null;"
         "contact_evidence='ATTEMPT_LEDGER_ONLY'};"
         "$b=[Text.UTF8Encoding]::new($false).GetBytes(($o|ConvertTo-Json -Compress));"
@@ -2773,29 +2844,57 @@ class _VerifiedDependencyLoader(importlib.abc.Loader):
         origin: Path,
         delegate: importlib.abc.Loader,
         guard: DependencyRuntimeGuard,
+        register_pseudo_modules: _PseudoModuleRegistrar,
     ) -> None:
         self._fullname = fullname
         self._origin = origin
         self._delegate = delegate
         self._guard = guard
-        relative, byte_count, sha256 = guard.validate_file(origin)
-        self.mrie_dependency_runtime_attestation = (
-            DEPENDENCY_RUNTIME_SCHEMA_VERSION,
-            relative,
-            byte_count,
-            sha256,
-        )
+        self._register_pseudo_modules = register_pseudo_modules
+        self._is_native_extension = type(delegate) is importlib.machinery.ExtensionFileLoader
+        self._extension_descendant_baseline: dict[str, object] | None = None
+        self._created_extension_module: ModuleType | None = None
+        self._extension_load_finalized = False
+        self.mrie_dependency_runtime_attestation = guard.exact_file_attestation(origin)
 
     def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType | None:
+        if self._is_native_extension:
+            if self._extension_descendant_baseline is not None:
+                _refuse("a frozen extension loader was reused during module creation")
+            prefix = self._fullname + "."
+            self._extension_descendant_baseline = {
+                name: candidate
+                for name, candidate in tuple(sys.modules.items())
+                if type(name) is str and name.startswith(prefix)
+            }
+            if self._extension_descendant_baseline:
+                first_name = sorted(self._extension_descendant_baseline)[0]
+                _set_live_dependency_failure_detail(
+                    module_name=first_name,
+                    relative_path=self.mrie_dependency_runtime_attestation[1],
+                )
+                _refuse("a frozen extension namespace was pre-seeded")
         create = getattr(self._delegate, "create_module", None)
         if callable(create):
             created = create(spec)
             if created is not None and not isinstance(created, ModuleType):
                 _refuse("a frozen dependency loader created an invalid module")
+            if self._is_native_extension:
+                self._created_extension_module = created
             return created
         return None
 
     def exec_module(self, module: ModuleType) -> None:
+        if self._is_native_extension and (
+            self._extension_descendant_baseline is None or self._extension_load_finalized
+        ):
+            _refuse("a frozen extension loader lifecycle is invalid")
+        if (
+            self._is_native_extension
+            and self._created_extension_module is not None
+            and self._created_extension_module is not module
+        ):
+            _refuse("a frozen extension loader changed its parent module object")
         self._guard.validate_file(self._origin)
         execute = getattr(self._delegate, "exec_module", None)
         if not callable(execute):
@@ -2805,6 +2904,18 @@ class _VerifiedDependencyLoader(importlib.abc.Loader):
         vars(module)["__mrie_dependency_runtime_attestation__"] = (
             self.mrie_dependency_runtime_attestation
         )
+        if self._is_native_extension:
+            baseline = self._extension_descendant_baseline
+            if baseline is None:
+                _refuse("a frozen extension loader lifecycle is invalid")
+            self._register_pseudo_modules(
+                self._fullname,
+                self._origin,
+                module,
+                self.mrie_dependency_runtime_attestation,
+                MappingProxyType(dict(baseline)),
+            )
+            self._extension_load_finalized = True
 
     def __getattr__(self, name: str) -> object:
         return getattr(self._delegate, name)
@@ -2820,6 +2931,7 @@ class ExactDependencyFinder(importlib.abc.MetaPathFinder):
         self._guard = guard
         self._owner: ExactMrieSourceFinder | None = None
         self._expected_sys_path: tuple[str, ...] | None = None
+        self._verified_extension_children: dict[str, _VerifiedDependencyPseudoModule] = {}
 
     @staticmethod
     def _is_within(path: Path, root: Path) -> bool:
@@ -2850,6 +2962,150 @@ class ExactDependencyFinder(importlib.abc.MetaPathFinder):
             self._guard.validate_directory(path)
         elif not self._trusted_host_origin(path):
             _refuse("a dependency import search path is outside the frozen runtime")
+
+    @staticmethod
+    def _same_path(left: Path | str, right: Path | str) -> bool:
+        try:
+            left_path = os.path.normcase(os.path.abspath(left))
+            right_path = os.path.normcase(os.path.abspath(right))
+        except (OSError, TypeError, ValueError):
+            return False
+        return left_path == right_path
+
+    def _register_extension_pseudo_modules(
+        self,
+        parent_name: str,
+        origin: Path,
+        parent: ModuleType,
+        attestation: tuple[str, str, int, str],
+        baseline: Mapping[str, object],
+    ) -> None:
+        """Bind native-created direct children only after exact parent execution."""
+        parent_namespace = vars(parent)
+        parent_spec = parent_namespace.get("__spec__")
+        parent_loader = getattr(parent_spec, "loader", None)
+        expected_attestation = self._guard.exact_file_attestation(origin)
+        if (
+            type(parent_name) is not str
+            or not parent_name
+            or type(parent) is not ModuleType
+            or not origin.name.casefold().endswith(_IMPORTABLE_EXTENSION_SUFFIXES)
+            or attestation != expected_attestation
+            or parent_namespace.get("__name__") != parent_name
+            or not self._same_path(parent_namespace.get("__file__", ""), origin)
+            or type(parent_spec) is not importlib.machinery.ModuleSpec
+            or parent_spec.name != parent_name
+            or type(parent_loader) is not _VerifiedDependencyLoader
+            or parent_loader.mrie_dependency_runtime_attestation != attestation
+            or parent_namespace.get("__mrie_dependency_runtime_attestation__") != attestation
+            or sys.modules.get(parent_name) is not parent
+        ):
+            _set_live_dependency_failure_detail(
+                module_name=parent_name,
+                relative_path=expected_attestation[1],
+            )
+            _refuse("a frozen extension parent lacks exact runtime attestation")
+
+        prefix = parent_name + "."
+        for name, candidate in tuple(sys.modules.items()):
+            if type(name) is not str or not name.startswith(prefix):
+                continue
+            child_name = name[len(prefix) :]
+            if name in baseline or type(candidate) is not ModuleType:
+                _set_live_dependency_failure_detail(
+                    module_name=name,
+                    relative_path=attestation[1],
+                )
+                _refuse("a native dependency child was not created by its parent")
+            namespace = vars(candidate)
+            module_file = namespace.get("__file__")
+            child_spec = namespace.get("__spec__")
+            child_loader = getattr(child_spec, "loader", None)
+            normally_attested = False
+            if type(module_file) is str:
+                module_path = Path(os.path.abspath(module_file))
+                if self._is_within(module_path, self._venv_root):
+                    child_attestation = self._guard.exact_file_attestation(module_path)
+                    normally_attested = (
+                        type(child_spec) is importlib.machinery.ModuleSpec
+                        and type(child_loader) is _VerifiedDependencyLoader
+                        and namespace.get("__mrie_dependency_runtime_attestation__")
+                        == child_attestation
+                        and child_loader.mrie_dependency_runtime_attestation == child_attestation
+                        and child_spec.name == name
+                        and sys.modules.get(name) is candidate
+                    )
+            if normally_attested:
+                continue
+            is_same_origin_pseudo_module = (
+                type(module_file) is str
+                and self._same_path(module_file, origin)
+                and namespace.get("__spec__") is None
+                and namespace.get("__loader__") is None
+                and namespace.get("__package__") is None
+            )
+            if (
+                not is_same_origin_pseudo_module
+                or "." in child_name
+                or not child_name
+                or not child_name.isascii()
+                or not child_name.isidentifier()
+                or namespace.get("__name__") != name
+                or parent_namespace.get(child_name) is not candidate
+                or name in self._verified_extension_children
+            ):
+                _set_live_dependency_failure_detail(
+                    module_name=name,
+                    relative_path=attestation[1],
+                )
+                _refuse("a native dependency child lacks exact parent binding")
+            self._verified_extension_children[name] = _VerifiedDependencyPseudoModule(
+                name=name,
+                parent_name=parent_name,
+                child_name=child_name,
+                module=candidate,
+                parent=parent,
+                origin=origin,
+                attestation=attestation,
+            )
+
+    def _is_valid_extension_pseudo_module(
+        self,
+        name: str,
+        candidate: ModuleType,
+        expected: tuple[str, str, int, str],
+    ) -> bool:
+        record = self._verified_extension_children.get(name)
+        if record is None or record.module is not candidate or record.attestation != expected:
+            return False
+        parent = sys.modules.get(record.parent_name)
+        if type(parent) is not ModuleType or parent is not record.parent:
+            return False
+        parent_namespace = vars(parent)
+        parent_spec = parent_namespace.get("__spec__")
+        parent_loader = getattr(parent_spec, "loader", None)
+        namespace = vars(candidate)
+        current_attestation = self._guard.exact_file_attestation(record.origin)
+        return (
+            current_attestation == expected
+            and name == record.name == f"{record.parent_name}.{record.child_name}"
+            and sys.modules.get(name) is candidate
+            and record.child_name.isascii()
+            and record.child_name.isidentifier()
+            and namespace.get("__name__") == name
+            and self._same_path(namespace.get("__file__", ""), record.origin)
+            and namespace.get("__spec__") is None
+            and namespace.get("__loader__") is None
+            and namespace.get("__package__") is None
+            and parent_namespace.get(record.child_name) is candidate
+            and parent_namespace.get("__name__") == record.parent_name
+            and self._same_path(parent_namespace.get("__file__", ""), record.origin)
+            and type(parent_spec) is importlib.machinery.ModuleSpec
+            and parent_spec.name == record.parent_name
+            and type(parent_loader) is _VerifiedDependencyLoader
+            and parent_loader.mrie_dependency_runtime_attestation == expected
+            and parent_namespace.get("__mrie_dependency_runtime_attestation__") == expected
+        )
 
     def find_spec(
         self,
@@ -2887,6 +3143,7 @@ class ExactDependencyFinder(importlib.abc.MetaPathFinder):
                 origin_path,
                 loader,
                 self._guard,
+                self._register_extension_pseudo_modules,
             )
             return spec
         if self._is_within(origin_path, self._root) or not self._trusted_host_origin(origin_path):
@@ -2922,13 +3179,33 @@ class ExactDependencyFinder(importlib.abc.MetaPathFinder):
                 sha256,
             )
             spec = vars(candidate).get("__spec__")
-            if (
-                type(spec) is not importlib.machinery.ModuleSpec
-                or type(spec.loader) is not _VerifiedDependencyLoader
-                or vars(candidate).get("__mrie_dependency_runtime_attestation__") != expected
-                or spec.loader.mrie_dependency_runtime_attestation != expected
+            loader = getattr(spec, "loader", None)
+            normally_attested = (
+                type(spec) is importlib.machinery.ModuleSpec
+                and type(loader) is _VerifiedDependencyLoader
+                and vars(candidate).get("__mrie_dependency_runtime_attestation__") == expected
+                and loader.mrie_dependency_runtime_attestation == expected
+                and type(spec.name) is str
+                and sys.modules.get(spec.name) is candidate
+            )
+            if not normally_attested and not self._is_valid_extension_pseudo_module(
+                name,
+                candidate,
+                expected,
             ):
+                _set_live_dependency_failure_detail(
+                    module_name=name,
+                    relative_path=relative,
+                )
                 _refuse("a loaded project-local dependency lacks exact runtime attestation")
+        for name, record in tuple(self._verified_extension_children.items()):
+            expected = self._guard.exact_file_attestation(record.origin)
+            if not self._is_valid_extension_pseudo_module(name, record.module, expected):
+                _set_live_dependency_failure_detail(
+                    module_name=name,
+                    relative_path=record.attestation[1],
+                )
+                _refuse("a registered native dependency child changed")
 
 
 class ExactMrieSourceFinder(importlib.abc.MetaPathFinder):
