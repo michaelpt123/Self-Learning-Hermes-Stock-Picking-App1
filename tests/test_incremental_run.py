@@ -127,6 +127,11 @@ IMPLEMENTATION_COMMIT = "e" * 40
 PYTHON_EXECUTABLE_SHA256 = "2" * 64
 DEPENDENCY_RUNTIME_SHA256 = "3" * 64
 PYTHON_RUNTIME_SHA256 = "4" * 64
+RUNTIME_CLOSURE_IDENTITY = (
+    incremental_run_module.IR_R1_RUNTIME_CLOSURE_SCHEMA_VERSION,
+    incremental_run_module.IR_R1_RUNTIME_CLOSURE_SHA256,
+    incremental_run_module.IR_R1_RUNTIME_CLOSURE_ENTRY_COUNT,
+)
 BOOTSTRAP_ATTESTATION_SHA256 = "5" * 64
 CURRENT_PHASE_IR_I1_BYTES = (
     b"# MRIE Current Phase\n\n**Active checkpoint:** `IR-I1 \xe2\x80\x94 Offline Implementation`.\n"
@@ -564,7 +569,10 @@ def test_retained_dependency_identity_never_calls_full_scanner_across_57_fetches
             1,
         )
 
-    finder = SimpleNamespace(mrie_validate_dependency_runtime=lightweight)
+    finder = SimpleNamespace(
+        mrie_validate_dependency_runtime=lightweight,
+        mrie_validate_runtime_closure=lambda: RUNTIME_CLOSURE_IDENTITY,
+    )
     monkeypatch.setattr(
         incremental_run_module,
         "_attest_ir_r1_dependency_runtime",
@@ -635,6 +643,38 @@ def test_retained_dependency_identity_rejects_absent_or_changed_validator(finder
             inventory_sha256=DEPENDENCY_RUNTIME_SHA256,
             python_executable_sha256=PYTHON_EXECUTABLE_SHA256,
             python_identity_sha256=PYTHON_RUNTIME_SHA256,
+        )
+
+
+@pytest.mark.parametrize(
+    "closure_validator",
+    [None, "not-callable", lambda: ("changed",)],
+    ids=["absent", "not-callable", "identity-changed"],
+)
+def test_retained_dependency_identity_requires_finalized_runtime_closure(
+    closure_validator: object,
+) -> None:
+    retained_identity = (
+        incremental_run_module.IR_R1_DEPENDENCY_RUNTIME_SCHEMA_VERSION,
+        DEPENDENCY_RUNTIME_SHA256,
+        PYTHON_EXECUTABLE_SHA256,
+        PYTHON_RUNTIME_SHA256,
+        1,
+    )
+    finder = SimpleNamespace(
+        mrie_validate_dependency_runtime=lambda: retained_identity,
+        mrie_validate_runtime_closure=closure_validator,
+    )
+    with pytest.raises(
+        SourceAccessNotAuthorizedError,
+        match="finalized IR-R1 runtime closure is absent or changed",
+    ):
+        incremental_run_module._retained_ir_r1_dependency_identity(
+            finder,
+            schema_version=retained_identity[0],
+            inventory_sha256=retained_identity[1],
+            python_executable_sha256=retained_identity[2],
+            python_identity_sha256=retained_identity[3],
         )
 
 
@@ -713,6 +753,7 @@ def _synthetic_source_runtime(
     )
     finder = SimpleNamespace(
         mrie_validate_dependency_runtime=lambda: retained_identity,
+        mrie_validate_runtime_closure=lambda: RUNTIME_CLOSURE_IDENTITY,
         mrie_dependency_runtime_schema_version=retained_identity[0],
         mrie_dependency_runtime_inventory_sha256=retained_identity[1],
         mrie_python_executable_sha256=retained_identity[2],
@@ -2446,6 +2487,7 @@ def test_exact_tracked_runtime_evidence_and_binding_succeeds_offline(
     finder = SimpleNamespace(
         find_spec=lambda *_args, **_kwargs: None,
         mrie_validate_dependency_runtime=lambda: retained_identity,
+        mrie_validate_runtime_closure=lambda: RUNTIME_CLOSURE_IDENTITY,
     )
     monkeypatch.setattr(sys, "meta_path", [finder, *sys.meta_path])
     monkeypatch.setattr(

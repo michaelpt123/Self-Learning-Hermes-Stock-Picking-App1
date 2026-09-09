@@ -29,11 +29,13 @@ from mrie.sources import yfinance_live as live_module
 from mrie.sources.attempt_ledger import (
     AdapterAttemptReservation,
     AdapterOutcome,
+    EgressDisposition,
     ImmutableAttemptLedger,
     endpoint_identity_for,
 )
 from mrie.sources.models import HistoryRequest, SourceClientMode
 from mrie.sources.retry import ProviderFailureKind, ProviderRequestFailure
+from mrie.sources.universe import CORE_UNIVERSE_SYMBOLS
 from mrie.sources.yfinance_live import (
     GovernedEgressBlockedError,
     GovernedYahooSession,
@@ -257,13 +259,15 @@ def _bound_session(
     monotonic: Callable[[], float] = lambda: 0.0,
     sleep: Callable[[float], None] = lambda _seconds: None,
 ) -> GovernedYahooSession:
+    ledger, adapter_reservation = _ledger_and_reservation(config, request)
     session = GovernedYahooSession(
         config,
+        attempt_ledger=ledger,
         utc_now=utc_now,
         monotonic=monotonic,
         sleep=sleep,
     )
-    session.bind_request(request)
+    session.bind_request(request, adapter_reservation)
     return session
 
 
@@ -277,13 +281,83 @@ def _ledger_and_reservation(
         run_id="synthetic-yfinance-egress",
         plan_sha256="A" * 64,
     )
+    target_ordinal = CORE_UNIVERSE_SYMBOLS.index(request.symbol) + 1
+    for logical_request_ordinal, prior_symbol in enumerate(
+        CORE_UNIVERSE_SYMBOLS[: target_ordinal - 1],
+        start=1,
+    ):
+        prior_adapter = ledger.reserve_adapter(
+            symbol=prior_symbol,
+            logical_request_ordinal=logical_request_ordinal,
+            endpoint_identity=endpoint_identity_for(prior_symbol),
+            started_at=STARTED,
+        )
+        prior_egress = ledger.reserve_egress(
+            prior_adapter,
+            endpoint_identity_for(prior_symbol),
+            STARTED,
+        )
+        ledger.record_egress_disposition(
+            prior_egress,
+            EgressDisposition.CONTACTED,
+            recorded_at=STARTED,
+        )
+        ledger.record_adapter_outcome(
+            prior_adapter,
+            AdapterOutcome.SUCCEEDED,
+            detail_code="SYNTHETIC_PRIOR_COMPLETE",
+            recorded_at=STARTED,
+        )
     reservation = ledger.reserve_adapter(
         symbol=request.symbol,
-        logical_request_ordinal=1,
+        logical_request_ordinal=target_ordinal,
         endpoint_identity=endpoint_identity_for(request.symbol),
         started_at=STARTED,
     )
     return ledger, reservation
+
+
+def _governed_client(
+    config: LiveYFinanceClientConfig,
+    request: HistoryRequest,
+    *,
+    utc_now: Callable[[], datetime] = lambda: STARTED,
+    monotonic: Callable[[], float] = lambda: 0.0,
+    sleep: Callable[[float], None] = lambda _seconds: None,
+) -> tuple[YFinanceLiveClient, AdapterAttemptReservation]:
+    ledger, adapter_reservation = _ledger_and_reservation(config, request)
+    client = YFinanceLiveClient(
+        config,
+        attempt_ledger=ledger,
+        utc_now=utc_now,
+        monotonic=monotonic,
+        sleep=sleep,
+    )
+    return client, adapter_reservation
+
+
+def _rebind_session_for_retry(
+    session: GovernedYahooSession,
+    request: HistoryRequest,
+) -> None:
+    ledger = session._attempt_ledger
+    adapter_reservation = session._adapter_reservation
+    if ledger is None or adapter_reservation is None:
+        raise AssertionError("synthetic governed session lost its ledger reservation")
+    ledger.record_adapter_outcome(
+        adapter_reservation,
+        AdapterOutcome.RETRYABLE_FAILURE,
+        detail_code="SYNTHETIC_OUTER_RETRY",
+        recorded_at=STARTED,
+    )
+    session.release_request()
+    retry_reservation = ledger.reserve_adapter(
+        symbol=request.symbol,
+        logical_request_ordinal=CORE_UNIVERSE_SYMBOLS.index(request.symbol) + 1,
+        endpoint_identity=endpoint_identity_for(request.symbol),
+        started_at=STARTED,
+    )
+    session.bind_request(request, retry_reservation)
 
 
 def _first_incremental_request(request: HistoryRequest) -> HistoryRequest:
@@ -354,8 +428,7 @@ def test_governed_session_forces_transport_controls_and_paces_actual_requests(
             )
             assert session.take_history_response() is not None
             if attempt == 0:
-                session.release_request()
-                session.bind_request(history_request)
+                _rebind_session_for_retry(session, history_request)
     finally:
         session.release_request()
         session.close()
@@ -627,6 +700,63 @@ def test_ledger_bound_session_rejects_incomplete_or_mismatched_binding(
         governed.close()
 
 
+def test_unledgered_client_and_session_refuse_before_native_transport(
+    live_config: LiveYFinanceClientConfig,
+    history_request: HistoryRequest,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    transport_calls: list[bool] = []
+    ticker_calls: list[bool] = []
+    invalid_ledger = cast(ImmutableAttemptLedger, object())
+
+    def forbidden_transport(*_args: object, **_kwargs: object) -> Never:
+        transport_calls.append(True)
+        raise AssertionError("native transport must not run without durable reservations")
+
+    class ForbiddenTicker:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            ticker_calls.append(True)
+            raise AssertionError("direct fetch must refuse before ticker construction")
+
+    monkeypatch.setattr(
+        live_module.CurlSession,  # type: ignore[attr-defined]
+        "request",
+        forbidden_transport,
+    )
+
+    with pytest.raises(SourceConfigurationError, match="attempt-ledger identity"):
+        GovernedYahooSession(live_config, attempt_ledger=invalid_ledger)
+    with pytest.raises(SourceConfigurationError, match="attempt-ledger identity"):
+        YFinanceLiveClient(live_config, attempt_ledger=invalid_ledger)
+
+    session = GovernedYahooSession(live_config)
+    session.bind_request(history_request)
+    try:
+        with pytest.raises(
+            GovernedEgressBlockedError,
+            match="attempt ledger and durable adapter reservation",
+        ):
+            session.get(
+                endpoint_identity_for(history_request.symbol),
+                params=_history_params(history_request),
+                timeout=10.0,
+            )
+    finally:
+        session.release_request()
+        session.close()
+
+    monkeypatch.setattr(live_module.yf, "Ticker", ForbiddenTicker)  # type: ignore[attr-defined]
+    client = YFinanceLiveClient(live_config)
+    try:
+        with pytest.raises(SourceRequestError, match="requires fetch_governed"):
+            client.fetch(history_request)
+    finally:
+        client.close()
+
+    assert transport_calls == []
+    assert ticker_calls == []
+
+
 def test_session_rejects_ancillary_range_egress_and_captures_only_exact_period_response(
     live_config: LiveYFinanceClientConfig,
     history_request: HistoryRequest,
@@ -703,8 +833,7 @@ def test_session_blocks_provider_second_period_attempt_before_egress_until_rebou
         assert len(calls) == 1
         assert delays == []
 
-        session.release_request()
-        session.bind_request(history_request)
+        _rebind_session_for_retry(session, history_request)
         session.get(
             "https://query2.finance.yahoo.com/v8/finance/chart/SPY",
             params=_history_params(history_request),
@@ -1303,7 +1432,7 @@ def test_live_client_disables_exact_disk_caches_without_writes_and_is_determinis
     raw_payload = b'{"chart": {"raw": true, "spacing": "preserved"}}\n'
     cache_path = cast(Path, live_config.cache_path)
     calls = _patch_transport(monkeypatch, lambda: FakeResponse(content=raw_payload))
-    sequence: Iterator[datetime] = iter([STARTED, COMPLETED])
+    sequence: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
     ticker_created_after_cache_disable: list[bool] = []
     history_arguments: list[dict[str, object]] = []
 
@@ -1343,14 +1472,15 @@ def test_live_client_disables_exact_disk_caches_without_writes_and_is_determinis
             return _frame()
 
     monkeypatch.setattr(provider, "Ticker", FakeTicker)
-    client = YFinanceLiveClient(
+    client, adapter_reservation = _governed_client(
         live_config,
+        history_request,
         utc_now=lambda: next(sequence),
         monotonic=lambda: 0.0,
         sleep=lambda _seconds: None,
     )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         receipt = pending.receipt
         assert receipt.payload == raw_payload
         assert receipt.byte_count == len(raw_payload)
@@ -1523,10 +1653,14 @@ def test_live_client_timezone_private_boundary_fails_closed_before_history_or_eg
         "Ticker",
         DriftedTicker,
     )
-    client = YFinanceLiveClient(live_config, utc_now=lambda: STARTED)
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: STARTED,
+    )
     try:
         with pytest.raises(SourceConfigurationError, match="configuration boundary"):
-            client.fetch(history_request)
+            client.fetch_governed(history_request, adapter_reservation)
     finally:
         client.close()
     assert history_called == []
@@ -1564,10 +1698,14 @@ def test_live_client_defers_post_response_lru_cleanup_until_raw_is_available(
         "Ticker",
         FakeTicker,
     )
-    moments: Iterator[datetime] = iter([STARTED, COMPLETED])
-    client = YFinanceLiveClient(live_config, utc_now=lambda: next(moments))
+    moments: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: next(moments),
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == b'{"chart":{}}'
         assert cache_clears == ["clear"]
         pending.to_provider_page()
@@ -1617,15 +1755,16 @@ def test_live_client_rejects_schema_drift_without_leaking_values(
         "Ticker",
         FakeTicker,
     )
-    moments: Iterator[datetime] = iter([STARTED, COMPLETED])
-    client = YFinanceLiveClient(
+    moments: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
+    client, adapter_reservation = _governed_client(
         live_config,
+        history_request,
         utc_now=lambda: next(moments),
         monotonic=lambda: 0.0,
         sleep=lambda _seconds: None,
     )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == raw_payload
         assert client._session.borrow_history_response() is not None
         with pytest.raises(SourceSchemaError) as raised:
@@ -1657,10 +1796,14 @@ def test_live_client_normalizes_provider_exception_without_secret_leak(
         "Ticker",
         FakeTicker,
     )
-    client = YFinanceLiveClient(live_config, utc_now=lambda: STARTED)
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: STARTED,
+    )
     try:
         with pytest.raises(ProviderRequestFailure) as raised:
-            client.fetch(history_request)
+            client.fetch_governed(history_request, adapter_reservation)
     finally:
         client.close()
     rendered = "".join(traceback.format_exception(raised.type, raised.value, raised.tb))
@@ -1695,10 +1838,14 @@ def test_live_client_transfers_raw_before_post_response_provider_failure(
         "Ticker",
         FakeTicker,
     )
-    moments: Iterator[datetime] = iter([STARTED, COMPLETED])
-    client = YFinanceLiveClient(live_config, utc_now=lambda: next(moments))
+    moments: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: next(moments),
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == raw_payload
         assert client._session.borrow_history_response() is not None
         with pytest.raises(ProviderRequestFailure) as raised:
@@ -1747,10 +1894,14 @@ def test_live_client_returns_non_json_http_failure_receipt_before_retry_failure(
             raise AssertionError("the HTTP failure must propagate")
 
     monkeypatch.setattr(live_module.yf, "Ticker", FakeTicker)  # type: ignore[attr-defined]
-    moments: Iterator[datetime] = iter([STARTED, COMPLETED])
-    client = YFinanceLiveClient(live_config, utc_now=lambda: next(moments))
+    moments: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: next(moments),
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == raw_payload
         assert pending.receipt.content_type == "text/html"
         assert pending.receipt.status_code == 429
@@ -1797,10 +1948,14 @@ def test_deferred_cleanup_failure_occurs_only_after_raw_receipt_is_available(
             return _frame()
 
     monkeypatch.setattr(live_module.yf, "Ticker", FakeTicker)  # type: ignore[attr-defined]
-    moments: Iterator[datetime] = iter([STARTED, COMPLETED])
-    client = YFinanceLiveClient(live_config, utc_now=lambda: next(moments))
+    moments: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: next(moments),
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == raw_payload
         assert clear_count == 1
         with pytest.raises(SourceConfigurationError) as raised:
@@ -1853,10 +2008,14 @@ def test_deferred_cleanup_failure_does_not_mask_typed_provider_failure(
             )
 
     monkeypatch.setattr(live_module.yf, "Ticker", FakeTicker)  # type: ignore[attr-defined]
-    moments: Iterator[datetime] = iter([STARTED, COMPLETED])
-    client = YFinanceLiveClient(live_config, utc_now=lambda: next(moments))
+    moments: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: next(moments),
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == raw_payload
         with pytest.raises(ProviderRequestFailure) as raised:
             pending.to_provider_page()
@@ -1904,10 +2063,14 @@ def test_deferred_cleanup_cancellation_preempts_ordinary_provider_failure(
             )
 
     monkeypatch.setattr(live_module.yf, "Ticker", FakeTicker)  # type: ignore[attr-defined]
-    moments: Iterator[datetime] = iter([STARTED, COMPLETED])
-    client = YFinanceLiveClient(live_config, utc_now=lambda: next(moments))
+    moments: Iterator[datetime] = iter([STARTED, STARTED, STARTED, COMPLETED])
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: next(moments),
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         with pytest.raises(KeyboardInterrupt) as raised:
             pending.to_provider_page()
     finally:
@@ -1945,9 +2108,13 @@ def test_fetch_cancellation_is_deferred_until_raw_receipt_can_be_persisted(
             raise KeyboardInterrupt
 
     monkeypatch.setattr(live_module.yf, "Ticker", FakeTicker)  # type: ignore[attr-defined]
-    client = YFinanceLiveClient(live_config, utc_now=lambda: STARTED)
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: STARTED,
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == b'{"chart":{}}'
         with pytest.raises(KeyboardInterrupt) as raised:
             pending.to_provider_page()
@@ -1960,7 +2127,7 @@ def test_live_client_rejects_pagination_closed_use_and_concurrency(
     live_config: LiveYFinanceClientConfig,
     history_request: HistoryRequest,
 ) -> None:
-    client = YFinanceLiveClient(live_config)
+    client, adapter_reservation = _governed_client(live_config, history_request)
     with pytest.raises(SourcePaginationError):
         client.fetch_page(history_request, "cursor")
     with pytest.raises(SourcePaginationError, match="raw-first"):
@@ -1968,7 +2135,7 @@ def test_live_client_rejects_pagination_closed_use_and_concurrency(
     assert client._fetch_lock.acquire(blocking=False)
     try:
         with pytest.raises(SourceRequestError, match="Concurrent"):
-            client.fetch(history_request)
+            client.fetch_governed(history_request, adapter_reservation)
         with pytest.raises(SourceRequestError, match="cannot close during"):
             client.close()
     finally:
@@ -1976,18 +2143,18 @@ def test_live_client_rejects_pagination_closed_use_and_concurrency(
     client.close()
     client.close()
     with pytest.raises(SourceRequestError, match="closed"):
-        client.fetch(history_request)
+        client.fetch_governed(history_request, adapter_reservation)
 
 
 def test_live_client_rejects_cross_instance_yfinance_runtime_race(
     live_config: LiveYFinanceClientConfig,
     history_request: HistoryRequest,
 ) -> None:
-    client = YFinanceLiveClient(live_config)
+    client, adapter_reservation = _governed_client(live_config, history_request)
     assert live_module._YFINANCE_RUNTIME_LOCK.acquire(blocking=False)
     try:
         with pytest.raises(SourceRequestError, match="Concurrent"):
-            client.fetch(history_request)
+            client.fetch_governed(history_request, adapter_reservation)
     finally:
         live_module._YFINANCE_RUNTIME_LOCK.release()
     client.close()
@@ -2800,22 +2967,30 @@ def test_client_constructor_and_fetch_entry_guards_fail_before_transport(
     try:
         with pytest.raises(SourceRequestError, match="no incremental attempt ledger"):
             client.fetch_governed(history_request, reservation)
-        with pytest.raises(SourceRequestError, match="history request is invalid"):
+        with pytest.raises(SourceRequestError, match="requires fetch_governed"):
             client.fetch(invalid_request)
     finally:
         client.close()
 
+    ledgered_invalid = YFinanceLiveClient(live_config, attempt_ledger=_ledger)
+    try:
+        with pytest.raises(SourceRequestError, match="history request is invalid"):
+            ledgered_invalid.fetch_governed(invalid_request, reservation)
+    finally:
+        ledgered_invalid.close()
+
     naive_clock_client = YFinanceLiveClient(
         live_config,
+        attempt_ledger=_ledger,
         utc_now=lambda: STARTED.replace(tzinfo=None),
     )
     try:
         with pytest.raises(SourceRequestError, match="retrieval clock is invalid"):
-            naive_clock_client.fetch(history_request)
+            naive_clock_client.fetch_governed(history_request, reservation)
     finally:
         naive_clock_client.close()
 
-    raced_client = YFinanceLiveClient(live_config)
+    raced_client = YFinanceLiveClient(live_config, attempt_ledger=_ledger)
 
     class ClosingBetweenChecksLock:
         def acquire(self, *, blocking: bool = True) -> bool:
@@ -2829,7 +3004,7 @@ def test_client_constructor_and_fetch_entry_guards_fail_before_transport(
     with monkeypatch.context() as context:
         context.setattr(raced_client, "_fetch_lock", ClosingBetweenChecksLock())
         with pytest.raises(SourceRequestError, match="client is closed"):
-            raced_client.fetch(history_request)
+            raced_client.fetch_governed(history_request, reservation)
     raced_client._closed = False
     raced_client.close()
 
@@ -2862,10 +3037,14 @@ def test_client_normalizes_each_no_response_ticker_outcome_without_network(
             return _frame()
 
     monkeypatch.setattr(live_module.yf, "Ticker", NoResponseTicker)  # type: ignore[attr-defined]
-    client = YFinanceLiveClient(live_config, utc_now=lambda: STARTED)
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: STARTED,
+    )
     try:
         with pytest.raises(error) as raised:
-            client.fetch(history_request)
+            client.fetch_governed(history_request, adapter_reservation)
     finally:
         client.close()
     if type(raised.value) is ProviderRequestFailure:
@@ -2902,10 +3081,14 @@ def test_post_response_clock_failure_is_deferred_behind_raw_receipt(
         "Ticker",
         ResponseThenOptionalCancellationTicker,
     )
-    clock = iter([STARTED, STARTED.replace(tzinfo=None)])
-    client = YFinanceLiveClient(live_config, utc_now=lambda: next(clock))
+    clock = iter([STARTED, STARTED, STARTED, STARTED.replace(tzinfo=None)])
+    client, adapter_reservation = _governed_client(
+        live_config,
+        history_request,
+        utc_now=lambda: next(clock),
+    )
     try:
-        pending = client.fetch(history_request)
+        pending = client.fetch_governed(history_request, adapter_reservation)
         assert pending.receipt.payload == raw_payload
         pending.acknowledge_response_evidence()
         if cancel_after_response:

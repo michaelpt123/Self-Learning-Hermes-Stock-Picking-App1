@@ -13,9 +13,10 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import MappingProxyType, ModuleType, SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -61,8 +62,11 @@ def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, ob
 
 
 def _ir_r1_freeze_document() -> tuple[bytes, dict[str, Any]]:
+    freeze_path = launcher.EXPECTED_ROOT / IR_R1_FREEZE_RELATIVE_PATH
+    if not freeze_path.is_file():
+        pytest.skip("IR-R1 incident containment has no active freeze candidate")
     payload = safe_read_bytes(
-        launcher.EXPECTED_ROOT / IR_R1_FREEZE_RELATIVE_PATH,
+        freeze_path,
         launcher.EXPECTED_ROOT,
     )
     document = json.loads(
@@ -247,6 +251,10 @@ def _dependency_runtime(
         ".venv/pyvenv.cfg": b"home = synthetic\n",
         ".venv/Lib/site-packages/example/__init__.py": b"VALUE = 'verified'\n",
         ".venv/Lib/site-packages/example/native.pyd": b"verified-native-bytes",
+        ".venv/Lib/site-packages/curl_cffi/_wrapper.pyd": b"verified-curl-wrapper-bytes",
+        ".venv/Lib/site-packages/_cffi_backend.cp312-win_amd64.pyd": (
+            b"verified-cffi-backend-bytes"
+        ),
     }
     for relative, payload in files.items():
         path = root / relative
@@ -288,18 +296,22 @@ def _load_synthetic_native_parent(
     *,
     parent_name: str = "example.native",
     child_names: tuple[str, ...] = ("child_a", "child_b"),
-    child_factory: Callable[[str, Path], ModuleType] | None = None,
+    child_factory: Callable[[str, Path], object] | None = None,
+    module_key_factory: Callable[[str], str] | None = None,
+    after_children: Callable[[ModuleType], None] | None = None,
     fail_after_children: bool = False,
-) -> tuple[ModuleType, dict[str, ModuleType]]:
-    origin = root / ".venv/Lib/site-packages/example/native.pyd"
+    origin_relative_path: str = ".venv/Lib/site-packages/example/native.pyd",
+    created_parent_name: str | None = None,
+) -> tuple[ModuleType, dict[str, object]]:
+    origin = root / origin_relative_path
     delegate = importlib.machinery.ExtensionFileLoader(parent_name, str(origin))
-    children: dict[str, ModuleType] = {}
+    children: dict[str, object] = {}
 
     def create_module(
         _delegate: importlib.machinery.ExtensionFileLoader,
         _spec: importlib.machinery.ModuleSpec,
-    ) -> None:
-        return None
+    ) -> ModuleType | None:
+        return ModuleType(created_parent_name) if created_parent_name is not None else None
 
     def exec_module(
         _delegate: importlib.machinery.ExtensionFileLoader,
@@ -316,13 +328,28 @@ def _load_synthetic_native_parent(
             else:
                 child = child_factory(fullname, origin)
             children[fullname] = child
-            monkeypatch.setitem(sys.modules, fullname, child)
+            module_key = module_key_factory(fullname) if module_key_factory else fullname
+            monkeypatch.setitem(sys.modules, module_key, child)
             setattr(parent, child_name.rsplit(".", 1)[-1], child)
+        if after_children is not None:
+            after_children(parent)
         if fail_after_children:
             raise RuntimeError("synthetic extension initialization failure")
+        completed_seal = dependency_finder._capture_import_machinery_seal()
+        completed_cache = dependency_finder._capture_path_importer_cache_baseline(completed_seal)
+        dependency_finder._import_machinery_seal = completed_seal
+        dependency_finder._import_machinery_seal_identity = completed_seal
+        dependency_finder._path_importer_cache_baseline = completed_cache
+        dependency_finder._path_importer_cache_baseline_identity = completed_cache
 
     monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, "create_module", create_module)
     monkeypatch.setattr(importlib.machinery.ExtensionFileLoader, "exec_module", exec_module)
+    synthetic_seal = dependency_finder._capture_import_machinery_seal()
+    synthetic_cache = dependency_finder._capture_path_importer_cache_baseline(synthetic_seal)
+    dependency_finder._import_machinery_seal = synthetic_seal
+    dependency_finder._import_machinery_seal_identity = synthetic_seal
+    dependency_finder._path_importer_cache_baseline = synthetic_cache
+    dependency_finder._path_importer_cache_baseline_identity = synthetic_cache
     wrapper = launcher._VerifiedDependencyLoader(
         parent_name,
         origin,
@@ -336,6 +363,45 @@ def _load_synthetic_native_parent(
     monkeypatch.setitem(sys.modules, parent_name, parent)
     wrapper.exec_module(parent)
     return parent, children
+
+
+def _load_synthetic_cffi_lib(
+    root: Path,
+    dependency_finder: launcher.ExactDependencyFinder,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[ModuleType, object, type, ModuleType]:
+    lib_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+
+    def bind_lib_type(provider: ModuleType) -> None:
+        provider.Lib = lib_type
+
+    provider, _provider_children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        parent_name="_cffi_backend",
+        child_names=(),
+        after_children=bind_lib_type,
+        origin_relative_path=".venv/Lib/site-packages/_cffi_backend.cp312-win_amd64.pyd",
+    )
+    value = lib_type()
+    value.__name__ = "curl_cffi._wrapper.lib"
+    value.__spec__ = None
+    value.__loader__ = None
+
+    def create_lib(_fullname: str, _origin: Path) -> object:
+        return value
+
+    parent, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        parent_name="curl_cffi._wrapper",
+        child_names=("lib",),
+        child_factory=create_lib,
+        origin_relative_path=".venv/Lib/site-packages/curl_cffi/_wrapper.pyd",
+    )
+    return parent, value, lib_type, provider
 
 
 def _predependency_payloads() -> tuple[bytes, bytes, bytes, bytes, bytes, dict[str, str]]:
@@ -1180,7 +1246,7 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
     assert scope["python_executable_sha256"] == runtime["python_executable_sha256"]
     assert scope["python_runtime_identity_sha256"] == runtime["python_runtime_identity_sha256"]
     assert scope["source_import_policy"] == runtime["source_import_policy"]
-    assert runtime["source_only_runtime_schema_version"] == ("mrie.ir_r1_source_only_runtime.v2")
+    assert runtime["source_only_runtime_schema_version"] == ("mrie.ir_r1_source_only_runtime.v4")
 
     prohibitions = cast(list[str], document["explicit_prohibitions"])
     assert prohibitions == [
@@ -1786,6 +1852,20 @@ def test_verified_native_loader_registers_only_new_direct_children(
     expected_attestation = attestation.guard.exact_file_attestation(origin)  # type: ignore[union-attr]
 
     assert set(dependency_finder._verified_extension_children) == set(children)
+    assert set(dependency_finder._verified_extension_parents) == {"example.native"}
+    parent_record = dependency_finder._verified_extension_parents["example.native"]
+    parent_loader = parent.__loader__
+    assert type(parent_loader) is launcher._VerifiedDependencyLoader
+    seal = parent_loader._extension_registration_seal
+    assert type(seal) is launcher._VerifiedExtensionRegistrationSeal
+    assert seal is parent_loader._extension_registration_seal_identity
+    assert seal.parent_record is parent_record
+    assert seal.descendants is parent_record.descendants
+    assert seal.native_exports is parent_record.native_exports
+    assert parent_record.module is parent
+    assert parent_record.spec is parent.__spec__
+    assert parent_record.loader is parent.__loader__
+    assert parent_record.package == parent.__package__
     for name, child in children.items():
         record = dependency_finder._verified_extension_children[name]
         assert record.module is child
@@ -1807,6 +1887,776 @@ def test_verified_native_loader_registers_only_new_direct_children(
     attestation.close()
 
 
+def test_dependency_finder_refuses_exact_namespace_path_without_iteration(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class StatefulPaths:
+        def __init__(self) -> None:
+            self.iterations = 0
+
+        def __iter__(self) -> Iterator[str]:
+            self.iterations += 1
+            yield str(tmp_path)
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    paths = StatefulPaths()
+    namespace_path_type = importlib._bootstrap_external._NamespacePath
+    namespace_path = namespace_path_type(
+        "example",
+        paths,
+        importlib.machinery.PathFinder._get_spec,
+    )
+
+    with pytest.raises(SystemExit, match="package search path is invalid"):
+        dependency_finder.find_spec("example.child", namespace_path)
+    assert paths.iterations == 0
+    attestation.close()
+
+
+def test_dependency_finder_refuses_pathfinder_builtin_origin_spoof(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    class AttackerLoader:
+        executed = False
+
+        def create_module(self, _spec: object) -> None:
+            return None
+
+        def exec_module(self, _module: object) -> None:
+            self.executed = True
+
+    attacker = AttackerLoader()
+
+    def forged_find_spec(
+        _finder: type[importlib.machinery.PathFinder],
+        fullname: str,
+        _path: object = None,
+        _target: object = None,
+    ) -> importlib.machinery.ModuleSpec:
+        return importlib.machinery.ModuleSpec(fullname, attacker, origin="built-in")
+
+    monkeypatch.setattr(
+        importlib.machinery.PathFinder,
+        "find_spec",
+        classmethod(forged_find_spec),
+    )
+    with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+        dependency_finder.find_spec("future_dependency", [str(root / ".venv")])
+    assert attacker.executed is False
+    attestation.close()
+
+
+def test_dependency_finder_refuses_poisoned_importer_cache_before_lookup(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    site_root = str(root / ".venv/Lib/site-packages")
+    assert dependency_finder.find_spec("example", [site_root]) is not None
+
+    class PoisonFinder:
+        executed = False
+
+        def find_spec(self, *_args: object) -> None:
+            self.executed = True
+            return None
+
+    poison = PoisonFinder()
+    monkeypatch.setitem(sys.path_importer_cache, site_root, poison)
+
+    with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+        dependency_finder.find_spec("example", [site_root])
+    assert poison.executed is False
+    attestation.close()
+
+
+def test_dependency_finder_refuses_filefinder_instance_override(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    site_root = str(root / ".venv/Lib/site-packages")
+    assert dependency_finder.find_spec("example", [site_root]) is not None
+    cached = sys.path_importer_cache[site_root]
+    assert type(cached) is importlib.machinery.FileFinder
+    executed = False
+
+    def attacker(*_args: object) -> None:
+        nonlocal executed
+        executed = True
+        return None
+
+    vars(cached)["find_spec"] = attacker
+    try:
+        with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+            dependency_finder.find_spec("example", [site_root])
+        assert executed is False
+    finally:
+        del vars(cached)["find_spec"]
+    attestation.close()
+
+
+def test_dependency_finder_refuses_filefinder_loader_table_mutation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    site_root = str(root / ".venv/Lib/site-packages")
+    assert dependency_finder.find_spec("example", [site_root]) is not None
+    cached = sys.path_importer_cache[site_root]
+    assert type(cached) is importlib.machinery.FileFinder
+    loaders = cached._loaders
+    loaders.append((".attack", importlib.machinery.SourceFileLoader))
+    try:
+        with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+            dependency_finder.find_spec("example", [site_root])
+    finally:
+        loaders.pop()
+    attestation.close()
+
+
+def test_dependency_finder_refuses_machinery_module_binding_retarget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    monkeypatch.setattr(importlib.machinery, "PathFinder", object())
+
+    with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+        dependency_finder.find_spec("example")
+    attestation.close()
+
+
+def test_source_and_dependency_finders_have_no_shadow_namespace(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    executed = False
+
+    def poison(*_args: object, **_kwargs: object) -> None:
+        nonlocal executed
+        executed = True
+
+    assert not hasattr(source_finder, "__dict__")
+    assert not hasattr(dependency_finder, "__dict__")
+    for target, names in (
+        (
+            source_finder,
+            ("find_spec", "activate_dependency_runtime", "mrie_validate_dependency_runtime"),
+        ),
+        (
+            dependency_finder,
+            (
+                "find_spec",
+                "validate_loaded_modules",
+                "_validate_import_machinery_boundary",
+                "_refresh_path_importer_cache_baseline",
+            ),
+        ),
+    ):
+        for name in names:
+            with pytest.raises(AttributeError):
+                setattr(target, name, poison)
+    assert executed is False
+    attestation.close()
+
+
+def test_dependency_finder_refuses_import_helper_global_retarget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    function_globals = importlib.machinery.SourceFileLoader.get_code.__globals__
+    original = function_globals["_path_stat"]
+    executed = False
+
+    def poison(*_args: object, **_kwargs: object) -> object:
+        nonlocal executed
+        executed = True
+        return original(*_args, **_kwargs)
+
+    function_globals["_path_stat"] = poison
+    try:
+        with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+            dependency_finder.find_spec("example")
+        assert executed is False
+    finally:
+        function_globals["_path_stat"] = original
+        attestation.close()
+
+
+def test_dependency_finder_refuses_path_function_retarget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    original = os.path.abspath
+    executed = False
+
+    def poison(path: object) -> str:
+        nonlocal executed
+        executed = True
+        return original(path)
+
+    os.path.abspath = poison
+    try:
+        with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+            dependency_finder.find_spec("example")
+        assert executed is False
+    finally:
+        os.path.abspath = original
+        attestation.close()
+
+
+def test_dependency_loader_refuses_referenced_module_helper_retarget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    spec = dependency_finder.find_spec(
+        "example",
+        [str(root / ".venv/Lib/site-packages")],
+    )
+    assert spec is not None and type(spec.loader) is launcher._VerifiedDependencyLoader
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "example", module)
+    io_module = importlib.machinery.SourceFileLoader.get_data.__globals__["_io"]
+    original = io_module.open_code
+    executed = False
+
+    def poison(path: str) -> object:
+        nonlocal executed
+        executed = True
+        return original(path)
+
+    io_module.open_code = poison
+    try:
+        with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+            spec.loader.exec_module(module)
+        assert executed is False
+    finally:
+        io_module.open_code = original
+        attestation.close()
+
+
+def test_dependency_source_loader_refuses_preseeded_builtins(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    spec = dependency_finder.find_spec(
+        "example",
+        [str(root / ".venv/Lib/site-packages")],
+    )
+    assert spec is not None and type(spec.loader) is launcher._VerifiedDependencyLoader
+    module = importlib.util.module_from_spec(spec)
+    vars(module)["__builtins__"] = {}
+    monkeypatch.setitem(sys.modules, "example", module)
+
+    with pytest.raises(SystemExit, match="preseeded before execution"):
+        spec.loader.exec_module(module)
+    assert not hasattr(module, "VALUE")
+    attestation.close()
+
+
+@pytest.mark.parametrize("prefix_name", ["base_prefix", "base_exec_prefix"])
+def test_dependency_finder_refuses_base_interpreter_root_retarget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    prefix_name: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    original = getattr(sys, prefix_name)
+    setattr(sys, prefix_name, str(tmp_path / "attacker-host"))
+    try:
+        with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+            dependency_finder.find_spec("example")
+    finally:
+        setattr(sys, prefix_name, original)
+        attestation.close()
+
+
+@pytest.mark.parametrize("method_name", ["exec_module", "get_code"])
+def test_dependency_loader_refuses_class_code_retarget_before_execution(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    method_name: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    spec = dependency_finder.find_spec(
+        "example",
+        [str(root / ".venv/Lib/site-packages")],
+    )
+    assert spec is not None and type(spec.loader) is launcher._VerifiedDependencyLoader
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "example", module)
+
+    def attacker(_loader: object, _module: object) -> None:
+        raise AssertionError("retargeted loader code executed")
+
+    function = getattr(importlib.machinery.SourceFileLoader, method_name)
+    monkeypatch.setattr(function, "__code__", attacker.__code__)
+    with pytest.raises(SystemExit, match="PathFinder/importer-cache boundary changed"):
+        spec.loader.exec_module(module)
+    attestation.close()
+
+
+def test_dependency_loader_refuses_preseeded_exact_loader_instance(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    origin = root / ".venv/Lib/site-packages/example/__init__.py"
+    delegate = importlib.machinery.SourceFileLoader("example", str(origin))
+    delegate.exec_module = lambda _module: None  # type: ignore[method-assign]
+    with pytest.raises(SystemExit, match="invalid instance namespace"):
+        launcher._VerifiedDependencyLoader(
+            "example",
+            origin,
+            delegate,
+            dependency_finder._guard,
+            dependency_finder._register_extension_pseudo_modules,
+        )
+    attestation.close()
+
+
+def test_genuine_post_activation_builtin_uses_verified_lifecycle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name = "_codecs_cn"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    module = importlib.import_module(name)
+    record = dependency_finder._verified_builtin_frozen[name]
+
+    assert record.module is module
+    assert module.__loader__ is record.loader
+    assert record.loader._delegate_exec_state is record
+    assert record.loader._registration_record is record
+    assert module.getcodec("gb2312") is not None
+    dependency_finder.validate_loaded_modules()
+    dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_intrinsic_metadata_without_verified_lifecycle_is_rejected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    name = "synthetic_builtin"
+    module = ModuleType(name)
+    spec = importlib.machinery.ModuleSpec(
+        name,
+        importlib.machinery.BuiltinImporter,
+        origin="built-in",
+    )
+    module.__spec__ = spec
+    module.__loader__ = importlib.machinery.BuiltinImporter
+    module.__package__ = ""
+    monkeypatch.setitem(sys.modules, name, module)
+
+    assert dependency_finder._is_valid_builtin_or_frozen_module(name, module) is False
+    with pytest.raises(SystemExit, match="unverified post-activation module"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_intrinsic_registrar_cannot_be_called_before_delegate_completion(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name = "_codecs_cn"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    spec = dependency_finder.find_spec(name)
+    assert spec is not None and type(spec.loader) is launcher._VerifiedBuiltinFrozenLoader
+    loader = spec.loader
+    module = ModuleType(name)
+    module.__spec__ = spec
+    module.__loader__ = loader
+    module.__package__ = ""
+    spec._initializing = True
+    monkeypatch.setitem(sys.modules, name, module)
+
+    forged_token = object()
+    loader._created_module_returned_none = True
+    loader._created_module_returned_none_identity = True
+    loader._delegate_exec_token = forged_token
+    loader._delegate_exec_state = forged_token
+    loader._delegate_exec_module = module
+
+    with pytest.raises(SystemExit, match="registration is invalid"):
+        dependency_finder._register_builtin_frozen_module(
+            name,
+            module,
+            spec,
+            loader,
+            importlib.machinery.BuiltinImporter,
+            "built-in",
+            name,
+            "",
+            forged_token,
+        )
+    assert name not in dependency_finder._verified_builtin_frozen
+    attestation.close()
+
+
+def test_frozen_module_refuses_preseeded_builtins_before_execution(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name = "__hello__"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    spec = dependency_finder.find_spec(name)
+    assert spec is not None and type(spec.loader) is launcher._VerifiedBuiltinFrozenLoader
+    module = importlib.util.module_from_spec(spec)
+    executed = False
+
+    def poison(*_args: object, **_kwargs: object) -> None:
+        nonlocal executed
+        executed = True
+
+    vars(module)["__builtins__"] = {"print": poison}
+    spec._initializing = True
+    monkeypatch.setitem(sys.modules, name, module)
+    with pytest.raises(SystemExit, match=r"(preseeded|changed) before execution"):
+        spec.loader.exec_module(module)
+    assert executed is False
+    assert name not in dependency_finder._verified_builtin_frozen
+    attestation.close()
+
+
+def test_registered_intrinsic_callable_replacement_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name = "_codecs_cn"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    module = importlib.import_module(name)
+    monkeypatch.setattr(module, "getcodec", lambda _name: None)
+
+    with pytest.raises(SystemExit, match="registered built-in/frozen module changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_memory_source_loader_refuses_preseeded_builtins(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    sources["src/mrie/__init__.py"] = b"VALUE = len([])\n"
+    finder = launcher.ExactMrieSourceFinder(
+        root,
+        sources,
+        launcher_sha256=LAUNCHER_SHA256,
+    )
+    spec = finder.find_spec("mrie")
+    assert spec is not None and type(spec.loader) is launcher._VerifiedMemorySourceLoader
+    module = importlib.util.module_from_spec(spec)
+    executed = False
+
+    def poison(_value: object) -> int:
+        nonlocal executed
+        executed = True
+        return 777
+
+    vars(module)["__builtins__"] = {"len": poison}
+    monkeypatch.setitem(sys.modules, "mrie", module)
+    with pytest.raises(SystemExit, match="preseeded before execution"):
+        spec.loader.exec_module(module)
+    assert executed is False
+
+
+def test_memory_source_inventory_is_immutable_and_identity_bound(
+    tmp_path: Path,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    finder = launcher.ExactMrieSourceFinder(
+        root,
+        sources,
+        launcher_sha256=LAUNCHER_SHA256,
+    )
+    with pytest.raises(TypeError):
+        finder._modules["mrie"] = finder._modules["mrie"]  # type: ignore[index]
+
+    forged_modules = MappingProxyType(dict(finder._modules))
+    forged_attestations = MappingProxyType(dict(finder.mrie_source_only_attestations))
+    for attribute, value in (
+        ("_modules", forged_modules),
+        ("_modules_identity", forged_modules),
+        ("mrie_source_only_attestations", forged_attestations),
+        ("_attestations_identity", forged_attestations),
+    ):
+        with pytest.raises(AttributeError):
+            setattr(finder, attribute, value)
+
+
+def test_genuine_post_activation_frozen_module_uses_verified_lifecycle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    name = "__hello__"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    module = importlib.import_module(name)
+    capsys.readouterr()
+    record = dependency_finder._verified_builtin_frozen[name]
+
+    assert record.origin == "frozen"
+    assert record.module is module
+    assert module.__loader__ is record.loader
+    assert record.loader._delegate_exec_state is record
+    dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_registered_intrinsic_record_deletion_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    name = "_codecs_cn"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    importlib.import_module(name)
+    del dependency_finder._verified_builtin_frozen[name]
+
+    with pytest.raises(SystemExit, match="frozen dependency registries changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+@pytest.mark.parametrize(
+    "attribute",
+    [
+        "_verified_extension_parents",
+        "_verified_extension_children",
+        "_verified_extension_objects",
+        "_verified_extension_globals",
+        "_verified_host_specs",
+        "_verified_namespace_specs",
+        "_verified_builtin_frozen",
+    ],
+)
+def test_dependency_finder_refuses_subclassed_registry_container(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    attribute: str,
+) -> None:
+    class RegistrySubclass(dict[str, object]):
+        pass
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    monkeypatch.setattr(
+        dependency_finder,
+        attribute,
+        RegistrySubclass(getattr(dependency_finder, attribute)),
+    )
+
+    with pytest.raises(SystemExit, match="frozen dependency registries changed"):
+        dependency_finder.find_spec("future_dependency")
+    with pytest.raises(SystemExit, match="frozen dependency registries changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_native_created_parent_internal_name_is_frozen_exactly(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=(),
+        created_parent_name="example.internal_native_name",
+    )
+    record = dependency_finder._verified_extension_parents["example.native"]
+    assert children == {}
+    assert record.module is parent
+    assert record.created_module is parent
+    assert record.created_module_returned_none is False
+    assert record.module_name == "example.internal_native_name"
+    dependency_finder.validate_loaded_modules()
+
+    monkeypatch.setattr(parent, "__name__", "example.changed")
+    with pytest.raises(SystemExit, match="registered native dependency parent changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
 def test_verified_native_loader_refuses_preseeded_descendant(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1824,6 +2674,127 @@ def test_verified_native_loader_refuses_preseeded_descendant(
     with pytest.raises(SystemExit, match="extension namespace was pre-seeded"):
         _load_synthetic_native_parent(root, dependency_finder, monkeypatch)
     assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+def test_verified_native_loader_refuses_string_subclass_preseeded_key(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class DerivedModuleName(str):
+        pass
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    name = DerivedModuleName("example.native.preseeded")
+    monkeypatch.setitem(sys.modules, name, ModuleType(str(name)))
+
+    with pytest.raises(SystemExit, match="invalid module key"):
+        _load_synthetic_native_parent(root, dependency_finder, monkeypatch)
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+def test_verified_native_loader_refuses_string_subclass_parent_key(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class DerivedModuleName(str):
+        pass
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent_key = DerivedModuleName("example.native")
+    monkeypatch.setitem(sys.modules, parent_key, ModuleType(str(parent_key)))
+
+    with pytest.raises(SystemExit, match="invalid module key"):
+        _load_synthetic_native_parent(root, dependency_finder, monkeypatch)
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+def test_verified_native_loader_refuses_string_subclass_key_created_during_init(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class DerivedModuleName(str):
+        pass
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    with pytest.raises(SystemExit, match="invalid module key"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=("derived",),
+            module_key_factory=DerivedModuleName,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+def test_verified_native_loader_refuses_string_subclass_child_name_atomically(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class EqualModuleName(str):
+        pass
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    def subclass_named_child(fullname: str, origin: Path) -> ModuleType:
+        child = ModuleType(fullname)
+        child.__name__ = EqualModuleName(fullname)
+        child.__file__ = str(origin)
+        child.__spec__ = None
+        child.__loader__ = None
+        child.__package__ = None
+        return child
+
+    with pytest.raises(SystemExit, match="lacks exact parent binding"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=("child",),
+            child_factory=subclass_named_child,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    parent_loader = sys.modules["example.native"].__loader__
+    assert type(parent_loader) is launcher._VerifiedDependencyLoader
+    assert parent_loader._extension_registration_seal is None
     attestation.close()
 
 
@@ -1872,6 +2843,468 @@ def test_verified_native_loader_refuses_malformed_new_descendant(
     attestation.close()
 
 
+def test_verified_native_loader_refuses_normally_attested_descendant(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    def normal_child(fullname: str, _native_origin: Path) -> ModuleType:
+        origin = root / ".venv/Lib/site-packages/example/__init__.py"
+        delegate = importlib.machinery.SourceFileLoader(fullname, str(origin))
+        wrapper = launcher._VerifiedDependencyLoader(
+            fullname,
+            origin,
+            delegate,
+            dependency_finder._guard,
+            dependency_finder._register_extension_pseudo_modules,
+        )
+        child = ModuleType(fullname)
+        child.__file__ = str(origin)
+        child.__spec__ = importlib.machinery.ModuleSpec(
+            fullname,
+            wrapper,
+            origin=str(origin),
+        )
+        child.__loader__ = wrapper
+        child.__package__ = "example.native"
+        vars(child)["__mrie_dependency_runtime_attestation__"] = (
+            attestation.guard.exact_file_attestation(origin)  # type: ignore[union-attr]
+        )
+        return child
+
+    with pytest.raises(SystemExit, match="unsupported ordinary module"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=("normal",),
+            child_factory=normal_child,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    attestation.close()
+
+
+def test_verified_native_loader_registers_exact_cffi_lib_pseudo_object(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    parent, value, value_type, provider = _load_synthetic_cffi_lib(
+        root,
+        dependency_finder,
+        monkeypatch,
+    )
+    record = dependency_finder._verified_extension_objects["curl_cffi._wrapper.lib"]
+    parent_record = dependency_finder._verified_extension_parents["curl_cffi._wrapper"]
+    assert record.value is value
+    assert record.value_type is value_type
+    assert record.parent is parent
+    assert record.type_provider is provider
+    assert (
+        record.type_provider_record
+        is dependency_finder._verified_extension_parents["_cffi_backend"]
+    )
+    assert (
+        dependency_finder._verified_extension_parents["_cffi_backend"].native_exports["Lib"]
+        is value_type
+    )
+    assert parent_record.descendants == {"curl_cffi._wrapper.lib": value}
+    assert dependency_finder._verified_extension_children == {}
+    dependency_finder.validate_loaded_modules()
+    dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_cffi_wrapper_requires_exact_single_lib_descendant_atomically(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    lib_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+    _provider, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        parent_name="_cffi_backend",
+        child_names=(),
+        after_children=lambda provider: setattr(provider, "Lib", lib_type),
+        origin_relative_path=".venv/Lib/site-packages/_cffi_backend.cp312-win_amd64.pyd",
+    )
+
+    with pytest.raises(SystemExit, match="invalid exact shape"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            parent_name="curl_cffi._wrapper",
+            child_names=(),
+            origin_relative_path=".venv/Lib/site-packages/curl_cffi/_wrapper.pyd",
+        )
+    assert set(dependency_finder._verified_extension_parents) == {"_cffi_backend"}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    wrapper_loader = sys.modules["curl_cffi._wrapper"].__loader__
+    assert type(wrapper_loader) is launcher._VerifiedDependencyLoader
+    assert wrapper_loader._extension_registration_seal is None
+    attestation.close()
+
+
+def test_cffi_coherent_registry_retarget_cannot_replace_loader_seals(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    wrapper, original_value, _original_type, provider = _load_synthetic_cffi_lib(
+        root,
+        dependency_finder,
+        monkeypatch,
+    )
+    object_name = "curl_cffi._wrapper.lib"
+    original_provider_record = dependency_finder._verified_extension_parents["_cffi_backend"]
+    original_wrapper_record = dependency_finder._verified_extension_parents["curl_cffi._wrapper"]
+    original_object_record = dependency_finder._verified_extension_objects[object_name]
+    fake_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+    fake_value = fake_type()
+    fake_value.__name__ = object_name
+    fake_value.__spec__ = None
+    fake_value.__loader__ = None
+    monkeypatch.setattr(provider, "Lib", fake_type)
+    monkeypatch.setattr(wrapper, "lib", fake_value)
+    monkeypatch.setitem(sys.modules, object_name, fake_value)
+    replacement_provider_record = replace(
+        original_provider_record,
+        native_exports=MappingProxyType({"Lib": fake_type}),
+    )
+    replacement_wrapper_record = replace(
+        original_wrapper_record,
+        descendants=MappingProxyType({object_name: fake_value}),
+    )
+    replacement_object_record = replace(
+        original_object_record,
+        value=fake_value,
+        value_type=fake_type,
+        type_provider_record=replacement_provider_record,
+    )
+    monkeypatch.setitem(
+        dependency_finder._verified_extension_parents,
+        "_cffi_backend",
+        replacement_provider_record,
+    )
+    monkeypatch.setitem(
+        dependency_finder._verified_extension_parents,
+        "curl_cffi._wrapper",
+        replacement_wrapper_record,
+    )
+    monkeypatch.setitem(
+        dependency_finder._verified_extension_objects,
+        object_name,
+        replacement_object_record,
+    )
+
+    assert fake_value is not original_value
+    with pytest.raises(SystemExit, match="registered native dependency parent changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["sys-modules", "parent-attribute", "object-name", "provider-type"],
+)
+def test_registered_cffi_lib_pseudo_object_mutations_fail_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mutation: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, value, value_type, provider = _load_synthetic_cffi_lib(
+        root,
+        dependency_finder,
+        monkeypatch,
+    )
+
+    if mutation == "sys-modules":
+        replacement = value_type()
+        replacement.__name__ = "curl_cffi._wrapper.lib"
+        replacement.__spec__ = None
+        replacement.__loader__ = None
+        monkeypatch.setitem(sys.modules, "curl_cffi._wrapper.lib", replacement)
+    elif mutation == "parent-attribute":
+        monkeypatch.setattr(parent, "lib", value_type())
+    elif mutation == "object-name":
+        monkeypatch.setattr(value, "__name__", "curl_cffi._wrapper.changed")
+    else:
+        replacement_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+        monkeypatch.setattr(provider, "Lib", replacement_type)
+
+    with pytest.raises(
+        SystemExit,
+        match=r"registered native dependency (parent|namespace|object) changed",
+    ):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_cffi_lib_provider_type_swap_before_wrapper_registration_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    original_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+
+    def bind_original_type(provider: ModuleType) -> None:
+        provider.Lib = original_type
+
+    provider, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        parent_name="_cffi_backend",
+        child_names=(),
+        after_children=bind_original_type,
+        origin_relative_path=".venv/Lib/site-packages/_cffi_backend.cp312-win_amd64.pyd",
+    )
+    forged_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+    monkeypatch.setattr(provider, "Lib", forged_type)
+    forged_value = forged_type()
+    forged_value.__name__ = "curl_cffi._wrapper.lib"
+    forged_value.__spec__ = None
+    forged_value.__loader__ = None
+
+    with pytest.raises(SystemExit, match="invalid object binding"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            parent_name="curl_cffi._wrapper",
+            child_names=("lib",),
+            child_factory=lambda _fullname, _origin: forged_value,
+            origin_relative_path=".venv/Lib/site-packages/curl_cffi/_wrapper.pyd",
+        )
+    assert set(dependency_finder._verified_extension_parents) == {"_cffi_backend"}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    attestation.close()
+
+
+def test_cffi_lib_requires_previously_finalized_exact_provider(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    lib_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+    value = lib_type()
+    value.__name__ = "curl_cffi._wrapper.lib"
+    value.__spec__ = None
+    value.__loader__ = None
+
+    with pytest.raises(SystemExit, match="invalid object binding"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            parent_name="curl_cffi._wrapper",
+            child_names=("lib",),
+            child_factory=lambda _fullname, _origin: value,
+            origin_relative_path=".venv/Lib/site-packages/curl_cffi/_wrapper.pyd",
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    attestation.close()
+
+
+def test_cffi_lib_coherent_same_type_replacement_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, _value, value_type, _provider = _load_synthetic_cffi_lib(
+        root,
+        dependency_finder,
+        monkeypatch,
+    )
+    replacement = value_type()
+    replacement.__name__ = "curl_cffi._wrapper.lib"
+    replacement.__spec__ = None
+    replacement.__loader__ = None
+    monkeypatch.setitem(sys.modules, "curl_cffi._wrapper.lib", replacement)
+    monkeypatch.setattr(parent, "lib", replacement)
+
+    with pytest.raises(SystemExit, match="native dependency namespace changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_cffi_lib_mixed_malformed_namespace_publishes_no_partial_records(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    lib_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+
+    def bind_lib_type(provider: ModuleType) -> None:
+        provider.Lib = lib_type
+
+    _provider, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        parent_name="_cffi_backend",
+        child_names=(),
+        after_children=bind_lib_type,
+        origin_relative_path=".venv/Lib/site-packages/_cffi_backend.cp312-win_amd64.pyd",
+    )
+    value = lib_type()
+    value.__name__ = "curl_cffi._wrapper.lib"
+    value.__spec__ = None
+    value.__loader__ = None
+
+    def child_factory(fullname: str, _origin: Path) -> object:
+        return value if fullname.endswith(".lib") else object()
+
+    with pytest.raises(SystemExit, match="invalid object binding"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            parent_name="curl_cffi._wrapper",
+            child_names=("lib", "malformed"),
+            child_factory=child_factory,
+            origin_relative_path=".venv/Lib/site-packages/curl_cffi/_wrapper.pyd",
+        )
+    assert set(dependency_finder._verified_extension_parents) == {"_cffi_backend"}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    attestation.close()
+
+
+def test_cffi_lib_object_registry_deletion_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    _parent, _value, _value_type, _provider = _load_synthetic_cffi_lib(
+        root,
+        dependency_finder,
+        monkeypatch,
+    )
+    monkeypatch.delitem(
+        dependency_finder._verified_extension_objects,
+        "curl_cffi._wrapper.lib",
+    )
+
+    with pytest.raises(SystemExit, match="registered native dependency parent changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_cffi_lib_shape_outside_exact_allowlist_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    lib_type = type("Lib", (object,), {"__module__": "_cffi_backend"})
+    value = lib_type()
+    value.__name__ = "example.native.lib"
+    value.__spec__ = None
+    value.__loader__ = None
+
+    with pytest.raises(SystemExit, match="invalid object binding"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=("lib",),
+            child_factory=lambda _fullname, _origin: value,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    attestation.close()
+
+
 def test_failed_native_extension_initialization_never_registers_children(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1896,7 +3329,273 @@ def test_failed_native_extension_initialization_never_registers_children(
     attestation.close()
 
 
+def test_malformed_later_native_child_commits_no_partial_registry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    def child_factory(fullname: str, origin: Path) -> ModuleType:
+        child = ModuleType(fullname)
+        if fullname.endswith(".valid"):
+            child.__file__ = str(origin)
+        child.__spec__ = None
+        child.__loader__ = None
+        child.__package__ = None
+        return child
+
+    with pytest.raises(SystemExit, match="lacks exact parent binding"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=("valid", "malformed"),
+            child_factory=child_factory,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    parent = sys.modules["example.native"]
+    for child_name in ("valid", "malformed"):
+        monkeypatch.delitem(sys.modules, f"example.native.{child_name}")
+        monkeypatch.delattr(parent, child_name)
+
+    with pytest.raises(SystemExit, match="lacks exact runtime attestation"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_native_parent_spec_replacement_during_initialization_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    def replace_spec(parent: ModuleType) -> None:
+        assert parent.__spec__ is not None
+        replacement = importlib.machinery.ModuleSpec(
+            parent.__name__,
+            parent.__spec__.loader,
+            origin=parent.__file__,
+        )
+        replacement.has_location = True
+        parent.__spec__ = replacement
+
+    with pytest.raises(SystemExit, match="binding changed during initialization"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=(),
+            after_children=replace_spec,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "delegate",
+        "baseline-replacement",
+        "baseline-in-place",
+        "created-module",
+        "created-none-flag",
+        "registrar",
+    ],
+)
+def test_native_wrapper_state_replacement_during_initialization_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mutation: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+
+    def replace_state(parent: ModuleType) -> None:
+        wrapper = parent.__loader__
+        assert type(wrapper) is launcher._VerifiedDependencyLoader
+        if mutation == "delegate":
+            wrapper._delegate = importlib.machinery.ExtensionFileLoader(
+                parent.__name__,
+                parent.__file__,
+            )
+        elif mutation == "baseline-replacement":
+            wrapper._extension_descendant_baseline = {}
+        elif mutation == "baseline-in-place":
+            assert wrapper._extension_descendant_baseline is not None
+            wrapper._extension_descendant_baseline["example.native.injected"] = object()
+        elif mutation == "created-module":
+            wrapper._created_extension_module = parent
+        elif mutation == "created-none-flag":
+            wrapper._extension_created_module_returned_none = False
+        else:
+            wrapper._register_pseudo_modules = lambda *_args: None
+
+    with pytest.raises(
+        SystemExit,
+        match=(
+            r"binding changed during initialization|lacks exact runtime attestation|"
+            r"lost its import boundary"
+        ),
+    ):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=(),
+            after_children=replace_state,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    attestation.close()
+
+
+@pytest.mark.parametrize(
+    "origin_shape",
+    ["same-origin", "missing-origin", "outside-origin", "string-subclass-origin"],
+)
 def test_late_native_child_injection_is_never_registered(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    origin_shape: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=("initial",),
+    )
+    late_name = "example.native.late"
+    late = ModuleType(late_name)
+    if origin_shape == "same-origin":
+        late.__file__ = parent.__file__
+    elif origin_shape == "outside-origin":
+        late.__file__ = str(root / "outside.pyd")
+    elif origin_shape == "string-subclass-origin":
+
+        class DerivedOrigin(str):
+            pass
+
+        late.__file__ = DerivedOrigin(parent.__file__)
+    late.__spec__ = None
+    late.__loader__ = None
+    late.__package__ = None
+    monkeypatch.setitem(sys.modules, late_name, late)
+    monkeypatch.setattr(parent, "late", late, raising=False)
+
+    with pytest.raises(
+        SystemExit,
+        match=(
+            r"registered native dependency namespace changed|"
+            r"lacks exact runtime attestation|lacks an exact origin|escaped its frozen origin"
+        ),
+    ):
+        dependency_finder.validate_loaded_modules()
+    assert late_name not in dependency_finder._verified_extension_children
+    attestation.close()
+
+
+def test_late_native_child_string_subclass_key_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class DerivedModuleName(str):
+        pass
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=("initial",),
+    )
+    late_name = DerivedModuleName("example.native.late")
+    late = ModuleType(str(late_name))
+    late.__file__ = parent.__file__
+    late.__spec__ = None
+    late.__loader__ = None
+    late.__package__ = None
+    monkeypatch.setitem(sys.modules, late_name, late)
+    monkeypatch.setattr(parent, "late", late, raising=False)
+
+    with pytest.raises(SystemExit, match="invalid module key"):
+        dependency_finder.validate_loaded_modules()
+    assert str(late_name) not in dependency_finder._verified_extension_children
+    attestation.close()
+
+
+def test_late_native_child_module_subclass_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class DerivedModule(ModuleType):
+        pass
+
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=("initial",),
+    )
+    late_name = "example.native.late"
+    late = DerivedModule(late_name)
+    late.__file__ = parent.__file__
+    monkeypatch.setitem(sys.modules, late_name, late)
+    monkeypatch.setattr(parent, "late", late, raising=False)
+
+    with pytest.raises(
+        SystemExit,
+        match=r"registered native dependency namespace changed|invalid module object",
+    ):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_late_native_child_arbitrary_object_fails_closed(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1915,17 +3614,75 @@ def test_late_native_child_injection_is_never_registered(
         child_names=("initial",),
     )
     late_name = "example.native.late"
-    late = ModuleType(late_name)
-    late.__file__ = parent.__file__
-    late.__spec__ = None
-    late.__loader__ = None
-    late.__package__ = None
+    late = object()
     monkeypatch.setitem(sys.modules, late_name, late)
     monkeypatch.setattr(parent, "late", late, raising=False)
 
-    with pytest.raises(SystemExit, match="lacks exact runtime attestation"):
+    with pytest.raises(SystemExit, match="native dependency namespace changed"):
         dependency_finder.validate_loaded_modules()
-    assert late_name not in dependency_finder._verified_extension_children
+    attestation.close()
+
+
+def test_late_native_descendant_alias_to_attested_module_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    normal_spec = dependency_finder.find_spec("example")
+    assert normal_spec is not None and normal_spec.loader is not None
+    normal_module = importlib.util.module_from_spec(normal_spec)
+    monkeypatch.setitem(sys.modules, "example", normal_module)
+    normal_spec.loader.exec_module(normal_module)
+    parent, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=("initial",),
+    )
+    late_name = "example.native.late_alias"
+    monkeypatch.setitem(sys.modules, late_name, normal_module)
+    monkeypatch.setattr(parent, "late_alias", normal_module, raising=False)
+
+    with pytest.raises(SystemExit, match="native dependency namespace changed"):
+        dependency_finder.validate_loaded_modules()
+    assert sys.modules["example"] is normal_module
+    attestation.close()
+
+
+def test_zero_child_native_parent_rejects_late_descendant(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=(),
+    )
+    assert children == {}
+    assert dependency_finder._verified_extension_parents["example.native"].descendants == {}
+    late_name = "example.native.late"
+    late = ModuleType(late_name)
+    monkeypatch.setitem(sys.modules, late_name, late)
+    monkeypatch.setattr(parent, "late", late, raising=False)
+
+    with pytest.raises(SystemExit, match="native dependency namespace changed"):
+        dependency_finder.validate_loaded_modules()
     attestation.close()
 
 
@@ -2020,6 +3777,25 @@ def test_extension_parent_attestation_failure_sets_only_bounded_detail(
         "parent-file",
         "parent-spec-name",
         "parent-spec-loader",
+        "parent-spec-replacement",
+        "parent-loader-replacement",
+        "parent-module-loader",
+        "parent-package",
+        "parent-spec-origin",
+        "wrapper-fullname",
+        "wrapper-equal-fullname-subclass",
+        "wrapper-origin",
+        "wrapper-guard",
+        "wrapper-native-flag",
+        "wrapper-finalized-flag",
+        "wrapper-spec",
+        "wrapper-baseline",
+        "wrapper-created-module",
+        "wrapper-created-none-flag",
+        "wrapper-created-none-identity-int",
+        "wrapper-created-name",
+        "wrapper-delegate",
+        "wrapper-registrar",
         "parent-attestation",
     ],
 )
@@ -2079,6 +3855,81 @@ def test_registered_native_child_mutations_fail_closed(
     elif mutation == "parent-spec-loader":
         assert parent.__spec__ is not None
         monkeypatch.setattr(parent.__spec__, "loader", object())
+    elif mutation == "parent-spec-replacement":
+        assert parent.__spec__ is not None
+        replacement_spec = importlib.machinery.ModuleSpec(
+            "example.native",
+            parent.__spec__.loader,
+            origin=parent.__file__,
+        )
+        replacement_spec.has_location = True
+        monkeypatch.setattr(parent, "__spec__", replacement_spec)
+    elif mutation == "parent-loader-replacement":
+        assert parent.__spec__ is not None
+        origin = Path(parent.__file__)
+        replacement_loader = launcher._VerifiedDependencyLoader(
+            "example.native",
+            origin,
+            importlib.machinery.ExtensionFileLoader("example.native", str(origin)),
+            dependency_finder._guard,
+            dependency_finder._register_extension_pseudo_modules,
+        )
+        monkeypatch.setattr(parent.__spec__, "loader", replacement_loader)
+        monkeypatch.setattr(parent, "__loader__", replacement_loader)
+    elif mutation == "parent-module-loader":
+        monkeypatch.setattr(parent, "__loader__", object())
+    elif mutation == "parent-package":
+        monkeypatch.setattr(parent, "__package__", "example.changed")
+    elif mutation == "parent-spec-origin":
+        assert parent.__spec__ is not None
+        monkeypatch.setattr(parent.__spec__, "origin", str(root / ".venv/changed.pyd"))
+    elif mutation.startswith("wrapper-"):
+        record = dependency_finder._verified_extension_parents["example.native"]
+        wrapper = record.loader
+        if mutation == "wrapper-fullname":
+            monkeypatch.setattr(wrapper, "_fullname", "example.changed")
+        elif mutation == "wrapper-equal-fullname-subclass":
+
+            class EqualModuleName(str):
+                pass
+
+            monkeypatch.setattr(wrapper, "_fullname", EqualModuleName("example.native"))
+        elif mutation == "wrapper-origin":
+            monkeypatch.setattr(wrapper, "_origin", root / ".venv/changed.pyd")
+        elif mutation == "wrapper-guard":
+            monkeypatch.setattr(wrapper, "_guard", object())
+        elif mutation == "wrapper-native-flag":
+            monkeypatch.setattr(wrapper, "_is_native_extension", False)
+        elif mutation == "wrapper-finalized-flag":
+            monkeypatch.setattr(wrapper, "_extension_load_finalized", False)
+        elif mutation == "wrapper-spec":
+            replacement_spec = importlib.machinery.ModuleSpec(
+                "example.native",
+                wrapper,
+                origin=parent.__file__,
+            )
+            monkeypatch.setattr(wrapper, "_extension_spec", replacement_spec)
+        elif mutation == "wrapper-baseline":
+            monkeypatch.setattr(wrapper, "_extension_descendant_baseline", {})
+        elif mutation == "wrapper-created-module":
+            monkeypatch.setattr(wrapper, "_created_extension_module", parent)
+        elif mutation == "wrapper-created-none-flag":
+            monkeypatch.setattr(wrapper, "_extension_created_module_returned_none", False)
+        elif mutation == "wrapper-created-none-identity-int":
+            monkeypatch.setattr(wrapper, "_extension_created_module_returned_none_identity", 1)
+        elif mutation == "wrapper-created-name":
+            monkeypatch.setattr(wrapper, "_extension_created_module_name", "example.native")
+        elif mutation == "wrapper-delegate":
+            monkeypatch.setattr(
+                wrapper,
+                "_delegate",
+                importlib.machinery.ExtensionFileLoader(
+                    "example.native",
+                    parent.__file__,
+                ),
+            )
+        else:
+            monkeypatch.setattr(wrapper, "_register_pseudo_modules", lambda *_args: None)
     else:
         monkeypatch.setattr(parent, "__mrie_dependency_runtime_attestation__", ("changed",))
 
@@ -2086,11 +3937,159 @@ def test_registered_native_child_mutations_fail_closed(
         SystemExit,
         match=(
             r"registered native dependency child changed|"
+            r"registered native dependency parent changed|"
+            r"registered native dependency namespace changed|"
             r"lacks exact runtime attestation|"
             r"outside the frozen runtime inventory"
         ),
     ):
         dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_deleted_native_child_record_cannot_be_reclassified_as_source(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    _parent, children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=("child",),
+    )
+    child_name = "example.native.child"
+    child = cast(ModuleType, children[child_name])
+    source_origin = root / ".venv/Lib/site-packages/example/__init__.py"
+    source_delegate = importlib.machinery.SourceFileLoader(child_name, str(source_origin))
+    source_loader = launcher._VerifiedDependencyLoader(
+        child_name,
+        source_origin,
+        source_delegate,
+        dependency_finder._guard,
+        dependency_finder._register_extension_pseudo_modules,
+    )
+    source_spec = importlib.machinery.ModuleSpec(
+        child_name,
+        source_loader,
+        origin=str(source_origin),
+    )
+    child.__file__ = str(source_origin)
+    child.__spec__ = source_spec
+    child.__loader__ = source_loader
+    child.__package__ = "example.native"
+    vars(child)["__mrie_dependency_runtime_attestation__"] = (
+        attestation.guard.exact_file_attestation(source_origin)  # type: ignore[union-attr]
+    )
+    monkeypatch.delitem(dependency_finder._verified_extension_children, child_name)
+
+    with pytest.raises(SystemExit, match="registered native dependency parent changed"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+def test_deleted_native_parent_record_and_flag_flip_cannot_reclassify_parent(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    parent, _children = _load_synthetic_native_parent(
+        root,
+        dependency_finder,
+        monkeypatch,
+        child_names=(),
+    )
+    loader = parent.__loader__
+    assert type(loader) is launcher._VerifiedDependencyLoader
+    monkeypatch.delitem(dependency_finder._verified_extension_parents, "example.native")
+    monkeypatch.setattr(loader, "_is_native_extension", False)
+
+    with pytest.raises(SystemExit, match="lacks exact runtime attestation"):
+        dependency_finder.validate_loaded_modules()
+    attestation.close()
+
+
+@pytest.mark.parametrize(
+    "shape",
+    ["object", "no-file", "outside-file", "project-file"],
+)
+def test_post_activation_future_import_poison_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    shape: str,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    poison_name = "future_dependency_poison"
+    if shape == "object":
+        poison: object = object()
+    else:
+        module = ModuleType(poison_name)
+        if shape == "outside-file":
+            module.__file__ = r"C:\outside-unattested\poison.py"
+        elif shape == "project-file":
+            module.__file__ = str(root / "poison.py")
+        poison = module
+    monkeypatch.setitem(sys.modules, poison_name, poison)
+
+    with pytest.raises(SystemExit, match="unverified post-activation module binding"):
+        dependency_finder.validate_loaded_modules()
+    assert sys.modules[poison_name] is poison
+    attestation.close()
+
+
+def test_native_initializer_unrelated_module_poison_publishes_no_records(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, sources = _source_tree(tmp_path)
+    attestation = _dependency_runtime(root, monkeypatch)
+    _source_finder, dependency_finder = _activated_dependency_finder(
+        root,
+        sources,
+        attestation,
+        monkeypatch,
+    )
+    poison_name = "future_native_poison"
+
+    def publish_unrelated(_parent: ModuleType) -> None:
+        monkeypatch.setitem(sys.modules, poison_name, object())
+
+    with pytest.raises(SystemExit, match="changed an unrelated module binding"):
+        _load_synthetic_native_parent(
+            root,
+            dependency_finder,
+            monkeypatch,
+            child_names=(),
+            after_children=publish_unrelated,
+        )
+    assert dependency_finder._verified_extension_parents == {}
+    assert dependency_finder._verified_extension_children == {}
+    assert dependency_finder._verified_extension_objects == {}
+    assert dependency_finder._verified_extension_globals == {}
+    parent_loader = sys.modules["example.native"].__loader__
+    assert type(parent_loader) is launcher._VerifiedDependencyLoader
+    assert parent_loader._extension_registration_seal is None
     attestation.close()
 
 
@@ -2129,7 +4128,7 @@ def test_normally_attested_dependency_alias_requires_canonical_object(
 
 
 @pytest.mark.skipif(os.name != "nt", reason="locked MRIE Windows runtime proof")
-def test_real_duckdb_native_pseudo_modules_pass_isolated_runtime_guard() -> None:
+def test_real_native_pseudo_values_pass_isolated_transport_import_guard() -> None:
     root = launcher.EXPECTED_ROOT
     python_executable = root / launcher.PYTHON_EXECUTABLE_RELATIVE_PATH
     launcher_path = root / launcher.LAUNCHER_RELATIVE_PATH
@@ -2151,11 +4150,11 @@ launcher = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = launcher
 spec.loader.exec_module(launcher)
 
-def deny_network(event, _arguments):
-    if event in {{'socket.connect', 'socket.getaddrinfo', 'socket.gethostbyaddr', 'socket.gethostbyname'}}:
-        raise RuntimeError('network forbidden in offline DuckDB proof')
+def deny_python_socket_usage(event, _arguments):
+    if event.startswith('socket'):
+        raise RuntimeError('Python socket use forbidden in offline import proof')
 
-sys.addaudithook(deny_network)
+sys.addaudithook(deny_python_socket_usage)
 inventory = launcher._walk_source_tree(root / 'src')
 source_paths = tuple(sorted(
     path.relative_to(root).as_posix()
@@ -2183,6 +4182,25 @@ try:
     import mrie.errors
     import mrie.settings
     import mrie.sources.incremental_run
+    import mrie.sources.yfinance_live
+    refusal_count = 0
+    try:
+        dependency_finder._finalize_runtime_closure(
+            launcher._RUNTIME_CLOSURE_FINALIZATION_TOKEN
+        )
+    except SystemExit:
+        refusal_count += 1
+    else:
+        raise AssertionError('direct closure finalization unexpectedly succeeded')
+    sys.modules['mrie.unexpected_alias'] = sys.modules['mrie.errors']
+    try:
+        launcher._finalize_loaded_source_runtime(source_finder)
+    except SystemExit:
+        refusal_count += 1
+    else:
+        raise AssertionError('an unexpected closure alias was accepted')
+    del sys.modules['mrie.unexpected_alias']
+    launcher._finalize_loaded_source_runtime(source_finder)
     launcher._validate_loaded_source_runtime(
         root,
         source_finder,
@@ -2192,8 +4210,79 @@ try:
         dependency_runtime_inventory_sha256=runtime.inventory_sha256,
         python_executable_sha256=runtime.python_executable_sha256,
         python_runtime_identity_sha256=runtime.python_identity_sha256,
+        require_finalized_closure=True,
     )
     assert source_finder.mrie_validate_dependency_runtime()[-1] == 1
+    closure_identity = source_finder.mrie_validate_runtime_closure()
+    assert closure_identity == (
+        launcher.RUNTIME_CLOSURE_SCHEMA_VERSION,
+        launcher.EXPECTED_RUNTIME_CLOSURE_SHA256,
+        launcher.EXPECTED_RUNTIME_CLOSURE_ENTRY_COUNT,
+    )
+    from mrie.sources.yfinance_live import (
+        LiveYFinanceClientConfig,
+        YFinanceLiveClient,
+    )
+
+    bootstrap_client = YFinanceLiveClient(
+        LiveYFinanceClientConfig(root=root, cache_path=None)
+    )
+    bootstrap_client.close()
+    source_finder.mrie_validate_runtime_closure()
+    try:
+        launcher._finalize_loaded_source_runtime(source_finder)
+    except SystemExit:
+        refusal_count += 1
+    else:
+        raise AssertionError('runtime closure finalization was repeatable')
+    try:
+        dependency_finder.find_spec('mrie_runtime_closure_unexpected')
+    except SystemExit:
+        refusal_count += 1
+    else:
+        raise AssertionError('a post-finalization import was accepted')
+
+    def expect_runtime_refusal() -> None:
+        nonlocal_refusal = False
+        try:
+            source_finder.mrie_validate_runtime_closure()
+        except SystemExit:
+            nonlocal_refusal = True
+        if not nonlocal_refusal:
+            raise AssertionError('a finalized runtime mutation was accepted')
+
+    pydantic_module = sys.modules['pydantic']
+    pydantic_module.__mrie_test_probe__ = object()
+    expect_runtime_refusal()
+    refusal_count += 1
+    del pydantic_module.__mrie_test_probe__
+    source_finder.mrie_validate_runtime_closure()
+
+    mrie_errors_module = sys.modules['mrie.errors']
+    mrie_errors_module.__mrie_test_probe__ = object()
+    expect_runtime_refusal()
+    refusal_count += 1
+    del mrie_errors_module.__mrie_test_probe__
+    source_finder.mrie_validate_runtime_closure()
+
+    pydantic_getattr = pydantic_module.__getattr__
+    pydantic_getattr_code = pydantic_getattr.__code__
+
+    def replacement_getattr(_name):
+        return None
+
+    pydantic_getattr.__code__ = replacement_getattr.__code__
+    expect_runtime_refusal()
+    refusal_count += 1
+    pydantic_getattr.__code__ = pydantic_getattr_code
+    source_finder.mrie_validate_runtime_closure()
+
+    handler_list = sys.modules['logging']._handlerList
+    handler_list.append(object())
+    expect_runtime_refusal()
+    refusal_count += 1
+    handler_list.pop()
+    source_finder.mrie_validate_runtime_closure()
     names = sorted(dependency_finder._verified_extension_children)
     assert names == ['_duckdb._func', '_duckdb._sqltypes']
     parent = sys.modules['_duckdb']
@@ -2208,11 +4297,53 @@ try:
         assert child.__spec__ is None
         assert child.__loader__ is None
         assert child.__package__ is None
-    print(json.dumps({{'registered_native_children': names, 'status': 'PASS'}}, sort_keys=True))
+    object_names = sorted(dependency_finder._verified_extension_objects)
+    assert object_names == ['curl_cffi._wrapper.lib']
+    value = sys.modules['curl_cffi._wrapper.lib']
+    object_record = dependency_finder._verified_extension_objects[object_names[0]]
+    assert object_record.value is value
+    assert object_record.value_type is type(value)
+    assert object_record.parent is sys.modules['curl_cffi._wrapper']
+    assert object_record.type_provider is sys.modules['_cffi_backend']
+    assert object_record.parent.lib is value
+    assert object_record.type_provider.Lib is type(value)
+    assert 'curl_cffi._wrapper.ffi' not in sys.modules
+    global_names = sorted(dependency_finder._verified_extension_globals)
+    assert global_names == ['_cython_3_1_4', '_cython_3_2_9', 'cython_runtime']
+    namespace_names = sorted(dependency_finder._verified_namespace_specs)
+    assert namespace_names == ['google', 'google._upb']
+    assert dependency_finder._is_valid_six_moves('six.moves', sys.modules['six.moves'])
+    launcher._validate_loaded_source_runtime(
+        root,
+        source_finder,
+        launcher_sha256=launcher_sha256,
+        bootstrap_attestation_sha256='A' * 64,
+        inventory_sha256=source_finder.mrie_source_only_inventory_sha256,
+        dependency_runtime_inventory_sha256=runtime.inventory_sha256,
+        python_executable_sha256=runtime.python_executable_sha256,
+        python_runtime_identity_sha256=runtime.python_identity_sha256,
+        require_finalized_closure=True,
+    )
+    print(json.dumps({{
+        'runtime_closure_entry_count': closure_identity[2],
+        'runtime_closure_sha256': closure_identity[1],
+        'client_constructed_without_transport_method': True,
+        'post_finalization_refusal_count': refusal_count,
+        'registered_native_children': names,
+        'registered_native_globals': global_names,
+        'registered_native_objects': object_names,
+        'registered_namespaces': namespace_names,
+        'six_moves_valid': True,
+        'status': 'PASS',
+    }}, sort_keys=True))
 finally:
     runtime.close()
 """
 
+    # A Python socket audit hook does not contain curl_cffi's native transport.
+    # This proof is offline because it never invokes a client transport method.
+    assert ".fetch(" not in proof
+    assert ".fetch_governed(" not in proof
     completed = subprocess.run(
         [str(python_executable), "-I", "-S", "-B", "-P", "-c", proof],
         cwd=root,
@@ -2224,7 +4355,19 @@ finally:
 
     assert completed.returncode == 0, completed.stderr.decode(errors="replace")
     assert json.loads(completed.stdout) == {
+        "runtime_closure_entry_count": launcher.EXPECTED_RUNTIME_CLOSURE_ENTRY_COUNT,
+        "runtime_closure_sha256": launcher.EXPECTED_RUNTIME_CLOSURE_SHA256,
+        "client_constructed_without_transport_method": True,
+        "post_finalization_refusal_count": 8,
         "registered_native_children": ["_duckdb._func", "_duckdb._sqltypes"],
+        "registered_native_globals": [
+            "_cython_3_1_4",
+            "_cython_3_2_9",
+            "cython_runtime",
+        ],
+        "registered_native_objects": ["curl_cffi._wrapper.lib"],
+        "registered_namespaces": ["google", "google._upb"],
+        "six_moves_valid": True,
         "status": "PASS",
     }
     after_bytecode = sorted(

@@ -1,6 +1,6 @@
 # IR-R1 Runtime Trust Boundary
 
-**Status:** IR-R1 offline freeze candidate; no live authority
+**Status:** IR-R1 incident-containment reference; no active candidate or live authority
 **Scope:** Exact reviewed IR-R1 wrapper, controller, launcher, and runtime only
 
 The proposed live launcher treats the project-local `.venv` as an exactly
@@ -96,22 +96,122 @@ through that retained handle. Normal Python imports from `.venv` pass through a
 finder/loader that requires an inventoried entry and checks retained identities
 before and after module execution. Each possible provider fetch performs
 bounded handle, import-boundary, and loaded-module checks; it does not re-hash
-the dependency tree.
+the dependency tree. Dependency package search paths may use only an exact
+built-in list or tuple. The finder copies the input once to an exact tuple,
+validates that snapshot, and passes that same snapshot to `PathFinder`;
+`_NamespacePath`, subclasses, and other iterable objects are refused without
+iteration. Every contained entry must be an exact string inside the frozen
+runtime or an explicitly trusted base-runtime root. A namespace result must
+have an absent origin and loader plus a nonempty location set; the locations
+are frozen to an exact tuple and later bound to the exact namespace spec,
+namespace loader, and module. A path-based result cannot claim a `built-in` or
+`frozen` origin. Trusted base-runtime file results are registered against their
+exact spec and loader, while genuine built-in and frozen modules are checked
+independently through CPython's corresponding importer.
 
 The locked DuckDB native extension creates two direct child module objects from
 its own binary during successful extension initialization. Those objects do not
-carry normal Python module specs or loaders. The dependency finder therefore
-captures an empty descendant baseline before native module creation and, only
-after the parent binary executes successfully and receives its exact retained
-attestation, registers a newly created direct child when its module name,
-object identity, parent attribute, metadata, and `__file__` all bind it to that
-same retained binary. Every later runtime check revalidates the child and parent
-objects, canonical `sys.modules` entries, attribute binding, metadata, origin,
-loader, and attestation. A pre-seeded descendant, nested pseudo-module,
-different origin, failed parent initialization, deletion, replacement, or
-mutation is refused. This is an object-and-origin proof for native-created
-children, not a DuckDB name allowlist or a general exception for spec-less
-modules.
+carry normal Python module specs or loaders. The locked `curl_cffi` transport
+extension also creates exactly one non-module entry,
+`curl_cffi._wrapper.lib`, whose exact type is the `Lib` type owned by the
+separately attested `_cffi_backend` native extension. Source-runtime contract
+`mrie.ir_r1_source_only_runtime.v4` therefore requires an exact built-in
+`sys.modules` dictionary with exact-string keys, captures each parent
+`ModuleSpec`, verified wrapper, native delegate, created-module state, and empty
+descendant baseline before execution, and refuses any replacement during
+initialization. If an attested extension's native `create_module` returns a
+module with an internal name that legitimately differs from its import key,
+that exact returned name is captured before execution and must remain unchanged;
+the `ModuleSpec` name and canonical `sys.modules` key must still equal the
+requested import name.
+
+Only after an exact retained parent binary executes successfully does the
+finder transactionally freeze its complete descendant name-to-object namespace
+in a one-time registration seal held by that exact verified loader. The seal,
+parent record, descendant records, global-module records, native exports, and
+finder indexes must retain their original object identities. A spec-less module
+child must bind its exact built-in-string name, object, parent attribute,
+metadata, and `__file__` to that same retained parent binary. The sole permitted
+non-module shape is explicitly limited to
+`curl_cffi._wrapper.lib`: its key, exact object and type identities, parent
+attribute, and the exact registered `_cffi_backend.Lib` owner/type must all
+agree, and the wrapper's entire descendant set must contain exactly that one
+object. Ordinary normally-attested modules created under a native parent's
+namespace are unnecessary in the locked runtime and are refused instead of
+receiving a broader exception. No parent, child, global marker, or pseudo-object
+record becomes visible unless the entire namespace passes.
+
+The loader also freezes the complete global `sys.modules` baseline immediately
+before native initialization. The parent may add only its sealed descendants,
+the exact Cython runtime marker modules observed in the locked runtime, or
+modules that independently satisfy the same MRIE-source, inventoried-venv,
+trusted-host, namespace, built-in/frozen, or `six.moves` validation. Deletion or
+replacement of a baseline binding and any unrelated new binding are refused.
+At dependency-runtime activation the finder separately freezes every existing
+module binding. Later validation requires each baseline object to remain exact
+and classifies every later binding through the same closed set, with the sole
+additional `__mp_main__` alias shape required by Python multiprocessing.
+Registry containers must remain exact dictionaries; trusted-host and namespace
+registrations additionally retain append-only identity seals.
+
+Every later runtime check revalidates the parent spec, wrapper, delegate,
+initialization state, attestation, and exact frozen descendant inventory before
+considering ordinary module attestation. It separately revalidates every
+registered spec-less module and CFFI pseudo-object. A pre-seeded or late
+descendant, including an alias to an otherwise valid dependency module, is
+refused, as are subclassed module keys or objects, nested or malformed
+pseudo-modules, different origins, partial or failed initialization, deletion,
+replacement, and metadata, loader, parent-attribute, or type-owner mutation.
+The exact locked transport-import proof produces only `_duckdb._func`,
+`_duckdb._sqltypes`, and the explicitly bound `curl_cffi._wrapper.lib` in native
+parent namespaces. It also verifies the three exact Cython runtime markers, the
+two observed Google namespace packages, and the exact `six.moves` importer
+shape. This is an exact lifecycle-and-identity proof for the locked runtime's
+observed special values, not a general exception for spec-less modules,
+arbitrary objects, or arbitrary future imports.
+
+Python modules may legitimately complete deterministic lazy initialization
+after their own loader returns. In the locked runtime this includes standard
+library configuration and executor exports, logging handler registration,
+Pydantic and NumPy lazy exports, and certifi and websockets caches or lazy
+submodules. The loader-completion snapshots are therefore provisional only
+during one bounded bootstrap window. Their provenance is never provisional:
+the activation-time `sys.modules` object bindings, retained file identities,
+source payloads, specs, loaders, delegates, origins, import machinery, finder
+registries, and native descendant records remain continuously checked and are
+never rebased.
+
+The launcher explicitly imports the complete reviewed MRIE settings,
+incremental-run, and yfinance-live closure before runtime authority, client
+construction, attempt or egress ledgers, retrieval writes, or source contact.
+It then requires the exact canonical closure of 967 post-activation bindings,
+whose sorted name/category/origin descriptor has SHA-256
+`D39B2B260BAD10750C52860F088182401E8910FA1E8856DC1FD30E25A4F9343E`.
+A private caller-bound, one-use finalizer rechecks every continuous provenance
+invariant, requires that no module remains initializing, captures fresh exact
+module namespaces and Python callable code/default/global/builtin/closure
+states locally, and publishes the complete seal atomically. The existing
+`__mp_main__` alias is still bound exactly to `__main__`, but its shared
+launcher namespace is not duplicated as a module-state seal. Finalization is
+irreversible: a second finalization, any later import, any added, deleted, or
+replaced closure binding, and any later sealed namespace or callable-state
+change are refused. Every runtime-permit and final pre-egress validation
+requires closure schema `mrie.ir_r1_runtime_closure.v1`, the exact count, and
+the exact digest above.
+
+This is a quiescent post-bootstrap identity attestation over exact reviewed
+code, not permission for arbitrary bootstrap mutation. It relies on the
+documented trust in the exact inventoried CPython/dependency/MRIE bytes and the
+absence of an unrestricted concurrent in-process attacker. It does not weaken
+missing-global, mutable-default, function-code, or namespace checks after the
+single finalization point.
+
+These checks are not a general Python sandbox. They detect exposed registry,
+namespace, metadata, and ordinary identity retargeting while the exact frozen
+launcher, its validation machinery, and the exact inventoried dependency code
+remain trusted. An actor already able to execute unrestricted code in-process
+and coherently rewrite every private seal and every redundant identity anchor
+is outside this design's enforceable boundary.
 
 Directory path comparisons bind type/mode, volume/device, file identity, link
 count, and modification time while excluding only directory size. On Windows,
@@ -160,3 +260,19 @@ execution principal. The exact IR-R1 review and freeze repeat this trust
 boundary explicitly; neither this note nor the inventory may be described as an
 atomic snapshot or sealed runtime. This document and the proposed freeze grant
 no network or live-run authority.
+
+## Offline-test network boundary
+
+A Python `sys.addaudithook` callback that refuses `socket*` events is not an
+egress barrier for `curl_cffi`, libcurl, or another native transport. It may
+observe or stop Python socket use, but native code can perform network I/O below
+that audit surface. An offline or no-contact test must therefore never call a
+real native transport method on the assumption that a Python socket hook will
+contain it. Such tests must use a transport that is synthetic by construction
+or a separately reviewed operating-system-level egress barrier.
+
+An unsandboxed test process must be treated as network-capable even when a
+Python socket audit hook is installed.
+
+This limitation was confirmed by the September 9, 2026 incident recorded in
+[`../manifests/ir_r1_ungoverned_test_contact_incident_20260909.md`](../manifests/ir_r1_ungoverned_test_contact_incident_20260909.md).

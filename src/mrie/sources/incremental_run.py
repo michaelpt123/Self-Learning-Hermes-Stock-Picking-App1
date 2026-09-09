@@ -167,6 +167,11 @@ IR_R1_SOURCE_IMPORT_POLICY: Final[Literal["EXACT_TRACKED_PY_SOURCE_ONLY"]] = (
 IR_R1_AUTHORITY_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_runtime_authority.v3"
 IR_R1_DEPENDENCY_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_dependency_runtime.v1"
 IR_R1_PYTHON_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_python_runtime.v1"
+IR_R1_RUNTIME_CLOSURE_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_runtime_closure.v1"
+IR_R1_RUNTIME_CLOSURE_ENTRY_COUNT: Final[int] = 967
+IR_R1_RUNTIME_CLOSURE_SHA256: Final[str] = (
+    "D39B2B260BAD10750C52860F088182401E8910FA1E8856DC1FD30E25A4F9343E"
+)
 IR_R1_PYTHON_EXECUTABLE_RELATIVE_PATH: Final[Path] = Path(".venv/Scripts/python.exe")
 IR_R1_PYVENV_CONFIG_RELATIVE_PATH: Final[Path] = Path(".venv/pyvenv.cfg")
 IR_R1_SITE_PACKAGES_RELATIVE_PATH: Final[Path] = Path(".venv/Lib/site-packages")
@@ -241,7 +246,7 @@ _AUTHORITY_SEAL: Final[object] = object()
 _SOURCE_RUNTIME_PERMIT_SEAL: Final[object] = object()
 _SYNTHETIC_EXECUTION_PERMIT_SEAL: Final[object] = object()
 _WIP_RECOVERY_ANCHOR_SEAL: Final[object] = object()
-_IR_R1_SOURCE_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v2"
+_IR_R1_SOURCE_RUNTIME_SCHEMA_VERSION: Final[str] = "mrie.ir_r1_source_only_runtime.v4"
 _IR_R1_BYTECODE_SUFFIXES: Final[frozenset[str]] = frozenset(
     {
         *(suffix.casefold() for suffix in importlib.machinery.BYTECODE_SUFFIXES),
@@ -253,6 +258,7 @@ _IR_R1_REQUIRED_SOURCE_MODULES: Final[tuple[str, ...]] = (
     "mrie.errors",
     "mrie.settings",
     "mrie.sources.incremental_run",
+    "mrie.sources.yfinance_live",
 )
 _IR_R1_SYNTHETIC_ROOT_MARKERS: Final[tuple[tuple[str, bytes], ...]] = (
     ("AGENTS.md", b"# MRIE disposable incremental-refresh rehearsal root\n"),
@@ -2171,6 +2177,16 @@ def _retained_ir_r1_dependency_identity(
     if observed != expected:
         raise SourceAccessNotAuthorizedError(
             "The verified IR-R1 dependency runtime changed after attestation."
+        )
+    closure_validator = getattr(finder, "mrie_validate_runtime_closure", None)
+    expected_closure = (
+        IR_R1_RUNTIME_CLOSURE_SCHEMA_VERSION,
+        IR_R1_RUNTIME_CLOSURE_SHA256,
+        IR_R1_RUNTIME_CLOSURE_ENTRY_COUNT,
+    )
+    if not callable(closure_validator) or closure_validator() != expected_closure:
+        raise SourceAccessNotAuthorizedError(
+            "The finalized IR-R1 runtime closure is absent or changed."
         )
     return expected
 

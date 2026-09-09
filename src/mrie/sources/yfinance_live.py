@@ -747,6 +747,8 @@ class GovernedYahooSession(CurlSession[Response]):
         monotonic: Callable[[], float] = time_module.monotonic,
         sleep: Callable[[float], None] = time_module.sleep,
     ) -> None:
+        if attempt_ledger is not None and type(attempt_ledger) is not ImmutableAttemptLedger:
+            raise SourceConfigurationError("The live source attempt-ledger identity is invalid.")
         super().__init__(
             impersonate="chrome",
             trust_env=False,
@@ -885,9 +887,14 @@ class GovernedYahooSession(CurlSession[Response]):
         with self._state_lock:
             active = self._request
             adapter_reservation = self._adapter_reservation
+            attempt_ledger = self._attempt_ledger
         if active is None or type(method) is not str or method.upper() != "GET":
             raise GovernedEgressBlockedError(
                 "Live source request is outside the approved boundary."
+            )
+        if type(attempt_ledger) is not ImmutableAttemptLedger or adapter_reservation is None:
+            raise GovernedEgressBlockedError(
+                "Live source egress requires an attempt ledger and durable adapter reservation."
             )
         safe_url = _validate_chart_url(url, active.symbol, response_url=False)
         params = _validated_params(kwargs.get("params"), active)
@@ -940,16 +947,11 @@ class GovernedYahooSession(CurlSession[Response]):
         response_returned = False
         response_captured = False
         try:
-            if self._attempt_ledger is not None:
-                if adapter_reservation is None:
-                    raise GovernedEgressBlockedError(
-                        "Live source egress lacks its durable adapter reservation."
-                    )
-                egress_reservation = self._attempt_ledger.reserve_egress(
-                    adapter_reservation,
-                    safe_url,
-                    self._utc_now(),
-                )
+            egress_reservation = attempt_ledger.reserve_egress(
+                adapter_reservation,
+                safe_url,
+                self._utc_now(),
+            )
             response = super().request(
                 method="GET",
                 url=safe_url,
@@ -1012,11 +1014,11 @@ class GovernedYahooSession(CurlSession[Response]):
         disposition_failure: BaseException | None = None
         if egress_reservation is not None:
             try:
-                if self._attempt_ledger is None:
+                if self._attempt_ledger is not attempt_ledger:
                     raise SourceConfigurationError(
                         "Live source egress lost its attempt-ledger binding."
                     )
-                self._attempt_ledger.record_egress_disposition(
+                attempt_ledger.record_egress_disposition(
                     egress_reservation,
                     (
                         EgressDisposition.CONTACTED
@@ -1222,6 +1224,8 @@ class YFinanceLiveClient:
         monotonic: Callable[[], float] = time_module.monotonic,
         sleep: Callable[[float], None] = time_module.sleep,
     ) -> None:
+        if attempt_ledger is not None and type(attempt_ledger) is not ImmutableAttemptLedger:
+            raise SourceConfigurationError("The live client attempt-ledger identity is invalid.")
         if type(yf.__version__) is not str or yf.__version__ != _CLIENT_VERSION:
             raise SourceConfigurationError(
                 "The live yfinance client does not match the exact locked version."
@@ -1257,11 +1261,12 @@ class YFinanceLiveClient:
         logger.disabled = True
         logger.propagate = False
 
-    def fetch(self, request: HistoryRequest) -> PendingYFinanceHistory:
-        """Fetch and transfer the exact raw history response without aligning it."""
-        if self._attempt_ledger is not None:
-            raise SourceRequestError("A ledger-bound live client requires fetch_governed().")
-        return self._fetch(request, None)
+    def fetch(self, request: HistoryRequest) -> Never:
+        """Refuse live retrieval without a durable adapter-attempt reservation."""
+        del request
+        raise SourceRequestError(
+            "Live yfinance retrieval requires fetch_governed() with an attempt ledger."
+        )
 
     def fetch_governed(
         self,
@@ -1276,9 +1281,9 @@ class YFinanceLiveClient:
     def _fetch(
         self,
         request: HistoryRequest,
-        adapter_reservation: AdapterAttemptReservation | None,
+        adapter_reservation: AdapterAttemptReservation,
     ) -> PendingYFinanceHistory:
-        """Execute the shared legacy or ledger-bound fetch path."""
+        """Execute the ledger-bound fetch path after an adapter reservation."""
         if self._closed:
             raise SourceRequestError("The live yfinance client is closed.")
         try:
