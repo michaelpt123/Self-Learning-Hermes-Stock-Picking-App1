@@ -623,6 +623,7 @@ def test_ir_r1_live_retrieval_freeze_is_canonical_and_non_authorizing() -> None:
     assert set(document) == {
         "accepted_design",
         "accepted_ir_i1",
+        "accepted_post_incident_correction",
         "authority_boundary",
         "checkpoint_id",
         "derived_identities",
@@ -633,6 +634,7 @@ def test_ir_r1_live_retrieval_freeze_is_canonical_and_non_authorizing() -> None:
         "explicit_prohibitions",
         "future_record_contract",
         "input_identities",
+        "identity_separation",
         "limit_interpretation",
         "offline_verification_contract",
         "prepared_at",
@@ -642,7 +644,7 @@ def test_ir_r1_live_retrieval_freeze_is_canonical_and_non_authorizing() -> None:
         "schema_version",
         "status",
     }
-    assert document["schema_version"] == "mrie.ir_r1_live_retrieval_freeze.v1"
+    assert document["schema_version"] == "mrie.ir_r1_live_retrieval_freeze.v2"
     assert document["checkpoint_id"] == "IR-R1"
     assert document["record_type"] == "NON_AUTHORIZING_OFFLINE_FREEZE"
     assert document["status"] == "PREPARED_FOR_INDEPENDENT_REVIEW"
@@ -730,6 +732,30 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
         },
         ("accepted_ir_i1", "acceptance_record"): {"byte_count", "path", "sha256"},
         ("accepted_ir_i1", "independent_review_record"): {
+            "byte_count",
+            "path",
+            "sha256",
+        },
+        ("accepted_post_incident_correction",): {
+            "acceptance_record",
+            "approval_evidence_commit",
+            "correction_commit",
+            "correction_tree",
+            "incident_record",
+            "outcome_record",
+            "residual_boundary",
+        },
+        ("accepted_post_incident_correction", "acceptance_record"): {
+            "byte_count",
+            "path",
+            "sha256",
+        },
+        ("accepted_post_incident_correction", "incident_record"): {
+            "byte_count",
+            "path",
+            "sha256",
+        },
+        ("accepted_post_incident_correction", "outcome_record"): {
             "byte_count",
             "path",
             "sha256",
@@ -831,6 +857,14 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
             "source_mapping",
             "source_mapping_document",
         },
+        ("identity_separation",): {
+            "authority_or_review_inheritance_permitted",
+            "invalidated_draft_freeze_sha256",
+            "invalidated_draft_run_id",
+            "rejected_replacement_commit",
+            "retired_original_commit",
+            "retired_original_scope_sha256",
+        },
         ("limit_interpretation",): {
             "aggregate_response_byte_counter_implemented",
             "cookie_or_crumb_bootstrap_enabled",
@@ -891,15 +925,21 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
             "python_executable_relative_path",
             "python_executable_sha256",
             "python_runtime_identity_sha256",
+            "runtime_closure_entry_count",
+            "runtime_closure_schema_version",
+            "runtime_closure_sha256",
             "source_import_policy",
             "source_only_runtime_schema_version",
         },
         ("runtime_trust_boundary",): {
             "abrupt_termination_may_prevent_terminal_diagnostics",
+            "arbitrary_unreviewed_native_calls_blocked",
             "atomic_namespace_guarantee",
             "atomic_snapshot_guarantee",
             "classification",
             "document_identity_key",
+            "network_egress_control",
+            "operating_system_egress_firewall_present",
             "project_local_venv_role",
             "recovery_evidence",
             "same_account_concurrent_mutation_assumption",
@@ -959,9 +999,11 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
         "LOCAL_PRE_EGRESS_FAILURE",
     ]
     assert ledger["egress_dispositions"] == ["CONTACTED", "NO_CONTACT", "CONTACT_POSSIBLE"]
-    assert ledger["base_path"] == ("data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260908")
+    assert ledger["base_path"] == (
+        "data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260908-postincident-01"
+    )
     assert ledger["summary_path"] == (
-        "data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260908/summary.json"
+        "data/raw/yahoo/attempt-ledgers/ir-r1-vintage-20260908-postincident-01/summary.json"
     )
     assert ledger["authority_consumption_rule"] == (
         "CONTACTED_OR_CONTACT_POSSIBLE_CONSUMES__DIAGNOSTICS_NEVER_CONSUME"
@@ -990,12 +1032,18 @@ def test_ir_r1_live_retrieval_freeze_has_exact_nested_contracts() -> None:
     assert trust["atomic_snapshot_guarantee"] is False
     assert trust["same_account_concurrent_mutation_protection"] is False
     assert trust["same_account_concurrent_mutation_assumption"] == ("ABSENT_DURING_GOVERNED_RUN")
+    assert trust["arbitrary_unreviewed_native_calls_blocked"] is False
+    assert trust["operating_system_egress_firewall_present"] is False
+    assert trust["network_egress_control"] == (
+        "APPROVED_CALL_GRAPH_LEDGER_AND_RUNTIME_CLOSURE__NO_OS_FIREWALL"
+    )
 
 
 def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> None:
     _payload, document = _ir_r1_freeze_document()
     accepted_design = cast(dict[str, Any], document["accepted_design"])
     accepted_ir_i1 = cast(dict[str, Any], document["accepted_ir_i1"])
+    accepted_correction = cast(dict[str, Any], document["accepted_post_incident_correction"])
     input_identities = cast(dict[str, Any], document["input_identities"])
 
     def require_file_identity(identity: dict[str, Any], expected_relative: str) -> bytes:
@@ -1035,6 +1083,36 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         cast(dict[str, Any], accepted_ir_i1["independent_review_record"]),
         "docs/manifests/incremental_refresh_offline_implementation_independent_review.md",
     )
+    assert accepted_correction["correction_commit"] == ("221408989975315fcefbd1dd322815fe2e97340b")
+    assert accepted_correction["correction_tree"] == ("f2cc07ee27ebae5aec4f8cda7d38cb046a1f6ff5")
+    assert accepted_correction["approval_evidence_commit"] == (
+        "ea0e01be7db71970ea00cd06d985798bedd4eaf1"
+    )
+    require_file_identity(
+        cast(dict[str, Any], accepted_correction["acceptance_record"]),
+        "docs/manifests/ir_r1_post_incident_offline_correction_acceptance.md",
+    )
+    require_file_identity(
+        cast(dict[str, Any], accepted_correction["incident_record"]),
+        "docs/manifests/ir_r1_ungoverned_test_contact_incident_20260909.md",
+    )
+    require_file_identity(
+        cast(dict[str, Any], accepted_correction["outcome_record"]),
+        "docs/manifests/ir_r1_post_incident_offline_correction_outcome.md",
+    )
+    separation = cast(dict[str, Any], document["identity_separation"])
+    assert separation == {
+        "authority_or_review_inheritance_permitted": False,
+        "invalidated_draft_freeze_sha256": (
+            "EAC7354BDB4785149AB716CB189121D25BDD401BB034FF0C00B051DFA06C8D4C"
+        ),
+        "invalidated_draft_run_id": "ir-r1-vintage-20260908",
+        "rejected_replacement_commit": "15639de53ca75ddd7b623fe72fb66e7754901f7b",
+        "retired_original_commit": "d96a427758a5f847d2b1ca1810d2e7779116d98b",
+        "retired_original_scope_sha256": (
+            "24F787B59A780990650E57B800B1356188183B7445E3E8CB1B4B2D79832617F9"
+        ),
+    }
     expected_input_paths = {
         "base_configuration": "config/base.yaml",
         "controller": "scripts/ir_r1_controller.ps1",
@@ -1056,7 +1134,7 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         == (document["execution_scope_sha256"])
     )
     assert document["execution_scope_sha256"] == (
-        "F2FB9E744F062DAE3A409C6A6EA4587A473326DAF325DF1EAD4D41D6B5CD02B4"
+        "837C6A07698D39CB85D9AFAEAD85A9223AAE23A84E031729671B5448BFF0E1FD"
     )
     assert (
         scope["configuration_fingerprint"]
@@ -1138,11 +1216,11 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
         "provider_id": "yahoo_finance",
         "python_executable_sha256": runtime["python_executable_sha256"],
         "python_runtime_identity_sha256": runtime["python_runtime_identity_sha256"],
-        "quality_manifest_id": "quality-ir-r1-vintage-20260908",
+        "quality_manifest_id": "quality-ir-r1-vintage-20260908-postincident-01",
         "read_timeout_seconds": 10.0,
         "request_end": "2026-09-09",
         "request_manifest_ids": [
-            f"request-ir-r1-vintage-20260908-{symbol.casefold()}"
+            f"request-ir-r1-vintage-20260908-postincident-01-{symbol.casefold()}"
             for symbol in CORE_UNIVERSE_SYMBOLS
         ],
         "retry_policy": {
@@ -1151,8 +1229,8 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
             "max_attempts": 3,
             "max_backoff_seconds": 8.0,
         },
-        "run_id": "ir-r1-vintage-20260908",
-        "snapshot_id": "snapshot-ir-r1-vintage-20260908",
+        "run_id": "ir-r1-vintage-20260908-postincident-01",
+        "snapshot_id": "snapshot-ir-r1-vintage-20260908-postincident-01",
         "source_import_policy": "EXACT_TRACKED_PY_SOURCE_ONLY",
         "source_mapping_version": "mrie.yfinance.v1",
         "source_schema_version": "yahoo.finance.chart.v8.raw_json",
@@ -1247,6 +1325,11 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
     assert scope["python_runtime_identity_sha256"] == runtime["python_runtime_identity_sha256"]
     assert scope["source_import_policy"] == runtime["source_import_policy"]
     assert runtime["source_only_runtime_schema_version"] == ("mrie.ir_r1_source_only_runtime.v4")
+    assert runtime["runtime_closure_schema_version"] == "mrie.ir_r1_runtime_closure.v1"
+    assert runtime["runtime_closure_entry_count"] == 967
+    assert runtime["runtime_closure_sha256"] == (
+        "D39B2B260BAD10750C52860F088182401E8910FA1E8856DC1FD30E25A4F9343E"
+    )
 
     prohibitions = cast(list[str], document["explicit_prohibitions"])
     assert prohibitions == [
@@ -1269,8 +1352,8 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
     ]
     future = cast(dict[str, Any], document["future_record_contract"])
     assert future["split_binding_model"] == (
-        "FREEZE_BINDS_ACCEPTED_DESIGN_AND_SCOPE__LATER_REVIEW_BINDS_EXACT_"
-        "IMPLEMENTATION_COMMIT_AND_SURFACE"
+        "FREEZE_BINDS_ACCEPTED_DESIGN_ACCEPTED_POST_INCIDENT_CORRECTION_AND_"
+        "SCOPE__LATER_REVIEW_BINDS_EXACT_IMPLEMENTATION_COMMIT_AND_SURFACE"
     )
     assert future["runtime_record_creation_requires_fresh_user_authorization"] is True
     assert future["reviewed_implementation_must_be_strict_ancestor"] is True
@@ -1288,7 +1371,8 @@ def test_ir_r1_live_retrieval_freeze_reconstructs_exact_scope_and_files() -> Non
     assert rehearsal["command"] == (
         ".\\.venv\\Scripts\\python.exe -I -S -B -P scripts\\ir_r1_run.py "
         "--mode REHEARSE --cutoff 2026-09-08 --run-id "
-        "ir-r1-freeze-proof-20260908 --destination ir-r1-freeze-proof --json"
+        "ir-r1-freeze-proof-20260908-postincident-01 --destination "
+        "ir-r1-freeze-proof-20260908-postincident-01 --json"
     )
     assert rehearsal["network_access"] is False
     assert rehearsal["live_destination_access"] is False
