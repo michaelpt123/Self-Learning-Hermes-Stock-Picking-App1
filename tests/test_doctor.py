@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from mrie.doctor import (
+    CURRENT_CANDIDATE_STATUS,
     CheckStatus,
     DoctorAccessMode,
     DoctorCheck,
@@ -68,7 +69,10 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "**Active checkpoint:** `IR-R1 — Governed Incremental Refresh Live Retrieval`.\n",
+        "**Active checkpoint:** "
+        "`IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`.\n"
+        "Governance anchor: no accepted or executable broker exists.\n"
+        "Replacement Candidate 9 may proceed only as offline design and implementation; no authority was consumed.\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -89,7 +93,9 @@ def test_doctor_success_and_json_schema() -> None:
     assert report.exit_code == 0
     assert len(report.checks) == 36
     assert payload["tool_version"] == "0.1.0a0"
-    assert payload["current_checkpoint"] == "IR-R1 — Governed Incremental Refresh Live Retrieval"
+    assert payload["current_checkpoint"] == (
+        "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+    )
     assert payload["overall_status"] == "PASS"
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {
@@ -113,6 +119,25 @@ def test_doctor_success_and_json_schema() -> None:
         "source.network_default_off",
         "raw.inventory",
     } <= identifiers
+    checks = {check["identifier"]: check for check in payload["checks"]}
+    assert checks["phase.current"]["status"] == "PASS"
+    assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
+
+
+def test_doctor_rejects_phase_without_candidate_9_governance_anchors(
+    tmp_path: Path,
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    (root / "docs/CURRENT_PHASE.md").write_text(
+        "**Active checkpoint:** "
+        "`IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`.\n",
+        encoding="utf-8",
+    )
+
+    checks = {check.identifier: check for check in collect_checks(root)}
+
+    assert checks["phase.current"].status is CheckStatus.FAIL
+    assert "Candidate 9" in checks["phase.current"].explanation
 
 
 def test_offline_doctor_never_opens_protected_data(

@@ -2,7 +2,8 @@
 param(
     [switch]$RequireClean,
     [switch]$AllowReproductionBackup,
-    [switch]$IrI1OfflineVerification
+    [switch]$IrI1OfflineVerification,
+    [switch]$IrS1OfflineVerification
 )
 
 $ErrorActionPreference = "Stop"
@@ -18,7 +19,10 @@ $sourceRoot = Join-Path $projectRoot "src"
 $reproductionBackup = Join-Path $projectRoot ".venv.phase1d-previous"
 $guardHandles = @()
 $doctorBoundaryArgs = @("doctor", "--json")
-if ($IrI1OfflineVerification) {
+if ($IrI1OfflineVerification -and $IrS1OfflineVerification) {
+    throw "IR-I1 and IR-S1 offline verification modes are mutually exclusive."
+}
+if ($IrI1OfflineVerification -or $IrS1OfflineVerification) {
     $doctorBoundaryArgs += "--offline-no-protected-data"
 }
 
@@ -49,6 +53,3433 @@ function New-PythonInvocationEnvelopeBase64 {
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
 }
+
+function Test-IrS1EntryContracts {
+    $irS1FrozenFileContracts = @(
+        @{
+            Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
+            ByteCount = [long]206162
+            Sha256 = "07E721580A9FC6F7CF625E4755CD9878D89351FF96693C7C10C56AFA63279DC2"
+        },
+        @{
+            Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
+            ByteCount = [long]358057
+            Sha256 = "3AC45983C629DC50BDE0CA98EE7CF92EF78C70DE96FAD899D2606C1C4123A45C"
+        },
+        @{
+            Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
+            ByteCount = [long]198947
+            Sha256 = "68014178C624267796627ECBDC37C2A3805D750F2509C50C0848A699C9F2DDA8"
+        }
+    )
+    foreach ($frozenFileContract in $irS1FrozenFileContracts) {
+        $frozenPath = [string]$frozenFileContract.Path
+        if (-not (Test-Path -LiteralPath $frozenPath -PathType Leaf)) {
+            throw "IR-S1 frozen file is unavailable: '$frozenPath'."
+        }
+        $frozenInfo = Get-Item -LiteralPath $frozenPath
+        if ($frozenInfo.Length -ne [long]$frozenFileContract.ByteCount) {
+            throw "IR-S1 frozen file byte count differs from the reviewed identity."
+        }
+        $frozenSha256 = (
+            Get-FileHash -LiteralPath $frozenPath -Algorithm SHA256
+        ).Hash.ToUpperInvariant()
+        if ($frozenSha256 -cne [string]$frozenFileContract.Sha256) {
+            throw "IR-S1 frozen file SHA-256 differs from the reviewed identity."
+        }
+    }
+
+    $irS1EntryContracts = @(
+        @{
+            Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
+            Parameters = @("Mode", "Scenario", "RehearsalId")
+            AllowedCommands = @(
+                "Add-CheckedMonotonicTicks",
+                "Add-RetainedPathIdentity",
+                "Add-Type",
+                "Assert-ExactProperties",
+                "Assert-IrS1CapacityContract",
+                "Assert-IrS1StateCapacity",
+                "Assert-NoReparseChain",
+                "Assert-RetainedPathIdentities",
+                "Compare-Object",
+                "Compare-IrS1UnicodeScalarString",
+                "ConvertFrom-Json",
+                "ConvertTo-CanonicalBytes",
+                "ConvertTo-CheckedMonotonicTicks",
+                "ConvertTo-CommandArgument",
+                "ConvertTo-IrS1CanonicalJson",
+                "ConvertTo-Json",
+                "ForEach-Object",
+                "Get-IrS1RecordContractManifest",
+                "Get-IrS1CapacityContract",
+                "Get-Item",
+                "Get-Sha256Hex",
+                "Join-Path",
+                "Measure-Object",
+                "New-GoverningIdentityRecord",
+                "New-IrS1CommandDescriptor",
+                "New-IrS1CanonicalCapacitySentinel",
+                "New-Object",
+                "Out-Null",
+                "Read-StrictJson",
+                "Release-RetainedPathIdentity",
+                "Resolve-Path",
+                "Set-StrictMode",
+                "Sort-Object",
+                "Start-Sleep",
+                "Wait-ForEvidence",
+                "Write-CreateOnceJson"
+            )
+        },
+        @{
+            Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
+            Parameters = @("Mode", "RequestPath")
+            AllowedCommands = @(
+                "Add-CheckedMonotonicTicks",
+                "Add-CoordinatorCommandEvidence",
+                "Add-EvidenceProvenance",
+                "Add-RetainedPathIdentity",
+                "Add-Type",
+                "Assert-ExactProperties",
+                "Assert-IrS1BatchCapacity",
+                "Assert-IrS1CapacityContract",
+                "Assert-IrS1RetainedIdentityCapacity",
+                "Assert-IrS1SampleCapacity",
+                "Assert-IrS1StateCapacity",
+                "Assert-FakePolicyBackend",
+                "Assert-NoReparseChain",
+                "Assert-RetainedPathIdentities",
+                "Assert-SafeIdentifier",
+                "Assert-ValidStopRequest",
+                "Compare-Object",
+                "Compare-IrS1UnicodeScalarString",
+                "ConvertFrom-Json",
+                "ConvertTo-CanonicalBytes",
+                "ConvertTo-CheckedMonotonicTicks",
+                "ConvertTo-IrS1CanonicalJson",
+                "ConvertTo-Json",
+                "Ensure-ProcessTempCleanup",
+                "ForEach-Object",
+                "Get-FakePolicyFingerprints",
+                "Get-FileSha256",
+                "Get-IrS1RecordContractManifest",
+                "Get-IrS1CapacityContract",
+                "Get-RetainedCommandBinding",
+                "Get-Item",
+                "Get-Sha256Hex",
+                "Invoke-CommandTimeoutContainment",
+                "Invoke-CommandTimeoutOutcome",
+                "Invoke-ContinuousChildMonitoring",
+                "Invoke-FakeDriftInjection",
+                "Invoke-FakePolicyTamperProof",
+                "Invoke-MutateThenThrowFixture",
+                "Invoke-TerminateFirstBoundedJobReconciliation",
+                "Invoke-SyntheticCapacityBoundarySamples",
+                "Join-Path",
+                "Measure-Object",
+                "New-DriftedFakeBackend",
+                "New-CommandTimeoutResult",
+                "New-ActiveCommandDeadlineContext",
+                "New-FakeBackend",
+                "New-FakeMutationOperation",
+                "New-FakeRule",
+                "New-IrS1CanonicalCapacitySentinel",
+                "New-Object",
+                "Out-Null",
+                "Publish-CommandDeadlineForBinding",
+                "Read-StrictBytes",
+                "Read-StrictJson",
+                "Release-RetainedPathIdentity",
+                "Remove-ExactSyntheticDestination",
+                "Remove-FakeInstances",
+                "Resolve-Path",
+                "Resolve-ActiveCommandDeadline",
+                "Resolve-RecordContract",
+                "Set-StrictMode",
+                "Sort-Object",
+                "Start-Sleep",
+                "Stop-And-ReconcileJob",
+                "Test-ProcessIdentityAlive",
+                "Use-DeadlineTransitionPermit",
+                "Wait-ForCommandPathOrLoss",
+                "Wait-ForPathOrLoss",
+                "Where-Object",
+                "Write-ContinuousRevalidationSample",
+                "Write-ContinuousRevalidationBatch",
+                "Write-CreateOnceJson",
+                "Write-EvidenceInventory",
+                "Write-FakeRuleDisposition",
+                "Write-MonitorOverrunEvidence",
+                "Write-ReplaceJson",
+                "Write-Terminal"
+            )
+        }
+    )
+    $irS1ForbiddenCommands = @(
+        "Get-NetFirewallRule",
+        "New-NetFirewallRule",
+        "Set-NetFirewallRule",
+        "Remove-NetFirewallRule",
+        "Get-NetFirewallProfile",
+        "Set-NetFirewallProfile",
+        "Get-NetFirewallPortFilter",
+        "Get-NetFirewallAddressFilter",
+        "Get-Service",
+        "Set-Service",
+        "Start-Service",
+        "Stop-Service",
+        "Restart-Service",
+        "Invoke-WebRequest",
+        "Invoke-RestMethod",
+        "Test-NetConnection",
+        "Resolve-DnsName",
+        "nslookup.exe",
+        "netsh.exe",
+        "curl.exe"
+    )
+    $irS1ForbiddenTextPatterns = @(
+        "(?i)System\.Net\.(Sockets|Dns|Http)",
+        "(?i)System\.ServiceProcess",
+        "(?i)System\.Management\.ManagementObject",
+        "(?i)-ComObject\b",
+        "(?i)\[(wmi|wmiclass)\]",
+        "(?i)Start-Process[^\r\n]*-Verb\s+RunAs",
+        "(?i)query[12]\.finance\.yahoo\.com",
+        "(?i)data[\\/]+raw[\\/]+yahoo",
+        "(?i)data[\\/]+private",
+        "(?i)(?<![A-Za-z0-9_])M:[\\/]"
+    )
+
+    foreach ($entryContract in $irS1EntryContracts) {
+        $entryPath = [string]$entryContract.Path
+        if (-not (Test-Path -LiteralPath $entryPath -PathType Leaf)) {
+            throw "IR-S1 exact entry path is unavailable: '$entryPath'."
+        }
+        $parseTokens = $null
+        $parseErrors = $null
+        $entryAst = [System.Management.Automation.Language.Parser]::ParseFile(
+            $entryPath,
+            [ref]$parseTokens,
+            [ref]$parseErrors
+        )
+        if (@($parseErrors).Count -ne 0) {
+            throw "IR-S1 exact entry path does not parse cleanly: '$entryPath'."
+        }
+        if ($null -ne $entryAst.DynamicParamBlock) {
+            throw "IR-S1 exact entry path may not define dynamic parameters."
+        }
+        $actualParameters = @(
+            $entryAst.ParamBlock.Parameters |
+                ForEach-Object { $_.Name.VariablePath.UserPath } |
+                Sort-Object
+        )
+        $expectedParameters = @([string[]]$entryContract.Parameters | Sort-Object)
+        if (Compare-Object -ReferenceObject $expectedParameters -DifferenceObject $actualParameters) {
+            throw "IR-S1 exact entry path exposes an unexpected caller parameter: '$entryPath'."
+        }
+        $commandAsts = @(
+            $entryAst.FindAll(
+                {
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst]
+                },
+                $true
+            )
+        )
+        if (@($commandAsts | Where-Object { $null -eq $_.GetCommandName() }).Count -ne 0) {
+            throw "IR-S1 exact entry path contains a dynamic or unresolved command invocation."
+        }
+        $commandNames = @($commandAsts | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
+        $allowedCommands = @([string[]]$entryContract.AllowedCommands | Sort-Object -Unique)
+        if (Compare-Object -ReferenceObject $allowedCommands -DifferenceObject $commandNames) {
+            throw "IR-S1 exact entry path command inventory differs from the reviewed allowlist."
+        }
+        foreach ($forbiddenCommand in $irS1ForbiddenCommands) {
+            if ($commandNames -icontains $forbiddenCommand) {
+                throw "IR-S1 exact entry path contains a forbidden host or network command."
+            }
+        }
+        $entryText = [System.IO.File]::ReadAllText($entryPath, [System.Text.Encoding]::UTF8)
+        if ($entryText -notmatch 'if \(\$args\.Count -ne 0\)') {
+            throw "IR-S1 exact entry path must reject all residual positional input."
+        }
+        if ($entryText -match '(?i)ValueFromRemainingArguments|\[Alias\s*\(') {
+            throw "IR-S1 exact entry path exposes an alias or catch-all input surface."
+        }
+        $nativeLibraries = @(
+            [regex]::Matches($entryText, 'DllImport\("([^"]+)"') |
+                ForEach-Object { $_.Groups[1].Value } |
+                Sort-Object -Unique
+        )
+        if ($nativeLibraries.Count -ne 1 -or $nativeLibraries[0] -cne "kernel32.dll") {
+            throw "IR-S1 exact entry path native dependency inventory is not kernel32-only."
+        }
+        foreach ($forbiddenPattern in $irS1ForbiddenTextPatterns) {
+            if ([regex]::IsMatch($entryText, $forbiddenPattern)) {
+                throw "IR-S1 exact entry path contains a forbidden host, network, or destination surface."
+            }
+        }
+    }
+
+    $coordinatorText = [System.IO.File]::ReadAllText(
+        (Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"),
+        [System.Text.Encoding]::UTF8
+    )
+    $brokerText = [System.IO.File]::ReadAllText(
+        (Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"),
+        [System.Text.Encoding]::UTF8
+    )
+    $requiredCoordinatorDeadlineText = @(
+        '$commandMaximumDurationMilliseconds = 10000',
+        '$firstCommandReadinessTimeoutMilliseconds = 8000',
+        '$jobReconciliationTimeoutMilliseconds = 5000',
+        '$commandDescriptorSchema = "mrie.ir_s1_command_descriptor.v1"',
+        '$deadlineTransitionPermitSchema = "mrie.ir_s1_deadline_transition_permit.v2"',
+        '$childIdentityScheme = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
+        '$frozenCommandCreationFlags = 134218756',
+        '$shortFixtureDeadlineMilliseconds = 1000',
+        '"command_timeout",',
+        '"deadline_cadence_collision"',
+        '"completion_handoff_deadline_crossing"',
+        '$capacityMaximumSamplesPerCommand = 200',
+        '$capacityMaximumSamplesTotal = 400',
+        '$capacityMaximumBatchesTotal = 40',
+        '$capacityMaximumInventoryMembers = 89',
+        '$capacityMaximumFinalJsonRecords = 92',
+        '$capacityHardRootEntryCap = 96',
+        '$capacityCalculatedEvidenceBytes = 6087389',
+        '$capacityCalculatedBrokerRetainedIdentityMax = 117',
+        '$capacityFixtureBrokerRetainedIdentityPeak = 102',
+        '$capacityFixtureCoordinatorRetainedIdentityPeak = 56',
+        '$capacityFixtureAggregateHandlePeakWithAuxiliary = 190',
+        '$capacityFixtureInventoryMembers = 74',
+        '$capacityFixtureFinalJsonRecords = 77',
+        '$capacityFixtureFinalPhaseByteBound = 4128474',
+        '$capacityMaximumDerivedPathCharacters = 228',
+        'Assert-IrS1CapacityContract',
+        'Assert-IrS1StateCapacity',
+        'New-IrS1CanonicalCapacitySentinel',
+        '"deadline_revalidation_crossing"',
+        '"delayed_permit_consumption"',
+        '"deadline_permit_binding_mismatch"',
+        '"batch_flush_deadline_crossing"',
+        '"inventory_seal_failure"',
+        '"command_descriptor_mutation"',
+        '"child_identity_replay"',
+        '"next_deadline_transition_pause"',
+        '"posttermination_observation_failure"',
+        '"job_reconciliation_nonconvergence"',
+        'command_deadline_duration_milliseconds = $commandDeadlineDurationMilliseconds',
+        'command_maximum_duration_milliseconds = $commandMaximumDurationMilliseconds',
+        '$immediatePreResumeTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()',
+        '$immediatePreResumeTicks -ge $deadlineTicks',
+        '$currentChild.Resume()',
+        'admitted_monotonic_ticks = $outputAdmissionTicks.ToString()',
+        'deadline_expired = $false',
+        'mrie.ir_s1_bounded_command_output.v3',
+        'mrie.ir_s1_command_complete.v3'
+        'mrie.ir_s1_suspended_child.v2'
+        'mrie.ir_s1_start_lease_consumed.v2'
+        'coordinator_preinventory_writes_closed = $true'
+    )
+    foreach ($requiredText in $requiredCoordinatorDeadlineText) {
+        if (-not $coordinatorText.Contains($requiredText)) {
+            throw "IR-S1 coordinator lacks a required universal command-deadline invariant."
+        }
+    }
+    if (
+        $coordinatorText.IndexOf('$immediatePreResumeTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()') -ge
+            $coordinatorText.IndexOf('$currentChild.Resume()') -or
+        $coordinatorText -match '\[long\]\$TimeoutDeadline\s*=\s*0|\$timeoutDeadline\b'
+    ) {
+        throw "IR-S1 coordinator exposes an optional deadline or resumes before deadline precedence."
+    }
+
+    $requiredBrokerDeadlineText = @(
+        '$commandMaximumDurationMilliseconds = 10000',
+        '$firstCommandReadinessTimeoutMilliseconds = 8000',
+        '$jobReconciliationTimeoutMilliseconds = 5000',
+        'mrie.ir_s1_command_descriptor.v1',
+        'mrie.ir_s1_deadline_transition_permit.v2',
+        'PID_AND_PROCESS_CREATION_FILETIME_UTC',
+        '$shortFixtureDeadlineMilliseconds = 1000',
+        'Wait-ForCommandPathOrLoss',
+        'Get-RetainedCommandBinding',
+        'Publish-CommandDeadlineForBinding',
+        'START_LEASE_RESPONSE_WAIT',
+        'COMMAND_COMPLETION_WAIT',
+        'BEFORE_PRESTART_PUBLICATION',
+        'BEFORE_START_LEASE_PUBLICATION',
+        'AFTER_MONITOR_RETURN',
+        'AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF',
+        'IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE',
+        'IMMEDIATELY_BEFORE_TERMINAL_ACCEPTANCE',
+        'Resolve-ActiveCommandDeadline',
+        'Use-DeadlineTransitionPermit',
+        '$context.DeadlineIdentity.ReadAllBytes($maxRecordBytes)',
+        'FLUSH_CROSSED_DEADLINE_NOT_ADMITTED',
+        'PREDEADLINE_UNCOMMITTED_DIAGNOSTIC',
+        '$capacityRetainedIdentityCapPerProcess = 128',
+        '$capacityAuxiliaryHandleCapPerProcess = 16',
+        '$capacityAggregateSupervisoryHandleCap = 288',
+        'MAXIMUM_MONOTONIC_DEADLINE_EXPIRED',
+        'no_post_deadline_sequence_proof_sha256',
+        'post_deadline_sample_admitted = $false',
+        'post_deadline_terminal_outcome_admitted = $false',
+        'mrie.ir_s1_command_deadline.v5',
+        'mrie.ir_s1_command_timeout_observed.v5',
+        'mrie.ir_s1_continuous_revalidation_batch.v2',
+        'mrie.ir_s1_monitor_overrun.v6',
+        'mrie.ir_s1_start_lease.v3',
+        'mrie.ir_s1_fake_policy_cleanup.v4',
+        'mrie.ir_s1_broker_cleanup_ready.v3',
+        'mrie.ir_s1_boundary_tool_rehearsal.v6',
+        '$capacityCalculatedBrokerRetainedIdentityMax = 117',
+        '$capacityFixtureBrokerRetainedIdentityPeak = 102',
+        '$capacityFixtureCoordinatorRetainedIdentityPeak = 56',
+        '$capacityFixtureAggregateHandlePeakWithAuxiliary = 190',
+        '$capacityFixtureInventoryMembers = 74',
+        '$capacityFixtureFinalJsonRecords = 77',
+        '$capacityFixtureFinalPhaseByteBound = 4128474',
+        '$capacityMaximumDerivedPathCharacters = 228',
+        'Assert-IrS1CapacityContract',
+        'Assert-IrS1StateCapacity',
+        'New-IrS1CanonicalCapacitySentinel',
+        'INVENTORY_SEALING',
+        'TERMINAL_WRITING',
+        'SYNTHETIC_CAPACITY_BOUNDARY',
+        'ADMIT_CONTINUOUS_BATCH',
+        'ISSUE_NEXT_COMMAND_DEADLINE',
+        'ACCEPT_COMMAND_COMPLETION',
+        'ACCEPT_SCENARIO_TERMINAL',
+        'public static void Terminate(MrieIrS1BrokerJobHandle job, uint exitCode)',
+        'TerminateJobObject(job, exitCode)',
+        'termination_exit_code = 409',
+        'fixture_child_terminated = $true'
+        'Invoke-TerminateFirstBoundedJobReconciliation'
+        '[MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)'
+        'JOB_RECONCILIATION_NONCONVERGENCE'
+        'INJECTED_POSTTERMINATION_OBSERVATION_FAILURE'
+        'coordinator_preinventory_writes_closed = $true'
+        'public void RevalidateActiveIdentity()'
+        'WaitForSingleObject(retained, 0)'
+        'child.RevalidateActiveIdentity()'
+        '$childProcessIdentity.RevalidateActiveIdentity()'
+        '$script:pendingNextCommandBinding.ChildProcessIdentity.RevalidateActiveIdentity()'
+        '$commandBinding.ChildProcessIdentity.RevalidateActiveIdentity()'
+    )
+    foreach ($requiredText in $requiredBrokerDeadlineText) {
+        if (-not $brokerText.Contains($requiredText)) {
+            throw "IR-S1 broker lacks a required deadline-precedence or timeout-containment invariant."
+        }
+    }
+    if ($brokerText -match '\[long\]\$TimeoutDeadline\s*=\s*0|\$timeoutDeadline\b') {
+        throw "IR-S1 broker exposes an optional or sentinel command deadline."
+    }
+    if (([regex]::Matches($brokerText, '\.RevalidateActiveIdentity\(\)')).Count -ne 4) {
+        throw "IR-S1 broker does not prove exact-handle liveness at every suspended-child boundary."
+    }
+    if (
+        ([regex]::Matches(
+            $brokerText,
+            'public static void Terminate\(MrieIrS1BrokerJobHandle job, uint exitCode\)'
+        )).Count -ne 1 -or
+        $brokerText -match 'public static void Stop\(' -or
+        $brokerText -match 'private const uint StopAccess'
+    ) {
+        throw "IR-S1 broker Job Object exposes a lifecycle primitive other than exact termination."
+    }
+}
+
+function Compare-IrS1UnicodeScalarString {
+    param(
+        [Parameter(Mandatory = $true)][string]$Left,
+        [Parameter(Mandatory = $true)][string]$Right
+    )
+
+    $leftIndex = 0
+    $rightIndex = 0
+    while ($leftIndex -lt $Left.Length -and $rightIndex -lt $Right.Length) {
+        $leftUnit = [int]$Left[$leftIndex]
+        if ($leftUnit -ge 0xD800 -and $leftUnit -le 0xDBFF) {
+            if (
+                $leftIndex + 1 -ge $Left.Length -or
+                [int]$Left[$leftIndex + 1] -lt 0xDC00 -or
+                [int]$Left[$leftIndex + 1] -gt 0xDFFF
+            ) { throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates." }
+            $leftScalar = 0x10000 + (($leftUnit - 0xD800) * 0x400) + ([int]$Left[$leftIndex + 1] - 0xDC00)
+            $leftIndex += 2
+        }
+        elseif ($leftUnit -ge 0xDC00 -and $leftUnit -le 0xDFFF) {
+            throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates."
+        }
+        else { $leftScalar = $leftUnit; $leftIndex++ }
+
+        $rightUnit = [int]$Right[$rightIndex]
+        if ($rightUnit -ge 0xD800 -and $rightUnit -le 0xDBFF) {
+            if (
+                $rightIndex + 1 -ge $Right.Length -or
+                [int]$Right[$rightIndex + 1] -lt 0xDC00 -or
+                [int]$Right[$rightIndex + 1] -gt 0xDFFF
+            ) { throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates." }
+            $rightScalar = 0x10000 + (($rightUnit - 0xD800) * 0x400) + ([int]$Right[$rightIndex + 1] - 0xDC00)
+            $rightIndex += 2
+        }
+        elseif ($rightUnit -ge 0xDC00 -and $rightUnit -le 0xDFFF) {
+            throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates."
+        }
+        else { $rightScalar = $rightUnit; $rightIndex++ }
+
+        if ($leftScalar -lt $rightScalar) { return -1 }
+        if ($leftScalar -gt $rightScalar) { return 1 }
+    }
+    if ($leftIndex -lt $Left.Length) { return 1 }
+    if ($rightIndex -lt $Right.Length) { return -1 }
+    return 0
+}
+
+function ConvertTo-IrS1CanonicalJson {
+    param(
+        [Parameter(Mandatory = $true)][AllowNull()][object]$Value,
+        [int]$Depth = 0,
+        [AllowNull()][System.Collections.ArrayList]$Ancestors = $null
+    )
+
+    if ($Depth -gt 12) { throw "Canonical JSON nesting exceeds depth 12." }
+    if ($null -eq $Ancestors) { $Ancestors = [System.Collections.ArrayList]::new() }
+    if ($null -eq $Value) { return "null" }
+    if ($Value -is [bool]) { return $(if ($Value) { "true" } else { "false" }) }
+    if ($Value -is [string]) {
+        $builder = [System.Text.StringBuilder]::new()
+        [void]$builder.Append([char]34)
+        for ($index = 0; $index -lt $Value.Length; $index++) {
+            $unit = [int]$Value[$index]
+            if ($unit -ge 0xD800 -and $unit -le 0xDBFF) {
+                if (
+                    $index + 1 -ge $Value.Length -or
+                    [int]$Value[$index + 1] -lt 0xDC00 -or
+                    [int]$Value[$index + 1] -gt 0xDFFF
+                ) { throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates." }
+                [void]$builder.Append($Value[$index])
+                $index++
+                [void]$builder.Append($Value[$index])
+                continue
+            }
+            if ($unit -ge 0xDC00 -and $unit -le 0xDFFF) {
+                throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates."
+            }
+            switch ($unit) {
+                8 { [void]$builder.Append('\b'); continue }
+                9 { [void]$builder.Append('\t'); continue }
+                10 { [void]$builder.Append('\n'); continue }
+                12 { [void]$builder.Append('\f'); continue }
+                13 { [void]$builder.Append('\r'); continue }
+                34 { [void]$builder.Append('\'); [void]$builder.Append([char]34); continue }
+                92 { [void]$builder.Append('\\'); continue }
+            }
+            if ($unit -lt 0x20) {
+                [void]$builder.Append('\u')
+                [void]$builder.Append($unit.ToString("x4", [System.Globalization.CultureInfo]::InvariantCulture))
+            }
+            else { [void]$builder.Append($Value[$index]) }
+        }
+        [void]$builder.Append([char]34)
+        return $builder.ToString()
+    }
+    if (
+        $Value -is [sbyte] -or
+        $Value -is [int16] -or
+        $Value -is [int32] -or
+        $Value -is [int64]
+    ) {
+        return ([int64]$Value).ToString([System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    if ($Value -is [decimal] -or $Value -is [single] -or $Value -is [double]) {
+        throw "Canonical JSON prohibits floating-point and decimal numbers."
+    }
+
+    $isArray = $Value -is [System.Array]
+    $isDictionary = $Value -is [System.Collections.IDictionary]
+    $isObject = $Value -is [System.Management.Automation.PSCustomObject]
+    if (-not $isArray -and -not $isDictionary -and -not $isObject) {
+        throw "Canonical JSON encountered an unsupported value type."
+    }
+    foreach ($ancestor in $Ancestors) {
+        if ([object]::ReferenceEquals($ancestor, $Value)) {
+            throw "Canonical JSON cyclic containers are prohibited."
+        }
+    }
+    [void]$Ancestors.Add($Value)
+    try {
+        $builder = [System.Text.StringBuilder]::new()
+        if ($isArray) {
+            if ($Value.Rank -ne 1) { throw "Canonical JSON permits only one-dimensional arrays." }
+            [void]$builder.Append('[')
+            for ($index = 0; $index -lt $Value.Length; $index++) {
+                if ($index -ne 0) { [void]$builder.Append(',') }
+                [void]$builder.Append((ConvertTo-IrS1CanonicalJson -Value $Value.GetValue($index) -Depth ($Depth + 1) -Ancestors $Ancestors))
+            }
+            [void]$builder.Append(']')
+            return $builder.ToString()
+        }
+
+        $keys = [System.Collections.Generic.List[string]]::new()
+        $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        if ($isDictionary) {
+            foreach ($key in $Value.Keys) {
+                if ($key -isnot [string] -or -not $seen.Add($key)) {
+                    throw "Canonical JSON object keys must be unique strings."
+                }
+                $keys.Add($key)
+            }
+        }
+        else {
+            foreach ($property in @($Value.PSObject.Properties)) {
+                $key = [string]$property.Name
+                if (-not $seen.Add($key)) { throw "Canonical JSON object keys must be unique strings." }
+                $keys.Add($key)
+            }
+        }
+        for ($index = 1; $index -lt $keys.Count; $index++) {
+            $candidate = $keys[$index]
+            $position = $index - 1
+            while (
+                $position -ge 0 -and
+                (Compare-IrS1UnicodeScalarString -Left $keys[$position] -Right $candidate) -gt 0
+            ) {
+                $keys[$position + 1] = $keys[$position]
+                $position--
+            }
+            $keys[$position + 1] = $candidate
+        }
+        [void]$builder.Append('{')
+        for ($index = 0; $index -lt $keys.Count; $index++) {
+            if ($index -ne 0) { [void]$builder.Append(',') }
+            $key = $keys[$index]
+            [void]$builder.Append((ConvertTo-IrS1CanonicalJson -Value $key -Depth ($Depth + 1) -Ancestors $Ancestors))
+            [void]$builder.Append(':')
+            $entry = if ($isDictionary) { $Value[$key] } else { $Value.PSObject.Properties[$key].Value }
+            [void]$builder.Append((ConvertTo-IrS1CanonicalJson -Value $entry -Depth ($Depth + 1) -Ancestors $Ancestors))
+        }
+        [void]$builder.Append('}')
+        return $builder.ToString()
+    }
+    finally { $Ancestors.RemoveAt($Ancestors.Count - 1) }
+}
+
+function ConvertTo-CanonicalBytes {
+    param([Parameter(Mandatory = $true)][AllowNull()][object]$Value)
+
+    return $utf8.GetBytes((ConvertTo-IrS1CanonicalJson -Value $Value))
+}
+
+function Get-IrS1CanonicalSha256 {
+    param([Parameter(Mandatory = $true)][AllowNull()][object]$Value)
+
+    $bytes = ConvertTo-CanonicalBytes -Value $Value
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return ([System.BitConverter]::ToString($algorithm.ComputeHash($bytes))).Replace("-", "")
+    }
+    finally { $algorithm.Dispose() }
+}
+
+function Assert-IrS1CanonicalJsonKnownAnswers {
+    $decomposedEAcute = "e" + [char]0x0301
+    $precomposedEAcute = [string][char]0x00E9
+    $bmpPrivateUse = [string][char]0xE000
+    $linearB = [char]::ConvertFromUtf32(0x10000)
+    $grinningFace = [char]::ConvertFromUtf32(0x1F600)
+    $unicodeVector = [ordered]@{ A = "ascii" }
+    $unicodeVector[$decomposedEAcute] = "decomposed"
+    $unicodeVector[$precomposedEAcute] = "precomposed"
+    $unicodeVector[$bmpPrivateUse] = "bmp-private"
+    $unicodeVector[$linearB] = "linear-b"
+    $unicodeVector[$grinningFace] = "grin"
+    $knownAnswers = @(
+        [pscustomobject]@{
+            Value = [ordered]@{
+                z = 0
+                m = @([ordered]@{ b = 2; a = 1 }, "keep", $null, $true, $false, [long]-7)
+                a = [ordered]@{ z = 2; a = 1 }
+            }
+            Length = 71
+            Hex = "7B2261223A7B2261223A312C227A223A327D2C226D223A5B7B2261223A312C2262223A327D2C226B656570222C6E756C6C2C747275652C66616C73652C2D375D2C227A223A307D"
+            Sha256 = "ACAC0830B9848FEC0803EC6952409BF685EACA1414CBCF7D6E235527AF234AA7"
+        },
+        [pscustomobject]@{
+            Value = $unicodeVector
+            Length = 103
+            Hex = "7B2241223A226173636969222C2265CC81223A226465636F6D706F736564222C22C3A9223A22707265636F6D706F736564222C22EE8080223A22626D702D70726976617465222C22F0908080223A226C696E6561722D62222C22F09F9880223A226772696E227D"
+            Sha256 = "AFC1DA737C115E68849EFAE90E42153522ABB60916A9F4EFFDAB01964FF9B253"
+        },
+        [pscustomobject]@{
+            Value = [ordered]@{
+                control = ([string][char]0 + [char]8 + [char]12 + "`n`r`t" + [char]0x1F)
+                text = 'quote" slash/ backslash\'
+                unicode = ([string][char]0x2028 + [char]0x2029)
+            }
+            Length = 91
+            Hex = "7B22636F6E74726F6C223A225C75303030305C625C665C6E5C725C745C7530303166222C2274657874223A2271756F74655C2220736C6173682F206261636B736C6173685C5C222C22756E69636F6465223A22E280A8E280A9227D"
+            Sha256 = "96226E942AB30B789228669400EA4150F988E573C54B323201DAAC172EEB82F5"
+        },
+        [pscustomobject]@{
+            Value = [ordered]@{ max = [long]::MaxValue; min = [long]::MinValue; zero = 0 }
+            Length = 63
+            Hex = "7B226D6178223A393232333337323033363835343737353830372C226D696E223A2D393232333337323033363835343737353830382C227A65726F223A307D"
+            Sha256 = "F0312149245BC3A9766E8FE6E878016C359B5B8EA0BB65CF054F49ED68900F99"
+        }
+    )
+    foreach ($knownAnswer in $knownAnswers) {
+        $bytes = ConvertTo-CanonicalBytes -Value $knownAnswer.Value
+        $hex = ([System.BitConverter]::ToString($bytes)).Replace("-", "")
+        if (
+            $bytes.Length -ne $knownAnswer.Length -or
+            $hex -cne $knownAnswer.Hex -or
+            (Get-IrS1Sha256 -Bytes $bytes) -cne $knownAnswer.Sha256
+        ) { throw "IR-S1 canonical JSON known-answer identity is invalid." }
+    }
+}
+
+function Get-IrS1Sha256 {
+    param([Parameter(Mandatory = $true)][byte[]]$Bytes)
+
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return ([System.BitConverter]::ToString($algorithm.ComputeHash($Bytes))).Replace("-", "")
+    }
+    finally {
+        $algorithm.Dispose()
+    }
+}
+
+function New-IrS1CanonicalCapacitySentinel {
+    param(
+        [Parameter(Mandatory = $true)][string]$Schema,
+        [Parameter(Mandatory = $true)][int]$TargetBytes
+    )
+
+    $empty = ConvertTo-CanonicalBytes -Value ([ordered]@{
+        payload_padding = ""
+        schema = $Schema
+    })
+    if ($empty.Length -gt $TargetBytes) {
+        throw "IR-S1 security sentinel target is too small."
+    }
+    $bytes = ConvertTo-CanonicalBytes -Value ([ordered]@{
+        payload_padding = ("X" * ($TargetBytes - $empty.Length))
+        schema = $Schema
+    })
+    if ($bytes.Length -ne $TargetBytes) {
+        throw "IR-S1 security sentinel does not meet its exact canonical byte bound."
+    }
+    return $bytes
+}
+
+function Get-IrS1ExpectedCapacityContract {
+    $frequency = [long][System.Diagnostics.Stopwatch]::Frequency
+    $deadlineTicks = [long][System.Math]::Ceiling(
+        ([decimal]$frequency * [decimal]10000) / [decimal]1000
+    )
+    $cadenceTicks = [long][System.Math]::Ceiling(
+        ([decimal]$frequency * [decimal]50) / [decimal]1000
+    )
+    $maxSamples = [long](
+        1L + [long][System.Math]::Floor(
+            ([decimal]($deadlineTicks - 1L)) / [decimal]$cadenceTicks
+        )
+    )
+    $sampleSentinel = New-IrS1CanonicalCapacitySentinel `
+        -Schema "mrie.ir_s1_continuous_revalidation_sample.v1" -TargetBytes 4096
+    $batchSentinel = New-IrS1CanonicalCapacitySentinel `
+        -Schema "mrie.ir_s1_continuous_revalidation_batch.v2" `
+        -TargetBytes (2048 + (10 * $sampleSentinel.Length) + 10)
+    $inventorySentinel = New-IrS1CanonicalCapacitySentinel `
+        -Schema "mrie.ir_s1_evidence_inventory.v3" -TargetBytes (1024 + (89 * 640) + 89)
+    $timeoutTailSentinel = New-IrS1CanonicalCapacitySentinel `
+        -Schema "mrie.ir_s1_command_timeout_observed.v5" `
+        -TargetBytes (8192 + (9 * $sampleSentinel.Length) + 9)
+    $calculatedInventoryMembers = 49 + (2 * 20)
+    $calculatedFinalRecords = $calculatedInventoryMembers + 3
+    $calculatedRootEntries = $calculatedFinalRecords + 1 + 2 + 1
+    $calculatedEvidenceBytes = ($calculatedInventoryMembers * 65536) + 58073 + (3 * 65536) + 4
+    $calculatedBrokerRetainedIdentities = 4 + 22 + $calculatedInventoryMembers + 2
+    $calculatedFixtureInventoryMembers = 14 + 16 + 40 + 4
+    $calculatedFixtureFinalRecords = $calculatedFixtureInventoryMembers + 3
+    $calculatedFixtureBrokerPeak = 26 + $calculatedFixtureInventoryMembers + 2
+    $calculatedFixtureFinalPhaseBytes = (34 * 65536) + (40 * 43018) + 48458 + (2 * 65536)
+    $calculatedFixtureAggregatePeak = $calculatedFixtureBrokerPeak + 56 + (2 * 16)
+    $maximumStateRoot = Join-Path (
+        Join-Path $projectRoot "reports\ir-s1-boundary"
+    ) (("r" * 48) + "-" + ("f" * 64))
+    $maximumBatchPath = Join-Path $maximumStateRoot "continuous-revalidation-batch-0040.json"
+    $maximumMutablePath = Join-Path $maximumStateRoot "mutable-backend-swap\retained-original.json"
+    if (
+        $deadlineTicks -le 0 -or
+        $cadenceTicks -le 0 -or
+        $maxSamples -ne 200 -or
+        $sampleSentinel.Length -ne 4096 -or
+        $batchSentinel.Length -ne 43018 -or
+        $inventorySentinel.Length -ne 58073 -or
+        $timeoutTailSentinel.Length -ne 45065 -or
+        $calculatedInventoryMembers -ne 89 -or
+        $calculatedFinalRecords -ne 92 -or
+        $calculatedRootEntries -ne 96 -or
+        $calculatedEvidenceBytes -ne 6087389 -or
+        $calculatedBrokerRetainedIdentities -ne 117 -or
+        $calculatedFixtureInventoryMembers -ne 74 -or
+        $calculatedFixtureFinalRecords -ne 77 -or
+        $calculatedFixtureBrokerPeak -ne 102 -or
+        $calculatedFixtureFinalPhaseBytes -ne 4128474 -or
+        $calculatedFixtureAggregatePeak -ne 190 -or
+        $maximumStateRoot.Length -ne 184 -or
+        $maximumBatchPath.Length -ne 224 -or
+        $maximumMutablePath.Length -ne 228 -or
+        (240 - $maximumMutablePath.Length) -ne 12
+    ) {
+        throw "IR-S1 security capacity arithmetic is invalid."
+    }
+    return [ordered]@{
+        aggregate_supervisory_handle_cap = 288
+        auxiliary_handle_cap_per_process = 16
+        cadence_milliseconds = 50
+        cadence_ticks = $cadenceTicks.ToString()
+        calculated_broker_retained_identity_max = 117
+        calculated_evidence_bytes = 6087389
+        calculated_max_samples_per_command = [int]$maxSamples
+        capacity_fixture_aggregate_handle_peak_with_auxiliary = 190
+        capacity_fixture_broker_retained_identity_peak = 102
+        capacity_fixture_coordinator_retained_identity_peak = 56
+        capacity_fixture_final_json_records = 77
+        capacity_fixture_final_phase_byte_bound = 4128474
+        capacity_fixture_inventory_members = 74
+        capacity_fixture_samples_per_command = 200
+        capacity_fixture_total_batches = 40
+        capacity_fixture_total_samples = 400
+        command_deadline_milliseconds = 10000
+        command_deadline_ticks = $deadlineTicks.ToString()
+        fixed_preinventory_records = 49
+        hard_evidence_byte_ceiling = 8388608
+        hard_path_characters = 240
+        hard_root_entry_cap = 96
+        half_open_cadence_formula = "1+floor((D-1)/C)"
+        inventory_fixed_bytes = 1024
+        inventory_item_max_bytes = 640
+        inventory_max_bytes = 58073
+        maximum_batches_per_command = 20
+        maximum_batches_total = 40
+        maximum_commands = 2
+        maximum_derived_path_characters = 228
+        maximum_final_json_records = 92
+        maximum_inventory_members = 89
+        maximum_samples_per_batch = 10
+        maximum_samples_per_command = 200
+        maximum_samples_total = 400
+        maximum_state_root_characters = 184
+        monotonic_frequency = $frequency.ToString()
+        publication_stages = @(
+            "PRE_INVENTORY",
+            "INVENTORY_SEALING",
+            "INVENTORY_SEALED",
+            "TERMINAL_WRITING",
+            "TERMINAL_WRITTEN",
+            "OUTPUT_WRITTEN"
+        )
+        record_max_bytes = 65536
+        retained_identity_cap_per_process = 128
+        sample_max_bytes = 4096
+        sample_batch_fixed_bytes = 2048
+        sample_batch_max_bytes = 43018
+        schema = "mrie.ir_s1_capacity_contract.v3"
+        timeout_record_max_bytes = 8192
+        timeout_tail_max_bytes = 45065
+    }
+}
+
+function Assert-IrS1ExactProperties {
+    param(
+        [Parameter(Mandatory = $true)][object]$Value,
+        [Parameter(Mandatory = $true)][string[]]$Expected,
+        [Parameter(Mandatory = $true)][string]$Label
+    )
+
+    if ($null -eq $Value) {
+        throw "IR-S1 $Label is absent."
+    }
+    $actual = @($Value.PSObject.Properties.Name | Sort-Object)
+    $wanted = @($Expected | Sort-Object)
+    if ($null -ne (Compare-Object -ReferenceObject $wanted -DifferenceObject $actual)) {
+        throw "IR-S1 $Label has an invalid exact field set."
+    }
+}
+
+function Assert-IrS1AuthorizationBinding {
+    param(
+        [Parameter(Mandatory = $true)][object]$Record,
+        [Parameter(Mandatory = $true)][string]$AuthorizationId,
+        [Parameter(Mandatory = $true)][string]$AuthorizationEnvelopeSha256,
+        [Parameter(Mandatory = $true)][string]$AuthorizationPayloadSha256
+    )
+
+    if (
+        $Record.authorization_id -cne $AuthorizationId -or
+        $Record.authorization_envelope_sha256 -cne $AuthorizationEnvelopeSha256 -or
+        $Record.authorization_payload_sha256 -cne $AuthorizationPayloadSha256
+    ) {
+        throw "IR-S1 evidence is not bound to the exact authorization envelope and payload."
+    }
+}
+
+function Assert-IrS1JobReconciliationReceipt {
+    param(
+        [Parameter(Mandatory = $true)][object]$Receipt,
+        [Parameter(Mandatory = $true)][string]$Purpose,
+        [Parameter(Mandatory = $true)][int]$ExitCode,
+        [Parameter(Mandatory = $true)][bool]$FirstObservationFailed
+    )
+
+    Assert-IrS1ExactProperties -Value $Receipt -Expected @(
+        "active_processes_final", "bound_milliseconds", "completed_monotonic_ticks",
+        "elapsed_ticks", "exit_code", "first_posttermination_observation_active_processes",
+        "first_posttermination_observation_failure_code", "first_posttermination_observation_outcome",
+        "first_posttermination_observation_sequence", "monotonic_frequency",
+        "observation_attempt_count", "observation_failure_count", "observation_sequence_final",
+        "purpose", "schema", "started_monotonic_ticks", "termination_sequence",
+        "zero_active_processes_observation_sequence"
+    ) -Label "job reconciliation receipt"
+    $receiptFieldRegistryBytes = ConvertTo-CanonicalBytes -Value @(
+        $Receipt.PSObject.Properties.Name | Sort-Object
+    )
+    if (
+        (Get-IrS1Sha256 -Bytes $receiptFieldRegistryBytes) -cne
+            "7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498"
+    ) { throw "IR-S1 job reconciliation field registry identity is invalid." }
+    $frequency = [long]$Receipt.monotonic_frequency
+    $started = [long]$Receipt.started_monotonic_ticks
+    $completed = [long]$Receipt.completed_monotonic_ticks
+    $elapsed = [long]$Receipt.elapsed_ticks
+    $boundTicks = [long][System.Math]::Ceiling(
+        ([decimal]$frequency * [decimal]5000) / [decimal]1000
+    )
+    if (
+        $Receipt.schema -cne "mrie.ir_s1_job_reconciliation_receipt.v1" -or
+        $Receipt.purpose -cne $Purpose -or
+        $Receipt.active_processes_final -ne 0 -or
+        $Receipt.bound_milliseconds -ne 5000 -or
+        $Receipt.exit_code -ne $ExitCode -or
+        $Receipt.termination_sequence -ne 1 -or
+        $Receipt.first_posttermination_observation_sequence -ne 2 -or
+        $Receipt.observation_attempt_count -lt 1 -or
+        $Receipt.observation_sequence_final -ne (1 + $Receipt.observation_attempt_count) -or
+        $Receipt.zero_active_processes_observation_sequence -ne $Receipt.observation_sequence_final -or
+        $Receipt.observation_failure_count -ge $Receipt.observation_attempt_count -or
+        $frequency -le 0 -or
+        $started -le 0 -or
+        $completed -lt $started -or
+        $elapsed -ne ($completed - $started) -or
+        $elapsed -ge $boundTicks -or
+        (
+            $FirstObservationFailed -and
+            (
+                $null -ne $Receipt.first_posttermination_observation_active_processes -or
+                $Receipt.first_posttermination_observation_failure_code -cne "ACTIVE_QUERY_FAILED" -or
+                $Receipt.first_posttermination_observation_outcome -cne "FAILED" -or
+                $Receipt.observation_failure_count -ne 1 -or
+                $Receipt.observation_sequence_final -lt 3
+            )
+        ) -or
+        (
+            -not $FirstObservationFailed -and
+            (
+                $Receipt.first_posttermination_observation_active_processes -isnot [int] -or
+                $Receipt.first_posttermination_observation_active_processes -lt 0 -or
+                $Receipt.first_posttermination_observation_failure_code -cne "NONE" -or
+                $Receipt.first_posttermination_observation_outcome -cne "OBSERVED" -or
+                $Receipt.observation_failure_count -ne 0
+            )
+        )
+    ) { throw "IR-S1 job reconciliation receipt is invalid." }
+}
+
+function Assert-IrS1TimeoutPropagation {
+    param(
+        [Parameter(Mandatory = $true)][object]$Record,
+        [Parameter(Mandatory = $true)][bool]$IsTimeoutScenario,
+        [AllowNull()][object]$TimeoutRecord,
+        [Parameter(Mandatory = $true)][string]$TimeoutSha256
+    )
+
+    if (
+        $Record.timeout_post_deadline_sample_admitted -ne $false -or
+        $Record.timeout_post_deadline_terminal_outcome_admitted -ne $false
+    ) {
+        throw "IR-S1 timeout propagation admits a post-deadline outcome."
+    }
+    if ($IsTimeoutScenario) {
+        if (
+            $null -eq $TimeoutRecord -or
+            $Record.timeout_deadline_monotonic_ticks -cne
+                [string]$TimeoutRecord.deadline_monotonic_ticks -or
+            $Record.timeout_evidence_sha256 -cne $TimeoutSha256 -or
+            $Record.timeout_last_admitted_cadence_sequence -ne
+                $TimeoutRecord.last_admitted_cadence_sequence -or
+            $Record.timeout_observed_monotonic_ticks -cne
+                [string]$TimeoutRecord.observed_monotonic_ticks -or
+            $Record.timeout_reason -cne "MAXIMUM_MONOTONIC_DEADLINE_EXPIRED" -or
+            $Record.timeout_scheduled_monotonic_ticks -cne
+                [string]$TimeoutRecord.scheduled_monotonic_ticks
+        ) {
+            throw "IR-S1 timeout evidence was not propagated exactly."
+        }
+    }
+    elseif (
+        $Record.timeout_deadline_monotonic_ticks -cne "NONE" -or
+        $Record.timeout_evidence_sha256 -cne "NONE" -or
+        $Record.timeout_last_admitted_cadence_sequence -ne 0 -or
+        $Record.timeout_observed_monotonic_ticks -cne "NONE" -or
+        $Record.timeout_reason -cne "NONE" -or
+        $Record.timeout_scheduled_monotonic_ticks -cne "NONE"
+    ) {
+        throw "IR-S1 non-timeout evidence contains a timeout propagation claim."
+    }
+}
+
+function Test-IrS1CleanState {
+    $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
+    if (-not [System.IO.Directory]::Exists($boundaryBase)) {
+        return
+    }
+
+    $stateDirectories = @([System.IO.Directory]::EnumerateDirectories($boundaryBase))
+    if (@([System.IO.Directory]::EnumerateFiles($boundaryBase)).Count -ne 0) {
+        throw "IR-S1 boundary root contains an unexpected top-level file."
+    }
+    foreach ($stateDirectory in $stateDirectories) {
+        $stateName = [System.IO.Path]::GetFileName($stateDirectory)
+        if ($stateName -notmatch '^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?-[a-f0-9]{64}$') {
+            throw "IR-S1 boundary root contains an invalid state namespace."
+        }
+        $terminalPath = Join-Path $stateDirectory "terminal.json"
+        $failurePath = Join-Path $stateDirectory "failure.json"
+        $evidenceInventoryPath = Join-Path $stateDirectory "evidence-inventory.json"
+        $outputManifestPath = Join-Path $stateDirectory "rehearsal-output-manifest.json"
+        $fakeCleanupPath = Join-Path $stateDirectory "fake-policy-cleanup.json"
+        $processTempCleanupPath = Join-Path $stateDirectory "process-temp-cleanup.json"
+        $syntheticCleanupPath = Join-Path $stateDirectory "synthetic-cleanup.json"
+        $hasTerminal = [System.IO.File]::Exists($terminalPath)
+        $hasFailure = [System.IO.File]::Exists($failurePath)
+        if (
+            $hasTerminal -eq $hasFailure -or
+            -not [System.IO.File]::Exists($processTempCleanupPath) -or
+            -not [System.IO.File]::Exists($syntheticCleanupPath) -or
+            ($hasTerminal -and -not [System.IO.File]::Exists($fakeCleanupPath)) -or
+            ($hasTerminal -and -not [System.IO.File]::Exists($evidenceInventoryPath)) -or
+            ($hasTerminal -and -not [System.IO.File]::Exists($outputManifestPath))
+        ) {
+            throw "IR-S1 state is incomplete or lacks cleanup evidence."
+        }
+        if (@([System.IO.Directory]::EnumerateDirectories($stateDirectory)).Count -ne 0) {
+            throw "IR-S1 state retains an unexpected disposable directory."
+        }
+        if (
+            @(
+                [System.IO.Directory]::EnumerateFiles($stateDirectory) |
+                    Where-Object { [System.IO.Path]::GetExtension($_) -cne ".json" }
+            ).Count -ne 0
+        ) {
+            throw "IR-S1 state retains an unexpected non-evidence file."
+        }
+        $allEvidencePaths = @([System.IO.Directory]::EnumerateFiles($stateDirectory))
+        $totalEvidenceBytes = [long]0
+        foreach ($evidencePath in $allEvidencePaths) {
+            $evidenceFile = [System.IO.FileInfo]$evidencePath
+            $totalEvidenceBytes += $evidenceFile.Length
+            if (
+                $evidencePath.Length -gt 221 -or
+                $evidencePath.Length -gt 240 -or
+                $evidenceFile.Length -gt 65536
+            ) {
+                throw "IR-S1 evidence exceeds its frozen path or record capacity."
+            }
+        }
+        if (
+            $stateDirectory.Length -gt 184 -or
+            $allEvidencePaths.Count -gt 92 -or
+            $allEvidencePaths.Count -gt 96 -or
+            $totalEvidenceBytes -gt 8388608
+        ) {
+            throw "IR-S1 final evidence root exceeds its frozen capacity."
+        }
+
+        $requestPath = Join-Path $stateDirectory "request.json"
+        $authorizationPath = Join-Path $stateDirectory "authorization.json"
+        $recordContractsPath = Join-Path $stateDirectory "record-contracts.json"
+        $candidateIdentitiesPath = Join-Path $stateDirectory "candidate-identities.json"
+        foreach (
+            $requiredPath in @(
+                $requestPath,
+                $authorizationPath,
+                $recordContractsPath,
+                $candidateIdentitiesPath
+            )
+        ) {
+            if (-not [System.IO.File]::Exists($requiredPath)) {
+                throw "IR-S1 state lacks required authorization or contract evidence."
+            }
+        }
+
+        $request = [System.IO.File]::ReadAllText(
+            $requestPath,
+            [System.Text.Encoding]::UTF8
+        ) | ConvertFrom-Json
+        $authorization = $request.authorization
+        $payload = $authorization.authorization_payload
+        $scenario = [string]$payload.scenario
+        $authorizationId = [string]$payload.authorization_id
+        $authorizationPayloadSha256 = Get-IrS1CanonicalSha256 -Value $payload
+        $authorizationEnvelopeSha256 = Get-IrS1CanonicalSha256 -Value $authorization
+        Assert-IrS1ExactProperties -Value $payload -Expected @(
+            "authorization_id",
+            "broker_relative_path",
+            "capacity_contract_sha256",
+            "child_identity_scheme",
+            "command_descriptor_schema",
+            "command_deadline_duration_milliseconds",
+            "command_deadline_policy",
+            "command_maximum_duration_milliseconds",
+            "coordinator_relative_path",
+            "deadline_transition_permit_schema",
+            "first_command_readiness_timeout_milliseconds",
+            "governing_identities",
+            "governing_identity_count",
+            "governing_identity_manifest_sha256",
+            "mode",
+            "job_reconciliation_timeout_milliseconds",
+            "policy_backend",
+            "proof_class",
+            "record_contract_count",
+            "record_contract_manifest_sha256",
+            "record_contract_schema",
+            "record_max_bytes",
+            "scenario",
+            "schema"
+        ) -Label "authorization payload"
+        $shortFixtureDeadlineScenarios = @(
+            "command_timeout",
+            "deadline_cadence_collision",
+            "completion_handoff_deadline_crossing",
+            "deadline_revalidation_crossing",
+            "delayed_permit_consumption",
+            "batch_flush_deadline_crossing",
+            "next_deadline_transition_pause",
+            "posttermination_observation_failure"
+        )
+        $isShortFixtureDeadline = $scenario -cin $shortFixtureDeadlineScenarios
+        $expectedCommandDeadlineDurationMilliseconds = if ($isShortFixtureDeadline) { 1000 } else { 10000 }
+        $expectedCommandDeadlinePolicy = if ($isShortFixtureDeadline) {
+            "AUTHORIZED_SHORTER_FIXTURE"
+        }
+        else {
+            "UNIVERSAL_MAXIMUM"
+        }
+        $expectedCapacityContract = Get-IrS1ExpectedCapacityContract
+        $expectedCapacityContractSha256 = Get-IrS1CanonicalSha256 `
+            -Value $expectedCapacityContract
+        if (
+            $request.schema -cne "mrie.ir_s1_boundary_tool_request.v1" -or
+            $authorization.schema -cne "mrie.ir_s1_host_boundary_authorization.v1" -or
+            $payload.schema -cne "mrie.ir_s1_host_boundary_authorization_payload.v7" -or
+            $payload.capacity_contract_sha256 -isnot [string] -or
+            $payload.capacity_contract_sha256 -cnotmatch "^[0-9A-F]{64}$" -or
+            $payload.capacity_contract_sha256 -cne $expectedCapacityContractSha256 -or
+            $payload.child_identity_scheme -cne "PID_AND_PROCESS_CREATION_FILETIME_UTC" -or
+            $payload.command_descriptor_schema -cne "mrie.ir_s1_command_descriptor.v1" -or
+            $payload.deadline_transition_permit_schema -cne "mrie.ir_s1_deadline_transition_permit.v2" -or
+            $payload.first_command_readiness_timeout_milliseconds -ne 8000 -or
+            $payload.job_reconciliation_timeout_milliseconds -ne 5000 -or
+            $payload.mode -cne "REHEARSE_TOOL" -or
+            $payload.policy_backend -cne "PROJECT_LOCAL_FAKE" -or
+            $payload.proof_class -cne "SYNTHETIC_ORCHESTRATION_ONLY" -or
+            $payload.broker_relative_path -cne "scripts/ir_r1_no_egress_broker.ps1" -or
+            $payload.coordinator_relative_path -cne "scripts/invoke_ir_r1_offline_verification.ps1" -or
+            $payload.command_maximum_duration_milliseconds -ne 10000 -or
+            $payload.command_deadline_duration_milliseconds -ne $expectedCommandDeadlineDurationMilliseconds -or
+            $payload.command_deadline_policy -cne $expectedCommandDeadlinePolicy -or
+            $payload.record_contract_count -ne 41 -or
+            $payload.record_contract_schema -cne "mrie.ir_s1_record_contract_manifest.v3" -or
+            $payload.record_max_bytes -ne 65536 -or
+            $authorization.authorization_payload_sha256 -cne $authorizationPayloadSha256 -or
+            $request.authorization_envelope_sha256 -cne $authorizationEnvelopeSha256 -or
+            $stateName -cne "$authorizationId-$($authorizationPayloadSha256.ToLowerInvariant())"
+        ) {
+            throw "IR-S1 authorization payload v7 or state-root binding is invalid."
+        }
+
+        $authorizationFileSha256 = (
+            Get-FileHash -LiteralPath $authorizationPath -Algorithm SHA256
+        ).Hash.ToUpperInvariant()
+        if ($scenario -ceq "authorization_file_mismatch") {
+            if ($authorizationFileSha256 -ceq $authorizationEnvelopeSha256) {
+                throw "IR-S1 authorization mismatch fixture did not remain mismatched."
+            }
+        }
+        elseif ($authorizationFileSha256 -cne $authorizationEnvelopeSha256) {
+            throw "IR-S1 authorization file differs from the request-bound envelope."
+        }
+
+        $recordContracts = [System.IO.File]::ReadAllText(
+            $recordContractsPath,
+            [System.Text.Encoding]::UTF8
+        ) | ConvertFrom-Json
+        $contractRecords = @($recordContracts.records)
+        $expandedRecordContractBytes = ConvertTo-CanonicalBytes -Value $recordContracts
+        if (
+            $recordContracts.schema -cne "mrie.ir_s1_record_contract_manifest.v3" -or
+            $contractRecords.Count -ne 41 -or
+            @($contractRecords.name_template | Sort-Object -Unique).Count -ne 41 -or
+            $expandedRecordContractBytes.Length -ne 10848 -or
+            (Get-IrS1Sha256 -Bytes $expandedRecordContractBytes) -cne
+                "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183" -or
+            $payload.record_contract_manifest_sha256 -cne (
+                Get-FileHash -LiteralPath $recordContractsPath -Algorithm SHA256
+            ).Hash.ToUpperInvariant()
+        ) {
+            throw "IR-S1 record-contract manifest is not the exact 41-record contract."
+        }
+        $requiredContractSpecifications = @(
+            @("authorization.json", "mrie.ir_s1_host_boundary_authorization.v1", "COORDINATOR", "CREATE_ONCE_BEFORE_BROKER"),
+            @("barrier-ready.json", "mrie.ir_s1_fake_barrier_ready.v1", "BROKER", "CREATE_ONCE_AFTER_FAKE_POLICY_VALIDATION"),
+            @("broker-cleanup-ready.json", "mrie.ir_s1_broker_cleanup_ready.v3", "BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_FAKE_CLEANUP"),
+            @("broker-started.json", "mrie.ir_s1_broker_started.v1", "BROKER", "CREATE_ONCE_AFTER_REQUEST_VALIDATION"),
+            @("candidate-identities.json", "mrie.ir_s1_candidate_identities.v2", "COORDINATOR", "CREATE_ONCE_BEFORE_BROKER"),
+            @("child-ready-{ordinal4}.json", "mrie.ir_s1_suspended_child.v2", "COORDINATOR", "CREATE_ONCE_AFTER_SUSPENDED_ASSIGNMENT"),
+            @("child-running-{ordinal4}.json", "mrie.ir_s1_child_running.v2", "COORDINATOR", "CREATE_ONCE_AFTER_LEASE_CONSUMPTION"),
+            @("cleanup-refused-active-job.json", "mrie.ir_s1_cleanup_refusal.v1", "BROKER", "CREATE_ONCE_ON_ACTIVE_CLEANUP_REFUSAL"),
+            @("command-complete-{ordinal4}.json", "mrie.ir_s1_command_complete.v3", "COORDINATOR", "CREATE_ONCE_BEFORE_BOUND_DEADLINE_AFTER_COMMAND_EXIT"),
+            @("command-deadline-{ordinal4}.json", "mrie.ir_s1_command_deadline.v5", "BROKER", "CREATE_ONCE_AFTER_RETAINED_CHILD_READINESS_BINDING"),
+            @("command-output-{ordinal4}.json", "mrie.ir_s1_bounded_command_output.v3", "COORDINATOR", "CREATE_ONCE_BEFORE_BOUND_DEADLINE_AFTER_COMMAND_EXIT"),
+            @("command-timeout-observed-{ordinal4}.json", "mrie.ir_s1_command_timeout_observed.v5", "BROKER", "CREATE_ONCE_AFTER_TERMINATE_FIRST_BOUNDED_RECONCILIATION"),
+            @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
+            @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
+            @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
+            @("failure.json", "mrie.ir_s1_boundary_tool_failure.v1", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
+            @("fake-policy-backend.json", "mrie.ir_s1_project_local_fake_policy.v2", "BROKER", "EXACT_REPLACEMENT_FAKE_POLICY_TRANSITION"),
+            @("fake-policy-cleanup.json", "mrie.ir_s1_fake_policy_cleanup.v4", "BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_RECONCILIATION"),
+            @("lease-consumed-{ordinal4}.json", "mrie.ir_s1_start_lease_consumed.v2", "COORDINATOR", "CREATE_ONCE_IMMEDIATELY_BEFORE_RESUME"),
+            @("lease-rejected-{ordinal4}.json", "mrie.ir_s1_start_lease_rejection.v1", "COORDINATOR", "CREATE_ONCE_ON_INVALID_LEASE"),
+            @("mutate-then-throw-observed.json", "mrie.ir_s1_mutate_then_throw_observed.v1", "BROKER", "CREATE_ONCE_AFTER_EXPECTED_FAKE_THROW"),
+            @("mutation-intent.json", "mrie.ir_s1_fake_mutation_intent.v3", "BROKER", "CREATE_ONCE_BEFORE_FIRST_FAKE_MUTATION"),
+            @("monitor-overrun-observed-{ordinal4}.json", "mrie.ir_s1_monitor_overrun.v6", "BROKER", "CREATE_ONCE_BEFORE_COMMAND_DEADLINE_ON_FIRST_MISSED_MONOTONIC_CADENCE"),
+            @("policy-tamper-observed.json", "mrie.ir_s1_fake_policy_tamper_proof.v1", "BROKER", "CREATE_ONCE_AFTER_ALL_IN_MEMORY_TAMPERS_REJECTED"),
+            @("prestart-revalidation-{ordinal4}.json", "mrie.ir_s1_fake_prestart_revalidation.v1", "BROKER", "CREATE_ONCE_IMMEDIATELY_BEFORE_START_LEASE"),
+            @("process-temp-cleanup.json", "mrie.ir_s1_process_temp_cleanup.v1", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP"),
+            @("record-contracts.json", "mrie.ir_s1_record_contract_manifest.v3", "COORDINATOR", "CREATE_ONCE_BEFORE_AUTHORIZATION"),
+            @("rehearsal-output-manifest.json", "mrie.ir_s1_rehearsal_output_manifest.v3", "COORDINATOR", "CREATE_ONCE_AFTER_TERMINAL_BEFORE_STDOUT"),
+            @("request.json", "mrie.ir_s1_boundary_tool_request.v1", "COORDINATOR", "CREATE_ONCE_BEFORE_BROKER"),
+            @("rule-disposition-ipv4.json", "mrie.ir_s1_fake_rule_disposition.v3", "BROKER", "CREATE_ONCE_BEFORE_FAKE_IPV4_MUTATION"),
+            @("rule-disposition-ipv6.json", "mrie.ir_s1_fake_rule_disposition.v3", "BROKER", "CREATE_ONCE_BEFORE_FAKE_IPV6_MUTATION"),
+            @("rule-final-success-ipv4.json", "mrie.ir_s1_fake_rule_final_success.v1", "BROKER", "CREATE_ONCE_AFTER_FAKE_IPV4_MUTATION_VALIDATION"),
+            @("rule-final-success-ipv6.json", "mrie.ir_s1_fake_rule_final_success.v1", "BROKER", "CREATE_ONCE_AFTER_FAKE_IPV6_MUTATION_VALIDATION"),
+            @("start-lease-{ordinal4}.json", "mrie.ir_s1_start_lease.v3", "BROKER", "CREATE_ONCE_AFTER_MONOTONIC_REVALIDATION_AND_BOUND_DEADLINE"),
+            @("state-root-reservation.json", "mrie.ir_s1_state_root_reservation.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_CREATION"),
+            @("stop-request.json", "mrie.ir_s1_stop_request.v1", "COORDINATOR", "CREATE_ONCE_ON_COORDINATOR_FAILURE"),
+            @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
+            @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
+            @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
+            @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v6", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
+            @("unexpected-state.json", "mrie.ir_s1_stale_state_fixture.v1", "COORDINATOR", "CREATE_ONCE_FOR_STALE_STATE_FIXTURE")
+        )
+        if ($requiredContractSpecifications.Count -ne 41) {
+            throw "IR-S1 security gate does not encode the exact 41-record contract."
+        }
+        $compactRecordContractBytes = ConvertTo-CanonicalBytes -Value @(
+            $requiredContractSpecifications
+        )
+        if (
+            $compactRecordContractBytes.Length -ne 5076 -or
+            (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
+                "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
+        ) {
+        throw "IR-S1 compact Candidate 9 record-contract registry identity is invalid."
+        }
+        foreach ($requiredContract in $requiredContractSpecifications) {
+            $requiredNameTemplate = [string]$requiredContract[0]
+            $requiredPublicationStage = if ($requiredNameTemplate -ceq "evidence-inventory.json") {
+                "INVENTORY_SEALED"
+            }
+            elseif ($requiredNameTemplate -ceq "terminal.json") {
+                "TERMINAL_WRITTEN"
+            }
+            elseif ($requiredNameTemplate -ceq "rehearsal-output-manifest.json") {
+                "OUTPUT_WRITTEN"
+            }
+            else { "PRE_INVENTORY" }
+            $requiredMaxCount = if (
+                $requiredNameTemplate -ceq "continuous-revalidation-batch-{batch4}.json"
+            ) {
+                40
+            }
+            elseif ($requiredNameTemplate.Contains("{ordinal4}")) {
+                2
+            }
+            else { 1 }
+            $matchingContracts = @(
+                $contractRecords | Where-Object {
+                    $_.name_template -ceq $requiredNameTemplate -and
+                    $_.schema -ceq [string]$requiredContract[1] -and
+                    $_.writer -ceq [string]$requiredContract[2] -and
+                    $_.transition -ceq [string]$requiredContract[3] -and
+                    $_.max_bytes -eq 65536 -and
+                    $_.max_count -eq $requiredMaxCount -and
+                    $_.publication_stage -ceq $requiredPublicationStage -and
+                    $_.inventory_member -eq ($requiredPublicationStage -ceq "PRE_INVENTORY")
+                }
+            )
+            if ($matchingContracts.Count -ne 1) {
+                throw "IR-S1 record-contract manifest lacks a required current contract."
+            }
+        }
+
+        $candidateIdentities = [System.IO.File]::ReadAllText(
+            $candidateIdentitiesPath,
+            [System.Text.Encoding]::UTF8
+        ) | ConvertFrom-Json
+        Assert-IrS1AuthorizationBinding -Record $candidateIdentities -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+        $expectedIdentityRoles = @(
+            "ADR_0012",
+            "ADVERSARIAL_TEST",
+            "BASE_CONFIGURATION",
+            "BROKER",
+            "COORDINATOR",
+            "CURRENT_PHASE",
+            "DEPENDENCY_LOCK",
+            "DOCTOR",
+            "GATE",
+            "LAUNCHER_CONTROLLER",
+            "LAUNCHER_PYTHON",
+            "OPERATING_MODEL",
+            "PROJECT_CONFIGURATION",
+            "PROJECT_PYTHON_RUNTIME",
+            "RUNTIME_TRUST_BOUNDARY",
+            "SECURITY_GATE",
+            "SOURCE_CONFIGURATION",
+            "SOURCE_MAPPING_DOCUMENT",
+            "SYNTHETIC_GATE_TEST",
+            "TEST_CLI",
+            "TEST_DOCTOR",
+            "WINDOWS_POWERSHELL_RUNTIME"
+        )
+        $payloadIdentities = @($payload.governing_identities)
+        $candidateIdentityRecords = @($candidateIdentities.governing_identities)
+        $identityRoles = @($payloadIdentities | ForEach-Object { [string]$_.role })
+        $identityRoleDifference = @(
+            Compare-Object -CaseSensitive -ReferenceObject $expectedIdentityRoles -DifferenceObject $identityRoles -SyncWindow 0
+        )
+        if (
+            $candidateIdentities.schema -cne "mrie.ir_s1_candidate_identities.v2" -or
+            $payload.governing_identity_count -ne 22 -or
+            $candidateIdentities.governing_identity_count -ne 22 -or
+            $payloadIdentities.Count -ne 22 -or
+            $candidateIdentityRecords.Count -ne 22 -or
+            $identityRoleDifference.Count -ne 0 -or
+            (ConvertTo-Json -InputObject $candidateIdentityRecords -Compress -Depth 12) -cne (
+                ConvertTo-Json -InputObject $payloadIdentities -Compress -Depth 12
+            )
+        ) {
+            throw "IR-S1 governing identity inventory is not the exact 22-record manifest."
+        }
+        $identityManifest = [ordered]@{
+            identities = $payloadIdentities
+            schema = "mrie.ir_s1_governing_identity_manifest.v1"
+        }
+        $identityManifestSha256 = Get-IrS1CanonicalSha256 -Value $identityManifest
+        if ($payload.governing_identity_manifest_sha256 -cne $identityManifestSha256) {
+            throw "IR-S1 authorization payload is not bound to the governing identity manifest."
+        }
+        if ($scenario -ceq "identity_manifest_mismatch") {
+            if (
+                $candidateIdentities.governing_identity_manifest_sha256 -cne ("0" * 64) -or
+                $candidateIdentities.governing_identity_manifest_sha256 -ceq $identityManifestSha256
+            ) {
+                throw "IR-S1 identity-manifest mismatch fixture did not remain mismatched."
+            }
+        }
+        elseif ($candidateIdentities.governing_identity_manifest_sha256 -cne $identityManifestSha256) {
+            throw "IR-S1 candidate identities are not bound to their exact manifest."
+        }
+        foreach ($identity in $payloadIdentities) {
+            $identityPath = [System.IO.Path]::GetFullPath([string]$identity.canonical_path)
+            $normalizedIdentityPath = $identityPath.Replace("\", "/")
+            $projectPrefix = $projectRoot.TrimEnd("\") + "\"
+            $windowsPrefix = $env:SystemRoot.TrimEnd("\") + "\"
+            if (
+                $normalizedIdentityPath -cne [string]$identity.canonical_path -or
+                -not [System.IO.File]::Exists($identityPath) -or
+                (
+                    $identity.path_scope -ceq "PROJECT_ROOT" -and
+                    -not $identityPath.StartsWith(
+                        $projectPrefix,
+                        [System.StringComparison]::OrdinalIgnoreCase
+                    )
+                ) -or
+                (
+                    $identity.path_scope -ceq "WINDOWS_ROOT" -and
+                    -not $identityPath.StartsWith(
+                        $windowsPrefix,
+                        [System.StringComparison]::OrdinalIgnoreCase
+                    )
+                ) -or
+                $identity.path_scope -cnotin @("PROJECT_ROOT", "WINDOWS_ROOT") -or
+                (Get-Item -LiteralPath $identityPath).Length -ne [long]$identity.byte_count -or
+                (Get-FileHash -LiteralPath $identityPath -Algorithm SHA256).Hash.ToUpperInvariant() -cne [string]$identity.sha256
+            ) {
+                throw "IR-S1 governing identity differs from its exact path, byte count, or SHA-256."
+            }
+        }
+
+        $uncontractedArtifactSeen = $false
+        foreach ($jsonPath in [System.IO.Directory]::EnumerateFiles($stateDirectory, "*.json")) {
+            $jsonBytes = [System.IO.File]::ReadAllBytes($jsonPath)
+            if (
+                $jsonBytes.Length -eq 0 -or
+                $jsonBytes.Length -gt 65536 -or
+                ($jsonBytes.Length -ge 3 -and $jsonBytes[0] -eq 239 -and $jsonBytes[1] -eq 187 -and $jsonBytes[2] -eq 191) -or
+                $jsonBytes[$jsonBytes.Length - 1] -in @(10, 13)
+            ) {
+                throw "IR-S1 evidence violates the bounded canonical-byte contract."
+            }
+            $jsonName = [System.IO.Path]::GetFileName($jsonPath)
+            $record = [System.Text.Encoding]::UTF8.GetString($jsonBytes) | ConvertFrom-Json
+            $canonicalJsonBytes = ConvertTo-CanonicalBytes -Value $record
+            if ($canonicalJsonBytes.Length -ne $jsonBytes.Length) {
+                throw "IR-S1 evidence is not exact canonical JSON v1."
+            }
+            for ($canonicalIndex = 0; $canonicalIndex -lt $jsonBytes.Length; $canonicalIndex++) {
+                if ($canonicalJsonBytes[$canonicalIndex] -ne $jsonBytes[$canonicalIndex]) {
+                    throw "IR-S1 evidence is not exact canonical JSON v1."
+                }
+            }
+            $matches = @()
+            foreach ($contract in $contractRecords) {
+                $contractPattern = "^" + [regex]::Escape([string]$contract.name_template).Replace(
+                    "\{ordinal4}",
+                    "[0-9]{4}"
+                ).Replace(
+                    "\{batch4\}",
+                    "[0-9]{4}"
+                ) + "$"
+                if ($jsonName -cmatch $contractPattern) {
+                    $matches += $contract
+                }
+            }
+            if (
+                $matches.Count -eq 0 -and
+                $scenario -ceq "unexpected_evidence_artifact" -and
+                $jsonName -ceq "uncontracted-safe-name.json" -and
+                $record.schema -ceq "mrie.ir_s1_uncontracted_fixture.v1"
+            ) {
+                $uncontractedArtifactSeen = $true
+                continue
+            }
+            if ($matches.Count -ne 1 -or $record.schema -cne [string]$matches[0].schema) {
+                throw "IR-S1 evidence does not match exactly one current record contract."
+            }
+        }
+        if (
+            ($scenario -ceq "unexpected_evidence_artifact") -ne $uncontractedArtifactSeen
+        ) {
+            throw "IR-S1 unexpected-evidence regression fixture is inconsistent."
+        }
+
+        $authorizationBoundPatterns = @(
+            "barrier-ready.json",
+            "broker-cleanup-ready.json",
+            "broker-started.json",
+            "candidate-identities.json",
+            "cleanup-refused-active-job.json",
+            "command-complete-*.json",
+            "command-deadline-*.json",
+            "command-output-*.json",
+            "command-timeout-observed-*.json",
+            "drift-injection-*.json",
+            "evidence-inventory.json",
+            "failure.json",
+            "fake-policy-cleanup.json",
+            "lease-consumed-*.json",
+            "mutate-then-throw-observed.json",
+            "monitor-overrun-observed-*.json",
+            "mutation-intent.json",
+            "prestart-revalidation-*.json",
+            "policy-tamper-observed.json",
+            "process-temp-cleanup.json",
+            "rehearsal-output-manifest.json",
+            "rule-disposition-ipv4.json",
+            "rule-disposition-ipv6.json",
+            "rule-final-success-ipv4.json",
+            "rule-final-success-ipv6.json",
+            "start-lease-*.json",
+            "synthetic-cleanup.json",
+            "terminal.json",
+            "uncontracted-safe-name.json"
+        )
+        $boundPaths = @{}
+        foreach ($boundPattern in $authorizationBoundPatterns) {
+            foreach ($boundPath in [System.IO.Directory]::EnumerateFiles($stateDirectory, $boundPattern)) {
+                if ($boundPaths.ContainsKey($boundPath)) {
+                    continue
+                }
+                $boundPaths[$boundPath] = $true
+                $boundRecord = [System.IO.File]::ReadAllText(
+                    $boundPath,
+                    [System.Text.Encoding]::UTF8
+                ) | ConvertFrom-Json
+                Assert-IrS1AuthorizationBinding -Record $boundRecord -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            }
+        }
+
+        $deadlinePaths = @(
+            [System.IO.Directory]::EnumerateFiles($stateDirectory, "command-deadline-*.json") |
+                Sort-Object
+        )
+        $childReadyPaths = @(
+            [System.IO.Directory]::EnumerateFiles($stateDirectory, "child-ready-*.json") |
+                Sort-Object
+        )
+        if ($deadlinePaths.Count -ne $childReadyPaths.Count) {
+            throw "IR-S1 does not have exactly one universal deadline per command."
+        }
+        $deadlineRecords = @{}
+        for ($deadlineIndex = 0; $deadlineIndex -lt $deadlinePaths.Count; $deadlineIndex++) {
+            $commandOrdinal = $deadlineIndex + 1
+            $commandSuffix = $commandOrdinal.ToString("0000")
+            if (
+                [System.IO.Path]::GetFileName($deadlinePaths[$deadlineIndex]) -cne
+                    "command-deadline-$commandSuffix.json" -or
+                [System.IO.Path]::GetFileName($childReadyPaths[$deadlineIndex]) -cne
+                    "child-ready-$commandSuffix.json"
+            ) {
+                throw "IR-S1 command-deadline ordinals do not match the command inventory."
+            }
+            $childReadyPath = $childReadyPaths[$deadlineIndex]
+            $childReady = [System.IO.File]::ReadAllText(
+                $childReadyPath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $childReady -Expected @(
+                "authorization_payload_sha256",
+                "command_descriptor",
+                "command_descriptor_sha256",
+                "command_ordinal",
+                "job_membership_verified",
+                "process_creation_filetime_utc",
+                "process_id",
+                "process_image_path",
+                "schema",
+                "sole_job_member_verified",
+                "suspended",
+                "suspended_state_verified"
+            ) -Label "suspended child"
+            $commandDescriptor = $childReady.command_descriptor
+            Assert-IrS1ExactProperties -Value $commandDescriptor -Expected @(
+                "arguments",
+                "authorization_payload_sha256",
+                "command_ordinal",
+                "command_profile_id",
+                "creation_flags",
+                "environment",
+                "executable_governing_identity_sha256",
+                "executable_path",
+                "job_name",
+                "scenario",
+                "schema",
+                "working_directory"
+            ) -Label "command descriptor"
+            $commandDescriptorSha256 = Get-IrS1CanonicalSha256 -Value $commandDescriptor
+            $childReadySha256 = (
+                Get-FileHash -LiteralPath $childReadyPath -Algorithm SHA256
+            ).Hash.ToUpperInvariant()
+            $expectedCommandBindingSha256 = Get-IrS1CanonicalSha256 -Value ([ordered]@{
+                authorization_payload_sha256 = $authorizationPayloadSha256
+                child_process_creation_filetime_utc = [string]$childReady.process_creation_filetime_utc
+                child_process_id = [int]$childReady.process_id
+                child_process_image_path = [string]$childReady.process_image_path
+                child_ready_sha256 = $childReadySha256
+                command_descriptor_sha256 = $commandDescriptorSha256
+                command_ordinal = $commandOrdinal
+                job_name = [string]$commandDescriptor.job_name
+                scenario = $scenario
+            })
+            if (
+                $childReady.schema -cne "mrie.ir_s1_suspended_child.v2" -or
+                $childReady.authorization_payload_sha256 -cne $authorizationPayloadSha256 -or
+                $childReady.command_ordinal -ne $commandOrdinal -or
+                $childReady.command_descriptor_sha256 -cne $commandDescriptorSha256 -or
+                $childReady.job_membership_verified -ne $true -or
+                $childReady.sole_job_member_verified -ne $true -or
+                $childReady.suspended -ne $true -or
+                $childReady.suspended_state_verified -ne $true -or
+                $commandDescriptor.schema -cne "mrie.ir_s1_command_descriptor.v1" -or
+                $commandDescriptor.authorization_payload_sha256 -cne $authorizationPayloadSha256 -or
+                $commandDescriptor.command_ordinal -ne $commandOrdinal -or
+                $commandDescriptor.scenario -cne $scenario -or
+                $commandDescriptor.working_directory -cne $projectRoot -or
+                $commandDescriptor.creation_flags -ne 134218756
+            ) {
+                throw "IR-S1 suspended-child command binding is invalid."
+            }
+            $deadline = [System.IO.File]::ReadAllText(
+                $deadlinePaths[$deadlineIndex],
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $deadline -Expected @(
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "capacity_contract_sha256",
+                "child_process_creation_filetime_utc",
+                "child_process_id",
+                "child_process_image_path",
+                "child_ready_sha256",
+                "command_binding_sha256",
+                "command_deadline_duration_milliseconds",
+                "command_deadline_policy",
+                "command_descriptor_sha256",
+                "command_maximum_duration_milliseconds",
+                "command_ordinal",
+                "deadline_monotonic_ticks",
+                "duration_ticks",
+                "issued_monotonic_ticks",
+                "monotonic_frequency",
+                "predecessor_checked_monotonic_ticks",
+                "predecessor_command_complete_sha256",
+                "predecessor_command_deadline_sha256",
+                "predecessor_command_ordinal",
+                "predecessor_command_output_sha256",
+                "predecessor_gate_sequence",
+                "predecessor_lease_consumed_sha256",
+                "predecessor_start_lease_sha256",
+                "predecessor_transition_binding_sha256",
+                "scenario",
+                "schema"
+            ) -Label "command deadline"
+            Assert-IrS1AuthorizationBinding -Record $deadline -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            $deadlineIssuedTicks = [long]$deadline.issued_monotonic_ticks
+            $deadlineDurationTicks = [long]$deadline.duration_ticks
+            $deadlineMonotonicTicks = [long]$deadline.deadline_monotonic_ticks
+            $deadlineFrequency = [long]$deadline.monotonic_frequency
+            $expectedDurationTicks = [long][System.Math]::Ceiling(
+                ([decimal]$deadlineFrequency * [decimal]$expectedCommandDeadlineDurationMilliseconds) /
+                    [decimal]1000
+            )
+            if (
+                $deadline.schema -cne "mrie.ir_s1_command_deadline.v5" -or
+                $deadline.capacity_contract_sha256 -cne $payload.capacity_contract_sha256 -or
+                $deadline.child_process_creation_filetime_utc -cne $childReady.process_creation_filetime_utc -or
+                $deadline.child_process_id -ne $childReady.process_id -or
+                $deadline.child_process_image_path -cne $childReady.process_image_path -or
+                $deadline.child_ready_sha256 -cne $childReadySha256 -or
+                $deadline.command_binding_sha256 -cne $expectedCommandBindingSha256 -or
+                $deadline.command_descriptor_sha256 -cne $commandDescriptorSha256 -or
+                $deadline.scenario -cne $scenario -or
+                $deadline.command_ordinal -ne $commandOrdinal -or
+                $deadline.command_deadline_duration_milliseconds -ne
+                    $expectedCommandDeadlineDurationMilliseconds -or
+                $deadline.command_deadline_policy -cne $expectedCommandDeadlinePolicy -or
+                $deadline.command_maximum_duration_milliseconds -ne 10000 -or
+                $deadlineIssuedTicks -le 0 -or
+                $deadlineFrequency -le 0 -or
+                $deadlineDurationTicks -ne $expectedDurationTicks -or
+                $deadlineFrequency -ne
+                    [long]$expectedCapacityContract.monotonic_frequency -or
+                $deadlineMonotonicTicks -ne ($deadlineIssuedTicks + $deadlineDurationTicks) -or
+                $deadlineMonotonicTicks -le $deadlineIssuedTicks
+            ) {
+                throw "IR-S1 universal command-deadline v5 evidence is invalid."
+            }
+            if ($commandOrdinal -eq 1) {
+                if (
+                    $deadline.predecessor_checked_monotonic_ticks -cne "NONE" -or
+                    $deadline.predecessor_command_complete_sha256 -cne "NONE" -or
+                    $deadline.predecessor_command_deadline_sha256 -cne "NONE" -or
+                    $deadline.predecessor_command_ordinal -ne 0 -or
+                    $deadline.predecessor_command_output_sha256 -cne "NONE" -or
+                    $deadline.predecessor_gate_sequence -ne 0 -or
+                    $deadline.predecessor_lease_consumed_sha256 -cne "NONE" -or
+                    $deadline.predecessor_start_lease_sha256 -cne "NONE" -or
+                    $deadline.predecessor_transition_binding_sha256 -cne "NONE"
+                ) { throw "IR-S1 first command deadline has predecessor evidence." }
+            }
+            else {
+                $predecessorOrdinal = $commandOrdinal - 1
+                $predecessorSuffix = $predecessorOrdinal.ToString("0000")
+                if (-not $deadlineRecords.ContainsKey($predecessorSuffix)) {
+                    throw "IR-S1 next command deadline lacks its predecessor deadline."
+                }
+                $predecessorDeadline = $deadlineRecords[$predecessorSuffix]
+                $predecessorLeasePath = Join-Path $stateDirectory "start-lease-$predecessorSuffix.json"
+                $predecessorConsumedPath = Join-Path $stateDirectory "lease-consumed-$predecessorSuffix.json"
+                $predecessorOutputPath = Join-Path $stateDirectory "command-output-$predecessorSuffix.json"
+                $predecessorCompletePath = Join-Path $stateDirectory "command-complete-$predecessorSuffix.json"
+                $predecessorLeaseSha256 = (Get-FileHash -LiteralPath $predecessorLeasePath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $predecessorConsumedSha256 = (Get-FileHash -LiteralPath $predecessorConsumedPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $predecessorOutputSha256 = (Get-FileHash -LiteralPath $predecessorOutputPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $predecessorCompleteSha256 = (Get-FileHash -LiteralPath $predecessorCompletePath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $expectedPredecessorTransitionBinding = Get-IrS1CanonicalSha256 -Value ([ordered]@{
+                    child_process_creation_filetime_utc = [string]$predecessorDeadline.Record.child_process_creation_filetime_utc
+                    child_process_id = [int]$predecessorDeadline.Record.child_process_id
+                    child_process_image_path = [string]$predecessorDeadline.Record.child_process_image_path
+                    child_ready_sha256 = [string]$predecessorDeadline.Record.child_ready_sha256
+                    command_complete_sha256 = $predecessorCompleteSha256
+                    command_binding_sha256 = [string]$predecessorDeadline.Record.command_binding_sha256
+                    command_descriptor_sha256 = [string]$predecessorDeadline.Record.command_descriptor_sha256
+                    command_output_sha256 = $predecessorOutputSha256
+                    command_ordinal = $predecessorOrdinal
+                    deadline_sha256 = [string]$predecessorDeadline.Sha256
+                    gate_sequence = [int]$deadline.predecessor_gate_sequence
+                    lease_binding_state = "CONSUMED"
+                    lease_consumed_sha256 = $predecessorConsumedSha256
+                    lease_sha256 = $predecessorLeaseSha256
+                    next_command_binding_sha256 = [string]$deadline.command_binding_sha256
+                    stage = "IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE"
+                    transition = "ISSUE_NEXT_COMMAND_DEADLINE"
+                })
+                if (
+                    $deadline.predecessor_command_ordinal -ne $predecessorOrdinal -or
+                    [long]$deadline.predecessor_checked_monotonic_ticks -le 0 -or
+                    [long]$deadline.predecessor_checked_monotonic_ticks -ge $deadlineIssuedTicks -or
+                    $deadline.predecessor_gate_sequence -le 0 -or
+                    $deadline.predecessor_command_deadline_sha256 -cne [string]$predecessorDeadline.Sha256 -or
+                    $deadline.predecessor_start_lease_sha256 -cne $predecessorLeaseSha256 -or
+                    $deadline.predecessor_lease_consumed_sha256 -cne $predecessorConsumedSha256 -or
+                    $deadline.predecessor_command_output_sha256 -cne $predecessorOutputSha256 -or
+                    $deadline.predecessor_command_complete_sha256 -cne $predecessorCompleteSha256 -or
+                    $deadline.predecessor_transition_binding_sha256 -cne
+                        $expectedPredecessorTransitionBinding
+                ) { throw "IR-S1 next command deadline predecessor chain is invalid." }
+            }
+            $deadlineRecords[$commandSuffix] = [pscustomobject]@{
+                Record = $deadline
+                Sha256 = (
+                    Get-FileHash -LiteralPath $deadlinePaths[$deadlineIndex] -Algorithm SHA256
+                ).Hash.ToUpperInvariant()
+            }
+        }
+
+        $leasePaths = @(
+            [System.IO.Directory]::EnumerateFiles($stateDirectory, "start-lease-*.json") |
+                Sort-Object
+        )
+        foreach ($leasePath in $leasePaths) {
+            $leaseName = [System.IO.Path]::GetFileName($leasePath)
+            if ($leaseName -cnotmatch '^start-lease-([0-9]{4})\.json$') {
+                throw "IR-S1 start-lease filename is invalid."
+            }
+            $leaseSuffix = [string]$Matches[1]
+            if (-not $deadlineRecords.ContainsKey($leaseSuffix)) {
+                throw "IR-S1 start lease is not bound to a universal command deadline."
+            }
+            $leaseDeadline = $deadlineRecords[$leaseSuffix]
+            $lease = [System.IO.File]::ReadAllText(
+                $leasePath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $lease -Expected @(
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "command_deadline_duration_milliseconds",
+                "command_deadline_monotonic_ticks",
+                "command_deadline_policy",
+                "command_deadline_sha256",
+                "command_binding_sha256",
+                "command_descriptor_sha256",
+                "command_maximum_duration_milliseconds",
+                "command_ordinal",
+                "expires_monotonic_ticks",
+                "expected_fake_backend_sha256",
+                "issued_monotonic_ticks",
+                "job_name",
+                "lease_nonce",
+                "monotonic_frequency",
+                "observed_fake_backend_sha256",
+                "prestart_revalidation_sha256",
+                "child_ready_sha256",
+                "process_creation_filetime_utc",
+                "process_id",
+                "process_image_path",
+                "revalidation_sequence",
+                "rule_filter_fingerprint_sha256",
+                "schema",
+                "sequence",
+                "service_profile_fingerprint_sha256"
+            ) -Label "start lease"
+            Assert-IrS1AuthorizationBinding -Record $lease -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            if (
+                $lease.schema -cne "mrie.ir_s1_start_lease.v3" -or
+                $lease.command_ordinal -ne [int]$leaseSuffix -or
+                $lease.command_deadline_sha256 -cne [string]$leaseDeadline.Sha256 -or
+                $lease.command_deadline_monotonic_ticks -cne
+                    [string]$leaseDeadline.Record.deadline_monotonic_ticks -or
+                $lease.command_deadline_duration_milliseconds -ne
+                    $leaseDeadline.Record.command_deadline_duration_milliseconds -or
+                $lease.command_deadline_policy -cne $leaseDeadline.Record.command_deadline_policy -or
+                $lease.command_binding_sha256 -cne $leaseDeadline.Record.command_binding_sha256 -or
+                $lease.command_descriptor_sha256 -cne $leaseDeadline.Record.command_descriptor_sha256 -or
+                $lease.child_ready_sha256 -cne $leaseDeadline.Record.child_ready_sha256 -or
+                $lease.process_id -ne $leaseDeadline.Record.child_process_id -or
+                $lease.process_creation_filetime_utc -cne $leaseDeadline.Record.child_process_creation_filetime_utc -or
+                $lease.process_image_path -cne $leaseDeadline.Record.child_process_image_path -or
+                $lease.command_maximum_duration_milliseconds -ne
+                    $leaseDeadline.Record.command_maximum_duration_milliseconds -or
+                [long]$lease.issued_monotonic_ticks -le 0 -or
+                [long]$lease.monotonic_frequency -le 0
+            ) {
+                throw "IR-S1 start-lease v3 is not bound to its exact command deadline."
+            }
+        }
+
+        $continuousPaths = @(
+            [System.IO.Directory]::EnumerateFiles(
+                $stateDirectory,
+                "continuous-revalidation-batch-*.json"
+            ) | Sort-Object
+        )
+        if ($continuousPaths.Count -gt 40) {
+            throw "IR-S1 continuous-revalidation batch capacity was exceeded."
+        }
+        $priorBatchSequence = 0
+        $priorBatchSha256 = ("0" * 64)
+        $totalContinuousSamples = 0
+        $perCommandBatchCounts = @{}
+        for ($continuousIndex = 0; $continuousIndex -lt $continuousPaths.Count; $continuousIndex++) {
+            $batchSequence = $continuousIndex + 1
+            $continuous = [System.IO.File]::ReadAllText(
+                $continuousPaths[$continuousIndex],
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $continuous -Expected @(
+                "admission_state",
+                "authorization_payload_sha256",
+                "batch_sha256",
+                "capacity_contract_sha256",
+                "command_batch_sequence",
+                "command_deadline_monotonic_ticks",
+                "command_deadline_sha256",
+                "command_ordinal",
+                "first_global_cadence_sequence",
+                "global_batch_sequence",
+                "last_global_cadence_sequence",
+                "previous_batch_sequence",
+                "previous_batch_sha256",
+                "sample_count",
+                "samples",
+                "schema"
+            ) -Label "continuous revalidation batch"
+            $commandSuffix = ([int]$continuous.command_ordinal).ToString("0000")
+            $commandKey = [string]$continuous.command_ordinal
+            $commandBatchCount = if ($perCommandBatchCounts.ContainsKey($commandKey)) {
+                [int]$perCommandBatchCounts[$commandKey] + 1
+            }
+            else { 1 }
+            $batchPayload = [ordered]@{
+                authorization_payload_sha256 = [string]$continuous.authorization_payload_sha256
+                capacity_contract_sha256 = [string]$continuous.capacity_contract_sha256
+                command_batch_sequence = [int]$continuous.command_batch_sequence
+                command_deadline_monotonic_ticks = [string]$continuous.command_deadline_monotonic_ticks
+                command_deadline_sha256 = [string]$continuous.command_deadline_sha256
+                command_ordinal = [int]$continuous.command_ordinal
+                first_global_cadence_sequence = [int]$continuous.first_global_cadence_sequence
+                global_batch_sequence = [int]$continuous.global_batch_sequence
+                last_global_cadence_sequence = [int]$continuous.last_global_cadence_sequence
+                previous_batch_sequence = [int]$continuous.previous_batch_sequence
+                previous_batch_sha256 = [string]$continuous.previous_batch_sha256
+                sample_count = [int]$continuous.sample_count
+                samples = @($continuous.samples)
+            }
+            $expectedFirstSampleSequence = $totalContinuousSamples + 1
+            $sampleIndex = 0
+            foreach ($sample in @($continuous.samples)) {
+                $sampleIndex += 1
+                $expectedGlobalSampleSequence = $totalContinuousSamples + $sampleIndex
+                Assert-IrS1ExactProperties -Value $sample -Expected @(
+                    "admitted_monotonic_ticks",
+                    "cadence_milliseconds",
+                    "cadence_sequence",
+                    "cadence_ticks",
+                    "classification",
+                    "command_ordinal",
+                    "command_sample_count",
+                    "drift_component",
+                    "evidence_basis",
+                    "expected_backend_sha256",
+                    "expected_filters_sha256",
+                    "expected_profiles_sha256",
+                    "expected_rule_filter_fingerprint_sha256",
+                    "expected_rules_sha256",
+                    "expected_service_profile_fingerprint_sha256",
+                    "expected_services_sha256",
+                    "observed_backend_sha256",
+                    "observed_filters_sha256",
+                    "observed_monotonic_ticks",
+                    "observed_profiles_sha256",
+                    "observed_rule_filter_fingerprint_sha256",
+                    "observed_rules_sha256",
+                    "observed_service_profile_fingerprint_sha256",
+                    "observed_services_sha256",
+                    "previous_observed_monotonic_ticks",
+                    "scheduled_monotonic_ticks",
+                    "state"
+                ) -Label "continuous revalidation sample"
+                if (
+                    $sample.cadence_sequence -ne $expectedGlobalSampleSequence -or
+                    $sample.command_ordinal -ne [int]$continuous.command_ordinal -or
+                    $sample.command_sample_count -lt 1 -or
+                    $sample.command_sample_count -gt 200 -or
+                    $sample.evidence_basis -cne $(if (
+                        $scenario -ceq "fast_schedule_capacity_boundary"
+                    ) { "SYNTHETIC_CAPACITY_BOUNDARY" } else { "ACTUAL_MONOTONIC_REVALIDATION" }) -or
+                    [long]$sample.observed_monotonic_ticks -le 0 -or
+                    [long]$sample.admitted_monotonic_ticks -le 0 -or
+                    [long]$sample.admitted_monotonic_ticks -ge
+                        [long]$continuous.command_deadline_monotonic_ticks -or
+                    [System.Text.Encoding]::UTF8.GetByteCount(
+                        (ConvertTo-Json -InputObject $sample -Compress -Depth 12)
+                    ) -gt 4096
+                ) {
+                    throw "IR-S1 continuous-revalidation sample is invalid."
+                }
+                $expectedClassification = switch (
+                    ([string]$sample.evidence_basis + "|" + [string]$sample.state)
+                ) {
+                    "ACTUAL_MONOTONIC_REVALIDATION|MATCH" { "ORDINARY_MONITORING_MATCH" }
+                    "ACTUAL_MONOTONIC_REVALIDATION|DRIFT" { "ORDINARY_MONITORING_DRIFT" }
+                    "SYNTHETIC_CAPACITY_BOUNDARY|MATCH" { "SYNTHETIC_CAPACITY_MATCH" }
+                    default { "INVALID" }
+                }
+                if ($sample.classification -cne $expectedClassification) {
+                    throw "IR-S1 continuous-revalidation classification is outside its finite map."
+                }
+            }
+            if (
+                [System.IO.Path]::GetFileName($continuousPaths[$continuousIndex]) -cne
+                    "continuous-revalidation-batch-$($batchSequence.ToString('0000')).json" -or
+                $continuous.schema -cne "mrie.ir_s1_continuous_revalidation_batch.v2" -or
+                $continuous.authorization_payload_sha256 -cne $authorizationPayloadSha256 -or
+                $continuous.capacity_contract_sha256 -cne $payload.capacity_contract_sha256 -or
+                $continuous.global_batch_sequence -ne $batchSequence -or
+                $continuous.previous_batch_sequence -ne $priorBatchSequence -or
+                $continuous.previous_batch_sha256 -cne $priorBatchSha256 -or
+                $continuous.admission_state -cne "PENDING_UNTIL_POST_WRITE_GATE" -or
+                $continuous.command_ordinal -lt 1 -or
+                $continuous.command_ordinal -gt 2 -or
+                $continuous.command_batch_sequence -ne $commandBatchCount -or
+                $commandBatchCount -gt 20 -or
+                $continuous.sample_count -lt 1 -or
+                $continuous.sample_count -gt 10 -or
+                @($continuous.samples).Count -ne $continuous.sample_count -or
+                $continuous.first_global_cadence_sequence -ne $expectedFirstSampleSequence -or
+                $continuous.last_global_cadence_sequence -ne
+                    ($expectedFirstSampleSequence + [int]$continuous.sample_count - 1) -or
+                -not $deadlineRecords.ContainsKey($commandSuffix) -or
+                $continuous.command_deadline_monotonic_ticks -cne
+                    [string]$deadlineRecords[$commandSuffix].Record.deadline_monotonic_ticks -or
+                $continuous.command_deadline_sha256 -cne
+                    [string]$deadlineRecords[$commandSuffix].Sha256 -or
+                $continuous.batch_sha256 -cne (Get-IrS1CanonicalSha256 -Value $batchPayload) -or
+                ([System.IO.FileInfo]$continuousPaths[$continuousIndex]).Length -gt 43018
+            ) {
+                throw "IR-S1 continuous-revalidation batch violates capacity or chain admission."
+            }
+            $perCommandBatchCounts[$commandKey] = $commandBatchCount
+            $totalContinuousSamples += [int]$continuous.sample_count
+            if ($totalContinuousSamples -gt 400) {
+                throw "IR-S1 continuous-revalidation sample capacity was exceeded."
+            }
+            $priorBatchSequence = $batchSequence
+            $priorBatchSha256 = [string]$continuous.batch_sha256
+        }
+
+        foreach ($outputKind in @("command-output", "command-complete")) {
+            $outputPaths = @(
+                [System.IO.Directory]::EnumerateFiles($stateDirectory, "$outputKind-*.json") |
+                    Sort-Object
+            )
+            foreach ($outputPath in $outputPaths) {
+                $outputName = [System.IO.Path]::GetFileName($outputPath)
+                if ($outputName -cnotmatch "^$outputKind-([0-9]{4})\.json$") {
+                    throw "IR-S1 bounded command-output filename is invalid."
+                }
+                $outputSuffix = [string]$Matches[1]
+                if (-not $deadlineRecords.ContainsKey($outputSuffix)) {
+                    throw "IR-S1 bounded command output lacks its command deadline."
+                }
+                $outputDeadline = $deadlineRecords[$outputSuffix]
+                $output = [System.IO.File]::ReadAllText(
+                    $outputPath,
+                    [System.Text.Encoding]::UTF8
+                ) | ConvertFrom-Json
+                $outputExpectedProperties = @(
+                    "admitted_monotonic_ticks",
+                    "authorization_envelope_sha256",
+                    "authorization_id",
+                    "authorization_payload_sha256",
+                    "command_binding_sha256",
+                    "command_deadline_monotonic_ticks",
+                    "command_deadline_sha256",
+                    "command_descriptor_sha256",
+                    "command_ordinal",
+                    "deadline_expired",
+                    "exit_code",
+                    "schema",
+                    "stderr_byte_count",
+                    "stderr_sha256",
+                    "stdout_byte_count",
+                    "stdout_sha256"
+                )
+                if ($outputKind -ceq "command-complete") {
+                    $outputExpectedProperties += "active_processes"
+                }
+                Assert-IrS1ExactProperties -Value $output -Expected $outputExpectedProperties -Label $outputKind
+                Assert-IrS1AuthorizationBinding -Record $output -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+                $expectedOutputSchema = if ($outputKind -ceq "command-output") {
+                    "mrie.ir_s1_bounded_command_output.v3"
+                }
+                else {
+                    "mrie.ir_s1_command_complete.v3"
+                }
+                if (
+                    $output.schema -cne $expectedOutputSchema -or
+                    $output.command_ordinal -ne [int]$outputSuffix -or
+                    $output.command_binding_sha256 -cne [string]$outputDeadline.Record.command_binding_sha256 -or
+                    $output.command_deadline_sha256 -cne [string]$outputDeadline.Sha256 -or
+                    $output.command_descriptor_sha256 -cne [string]$outputDeadline.Record.command_descriptor_sha256 -or
+                    $output.command_deadline_monotonic_ticks -cne
+                        [string]$outputDeadline.Record.deadline_monotonic_ticks -or
+                    $output.deadline_expired -ne $false -or
+                    [long]$output.admitted_monotonic_ticks -ge
+                        [long]$outputDeadline.Record.deadline_monotonic_ticks -or
+                    ($scenario -ceq "fast_schedule_capacity_boundary" -and
+                        $output.exit_code -ne 410) -or
+                    ($outputKind -ceq "command-complete" -and $output.active_processes -ne 0)
+                ) {
+                    throw "IR-S1 bounded command output was not admitted before its exact deadline."
+                }
+            }
+        }
+
+        $timeoutScenarios = @(
+            "command_timeout",
+            "hung_ordinary_command",
+            "deadline_cadence_collision",
+            "completion_handoff_deadline_crossing",
+            "deadline_revalidation_crossing",
+            "delayed_permit_consumption",
+            "batch_flush_deadline_crossing",
+            "next_deadline_transition_pause",
+            "posttermination_observation_failure"
+        )
+        $timeoutScenarioRegistryBytes = ConvertTo-CanonicalBytes -Value @(
+            $timeoutScenarios | Sort-Object
+        )
+        if (
+            $timeoutScenarioRegistryBytes.Length -ne 276 -or
+            (Get-IrS1Sha256 -Bytes $timeoutScenarioRegistryBytes) -cne
+                "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052"
+        ) { throw "IR-S1 timeout-scenario registry identity is invalid." }
+        $timeoutPaths = @(
+            [System.IO.Directory]::EnumerateFiles(
+                $stateDirectory,
+                "command-timeout-observed-*.json"
+            ) |
+                Sort-Object
+        )
+        $isTimeoutScenario = $scenario -cin $timeoutScenarios
+        if (($isTimeoutScenario -and $timeoutPaths.Count -ne 1) -or
+            (-not $isTimeoutScenario -and $timeoutPaths.Count -ne 0)) {
+            throw "IR-S1 command-timeout evidence cardinality is invalid."
+        }
+        $timeoutRecord = $null
+        $timeoutSha256 = "NONE"
+        if ($isTimeoutScenario) {
+            if ([System.IO.Path]::GetFileName($timeoutPaths[0]) -cne "command-timeout-observed-0001.json") {
+                throw "IR-S1 command-timeout evidence ordinal is invalid."
+            }
+            $timeoutRecord = [System.IO.File]::ReadAllText(
+                $timeoutPaths[0],
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            if (([System.IO.FileInfo]$timeoutPaths[0]).Length -gt 8192) {
+                throw "IR-S1 command-timeout evidence exceeds its proven byte capacity."
+            }
+            Assert-IrS1ExactProperties -Value $timeoutRecord -Expected @(
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "command_deadline_duration_milliseconds",
+                "command_deadline_issued_monotonic_ticks",
+                "command_deadline_policy",
+                "command_deadline_sha256",
+                "command_maximum_duration_milliseconds",
+                "command_ordinal",
+                "competing_terminal_signal",
+                "capacity_contract_sha256",
+                "deadline_monotonic_ticks",
+                "durable_batch_chain_sha256",
+                "job_reconciliation_receipt",
+                "job_reconciliation_receipt_sha256",
+                "job_stop_requested",
+                "last_admitted_cadence_sequence",
+                "last_admitted_monotonic_ticks",
+                "last_admission_monotonic_ticks",
+                "monotonic_frequency",
+                "no_post_deadline_sequence_proof_sha256",
+                "observed_monotonic_ticks",
+                "post_deadline_sample_admitted",
+                "post_deadline_terminal_outcome_admitted",
+                "precedence_stage",
+                "reason",
+                "scenario",
+                "scheduled_monotonic_ticks",
+                "schema",
+                "timeout_expired",
+                "uncommitted_tail_count",
+                "uncommitted_tail_disposition"
+            ) -Label "command timeout"
+            $timeoutFieldRegistryBytes = ConvertTo-CanonicalBytes -Value @(
+                $timeoutRecord.PSObject.Properties.Name | Sort-Object
+            )
+            if (
+                $timeoutRecord.PSObject.Properties.Count -ne 32 -or
+                (Get-IrS1Sha256 -Bytes $timeoutFieldRegistryBytes) -cne
+                    "71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B"
+            ) { throw "IR-S1 command-timeout field registry identity is invalid." }
+            Assert-IrS1AuthorizationBinding -Record $timeoutRecord -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            if (-not $deadlineRecords.ContainsKey("0001")) {
+                throw "IR-S1 command timeout lacks command-deadline evidence."
+            }
+            $timeoutDeadline = $deadlineRecords["0001"]
+            $timeoutObservedTicks = [long]$timeoutRecord.observed_monotonic_ticks
+            $timeoutDeadlineTicks = [long]$timeoutRecord.deadline_monotonic_ticks
+            $timeoutScheduledTicks = [long]$timeoutRecord.scheduled_monotonic_ticks
+            $timeoutReconciliation = $timeoutRecord.job_reconciliation_receipt
+            Assert-IrS1JobReconciliationReceipt `
+                -Receipt $timeoutReconciliation `
+                -Purpose "COMMAND_DEADLINE_EXPIRY" `
+                -ExitCode 408 `
+                -FirstObservationFailed ($scenario -ceq "posttermination_observation_failure")
+            $timeoutReconciledTicks = [long]$timeoutReconciliation.completed_monotonic_ticks
+            if (
+                $timeoutRecord.schema -cne "mrie.ir_s1_command_timeout_observed.v5" -or
+                $timeoutRecord.capacity_contract_sha256 -cne $payload.capacity_contract_sha256 -or
+                $timeoutRecord.scenario -cne $scenario -or
+                $timeoutRecord.command_ordinal -ne 1 -or
+                $timeoutRecord.reason -cne "MAXIMUM_MONOTONIC_DEADLINE_EXPIRED" -or
+                $timeoutRecord.timeout_expired -ne $true -or
+                $timeoutRecord.post_deadline_sample_admitted -ne $false -or
+                $timeoutRecord.post_deadline_terminal_outcome_admitted -ne $false -or
+                $timeoutRecord.job_stop_requested -ne $true -or
+                $timeoutRecord.job_reconciliation_receipt_sha256 -cne
+                    (Get-IrS1CanonicalSha256 -Value $timeoutReconciliation) -or
+                $timeoutRecord.command_deadline_sha256 -cne [string]$timeoutDeadline.Sha256 -or
+                $timeoutRecord.command_deadline_issued_monotonic_ticks -cne
+                    [string]$timeoutDeadline.Record.issued_monotonic_ticks -or
+                $timeoutRecord.deadline_monotonic_ticks -cne
+                    [string]$timeoutDeadline.Record.deadline_monotonic_ticks -or
+                $timeoutRecord.command_deadline_duration_milliseconds -ne
+                    $timeoutDeadline.Record.command_deadline_duration_milliseconds -or
+                $timeoutRecord.command_deadline_policy -cne
+                    $timeoutDeadline.Record.command_deadline_policy -or
+                $timeoutRecord.command_maximum_duration_milliseconds -ne
+                    $timeoutDeadline.Record.command_maximum_duration_milliseconds -or
+                $timeoutRecord.monotonic_frequency -cne
+                    [string]$timeoutDeadline.Record.monotonic_frequency -or
+                $timeoutObservedTicks -lt $timeoutDeadlineTicks -or
+                $timeoutReconciledTicks -lt $timeoutObservedTicks -or
+                $timeoutScheduledTicks -le 0 -or
+                [string]::IsNullOrEmpty([string]$timeoutRecord.precedence_stage) -or
+                $timeoutRecord.durable_batch_chain_sha256 -cnotmatch "^[0-9A-F]{64}$" -or
+                $timeoutRecord.uncommitted_tail_count -lt 0 -or
+                $timeoutRecord.uncommitted_tail_count -ge 10 -or
+                $timeoutRecord.uncommitted_tail_disposition -cnotin @(
+                    "NONE",
+                    "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC",
+                    "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED"
+                )
+            ) {
+                throw "IR-S1 command-timeout v5 containment evidence is invalid."
+            }
+            $expectedLastAdmittedSequence = if (
+                $timeoutRecord.uncommitted_tail_disposition -ceq
+                    "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
+            ) {
+                $totalContinuousSamples + [int]$timeoutRecord.uncommitted_tail_count
+            }
+            else {
+                $totalContinuousSamples
+            }
+            if ($timeoutRecord.last_admitted_cadence_sequence -ne $expectedLastAdmittedSequence) {
+                throw "IR-S1 timeout does not close the exact admitted cadence sequence."
+            }
+            if ($expectedLastAdmittedSequence -eq 0) {
+                if (
+                    $timeoutRecord.last_admitted_monotonic_ticks -cne "NONE" -or
+                    $timeoutRecord.last_admission_monotonic_ticks -cne "NONE"
+                ) {
+                    throw "IR-S1 timeout empty-cadence sentinel is invalid."
+                }
+            }
+            elseif (
+                $continuousPaths.Count -gt 0 -and
+                $timeoutRecord.uncommitted_tail_disposition -cne
+                    "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
+            ) {
+                $lastContinuous = [System.IO.File]::ReadAllText(
+                    $continuousPaths[$continuousPaths.Count - 1],
+                    [System.Text.Encoding]::UTF8
+                ) | ConvertFrom-Json
+                $lastContinuousSample = @($lastContinuous.samples)[-1]
+                if (
+                    $timeoutRecord.last_admitted_monotonic_ticks -cne
+                        [string]$lastContinuousSample.observed_monotonic_ticks -or
+                    $timeoutRecord.last_admission_monotonic_ticks -cne
+                        [string]$lastContinuousSample.admitted_monotonic_ticks -or
+                    [long]$timeoutRecord.last_admitted_monotonic_ticks -ge $timeoutDeadlineTicks -or
+                    [long]$timeoutRecord.last_admission_monotonic_ticks -ge $timeoutDeadlineTicks
+                ) {
+                    throw "IR-S1 timeout last-admitted cadence evidence is invalid."
+                }
+            }
+            elseif (
+                [long]$timeoutRecord.last_admitted_monotonic_ticks -le 0 -or
+                [long]$timeoutRecord.last_admitted_monotonic_ticks -ge $timeoutDeadlineTicks -or
+                [long]$timeoutRecord.last_admission_monotonic_ticks -le 0 -or
+                [long]$timeoutRecord.last_admission_monotonic_ticks -ge $timeoutDeadlineTicks
+            ) {
+                throw "IR-S1 timeout diagnostic-tail chronology is invalid."
+            }
+            $sequenceProof = [ordered]@{
+                command_ordinal = 1
+                deadline_monotonic_ticks = $timeoutDeadlineTicks.ToString()
+                last_admitted_cadence_sequence = $expectedLastAdmittedSequence
+                last_admitted_monotonic_ticks = [string]$timeoutRecord.last_admitted_monotonic_ticks
+                last_admission_monotonic_ticks = [string]$timeoutRecord.last_admission_monotonic_ticks
+                post_deadline_sample_admitted = $false
+                post_deadline_terminal_outcome_admitted = $false
+            }
+            $expectedDurableBatchHash = if (
+                $continuousPaths.Count -eq 0
+            ) {
+                "0" * 64
+            }
+            elseif (
+                $timeoutRecord.uncommitted_tail_disposition -ceq
+                    "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED"
+            ) {
+                [string]$lastContinuous.previous_batch_sha256
+            }
+            else {
+                [string]$priorBatchSha256
+            }
+            if (
+                $timeoutRecord.no_post_deadline_sequence_proof_sha256 -cne
+                    (Get-IrS1CanonicalSha256 -Value $sequenceProof) -or
+                $timeoutRecord.durable_batch_chain_sha256 -cne $expectedDurableBatchHash -or
+                [System.IO.File]::Exists(
+                    (Join-Path $stateDirectory "continuous-revalidation-batch-$((($continuousPaths.Count) + 1).ToString('0000')).json")
+                )
+            ) {
+                throw "IR-S1 timeout no-post-deadline sequence proof is invalid."
+            }
+            if ($scenario -cin @("command_timeout", "hung_ordinary_command")) {
+                if (
+                    $timeoutRecord.job_stop_requested -ne $true -or
+                    [System.IO.File]::Exists((Join-Path $stateDirectory "command-output-0001.json")) -or
+                    [System.IO.File]::Exists((Join-Path $stateDirectory "command-complete-0001.json"))
+                ) {
+                    throw "IR-S1 active-command timeout containment is invalid."
+                }
+            }
+            elseif ($scenario -ceq "deadline_cadence_collision") {
+                if (
+                    $timeoutRecord.precedence_stage -cne "FORCED_COLLISION_WAKE" -or
+                    $timeoutRecord.competing_terminal_signal -cne
+                        "NOT_OBSERVED_DEADLINE_PRECEDENCE" -or
+                    $timeoutRecord.job_stop_requested -ne $true -or
+                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-output-0001.json")) -or
+                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-complete-0001.json"))
+                ) {
+                    throw "IR-S1 deadline/cadence collision did not preserve deadline precedence."
+                }
+            }
+            elseif ($scenario -ceq "completion_handoff_deadline_crossing") {
+                if (
+                    $timeoutRecord.precedence_stage -cne
+                        "AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF" -or
+                    $timeoutRecord.competing_terminal_signal -cne "CHILD_EXITED" -or
+                    $timeoutRecord.job_stop_requested -ne $true -or
+                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-output-0001.json")) -or
+                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-complete-0001.json")) -or
+                    [System.IO.File]::Exists((Join-Path $stateDirectory "command-deadline-0002.json"))
+                ) {
+                    throw "IR-S1 completion-handoff deadline crossing did not preserve deadline precedence."
+                }
+            }
+            elseif ($scenario -ceq "deadline_revalidation_crossing") {
+                if (
+                    -not $timeoutRecord.precedence_stage.EndsWith(
+                        "_AFTER_RETAINED_DEADLINE_REVALIDATION",
+                        [System.StringComparison]::Ordinal
+                    ) -or
+                    $timeoutRecord.job_stop_requested -ne $true
+                ) {
+                    throw "IR-S1 retained-deadline revalidation crossing was not contained."
+                }
+            }
+            elseif ($scenario -ceq "delayed_permit_consumption") {
+                if (
+                    $timeoutRecord.precedence_stage -cne
+                        "AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF_PERMIT_CONSUMPTION" -or
+                    $timeoutRecord.competing_terminal_signal -cne "CHILD_EXITED" -or
+                    $timeoutRecord.job_stop_requested -ne $true
+                ) {
+                    throw "IR-S1 delayed permit consumption was not contained at consumption."
+                }
+            }
+            elseif ($scenario -ceq "batch_flush_deadline_crossing") {
+                if (
+                    -not $timeoutRecord.precedence_stage.StartsWith(
+                        "AFTER_CONTINUOUS_BATCH_WRITE",
+                        [System.StringComparison]::Ordinal
+                    ) -or
+                    $timeoutRecord.uncommitted_tail_disposition -cne
+                        "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED" -or
+                    $timeoutRecord.uncommitted_tail_count -ne 0 -or
+                    $timeoutRecord.job_stop_requested -ne $true -or
+                    $timeoutRecord.last_admitted_cadence_sequence -ne 10 -or
+                    $continuousPaths.Count -ne 1 -or
+                    $timeoutRecord.durable_batch_chain_sha256 -cne ("0" * 64) -or
+                    [System.IO.File]::Exists(
+                        (Join-Path $stateDirectory "continuous-revalidation-batch-0002.json")
+                    )
+                ) {
+                    throw "IR-S1 batch-flush deadline crossing admitted post-deadline evidence."
+                }
+            }
+            elseif ($scenario -ceq "next_deadline_transition_pause") {
+                $forbiddenSecondCommandEvidence = @(
+                    "command-deadline-0002.json",
+                    "prestart-revalidation-0002.json",
+                    "start-lease-0002.json",
+                    "lease-consumed-0002.json",
+                    "child-running-0002.json",
+                    "command-output-0002.json",
+                    "command-complete-0002.json"
+                )
+                $presentForbiddenSecondCommandEvidence = @(
+                    $forbiddenSecondCommandEvidence | Where-Object {
+                        [System.IO.File]::Exists((Join-Path $stateDirectory $_))
+                    }
+                )
+                if (
+                    $timeoutRecord.precedence_stage -cne
+                        "IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE_FINAL_ADJACENT_CONSUMPTION" -or
+                    $timeoutRecord.job_stop_requested -ne $true -or
+                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "child-ready-0002.json")) -or
+                    $presentForbiddenSecondCommandEvidence.Count -ne 0
+                ) {
+                    throw "IR-S1 next-deadline transition pause escaped timeout precedence."
+                }
+            }
+            elseif ($scenario -ceq "posttermination_observation_failure") {
+                if (
+                    $timeoutReconciliation.termination_sequence -ne 1 -or
+                    $timeoutReconciliation.observation_sequence_final -lt 3 -or
+                    $timeoutReconciliation.observation_failure_count -ne 1 -or
+                    $timeoutReconciliation.active_processes_final -ne 0
+                ) {
+                    throw "IR-S1 posttermination observation failure did not recover within the bound."
+                }
+            }
+            else {
+                throw "IR-S1 timeout scenario lacks an exact containment classification."
+            }
+            $timeoutSha256 = (
+                Get-FileHash -LiteralPath $timeoutPaths[0] -Algorithm SHA256
+            ).Hash.ToUpperInvariant()
+        }
+
+        $processTempCleanup = [System.IO.File]::ReadAllText(
+            $processTempCleanupPath,
+            [System.Text.Encoding]::UTF8
+        ) | ConvertFrom-Json
+        $syntheticCleanup = [System.IO.File]::ReadAllText(
+            $syntheticCleanupPath,
+            [System.Text.Encoding]::UTF8
+        ) | ConvertFrom-Json
+        if (
+            $processTempCleanup.schema -cne "mrie.ir_s1_process_temp_cleanup.v1" -or
+            $processTempCleanup.active_processes_before_cleanup -ne 0 -or
+            $processTempCleanup.process_temp_remaining -ne $false -or
+            $syntheticCleanup.schema -cne "mrie.ir_s1_synthetic_cleanup.v2" -or
+            $syntheticCleanup.active_processes_before_cleanup -ne 0 -or
+            $syntheticCleanup.coordinator_preinventory_writes_closed -ne $true -or
+            $syntheticCleanup.synthetic_destination_remaining -ne $false
+        ) {
+            throw "IR-S1 local cleanup is not zero-process and complete."
+        }
+
+        if ($hasFailure) {
+            $failure = [System.IO.File]::ReadAllText(
+                $failurePath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            $expectedFailureDetails = @{
+                authorization_file_mismatch = "AUTHORIZATION_FILE_MISMATCH"
+                consumed_record_mismatch = "CONSUMED_RECORD_MISMATCH"
+                identity_manifest_mismatch = "GOVERNING_IDENTITY_MISMATCH"
+                mutable_backend_replacement = "MUTABLE_BACKEND_IDENTITY_MISMATCH"
+                unexpected_evidence_artifact = "UNEXPECTED_EVIDENCE_ARTIFACT"
+                command_descriptor_mutation = "BOUNDED_BROKER_FAILURE"
+                child_identity_replay = "BOUNDED_BROKER_FAILURE"
+                job_reconciliation_nonconvergence = "JOB_RECONCILIATION_NONCONVERGENCE"
+            }
+            if (
+                -not $expectedFailureDetails.ContainsKey($scenario) -or
+                $failure.schema -cne "mrie.ir_s1_boundary_tool_failure.v1" -or
+                $failure.mode -cne "REHEARSE_TOOL" -or
+                $failure.status -cne "FAIL_SYNTHETIC" -or
+                $failure.detail -cne [string]$expectedFailureDetails[$scenario] -or
+                [System.IO.File]::Exists((Join-Path $stateDirectory "evidence-inventory.json")) -or
+                [System.IO.File]::Exists((Join-Path $stateDirectory "rehearsal-output-manifest.json"))
+            ) {
+                throw "IR-S1 bounded-failure evidence is not precisely classified."
+            }
+        }
+
+        $fakeBackendPath = Join-Path $stateDirectory "fake-policy-backend.json"
+        if ([System.IO.File]::Exists($fakeBackendPath)) {
+            $fakeBackend = [System.IO.File]::ReadAllText(
+                $fakeBackendPath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            if (
+                $fakeBackend.schema -cne "mrie.ir_s1_project_local_fake_policy.v2" -or
+                $fakeBackend.active_store.schema -cne "mrie.ir_s1_fake_active_store.v1" -or
+                $fakeBackend.effective_policy.schema -cne "mrie.ir_s1_fake_effective_policy.v1" -or
+                $fakeBackend.policy_source.schema -cne "mrie.ir_s1_fake_policy_source.v1" -or
+                $fakeBackend.policy_store.schema -cne "mrie.ir_s1_fake_policy_store.v1" -or
+                @($fakeBackend.profiles).Count -ne 3 -or
+                @($fakeBackend.profiles | Where-Object {
+                    $_.schema -cne "mrie.ir_s1_fake_firewall_profile.v1"
+                }).Count -ne 0
+            ) {
+                throw "IR-S1 retained fake-policy backend does not use production-shaped schemas."
+            }
+        }
+
+        if ($hasTerminal) {
+            $terminal = [System.IO.File]::ReadAllText(
+                $terminalPath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $terminal -Expected @(
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "barrier_ready_observed",
+                "bootstrap_retained_identity_count",
+                "bootstrap_retained_identity_digest_sha256",
+                "broker_registry_current_count",
+                "broker_registry_new_acquisitions",
+                "broker_registry_peak",
+                "broker_registry_releases",
+                "broker_registry_reuses",
+                "capacity_fixture_batch41_rejected",
+                "capacity_fixture_command_count",
+                "capacity_fixture_handle129_rejected",
+                "capacity_fixture_sample401_rejected",
+                "capacity_fixture_samples_per_command",
+                "capacity_fixture_total_batches",
+                "capacity_fixture_total_samples",
+                "child_created_before_ready",
+                "cleanup_while_active_rejected",
+                "capacity_contract_sha256",
+                "command_deadline_duration_milliseconds",
+                "command_deadline_policy",
+                "command_maximum_duration_milliseconds",
+                "command_timeout_detected",
+                "coordinator_loss_detected",
+                "drift_detected",
+                "deadline_permit_binding_mismatch_rejected",
+                "elevation_performed",
+                "evidence_inventory_count",
+                "evidence_inventory_sha256",
+                "evidence_schema_inventory_sha256",
+                "expected_fault_observed",
+                "external_connectivity_probe_performed",
+                "fake_cleanup_disposition",
+                "fake_instance_count_remaining",
+                "fake_instances_remaining",
+                "final_continuous_batch_sha256",
+                "firewall_access_performed",
+                "host_boundary_authority_consumed",
+                "host_boundary_authority_state",
+                "host_mutation_performed",
+                "job_breakaway_allowed",
+                "job_kill_on_close",
+                "job_reconciliation_receipt_sha256",
+                "job_terminated",
+                "mode",
+                "monitor_overrun_detected",
+                "mutate_then_throw_conservative",
+                "mutation_intent_recorded",
+                "network_contact_attempted",
+                "policy_backend",
+                "policy_shape_tamper_rejected",
+                "proof_class",
+                "process_temp_remaining",
+                "publication_stage",
+                "scenario",
+                "schema",
+                "source_authority_consumed",
+                "source_authority_state",
+                "source_or_protected_path_accessed",
+                "stale_or_replayed_lease_rejected",
+                "start_lease_validated",
+                "status",
+                "suspended_assignment_verified",
+                "synthetic_destination_remaining",
+                "terminal_slot_token",
+                "terminal_reason",
+                "terminal_competing_outcome",
+                "terminal_permit_consumed",
+                "terminal_permit_disposition",
+                "terminal_permit_final_checked_monotonic_ticks",
+                "terminal_permit_gate_sequence",
+                "terminal_permit_transition_binding_sha256",
+                "timeout_deadline_monotonic_ticks",
+                "timeout_evidence_sha256",
+                "timeout_last_admitted_cadence_sequence",
+                "timeout_observed_monotonic_ticks",
+                "timeout_post_deadline_sample_admitted",
+                "timeout_post_deadline_terminal_outcome_admitted",
+                "timeout_reason",
+                "timeout_scheduled_monotonic_ticks",
+                "total_continuous_batches",
+                "total_continuous_samples",
+                "uncommitted_tail_count",
+                "uncommitted_tail_disposition",
+                "zero_active_processes_before_cleanup"
+            ) -Label "terminal"
+            $terminalFieldRegistryBytes = ConvertTo-CanonicalBytes -Value @(
+                $terminal.PSObject.Properties.Name | Sort-Object
+            )
+            if (
+                $terminal.PSObject.Properties.Count -ne 87 -or
+                $terminalFieldRegistryBytes.Length -ne 2556 -or
+                (Get-IrS1Sha256 -Bytes $terminalFieldRegistryBytes) -cne
+                    "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0"
+            ) { throw "IR-S1 terminal field registry identity is invalid." }
+            Assert-IrS1AuthorizationBinding -Record $terminal -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            $bootstrapNames = @(
+                "authorization.json",
+                "candidate-identities.json",
+                "record-contracts.json",
+                "request.json",
+                "state-root-reservation.json",
+                "stop-slot-claim.json",
+                "terminal-slot-claim.json"
+            )
+            if ($scenario -ceq "stale_state") {
+                $bootstrapNames += "unexpected-state.json"
+            }
+            $bootstrapManifest = @(
+                foreach ($bootstrapName in $bootstrapNames) {
+                    $bootstrapPath = Join-Path $stateDirectory $bootstrapName
+                    if (-not [System.IO.File]::Exists($bootstrapPath)) {
+                        throw "IR-S1 bootstrap retained-identity evidence is incomplete."
+                    }
+                    [ordered]@{
+                        relative_path = $bootstrapName
+                        sha256 = Get-IrS1Sha256 -Bytes ([System.IO.File]::ReadAllBytes($bootstrapPath))
+                    }
+                }
+            )
+            $expectedBootstrapDigest = Get-IrS1CanonicalSha256 -Value $bootstrapManifest
+            $stateRootReservation = [System.IO.File]::ReadAllText(
+                (Join-Path $stateDirectory "state-root-reservation.json"),
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $stateRootReservation -Expected @(
+                "authorization_payload_sha256", "coordinator_pid", "schema"
+            ) -Label "state-root reservation"
+            if (
+                $stateRootReservation.schema -cne "mrie.ir_s1_state_root_reservation.v1" -or
+                $stateRootReservation.authorization_payload_sha256 -cne $authorizationPayloadSha256 -or
+                $stateRootReservation.coordinator_pid -ne $request.coordinator_pid
+            ) {
+                throw "IR-S1 state-root reservation binding is invalid."
+            }
+            $unexpectedStatePath = Join-Path $stateDirectory "unexpected-state.json"
+            if ($scenario -ceq "stale_state") {
+                $unexpectedState = [System.IO.File]::ReadAllText(
+                    $unexpectedStatePath,
+                    [System.Text.Encoding]::UTF8
+                ) | ConvertFrom-Json
+                Assert-IrS1ExactProperties -Value $unexpectedState -Expected @(
+                    "injected", "schema"
+                ) -Label "unexpected state"
+                if (
+                    $unexpectedState.schema -cne "mrie.ir_s1_stale_state_fixture.v1" -or
+                    $unexpectedState.injected -ne $true
+                ) {
+                    throw "IR-S1 stale-state bootstrap fixture is invalid."
+                }
+            }
+            elseif ([System.IO.File]::Exists($unexpectedStatePath)) {
+                throw "IR-S1 unexpected state exists outside the stale-state fixture."
+            }
+            if (
+                $terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v6" -or
+                $terminal.mode -cne "REHEARSE_TOOL" -or
+                $terminal.scenario -cne $scenario -or
+                $terminal.status -cne "PASS_SYNTHETIC" -or
+                $terminal.proof_class -cne "SYNTHETIC_ORCHESTRATION_ONLY" -or
+                $terminal.policy_backend -cne "PROJECT_LOCAL_FAKE" -or
+                $terminal.bootstrap_retained_identity_count -ne $bootstrapNames.Count -or
+                $terminal.bootstrap_retained_identity_digest_sha256 -cne $expectedBootstrapDigest -or
+                $terminal.job_reconciliation_receipt_sha256 -cnotmatch "^[0-9A-F]{64}$" -or
+                $terminal.capacity_contract_sha256 -cne $payload.capacity_contract_sha256 -or
+                $terminal.publication_stage -cne "TERMINAL_WRITTEN" -or
+                $terminal.final_continuous_batch_sha256 -cnotmatch "^[0-9A-F]{64}$" -or
+                $terminal.total_continuous_batches -lt 0 -or
+                $terminal.total_continuous_batches -gt 40 -or
+                $terminal.total_continuous_samples -lt 0 -or
+                $terminal.total_continuous_samples -gt 400 -or
+                $terminal.broker_registry_current_count -lt 0 -or
+                $terminal.broker_registry_current_count -gt 128 -or
+                $terminal.broker_registry_peak -lt $terminal.broker_registry_current_count -or
+                $terminal.broker_registry_peak -gt 117 -or
+                $terminal.broker_registry_new_acquisitions -lt
+                    $terminal.broker_registry_current_count -or
+                $terminal.broker_registry_releases -lt 0 -or
+                $terminal.broker_registry_reuses -lt 0 -or
+                $terminal.uncommitted_tail_count -lt 0 -or
+                $terminal.uncommitted_tail_count -ge 10 -or
+                $terminal.host_boundary_authority_state -cne "NOT_GRANTED" -or
+                $terminal.source_authority_state -cne "NOT_GRANTED" -or
+                $terminal.zero_active_processes_before_cleanup -ne $true -or
+                $terminal.process_temp_remaining -ne $false -or
+                $terminal.synthetic_destination_remaining -ne $false -or
+                $terminal.elevation_performed -ne $false -or
+                $terminal.firewall_access_performed -ne $false -or
+                $terminal.host_mutation_performed -ne $false -or
+                $terminal.external_connectivity_probe_performed -ne $false -or
+                $terminal.network_contact_attempted -ne $false -or
+                $terminal.source_or_protected_path_accessed -ne $false -or
+                $terminal.host_boundary_authority_consumed -ne $false -or
+                $terminal.source_authority_consumed -ne $false -or
+                $terminal.terminal_permit_disposition -cnotin @(
+                    "FRESH_PERMIT_CONSUMED",
+                    "TIMEOUT_PRECEDENCE",
+                    "NOT_APPLICABLE_NO_COMMAND_CONTEXT"
+                ) -or
+                $terminal.command_deadline_duration_milliseconds -ne
+                    $expectedCommandDeadlineDurationMilliseconds -or
+                $terminal.command_deadline_policy -cne $expectedCommandDeadlinePolicy -or
+                $terminal.command_maximum_duration_milliseconds -ne 10000 -or
+                $terminal.command_timeout_detected -ne $isTimeoutScenario -or
+                $terminal.monitor_overrun_detected -ne ($scenario -ceq "monitor_overrun") -or
+                $terminal.deadline_permit_binding_mismatch_rejected -ne (
+                    $scenario -ceq "deadline_permit_binding_mismatch"
+                ) -or
+                $terminal.policy_shape_tamper_rejected -ne ($scenario -ceq "policy_shape_tamper")
+            ) {
+                throw "IR-S1 terminal v6 evidence is not clean synthetic proof."
+            }
+            $noTerminalPermitContext = $scenario -cin @(
+                "mutate_then_throw",
+                "stale_state",
+                "parent_death_before_barrier",
+                "parent_death_after_barrier"
+            )
+            $expectedTerminalPermitDisposition = if ($isTimeoutScenario) {
+                "TIMEOUT_PRECEDENCE"
+            }
+            elseif ($noTerminalPermitContext) {
+                "NOT_APPLICABLE_NO_COMMAND_CONTEXT"
+            }
+            else {
+                "FRESH_PERMIT_CONSUMED"
+            }
+            $expectedTerminalCompetingOutcome = if ($isTimeoutScenario) { "TIMEOUT" } else { "NONE" }
+            if (
+                $terminal.job_reconciliation_receipt_sha256 -cne
+                    $brokerCleanupReady.job_reconciliation_receipt_sha256 -or
+                $terminal.terminal_permit_disposition -cne $expectedTerminalPermitDisposition -or
+                $terminal.terminal_competing_outcome -cne $expectedTerminalCompetingOutcome
+            ) { throw "IR-S1 terminal permit and reconciliation correlation is invalid." }
+            if ($expectedTerminalPermitDisposition -cne "FRESH_PERMIT_CONSUMED") {
+                if (
+                    $terminal.terminal_permit_consumed -ne $false -or
+                    $terminal.terminal_permit_final_checked_monotonic_ticks -cne "NONE" -or
+                    $terminal.terminal_permit_gate_sequence -ne 0 -or
+                    $terminal.terminal_permit_transition_binding_sha256 -cne "NONE"
+                ) { throw "IR-S1 terminal contains an invalid non-fresh permit sentinel." }
+            }
+            else {
+                $terminalPermitCheckedTicks = [long]$terminal.terminal_permit_final_checked_monotonic_ticks
+                $lastDeadlineSuffix = @($deadlineRecords.Keys | Sort-Object)[-1]
+                $terminalDeadline = $deadlineRecords[$lastDeadlineSuffix]
+                $terminalLeasePath = Join-Path $stateDirectory "start-lease-$lastDeadlineSuffix.json"
+                $terminalConsumedPath = Join-Path $stateDirectory "lease-consumed-$lastDeadlineSuffix.json"
+                $terminalRejectedPath = Join-Path $stateDirectory "lease-rejected-$lastDeadlineSuffix.json"
+                $terminalOutputPath = Join-Path $stateDirectory "command-output-$lastDeadlineSuffix.json"
+                $terminalCompletePath = Join-Path $stateDirectory "command-complete-$lastDeadlineSuffix.json"
+                $terminalLeaseSha256 = if ([System.IO.File]::Exists($terminalLeasePath)) {
+                    (Get-FileHash -LiteralPath $terminalLeasePath -Algorithm SHA256).Hash.ToUpperInvariant()
+                }
+                else { "NONE" }
+                $terminalConsumedSha256 = if ([System.IO.File]::Exists($terminalConsumedPath)) {
+                    (Get-FileHash -LiteralPath $terminalConsumedPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                }
+                else { "NONE" }
+                $terminalOutputSha256 = if ([System.IO.File]::Exists($terminalOutputPath)) {
+                    (Get-FileHash -LiteralPath $terminalOutputPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                }
+                else { "NONE" }
+                $terminalCompleteSha256 = if ([System.IO.File]::Exists($terminalCompletePath)) {
+                    (Get-FileHash -LiteralPath $terminalCompletePath -Algorithm SHA256).Hash.ToUpperInvariant()
+                }
+                else { "NONE" }
+                $terminalLeaseState = if ([System.IO.File]::Exists($terminalConsumedPath)) {
+                    "CONSUMED"
+                }
+                elseif ([System.IO.File]::Exists($terminalRejectedPath)) { "REJECTED" }
+                elseif ([System.IO.File]::Exists($terminalLeasePath)) { "ISSUED_NOT_CONSUMED" }
+                else { "NOT_ISSUED" }
+                $expectedTerminalTransitionBinding = Get-IrS1CanonicalSha256 -Value ([ordered]@{
+                    child_process_creation_filetime_utc = [string]$terminalDeadline.Record.child_process_creation_filetime_utc
+                    child_process_id = [int]$terminalDeadline.Record.child_process_id
+                    child_process_image_path = [string]$terminalDeadline.Record.child_process_image_path
+                    child_ready_sha256 = [string]$terminalDeadline.Record.child_ready_sha256
+                    command_complete_sha256 = $terminalCompleteSha256
+                    command_binding_sha256 = [string]$terminalDeadline.Record.command_binding_sha256
+                    command_descriptor_sha256 = [string]$terminalDeadline.Record.command_descriptor_sha256
+                    command_output_sha256 = $terminalOutputSha256
+                    command_ordinal = [int]$terminalDeadline.Record.command_ordinal
+                    deadline_sha256 = [string]$terminalDeadline.Sha256
+                    gate_sequence = [int]$terminal.terminal_permit_gate_sequence
+                    lease_binding_state = $terminalLeaseState
+                    lease_consumed_sha256 = $terminalConsumedSha256
+                    lease_sha256 = $terminalLeaseSha256
+                    next_command_binding_sha256 = "NONE"
+                    stage = "IMMEDIATELY_BEFORE_TERMINAL_ACCEPTANCE"
+                    transition = "ACCEPT_SCENARIO_TERMINAL"
+                })
+                if (
+                    $terminal.terminal_permit_consumed -ne $true -or
+                    $terminalPermitCheckedTicks -le 0 -or
+                    $terminalPermitCheckedTicks -ge [long]$terminalDeadline.Record.deadline_monotonic_ticks -or
+                    $terminal.terminal_permit_gate_sequence -le 0 -or
+                    $terminal.terminal_permit_transition_binding_sha256 -cne
+                        $expectedTerminalTransitionBinding
+                ) { throw "IR-S1 fresh terminal permit binding is invalid." }
+            }
+            $isCapacityFixture = $scenario -ceq "fast_schedule_capacity_boundary"
+            if (
+                $terminal.capacity_fixture_command_count -ne $(if ($isCapacityFixture) { 2 } else { 0 }) -or
+                $terminal.capacity_fixture_samples_per_command -ne $(if ($isCapacityFixture) { 200 } else { 0 }) -or
+                $terminal.capacity_fixture_total_samples -ne $(if ($isCapacityFixture) { 400 } else { 0 }) -or
+                $terminal.capacity_fixture_total_batches -ne $(if ($isCapacityFixture) { 40 } else { 0 }) -or
+                $terminal.capacity_fixture_sample401_rejected -ne $isCapacityFixture -or
+                $terminal.capacity_fixture_batch41_rejected -ne $isCapacityFixture -or
+                $terminal.capacity_fixture_handle129_rejected -ne $isCapacityFixture
+            ) {
+                throw "IR-S1 terminal capacity-boundary fixture totals are invalid."
+            }
+            if ($isCapacityFixture -and (
+                $terminal.broker_registry_peak -ne 102 -or
+                $terminal.evidence_inventory_count -ne 74 -or
+                $allEvidencePaths.Count -ne 77 -or
+                [long](($allEvidencePaths | ForEach-Object {
+                    ([System.IO.FileInfo]$_).Length
+                } | Measure-Object -Sum).Sum) -gt 4128474
+            )) {
+                throw "IR-S1 capacity fixture exceeds its exact final-phase envelope."
+            }
+            Assert-IrS1TimeoutPropagation -Record $terminal -IsTimeoutScenario $isTimeoutScenario -TimeoutRecord $timeoutRecord -TimeoutSha256 $timeoutSha256
+            $evidenceInventoryBytes = [System.IO.File]::ReadAllBytes($evidenceInventoryPath)
+            $evidenceInventory = [System.Text.Encoding]::UTF8.GetString(
+                $evidenceInventoryBytes
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $evidenceInventory -Expected @(
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "capacity_contract_sha256",
+                "hard_item_cap",
+                "item_count",
+                "items",
+                "publication_stage",
+                "projected_retained_identity_peak",
+                "registry_count_after_seal",
+                "registry_count_before_seal",
+                "retained_identity_reuse_count",
+                "schema"
+            ) -Label "evidence inventory"
+            Assert-IrS1AuthorizationBinding -Record $evidenceInventory -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            $inventoryItems = @($evidenceInventory.items)
+            $expectedInventoryPaths = @(
+                $allEvidencePaths | Where-Object {
+                    [System.IO.Path]::GetFileName($_) -cnotin @(
+                        "evidence-inventory.json",
+                        "terminal.json",
+                        "rehearsal-output-manifest.json"
+                    )
+                } | Sort-Object { [System.IO.Path]::GetFileName($_) }
+            )
+            if (
+                $evidenceInventory.schema -cne "mrie.ir_s1_evidence_inventory.v3" -or
+                $evidenceInventory.capacity_contract_sha256 -cne
+                    $payload.capacity_contract_sha256 -or
+                $evidenceInventory.publication_stage -cne "INVENTORY_SEALED" -or
+                $evidenceInventory.hard_item_cap -ne 89 -or
+                $evidenceInventory.item_count -ne $inventoryItems.Count -or
+                $inventoryItems.Count -ne $expectedInventoryPaths.Count -or
+                $inventoryItems.Count -gt 89 -or
+                $evidenceInventory.registry_count_after_seal -ne
+                    ($evidenceInventory.registry_count_before_seal + 1) -or
+                $evidenceInventory.projected_retained_identity_peak -ne
+                    ($evidenceInventory.registry_count_before_seal + 2) -or
+                $evidenceInventory.projected_retained_identity_peak -gt 128 -or
+                $evidenceInventory.retained_identity_reuse_count -lt $inventoryItems.Count -or
+                $evidenceInventoryBytes.Length -gt 58073
+            ) {
+                throw "IR-S1 evidence inventory v3 violates its sealed capacity."
+            }
+            $schemaInventoryItems = @()
+            for ($inventoryIndex = 0; $inventoryIndex -lt $inventoryItems.Count; $inventoryIndex++) {
+                $inventoryItem = $inventoryItems[$inventoryIndex]
+                Assert-IrS1ExactProperties -Value $inventoryItem -Expected @(
+                    "byte_count",
+                    "inventory_member",
+                    "max_count",
+                    "max_bytes",
+                    "name_template",
+                    "publication_stage",
+                    "relative_path",
+                    "schema",
+                    "sha256",
+                    "transition",
+                    "writer"
+                ) -Label "evidence inventory item"
+                $expectedInventoryPath = $expectedInventoryPaths[$inventoryIndex]
+                $expectedInventoryName = [System.IO.Path]::GetFileName($expectedInventoryPath)
+                $expectedInventoryBytes = [System.IO.File]::ReadAllBytes($expectedInventoryPath)
+                $inventoryContracts = @(
+                    foreach ($contract in $contractRecords) {
+                        $inventoryPattern = "^" + [regex]::Escape(
+                            [string]$contract.name_template
+                        ).Replace("\{ordinal4\}", "[0-9]{4}").Replace(
+                            "\{batch4\}",
+                            "[0-9]{4}"
+                        ) + "$"
+                        if ($expectedInventoryName -cmatch $inventoryPattern) {
+                            $contract
+                        }
+                    }
+                )
+                if (
+                    $inventoryContracts.Count -ne 1 -or
+                    $inventoryItem.relative_path -cne $expectedInventoryName -or
+                    $inventoryItem.byte_count -ne $expectedInventoryBytes.Length -or
+                    $inventoryItem.sha256 -cne
+                        (Get-IrS1Sha256 -Bytes $expectedInventoryBytes) -or
+                    $inventoryItem.inventory_member -ne $true -or
+                    $inventoryItem.publication_stage -cne "PRE_INVENTORY" -or
+                    $inventoryItem.max_bytes -ne 65536 -or
+                    $inventoryItem.max_count -lt 1 -or
+                    $inventoryItem.max_count -gt 40 -or
+                    $inventoryItem.name_template -cne
+                        [string]$inventoryContracts[0].name_template -or
+                    $inventoryItem.max_count -ne [int]$inventoryContracts[0].max_count -or
+                    $inventoryItem.schema -cne [string]$inventoryContracts[0].schema -or
+                    $inventoryItem.transition -cne
+                        [string]$inventoryContracts[0].transition -or
+                    $inventoryItem.writer -cne [string]$inventoryContracts[0].writer
+                ) {
+                    throw "IR-S1 evidence inventory item is not bound to its exact file."
+                }
+                $schemaInventoryItems += [ordered]@{
+                    inventory_member = [bool]$inventoryItem.inventory_member
+                    max_count = [int]$inventoryItem.max_count
+                    max_bytes = [int]$inventoryItem.max_bytes
+                    name_template = [string]$inventoryItem.name_template
+                    publication_stage = [string]$inventoryItem.publication_stage
+                    relative_path = [string]$inventoryItem.relative_path
+                    schema = [string]$inventoryItem.schema
+                    transition = [string]$inventoryItem.transition
+                    writer = [string]$inventoryItem.writer
+                }
+            }
+            $schemaInventory = [ordered]@{
+                items = @($schemaInventoryItems)
+                schema = "mrie.ir_s1_evidence_schema_inventory.v1"
+            }
+            $expectedInventorySha256 = Get-IrS1Sha256 -Bytes $evidenceInventoryBytes
+            if (
+                $terminal.evidence_inventory_count -ne $inventoryItems.Count -or
+                $terminal.evidence_inventory_sha256 -cne $expectedInventorySha256 -or
+                $terminal.evidence_schema_inventory_sha256 -cne
+                    (Get-IrS1CanonicalSha256 -Value $schemaInventory)
+            ) {
+                throw "IR-S1 terminal is not bound to the exact sealed inventory."
+            }
+
+            $expectedFinalBatchSha256 = if ($isTimeoutScenario) {
+                [string]$timeoutRecord.durable_batch_chain_sha256
+            }
+            else {
+                [string]$priorBatchSha256
+            }
+            $expectedTotalBatches = if (
+                $isTimeoutScenario -and
+                $timeoutRecord.uncommitted_tail_disposition -ceq
+                    "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED"
+            ) {
+                $continuousPaths.Count - 1
+            }
+            else {
+                $continuousPaths.Count
+            }
+            $expectedTotalSamples = $totalContinuousSamples
+            if (
+                $isTimeoutScenario -and
+                $timeoutRecord.uncommitted_tail_disposition -ceq
+                    "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
+            ) {
+                $expectedTotalSamples += [int]$timeoutRecord.uncommitted_tail_count
+            }
+            if (
+                $terminal.final_continuous_batch_sha256 -cne $expectedFinalBatchSha256 -or
+                $terminal.total_continuous_batches -ne $expectedTotalBatches -or
+                $terminal.total_continuous_samples -ne $expectedTotalSamples
+            ) {
+                throw "IR-S1 terminal does not bind the admitted continuous-evidence chain."
+            }
+
+            $outputManifestBytes = [System.IO.File]::ReadAllBytes($outputManifestPath)
+            $outputManifest = [System.Text.Encoding]::UTF8.GetString(
+                $outputManifestBytes
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $outputManifest -Expected @(
+                "aggregate_handle_peak_with_auxiliary",
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "broker_stderr_byte_count",
+                "broker_stderr_sha256",
+                "broker_stdout_byte_count",
+                "broker_stdout_sha256",
+                "broker_registry_peak",
+                "capacity_contract_sha256",
+                "capacity_fixture_command_count",
+                "capacity_fixture_samples_per_command",
+                "capacity_fixture_total_batches",
+                "capacity_fixture_total_samples",
+                "command_output_count",
+                "command_outputs",
+                "coordinator_registry_peak",
+                "evidence_inventory_byte_count",
+                "evidence_inventory_sha256",
+                "evidence_schema_inventory_sha256",
+                "final_continuous_batch_sha256",
+                "publication_stage",
+                "record_contract_manifest_sha256",
+                "schema",
+                "terminal_byte_count",
+                "terminal_sha256",
+                "terminal_slot_token",
+                "total_continuous_batches",
+                "total_continuous_samples"
+            ) -Label "output manifest"
+            Assert-IrS1AuthorizationBinding -Record $outputManifest -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            $terminalBytes = [System.IO.File]::ReadAllBytes($terminalPath)
+            if (
+                $outputManifest.schema -cne "mrie.ir_s1_rehearsal_output_manifest.v3" -or
+                $outputManifest.publication_stage -cne "OUTPUT_WRITTEN" -or
+                $outputManifest.capacity_contract_sha256 -cne
+                    $payload.capacity_contract_sha256 -or
+                $outputManifest.evidence_inventory_byte_count -ne
+                    $evidenceInventoryBytes.Length -or
+                $outputManifest.evidence_inventory_sha256 -cne $expectedInventorySha256 -or
+                $outputManifest.evidence_schema_inventory_sha256 -cne
+                    $terminal.evidence_schema_inventory_sha256 -or
+                $outputManifest.final_continuous_batch_sha256 -cne
+                    $terminal.final_continuous_batch_sha256 -or
+                $outputManifest.total_continuous_batches -ne
+                    $terminal.total_continuous_batches -or
+                $outputManifest.total_continuous_samples -ne
+                    $terminal.total_continuous_samples -or
+                $outputManifest.record_contract_manifest_sha256 -cne
+                    $payload.record_contract_manifest_sha256 -or
+                $outputManifest.terminal_byte_count -ne $terminalBytes.Length -or
+                $outputManifest.terminal_sha256 -cne (Get-IrS1Sha256 -Bytes $terminalBytes) -or
+                @($outputManifest.command_outputs).Count -ne
+                    $outputManifest.command_output_count -or
+                $outputManifest.command_output_count -gt 2
+            ) {
+                throw "IR-S1 output manifest v3 does not close the publication state machine."
+            }
+            if (
+                $outputManifest.broker_registry_peak -gt 117 -or
+                $outputManifest.coordinator_registry_peak -gt 128 -or
+                $outputManifest.aggregate_handle_peak_with_auxiliary -ne (
+                    $outputManifest.broker_registry_peak +
+                    $outputManifest.coordinator_registry_peak + 32
+                ) -or
+                $outputManifest.aggregate_handle_peak_with_auxiliary -gt 288 -or
+                $outputManifest.capacity_fixture_command_count -ne
+                    $terminal.capacity_fixture_command_count -or
+                $outputManifest.capacity_fixture_samples_per_command -ne
+                    $terminal.capacity_fixture_samples_per_command -or
+                $outputManifest.capacity_fixture_total_batches -ne
+                    $terminal.capacity_fixture_total_batches -or
+                $outputManifest.capacity_fixture_total_samples -ne
+                    $terminal.capacity_fixture_total_samples
+            ) {
+                throw "IR-S1 output manifest v3 handle or fixture totals are invalid."
+            }
+            if ($isCapacityFixture -and (
+                $outputManifest.broker_registry_peak -ne 102 -or
+                $outputManifest.coordinator_registry_peak -ne 56 -or
+                $outputManifest.aggregate_handle_peak_with_auxiliary -ne 190
+            )) {
+                throw "IR-S1 capacity fixture handle peaks do not match the proven exact envelope."
+            }
+            if ($isTimeoutScenario) {
+                $expectedTimeoutTerminalReason = switch ($scenario) {
+                    "command_timeout" { "COMMAND_TIMEOUT_CONTAINED" }
+                    "hung_ordinary_command" { "UNIVERSAL_COMMAND_TIMEOUT_CONTAINED" }
+                    "deadline_cadence_collision" { "DEADLINE_CADENCE_COLLISION_CONTAINED" }
+                    "completion_handoff_deadline_crossing" { "COMPLETION_HANDOFF_DEADLINE_CONTAINED" }
+                    "deadline_revalidation_crossing" { "DEADLINE_REVALIDATION_CROSSING_CONTAINED" }
+                    "delayed_permit_consumption" { "DELAYED_PERMIT_CONSUMPTION_CONTAINED" }
+                    "batch_flush_deadline_crossing" { "BATCH_FLUSH_DEADLINE_CROSSING_CONTAINED" }
+                    "next_deadline_transition_pause" { "NEXT_DEADLINE_TRANSITION_PAUSE_CONTAINED" }
+                    "posttermination_observation_failure" { "POSTTERMINATION_OBSERVATION_FAILURE_RECOVERED" }
+                }
+                if ($terminal.terminal_reason -cne $expectedTimeoutTerminalReason) {
+                    throw "IR-S1 timeout terminal reason is not exactly classified."
+                }
+            }
+
+            $conservativeScenarios = @(
+                "mutate_then_throw",
+                "rule_drift",
+                "filter_drift",
+                "service_drift",
+                "profile_drift",
+                "continuous_rule_drift",
+                "continuous_filter_drift",
+                "continuous_service_drift",
+                "continuous_profile_drift"
+            )
+            $noInstanceScenarios = @("stale_state", "parent_death_before_barrier")
+            $isConservative = $scenario -cin $conservativeScenarios
+            $expectedRemaining = if ($scenario -ceq "mutate_then_throw") {
+                1
+            }
+            elseif ($isConservative) {
+                2
+            }
+            else {
+                0
+            }
+            $expectedDisposition = if ($isConservative) {
+                "CONSERVATIVE_RESIDUAL_RETAINED"
+            }
+            elseif ($scenario -cin $noInstanceScenarios) {
+                "NO_INSTANCES_CREATED"
+            }
+            else {
+                "EXACT_INSTANCES_REMOVED"
+            }
+            $fakeCleanup = [System.IO.File]::ReadAllText(
+                $fakeCleanupPath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $fakeCleanup -Expected @(
+                "active_processes_before_cleanup",
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "disposition",
+                "exact_fake_instances_removed",
+                "exact_fake_instances_remaining",
+                "ledger_sequence",
+                "reconciled_backend_sha256",
+                "reconciled_disposition_sequences",
+                "reconciled_filters_sha256",
+                "reconciled_instance_ids",
+                "reconciled_profiles_sha256",
+                "reconciled_rule_filter_fingerprint_sha256",
+                "reconciled_rules_sha256",
+                "reconciled_service_profile_fingerprint_sha256",
+                "reconciled_services_sha256",
+                "reconciliation_basis",
+                "schema",
+                "timeout_deadline_monotonic_ticks",
+                "timeout_evidence_sha256",
+                "timeout_last_admitted_cadence_sequence",
+                "timeout_observed_monotonic_ticks",
+                "timeout_post_deadline_sample_admitted",
+                "timeout_post_deadline_terminal_outcome_admitted",
+                "timeout_reason",
+                "timeout_scheduled_monotonic_ticks"
+            ) -Label "fake-policy cleanup"
+            Assert-IrS1AuthorizationBinding -Record $fakeCleanup -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            $expectedRemoved = if ($expectedDisposition -ceq "EXACT_INSTANCES_REMOVED") {
+                2
+            }
+            else {
+                0
+            }
+            if (
+                $fakeCleanup.schema -cne "mrie.ir_s1_fake_policy_cleanup.v4" -or
+                $fakeCleanup.active_processes_before_cleanup -ne 0 -or
+                $fakeCleanup.disposition -cne $expectedDisposition -or
+                $fakeCleanup.exact_fake_instances_remaining -ne $expectedRemaining -or
+                $fakeCleanup.exact_fake_instances_removed -ne $expectedRemoved -or
+                $terminal.fake_cleanup_disposition -cne $expectedDisposition -or
+                $terminal.fake_instances_remaining -ne $isConservative -or
+                $terminal.fake_instance_count_remaining -ne $expectedRemaining -or
+                $terminal.mutate_then_throw_conservative -ne (
+                    $scenario -ceq "mutate_then_throw"
+                ) -or
+                [System.IO.File]::Exists($fakeBackendPath) -ne $isConservative
+            ) {
+                throw "IR-S1 exact terminal cleanup matrix is inconsistent."
+            }
+            Assert-IrS1TimeoutPropagation -Record $fakeCleanup -IsTimeoutScenario $isTimeoutScenario -TimeoutRecord $timeoutRecord -TimeoutSha256 $timeoutSha256
+
+            $brokerCleanupReadyPath = Join-Path $stateDirectory "broker-cleanup-ready.json"
+            if (-not [System.IO.File]::Exists($brokerCleanupReadyPath)) {
+                throw "IR-S1 broker cleanup-ready evidence is unavailable."
+            }
+            $brokerCleanupReady = [System.IO.File]::ReadAllText(
+                $brokerCleanupReadyPath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $brokerCleanupReady -Expected @(
+                "active_processes",
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "fake_cleanup_disposition",
+                "fake_instances_remaining",
+                "job_reconciliation_receipt",
+                "job_reconciliation_receipt_sha256",
+                "schema",
+                "timeout_deadline_monotonic_ticks",
+                "timeout_evidence_sha256",
+                "timeout_last_admitted_cadence_sequence",
+                "timeout_observed_monotonic_ticks",
+                "timeout_post_deadline_sample_admitted",
+                "timeout_post_deadline_terminal_outcome_admitted",
+                "timeout_reason",
+                "timeout_scheduled_monotonic_ticks"
+            ) -Label "broker cleanup-ready"
+            Assert-IrS1AuthorizationBinding -Record $brokerCleanupReady -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            $cleanupReconciliation = $brokerCleanupReady.job_reconciliation_receipt
+            Assert-IrS1JobReconciliationReceipt `
+                -Receipt $cleanupReconciliation `
+                -Purpose "OPERATIONAL_CONTAINMENT" `
+                -ExitCode 197 `
+                -FirstObservationFailed ($scenario -ceq "posttermination_observation_failure")
+            if (
+                $brokerCleanupReady.schema -cne "mrie.ir_s1_broker_cleanup_ready.v3" -or
+                $brokerCleanupReady.active_processes -ne 0 -or
+                $brokerCleanupReady.fake_cleanup_disposition -cne $expectedDisposition -or
+                $brokerCleanupReady.fake_instances_remaining -ne $expectedRemaining -or
+                $brokerCleanupReady.job_reconciliation_receipt_sha256 -cne
+                    (Get-IrS1CanonicalSha256 -Value $cleanupReconciliation)
+            ) {
+                throw "IR-S1 broker cleanup-ready v3 does not match final cleanup."
+            }
+            Assert-IrS1TimeoutPropagation -Record $brokerCleanupReady -IsTimeoutScenario $isTimeoutScenario -TimeoutRecord $timeoutRecord -TimeoutSha256 $timeoutSha256
+
+            $monitorOverrunPaths = @(
+                [System.IO.Directory]::EnumerateFiles(
+                    $stateDirectory,
+                    "monitor-overrun-observed-*.json"
+                )
+            )
+            if ($scenario -ceq "monitor_overrun") {
+                if (
+                    $monitorOverrunPaths.Count -ne 1 -or
+                    [System.IO.Path]::GetFileName($monitorOverrunPaths[0]) -cne (
+                        "monitor-overrun-observed-0001.json"
+                    )
+                ) {
+                    throw "IR-S1 monitor-overrun evidence cardinality is invalid."
+                }
+                $monitorOverrun = [System.IO.File]::ReadAllText(
+                    $monitorOverrunPaths[0],
+                    [System.Text.Encoding]::UTF8
+                ) | ConvertFrom-Json
+                Assert-IrS1ExactProperties -Value $monitorOverrun -Expected @(
+                    "authorization_envelope_sha256",
+                    "authorization_id",
+                    "authorization_payload_sha256",
+                    "active_processes_at_terminal_observation",
+                    "cadence_milliseconds",
+                    "cadence_ticks",
+                    "command_deadline_monotonic_ticks",
+                    "command_deadline_sha256",
+                    "command_ordinal",
+                    "deadline_precedence_checked",
+                    "fixture_child_terminated",
+                    "last_admitted_cadence_sequence",
+                    "missed_interval_deadline_ticks",
+                    "observed_monotonic_ticks",
+                    "observed_terminal_signal",
+                    "sample_admitted",
+                    "scheduled_monotonic_ticks",
+                    "capacity_contract_sha256",
+                    "schema",
+                    "termination_exit_code"
+                ) -Label "monitor overrun"
+                Assert-IrS1AuthorizationBinding -Record $monitorOverrun -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
+                if (-not $deadlineRecords.ContainsKey("0001")) {
+                    throw "IR-S1 monitor-overrun evidence lacks its command deadline."
+                }
+                $monitorDeadline = $deadlineRecords["0001"]
+                if (
+                    $monitorOverrun.schema -cne "mrie.ir_s1_monitor_overrun.v6" -or
+                    $monitorOverrun.capacity_contract_sha256 -cne $payload.capacity_contract_sha256 -or
+                    $monitorOverrun.command_ordinal -ne 1 -or
+                    $monitorOverrun.cadence_milliseconds -ne 50 -or
+                    [long]$monitorOverrun.cadence_ticks -le 0 -or
+                    $monitorOverrun.command_deadline_sha256 -cne
+                        [string]$monitorDeadline.Sha256 -or
+                    $monitorOverrun.command_deadline_monotonic_ticks -cne
+                        [string]$monitorDeadline.Record.deadline_monotonic_ticks -or
+                    $monitorOverrun.deadline_precedence_checked -ne $true -or
+                    $monitorOverrun.last_admitted_cadence_sequence -ne $totalContinuousSamples -or
+                    $continuousPaths.Count -ne 1 -or
+                    $totalContinuousSamples -ne 10 -or
+                    [long]$monitorOverrun.missed_interval_deadline_ticks -ne
+                        ([long]$monitorOverrun.scheduled_monotonic_ticks +
+                            [long]$monitorOverrun.cadence_ticks) -or
+                    [long]$monitorOverrun.observed_monotonic_ticks -lt
+                        [long]$monitorOverrun.missed_interval_deadline_ticks -or
+                    [long]$monitorOverrun.observed_monotonic_ticks -ge
+                        [long]$monitorDeadline.Record.deadline_monotonic_ticks -or
+                    $monitorOverrun.sample_admitted -ne $false -or
+                    $monitorOverrun.active_processes_at_terminal_observation -ne 0 -or
+                    $monitorOverrun.fixture_child_terminated -ne $true -or
+                    $monitorOverrun.termination_exit_code -ne 409 -or
+                    $monitorOverrun.observed_terminal_signal -cne "CHILD_EXITED"
+                ) {
+                    throw "IR-S1 monitor-overrun v6 deadline evidence is invalid."
+                }
+            }
+            elseif ($monitorOverrunPaths.Count -ne 0) {
+                throw "IR-S1 monitor-overrun evidence exists outside its exact scenario."
+            }
+        }
+
+        $mutationIntentPath = Join-Path $stateDirectory "mutation-intent.json"
+        $pendingDispositionPaths = @(
+            [System.IO.Directory]::EnumerateFiles($stateDirectory, "rule-disposition-*.json") |
+                Sort-Object
+        )
+        $finalSuccessPaths = @(
+            [System.IO.Directory]::EnumerateFiles($stateDirectory, "rule-final-success-*.json") |
+                Sort-Object
+        )
+        $noDispositionScenarios = @(
+            "authorization_file_mismatch",
+            "identity_manifest_mismatch",
+            "parent_death_before_barrier",
+            "stale_state"
+        )
+        if ($scenario -cin $noDispositionScenarios) {
+            if (
+                [System.IO.File]::Exists($mutationIntentPath) -or
+                $pendingDispositionPaths.Count -ne 0 -or
+                $finalSuccessPaths.Count -ne 0
+            ) {
+                throw "IR-S1 no-disposition scenario contains mutation-ledger evidence."
+            }
+        }
+        else {
+            if (-not [System.IO.File]::Exists($mutationIntentPath)) {
+                throw "IR-S1 mutation-ledger intent is unavailable."
+            }
+            $mutationIntent = [System.IO.File]::ReadAllText(
+                $mutationIntentPath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            $intendedOperations = @($mutationIntent.intended_operations)
+            if (
+                $mutationIntent.schema -cne "mrie.ir_s1_fake_mutation_intent.v3" -or
+                $mutationIntent.ledger_sequence -ne 1 -or
+                $mutationIntent.actual_host_boundary_authority_state -cne "NOT_GRANTED" -or
+                $mutationIntent.fake_backend -cne "PROJECT_LOCAL_FAKE" -or
+                $mutationIntent.simulated_disposition -cne "INTENT_RECORDED" -or
+                $intendedOperations.Count -ne 2
+            ) {
+                throw "IR-S1 mutation-intent v3 evidence is invalid."
+            }
+            $expectedOperationSequences = @(2, 4)
+            $filterSchemas = @{
+                address = "mrie.ir_s1_fake_address_filter.v1"
+                application = "mrie.ir_s1_fake_application_filter.v1"
+                interface_type = "mrie.ir_s1_fake_interface_type_filter.v1"
+                port_protocol = "mrie.ir_s1_fake_port_protocol_filter.v1"
+                profile = "mrie.ir_s1_fake_profile_filter.v1"
+                security = "mrie.ir_s1_fake_security_filter.v1"
+                service = "mrie.ir_s1_fake_service_filter.v1"
+            }
+            foreach ($operationIndex in 0..1) {
+                $operation = $intendedOperations[$operationIndex]
+                if (
+                    $operation.schema -cne "mrie.ir_s1_fake_mutation_operation.v1" -or
+                    $operation.ledger_sequence -ne $expectedOperationSequences[$operationIndex] -or
+                    $operation.active_store_projection.schema -cne (
+                        "mrie.ir_s1_fake_active_store_rule.v1"
+                    ) -or
+                    $operation.effective_policy.schema -cne (
+                        "mrie.ir_s1_fake_effective_policy.v1"
+                    ) -or
+                    $operation.policy_source.schema -cne "mrie.ir_s1_fake_policy_source.v1" -or
+                    $operation.policy_store.schema -cne "mrie.ir_s1_fake_policy_store.v1" -or
+                    @($operation.profiles).Count -ne 3 -or
+                    @($operation.profiles | Where-Object {
+                        $_.schema -cne "mrie.ir_s1_fake_firewall_profile.v1"
+                    }).Count -ne 0
+                ) {
+                    throw "IR-S1 intended mutation is not production-shaped fake policy evidence."
+                }
+                foreach ($filterName in $filterSchemas.Keys) {
+                    $filterRecords = @($operation.filters.PSObject.Properties[$filterName].Value)
+                    $expectedFilterCount = if ($filterName -ceq "profile") { 3 } else { 1 }
+                    if (
+                        $filterRecords.Count -ne $expectedFilterCount -or
+                        @($filterRecords | Where-Object {
+                            $_.schema -cne [string]$filterSchemas[$filterName]
+                        }).Count -ne 0
+                    ) {
+                        throw "IR-S1 intended mutation contains an invalid fake-policy filter schema."
+                    }
+                }
+            }
+
+            $expectedFamilies = if ($scenario -ceq "mutate_then_throw") {
+                @("ipv4")
+            }
+            else {
+                @("ipv4", "ipv6")
+            }
+            $expectedFinalCount = if ($scenario -ceq "mutate_then_throw") { 0 } else { 2 }
+            if (
+                $pendingDispositionPaths.Count -ne $expectedFamilies.Count -or
+                $finalSuccessPaths.Count -ne $expectedFinalCount
+            ) {
+                throw "IR-S1 pending/final mutation-ledger cardinality is invalid."
+            }
+            for ($familyIndex = 0; $familyIndex -lt $expectedFamilies.Count; $familyIndex++) {
+                $family = [string]$expectedFamilies[$familyIndex]
+                $familyUpper = $family.ToUpperInvariant()
+                $operation = $intendedOperations[$familyIndex]
+                $pendingPath = Join-Path $stateDirectory "rule-disposition-$family.json"
+                if (-not [System.IO.File]::Exists($pendingPath)) {
+                    throw "IR-S1 pending mutation disposition is unavailable."
+                }
+                $pending = [System.IO.File]::ReadAllText(
+                    $pendingPath,
+                    [System.Text.Encoding]::UTF8
+                ) | ConvertFrom-Json
+                if (
+                    $pending.schema -cne "mrie.ir_s1_fake_rule_disposition.v3" -or
+                    $pending.ledger_sequence -ne $expectedOperationSequences[$familyIndex] -or
+                    $pending.address_family -cne $familyUpper -or
+                    $pending.disposition -cne "PENDING_OR_UNKNOWN" -or
+                    $pending.possible_mutation -ne $true -or
+                    (ConvertTo-Json -InputObject $pending.intended_operation -Compress -Depth 12) -cne (
+                        ConvertTo-Json -InputObject $operation -Compress -Depth 12
+                    )
+                ) {
+                    throw "IR-S1 pending mutation disposition v3 is invalid."
+                }
+                if ($scenario -ceq "mutate_then_throw") {
+                    continue
+                }
+                $finalPath = Join-Path $stateDirectory "rule-final-success-$family.json"
+                if (-not [System.IO.File]::Exists($finalPath)) {
+                    throw "IR-S1 final mutation success evidence is unavailable."
+                }
+                $finalSuccess = [System.IO.File]::ReadAllText(
+                    $finalPath,
+                    [System.Text.Encoding]::UTF8
+                ) | ConvertFrom-Json
+                if (
+                    $finalSuccess.schema -cne "mrie.ir_s1_fake_rule_final_success.v1" -or
+                    $finalSuccess.ledger_sequence -ne ($pending.ledger_sequence + 1) -or
+                    $finalSuccess.pending_ledger_sequence -ne $pending.ledger_sequence -or
+                    $finalSuccess.pending_disposition_sha256 -cne (
+                        Get-FileHash -LiteralPath $pendingPath -Algorithm SHA256
+                    ).Hash.ToUpperInvariant() -or
+                    $finalSuccess.address_family -cne $familyUpper -or
+                    $finalSuccess.disposition -cne "CREATED_EXACT_FAKE_RULE" -or
+                    (ConvertTo-Json -InputObject $finalSuccess.intended_operation -Compress -Depth 12) -cne (
+                        ConvertTo-Json -InputObject $operation -Compress -Depth 12
+                    )
+                ) {
+                    throw "IR-S1 final mutation success does not close its pending v3 disposition."
+                }
+            }
+        }
+
+        foreach ($jsonPath in [System.IO.Directory]::EnumerateFiles($stateDirectory, "*.json")) {
+            $record = [System.IO.File]::ReadAllText(
+                $jsonPath,
+                [System.Text.Encoding]::UTF8
+            ) | ConvertFrom-Json
+            foreach ($pidField in @("broker_pid", "coordinator_pid", "process_id")) {
+                $pidProperty = $record.PSObject.Properties[$pidField]
+                if ($null -eq $pidProperty) {
+                    continue
+                }
+                if (
+                    $pidProperty.Value -isnot [int] -and
+                    $pidProperty.Value -isnot [long]
+                ) {
+                    throw "IR-S1 evidence contains a malformed process identifier."
+                }
+                $processId = [long]$pidProperty.Value
+                if ($processId -le 0 -or $processId -gt [int]::MaxValue) {
+                    throw "IR-S1 evidence contains an out-of-range process identifier."
+                }
+                try {
+                    $process = [System.Diagnostics.Process]::GetProcessById([int]$processId)
+                }
+                catch [System.ArgumentException] {
+                    $process = $null
+                }
+                if ($null -ne $process) {
+                    $process.Dispose()
+                    throw "IR-S1 evidence references a process that is still active."
+                }
+            }
+        }
+    }
+}
+
 Push-Location -LiteralPath $projectRoot
 try {
     $pathGuardSource = @'
@@ -257,6 +3688,22 @@ public static class MriePathGuard
     $guardHandles += @($venvGuard.Handles)
     $sourceGuard = [MriePathGuard]::GuardTreeWithInventory($sourceRoot)
     $guardHandles += @($sourceGuard.Handles)
+    if ($IrS1OfflineVerification) {
+        $scriptsRoot = Join-Path $projectRoot "scripts"
+        $scriptsGuard = [MriePathGuard]::GuardTreeWithInventory($scriptsRoot)
+        $guardHandles += @($scriptsGuard.Handles)
+        $testsRoot = Join-Path $projectRoot "tests"
+        $testsGuard = [MriePathGuard]::GuardTreeWithInventory($testsRoot)
+        $guardHandles += @($testsGuard.Handles)
+        Assert-IrS1CanonicalJsonKnownAnswers
+        Test-IrS1EntryContracts
+        $irS1BoundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
+        if ([System.IO.Directory]::Exists($irS1BoundaryBase)) {
+            $irS1BoundaryGuard = [MriePathGuard]::GuardTreeWithInventory($irS1BoundaryBase)
+            $guardHandles += @($irS1BoundaryGuard.Handles)
+        }
+        Test-IrS1CleanState
+    }
     if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
         throw "MRIE virtual environment is unavailable."
     }

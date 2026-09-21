@@ -1097,3 +1097,65 @@ This file is append-only after its initial creation. Future entries may add veri
 - Reconciled anchors were: 41-contract tuple, 5,076 bytes, `ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082`; expanded manifest, 10,848 bytes, `2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183`; 9-scenario timeout registry, 276 bytes, `28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052`; 18 reconciliation fields, 514 bytes, `7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498`; 32 timeout fields, 885 bytes, `71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B`; and 87 terminal fields, 2,556 bytes, `3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0`. The focused inventory reconciled to 61 cases—8 dedicated plus 53 parameterized—and canonical known-answer tests matched.
 - Exact line references, smallest correction directions, method, limitations, identities, and positive anchors are preserved in [`../manifests/ir_s1_replacement_full_candidate_8_rejection.md`](../manifests/ir_s1_replacement_full_candidate_8_rejection.md). Candidate 8 is `REJECTED / NOT_ACCEPTED / UNEXECUTED`, must never be executed, and cannot support Tier 1 or IR-R1 action. No project execution, `.venv`, environment repair, network/source contact, elevation, real host-policy access or mutation, live raw/private or `M:` access, IR-R1 artifact, or authority creation or consumption occurred.
 - IR-S1 remains `ACTIVE / OFFLINE_IMPLEMENTATION_ONLY / NO_TIER_1_AUTHORITY`. Only project-local Replacement Full Candidate 9 design and implementation and a later new exact freeze with fresh independent static review may proceed. All Tier 1, live retrieval, egress, host-security, and source actions remain unauthorized.
+
+## September 20, 2026 — IR-S1 Replacement Full Candidate 9 independently approved before execution
+
+- Three fresh independent read-only exact-byte static review tracks returned
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` for the same exact nine-file
+  `IR-S1 Replacement Full Candidate 9 — Unexecuted Static Candidate`. Every
+  reviewer matched opening and closing identities; the root closing re-hash matched
+  them again.
+- Exact identities were: coordinator
+  `scripts/invoke_ir_r1_offline_verification.ps1` 206,162 bytes /
+  `07E721580A9FC6F7CF625E4755CD9878D89351FF96693C7C10C56AFA63279DC2`;
+  broker `scripts/ir_r1_no_egress_broker.ps1` 358,057 /
+  `3AC45983C629DC50BDE0CA98EE7CF92EF78C70DE96FAD899D2606C1C4123A45C`;
+  adversarial tests `tests/test_ir_s1_boundary_adversarial.py` 198,947 /
+  `68014178C624267796627ECBDC37C2A3805D750F2509C50C0848A699C9F2DDA8`;
+  check gate `scripts/check.ps1` 19,513 /
+  `C36376CD2876B8DDFF50E9A34E0151D2F689EAD4A728E8E6888FD4296FFA5494`;
+  security gate `scripts/security_check.ps1` 222,011 /
+  `8D0E83CDB71E23BE63C6868CD7CDCA2BF3837B7B155F74E713F3DF4642C942CD`;
+  doctor `src/mrie/doctor.py` 37,023 /
+  `9243ADF785A920FCC24CAA12BA0EFF13A4560C9277852AFDEB4367AA5A24ABA5`;
+  CLI tests `tests/test_cli.py` 12,416 /
+  `09D5F6B2D560AE03C1ACC3FDEA58236D19C6755709174BEAF50CB7AF5E4493CD`;
+  doctor tests `tests/test_doctor.py` 37,951 /
+  `152358F3E5D5E7A663E828EDD2167EE83F5455C57E3D1E26BB2B6F3D52B6539E`;
+  and synthetic-gate tests `tests/test_ir_s1_synthetic_gate.py` 39,388 /
+  `A6696D326C5FA3F56B573D845B99F2C12FEFDFF1BAE919988374039F5FE62D4C`.
+- The ordered compact JSON bundle manifest is 1,174 bytes at SHA-256
+  `7D5D18DAA00E8BCBCEB5D0D7DAB8DFDAD772F7453A3E48CFA36C7269140DF724`.
+  Earlier Candidate 9 working freezes are superseded and retired; only these exact
+  bytes carry this review.
+- Review closed all five Candidate 8 P1 findings and verified the later corrections:
+  exact live core-file pins; zero stale Candidate 8 labels/hashes/selectors; a
+  zero-time exact-handle active-liveness check at all four suspended-child
+  boundaries; identity-only post-exit revalidation; and exact absence of command-2
+  deadline, lease, and running evidence after retained-child replay.
+- Canonical anchors remained: 41-contract tuple 5,076 bytes /
+  `ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082`;
+  expanded manifest 10,848 /
+  `2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183`;
+  9-scenario timeout registry 276 /
+  `28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052`;
+  18 reconciliation fields 514 /
+  `7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498`;
+  32 timeout fields 885 /
+  `71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B`;
+  and 87 terminal fields 2,556 /
+  `3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0`.
+  The inventory reconciled at 46 governed scenarios and 61 focused selectors—8
+  synthetic plus 53 adversarial.
+- Exact evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_9_independent_review.md`](../manifests/ir_s1_replacement_full_candidate_9_independent_review.md).
+  Candidate 9 is `INDEPENDENTLY_APPROVED / PENDING_EXPLICIT_USER_ACCEPTANCE /
+  UNEXECUTED / STATIC_ONLY`. Static review supplies no runtime proof and is not an
+  execution authorization.
+- No project script, test, gate, doctor command, `.venv`, network/source access,
+  elevation, real host-policy access or mutation, live raw/private or `M:` access,
+  IR-R1 artifact, or Tier 1 authority creation or consumption occurred. IR-S1
+  remains `ACTIVE / OFFLINE_IMPLEMENTATION_ONLY / NO_TIER_1_AUTHORITY`. The next
+  decision is explicit user acceptance of this exact bundle and, separately, whether
+  to direct the bounded fake-backend execution sequence. All Tier 1, live retrieval,
+  egress, host-security, and later-phase actions remain unauthorized.

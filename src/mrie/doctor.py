@@ -49,9 +49,19 @@ from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
 from mrie.sources.verification import verify_current_raw_inventory
 from mrie.warehouse import WarehouseStatus, read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = "IR-R1 — Governed Incremental Refresh Live Retrieval"
+CURRENT_CHECKPOINT: Final[str] = (
+    "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+)
 CURRENT_PHASE_SUBSTRING: Final[str] = (
-    "**Active checkpoint:** `IR-R1 — Governed Incremental Refresh Live Retrieval`."
+    "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
+)
+CURRENT_CANDIDATE_STATUS: Final[str] = (
+    "IR-S1 Replacement Full Candidate 9 — OFFLINE / UNEXECUTED / IMPLEMENTATION_CANDIDATE / "
+    "NOT_ACCEPTED / NOT_EXECUTABLE"
+)
+CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
+    "no accepted or executable broker exists",
+    "Replacement Candidate 9 may proceed only as offline design and implementation; no authority was consumed.",
 )
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
@@ -964,10 +974,14 @@ def collect_checks(
     )
 
     try:
-        phase_current = CURRENT_PHASE_SUBSTRING in safe_read_text(
-            root / "docs/CURRENT_PHASE.md", root
+        current_phase_text = safe_read_text(root / "docs/CURRENT_PHASE.md", root)
+        phase_current = CURRENT_PHASE_SUBSTRING in current_phase_text and all(
+            anchor in current_phase_text for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS
         )
-        phase_failure = f"CURRENT_PHASE.md does not identify {CURRENT_PHASE_SUBSTRING}."
+        phase_failure = (
+            "CURRENT_PHASE.md does not preserve the active checkpoint and Candidate 9 "
+            "offline/unexecuted/not-accepted/not-executable governance anchors."
+        )
     except GovernedFileError:
         phase_current = False
         phase_failure = "CURRENT_PHASE.md could not be read safely."
@@ -975,7 +989,10 @@ def collect_checks(
         _result(
             "phase.current",
             phase_current,
-            f"CURRENT_PHASE.md identifies {CURRENT_PHASE_SUBSTRING}.",
+            (
+                f"CURRENT_PHASE.md identifies {CURRENT_PHASE_SUBSTRING}; "
+                f"candidate status: {CURRENT_CANDIDATE_STATUS}."
+            ),
             phase_failure,
         )
     )

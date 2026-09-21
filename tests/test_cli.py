@@ -13,7 +13,7 @@ import typer
 from typer.testing import CliRunner
 
 from mrie.cli import app
-from mrie.doctor import CheckStatus, DoctorCheck, build_report
+from mrie.doctor import CURRENT_CANDIDATE_STATUS, CheckStatus, DoctorCheck, build_report
 from mrie.errors import DoctorError, SourceAccessNotAuthorizedError, WarehouseError
 from tests.support import create_governed_root
 
@@ -213,10 +213,15 @@ def test_console_script(arguments: list[str], expected: str) -> None:
 
 
 def test_cli_doctor_human_output() -> None:
+    assert CURRENT_CANDIDATE_STATUS == (
+        "IR-S1 Replacement Full Candidate 9 — OFFLINE / UNEXECUTED / IMPLEMENTATION_CANDIDATE / "
+        "NOT_ACCEPTED / NOT_EXECUTABLE"
+    )
     result = RUNNER.invoke(app, ["doctor", "--offline-no-protected-data"])
     assert result.exit_code == 0, result.output
     assert "Overall: PASS" in result.stdout
-    assert "IR-R1 — Governed Incremental Refresh Live Retrieval" in result.stdout
+    assert "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof" in result.stdout
+    assert CURRENT_CANDIDATE_STATUS in result.stdout
     assert "Raw inventory was deliberately not opened" in result.stdout
 
 
@@ -226,7 +231,12 @@ def test_cli_doctor_json_output() -> None:
     payload = json.loads(result.stdout)
     assert payload["counts"]["FAIL"] == 0
     assert payload["tool_version"] == "0.1.0a0"
+    assert payload["current_checkpoint"] == (
+        "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+    )
     checks = {check["identifier"]: check for check in payload["checks"]}
+    assert checks["phase.current"]["status"] == "PASS"
+    assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
     assert checks["raw.inventory"]["status"] == "INFO"
     assert checks["data.scope"]["status"] == "INFO"
 

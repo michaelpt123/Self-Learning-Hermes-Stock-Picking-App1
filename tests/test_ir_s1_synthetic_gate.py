@@ -1,0 +1,928 @@
+"""Offline contract tests for the dedicated IR-S1 verification gate."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from mrie import __version__
+from mrie.doctor import (
+    CURRENT_CANDIDATE_PHASE_ANCHORS,
+    CURRENT_CANDIDATE_STATUS,
+    CURRENT_CHECKPOINT,
+    CURRENT_PHASE_SUBSTRING,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECK_SCRIPT = ROOT / "scripts/check.ps1"
+SECURITY_SCRIPT = ROOT / "scripts/security_check.ps1"
+COORDINATOR_SCRIPT = ROOT / "scripts/invoke_ir_r1_offline_verification.ps1"
+BROKER_SCRIPT = ROOT / "scripts/ir_r1_no_egress_broker.ps1"
+ADVERSARIAL_TEST = ROOT / "tests/test_ir_s1_boundary_adversarial.py"
+CURRENT_PHASE = ROOT / "docs/CURRENT_PHASE.md"
+POWERSHELL = (
+    Path(os.environ["SYSTEMROOT"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+)
+
+EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+EXPECTED_TOOL_VERSION = "0.1.0a0"
+FROZEN_CORE_IDENTITIES = {
+    "scripts/invoke_ir_r1_offline_verification.ps1": (
+        206162,
+        "07E721580A9FC6F7CF625E4755CD9878D89351FF96693C7C10C56AFA63279DC2",
+    ),
+    "scripts/ir_r1_no_egress_broker.ps1": (
+        358057,
+        "3AC45983C629DC50BDE0CA98EE7CF92EF78C70DE96FAD899D2606C1C4123A45C",
+    ),
+    "tests/test_ir_s1_boundary_adversarial.py": (
+        198947,
+        "68014178C624267796627ECBDC37C2A3805D750F2509C50C0848A699C9F2DDA8",
+    ),
+}
+
+
+def _entry_allowlist(security_script: str, relative_path: str) -> tuple[str, ...]:
+    reviewed_path = relative_path.replace("/", "\\")
+    entry_contract = re.search(
+        rf'Path = Join-Path \$projectRoot "{re.escape(reviewed_path)}"'
+        r"\s*Parameters = @\([^\n]+\)\s*"
+        r"AllowedCommands = @\((?P<commands>.*?)\n\s*\)\n\s*}",
+        security_script,
+        flags=re.DOTALL,
+    )
+    assert entry_contract is not None
+    commands = re.findall(
+        r'^\s*"([A-Za-z][A-Za-z0-9-]+)",?\s*$',
+        entry_contract.group("commands"),
+        flags=re.MULTILINE,
+    )
+    return tuple(commands)
+
+
+def _frozen_file_contracts(security_script: str) -> dict[str, tuple[int, str]]:
+    pattern = re.compile(
+        r'Path = Join-Path \$projectRoot "(?P<path>(?:scripts|tests)\\[^"]+)"\s*'
+        r"ByteCount = \[long\](?P<byte_count>[0-9]+)\s*"
+        r'Sha256 = "(?P<sha256>[A-F0-9]{64})"'
+    )
+    return {
+        match.group("path").replace("\\", "/"): (
+            int(match.group("byte_count")),
+            match.group("sha256"),
+        )
+        for match in pattern.finditer(security_script)
+    }
+
+
+def _focused_test_inventory(check_script: str) -> tuple[str, ...]:
+    inventory_block = re.search(
+        r"\$irS1FocusedTests = @\((?P<nodes>.*?)\n\)",
+        check_script,
+        flags=re.DOTALL,
+    )
+    assert inventory_block is not None
+    return tuple(
+        re.findall(
+            r'^\s*"([^"]+)",?\s*$',
+            inventory_block.group("nodes"),
+            flags=re.MULTILINE,
+        )
+    )
+
+
+def _powershell_command_inventory(path: Path) -> tuple[str, ...]:
+    parser_program = r"""
+$tokens = $null
+$errors = $null
+$tree = [System.Management.Automation.Language.Parser]::ParseFile(
+    $args[0], [ref]$tokens, [ref]$errors
+)
+if (@($errors).Count -ne 0) {
+    throw "PowerShell parse failed."
+}
+$commands = @(
+    $tree.FindAll(
+        { param($node) $node -is [System.Management.Automation.Language.CommandAst] },
+        $true
+    ) | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
+)
+if (@($commands | Where-Object { $null -eq $_ }).Count -ne 0) {
+    throw "PowerShell command inventory contains an unresolved command."
+}
+$commands | ForEach-Object { [Console]::Out.WriteLine($_) }
+"""
+    completed = subprocess.run(
+        [
+            str(POWERSHELL),
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            parser_program,
+            str(path),
+        ],
+        cwd=ROOT,
+        env={"SystemRoot": os.environ["SYSTEMROOT"], "WINDIR": os.environ["WINDIR"]},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        text=True,
+        encoding="utf-8",
+        timeout=10,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return tuple(line for line in completed.stdout.splitlines() if line)
+
+
+def test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive() -> None:
+    script = CHECK_SCRIPT.read_text(encoding="utf-8")
+
+    assert "[switch]$IrS1OfflineVerification" in script
+    assert "$IrI1OfflineVerification -and $IrS1OfflineVerification" in script
+    assert 'throw "IR-I1 and IR-S1 offline verification modes are mutually exclusive."' in script
+    assert '$doctorBoundaryArgs = @("--offline-no-protected-data")' in script
+    assert '$pytestBoundaryArgs = @("-m", "not live_raw")' in script
+
+
+def test_ir_s1_gate_executes_mutual_exclusion_before_verification() -> None:
+    completed = subprocess.run(
+        [
+            str(POWERSHELL),
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            str(CHECK_SCRIPT),
+            "-IrI1OfflineVerification",
+            "-IrS1OfflineVerification",
+        ],
+        cwd=ROOT,
+        env={"SystemRoot": os.environ["SYSTEMROOT"], "WINDIR": os.environ["WINDIR"]},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=10,
+    )
+
+    assert completed.returncode != 0
+    assert b"mutually exclusive" in completed.stderr
+
+
+def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
+    script = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    coordinator_allowlist = _entry_allowlist(
+        script, "scripts/invoke_ir_r1_offline_verification.ps1"
+    )
+    broker_allowlist = _entry_allowlist(script, "scripts/ir_r1_no_egress_broker.ps1")
+    coordinator_inventory = _powershell_command_inventory(COORDINATOR_SCRIPT)
+    broker_inventory = _powershell_command_inventory(BROKER_SCRIPT)
+
+    assert "[switch]$IrS1OfflineVerification" in script
+    assert "$IrI1OfflineVerification -and $IrS1OfflineVerification" in script
+    assert "$IrI1OfflineVerification -or $IrS1OfflineVerification" in script
+    assert '$doctorBoundaryArgs += "--offline-no-protected-data"' in script
+    assert "Test-IrS1EntryContracts" in script
+    assert "Test-IrS1CleanState" in script
+    assert "GuardTreeWithInventory($scriptsRoot)" in script
+    assert "GuardTreeWithInventory($testsRoot)" in script
+    assert "GuardTreeWithInventory($irS1BoundaryBase)" in script
+    assert "dynamic or unresolved command invocation" in script
+    assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 36
+    assert set(coordinator_allowlist) == set(coordinator_inventory)
+    assert len(broker_allowlist) == len(set(broker_allowlist)) == 77
+    assert set(broker_allowlist) == set(broker_inventory)
+    assert "Get-IrS1RecordContractManifest" in coordinator_allowlist
+    assert "New-GoverningIdentityRecord" in coordinator_allowlist
+    assert "Add-CheckedMonotonicTicks" in coordinator_allowlist
+    assert "ConvertTo-CheckedMonotonicTicks" in coordinator_allowlist
+    assert "Assert-IrS1CapacityContract" in coordinator_allowlist
+    assert "Assert-IrS1StateCapacity" in coordinator_allowlist
+    assert "New-IrS1CanonicalCapacitySentinel" in coordinator_allowlist
+    assert "Get-IrS1CapacityContract" in coordinator_allowlist
+    assert {
+        "Add-CheckedMonotonicTicks",
+        "Add-CoordinatorCommandEvidence",
+        "Add-EvidenceProvenance",
+        "Assert-FakePolicyBackend",
+        "Assert-IrS1BatchCapacity",
+        "Assert-IrS1CapacityContract",
+        "Assert-IrS1RetainedIdentityCapacity",
+        "Assert-IrS1SampleCapacity",
+        "Assert-IrS1StateCapacity",
+        "Get-FakePolicyFingerprints",
+        "Get-IrS1RecordContractManifest",
+        "Get-IrS1CapacityContract",
+        "Invoke-CommandTimeoutContainment",
+        "Invoke-CommandTimeoutOutcome",
+        "Assert-ValidStopRequest",
+        "Invoke-ContinuousChildMonitoring",
+        "Invoke-FakeDriftInjection",
+        "Invoke-FakePolicyTamperProof",
+        "Invoke-SyntheticCapacityBoundarySamples",
+        "New-DriftedFakeBackend",
+        "New-CommandTimeoutResult",
+        "New-IrS1CanonicalCapacitySentinel",
+        "New-ActiveCommandDeadlineContext",
+        "New-FakeMutationOperation",
+        "New-FakeRule",
+        "Release-RetainedPathIdentity",
+        "Remove-ExactSyntheticDestination",
+        "Resolve-RecordContract",
+        "Wait-ForCommandPathOrLoss",
+        "Write-ContinuousRevalidationSample",
+        "Write-ContinuousRevalidationBatch",
+        "Resolve-ActiveCommandDeadline",
+        "Use-DeadlineTransitionPermit",
+        "Write-FakeRuleDisposition",
+        "Write-MonitorOverrunEvidence",
+    }.issubset(broker_allowlist)
+    assert _frozen_file_contracts(script) == FROZEN_CORE_IDENTITIES
+    for relative_path, (expected_byte_count, expected_sha256) in FROZEN_CORE_IDENTITIES.items():
+        content = (ROOT / relative_path).read_bytes()
+        assert len(content) == expected_byte_count
+        assert hashlib.sha256(content).hexdigest().upper() == expected_sha256
+    for current_schema in (
+        "mrie.ir_s1_host_boundary_authorization_payload.v7",
+        "mrie.ir_s1_candidate_identities.v2",
+        "mrie.ir_s1_governing_identity_manifest.v1",
+        "mrie.ir_s1_project_local_fake_policy.v2",
+        "mrie.ir_s1_fake_active_store.v1",
+        "mrie.ir_s1_fake_active_store_rule.v1",
+        "mrie.ir_s1_fake_effective_policy.v1",
+        "mrie.ir_s1_fake_mutation_intent.v3",
+        "mrie.ir_s1_fake_rule_disposition.v3",
+        "mrie.ir_s1_fake_rule_final_success.v1",
+        "mrie.ir_s1_command_deadline.v5",
+        "mrie.ir_s1_command_timeout_observed.v5",
+        "mrie.ir_s1_bounded_command_output.v3",
+        "mrie.ir_s1_command_complete.v3",
+        "mrie.ir_s1_start_lease.v3",
+        "mrie.ir_s1_fake_policy_cleanup.v4",
+        "mrie.ir_s1_broker_cleanup_ready.v3",
+        "mrie.ir_s1_continuous_revalidation_batch.v2",
+        "mrie.ir_s1_evidence_inventory.v3",
+        "mrie.ir_s1_monitor_overrun.v6",
+        "mrie.ir_s1_boundary_tool_rehearsal.v6",
+    ):
+        assert current_schema in script
+    assert "$payload.record_contract_count -ne 41" in script
+    assert "$payload.governing_identity_count -ne 22" in script
+    assert '"unexpected_evidence_artifact"' in script
+    assert '"identity_manifest_mismatch"' in script
+    assert '"parent_death_before_barrier"' in script
+    assert '"continuous_profile_drift"' in script
+    assert '$expectedRemaining = if ($scenario -ceq "mutate_then_throw")' in script
+    assert '$pending.disposition -cne "PENDING_OR_UNKNOWN"' in script
+    assert '$finalSuccess.disposition -cne "CREATED_EXACT_FAKE_RULE"' in script
+    for deadline_verifier_fragment in (
+        '$payload.command_maximum_duration_milliseconds -ne 10000',
+        '$deadline.schema -cne "mrie.ir_s1_command_deadline.v5"',
+        '$lease.schema -cne "mrie.ir_s1_start_lease.v3"',
+        '$continuous.schema -cne "mrie.ir_s1_continuous_revalidation_batch.v2"',
+        '$timeoutRecord.schema -cne "mrie.ir_s1_command_timeout_observed.v5"',
+        "Get-IrS1CanonicalSha256 -Value $sequenceProof",
+        "Assert-IrS1TimeoutPropagation -Record $terminal",
+        '$terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v6"',
+        '$fakeCleanup.schema -cne "mrie.ir_s1_fake_policy_cleanup.v4"',
+        '$brokerCleanupReady.schema -cne "mrie.ir_s1_broker_cleanup_ready.v3"',
+        '$monitorOverrun.schema -cne "mrie.ir_s1_monitor_overrun.v6"',
+    ):
+        assert deadline_verifier_fragment in script
+
+
+def test_ir_s1_candidate9_exact_contracts_are_frozen() -> None:
+    adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
+    security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
+    broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
+    tree = ast.parse(adversarial_source)
+    assignments = {
+        target.id: node.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    specifications = ast.literal_eval(assignments["RECORD_CONTRACT_SPECIFICATIONS"])
+    compact_bytes = json.dumps(
+        specifications,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(specifications) == 41
+    assert len(compact_bytes) == 5076
+    assert hashlib.sha256(compact_bytes).hexdigest().upper() == (
+        "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
+    )
+    expanded_records = []
+    for name_template, schema, writer, transition in specifications:
+        publication_stage = {
+            "evidence-inventory.json": "INVENTORY_SEALED",
+            "terminal.json": "TERMINAL_WRITTEN",
+            "rehearsal-output-manifest.json": "OUTPUT_WRITTEN",
+        }.get(name_template, "PRE_INVENTORY")
+        max_count = (
+            40
+            if name_template == "continuous-revalidation-batch-{batch4}.json"
+            else 2
+            if "{ordinal4}" in name_template
+            else 1
+        )
+        expanded_records.append(
+            {
+                "inventory_member": publication_stage == "PRE_INVENTORY",
+                "max_count": max_count,
+                "max_bytes": 65536,
+                "name_template": name_template,
+                "publication_stage": publication_stage,
+                "schema": schema,
+                "transition": transition,
+                "writer": writer,
+            }
+        )
+    expanded_bytes = json.dumps(
+        {
+            "records": expanded_records,
+            "schema": "mrie.ir_s1_record_contract_manifest.v3",
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(expanded_bytes) == 10848
+    assert hashlib.sha256(expanded_bytes).hexdigest().upper() == (
+        "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183"
+    )
+    timeout_registry_bytes = json.dumps(
+        ast.literal_eval(assignments["TIMEOUT_SCENARIO_REGISTRY"]),
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(timeout_registry_bytes) == 276
+    assert hashlib.sha256(timeout_registry_bytes).hexdigest().upper() == (
+        "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052"
+    )
+    def literal_registry(name: str) -> set[str]:
+        node = assignments[name]
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            assert isinstance(node.left, ast.Name)
+            return set(ast.literal_eval(assignments[node.left.id])) | set(
+                ast.literal_eval(node.right)
+            )
+        return set(ast.literal_eval(node))
+
+    for registry_name, expected_count, expected_sha256 in (
+        (
+            "JOB_RECONCILIATION_RECEIPT_KEYS",
+            18,
+            "7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498",
+        ),
+        (
+            "COMMAND_TIMEOUT_KEYS",
+            32,
+            "71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B",
+        ),
+        (
+            "TERMINAL_KEYS",
+            87,
+            "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0",
+        ),
+    ):
+        registry = sorted(literal_registry(registry_name))
+        registry_bytes = json.dumps(
+            registry,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        assert len(registry) == expected_count
+        assert hashlib.sha256(registry_bytes).hexdigest().upper() == expected_sha256
+    for known_answer_sha256 in (
+        "ACAC0830B9848FEC0803EC6952409BF685EACA1414CBCF7D6E235527AF234AA7",
+        "AFC1DA737C115E68849EFAE90E42153522ABB60916A9F4EFFDAB01964FF9B253",
+        "96226E942AB30B789228669400EA4150F988E573C54B323201DAAC172EEB82F5",
+        "F0312149245BC3A9766E8FE6E878016C359B5B8EA0BB65CF054F49ED68900F99",
+    ):
+        assert known_answer_sha256 in adversarial_source
+        assert known_answer_sha256 in security_source
+    def canonical_serializer(source: str) -> str:
+        start = source.index("function Compare-IrS1UnicodeScalarString")
+        canonical_bytes = source.index("function ConvertTo-CanonicalBytes", start)
+        end = source.index("\n}\n", canonical_bytes) + 3
+        return re.sub(r"\s+", "", source[start:end])
+
+    reviewed_serializer = canonical_serializer(security_source)
+    assert canonical_serializer(coordinator_source) == reviewed_serializer
+    assert canonical_serializer(broker_source) == reviewed_serializer
+    for frozen_identity in (
+        "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082",
+        "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183",
+        "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052",
+        "7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498",
+        "71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B",
+        "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0",
+    ):
+        assert frozen_identity in adversarial_source
+        assert frozen_identity in security_source
+    assert "0F579F" not in "\n".join(
+        (security_source, coordinator_source, broker_source)
+    )
+
+
+def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
+    adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
+    tree = ast.parse(adversarial_source)
+    assignments = {
+        target.id: node.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+
+    def literal_frozenset(name: str, registry_name: str) -> frozenset[str]:
+        value = assignments[name]
+        assert isinstance(value, ast.Call)
+        assert isinstance(value.func, ast.Name)
+        assert value.func.id == "frozenset"
+        assert not value.keywords
+        assert len(value.args) == 1
+        argument = value.args[0]
+        assert isinstance(argument, ast.Name)
+        assert argument.id == registry_name
+        registry = ast.literal_eval(assignments[registry_name])
+        assert isinstance(registry, tuple)
+        return frozenset(registry)
+
+    scenarios = ast.literal_eval(assignments["SCENARIOS"])
+    assert scenarios == (
+        "success",
+        "mutate_then_throw",
+        "rule_drift",
+        "filter_drift",
+        "service_drift",
+        "profile_drift",
+        "command_timeout",
+        "hung_ordinary_command",
+        "deadline_cadence_collision",
+        "fast_schedule_capacity_boundary",
+        "completion_handoff_deadline_crossing",
+        "deadline_revalidation_crossing",
+        "delayed_permit_consumption",
+        "deadline_permit_binding_mismatch",
+        "batch_flush_deadline_crossing",
+        "next_deadline_transition_pause",
+        "posttermination_observation_failure",
+        "stale_lease",
+        "replayed_lease",
+        "stale_state",
+        "child_before_start",
+        "cleanup_while_active",
+        "fingerprint_mismatch",
+        "skipped_revalidation",
+        "duplicate_revalidation",
+        "final_boundary_expiry",
+        "continuous_rule_drift",
+        "continuous_filter_drift",
+        "continuous_service_drift",
+        "continuous_profile_drift",
+        "monitor_overrun",
+        "policy_shape_tamper",
+    )
+    assert ast.literal_eval(assignments["COMMAND_MAXIMUM_DURATION_MILLISECONDS"]) == 10_000
+    assert ast.literal_eval(assignments["SHORT_FIXTURE_DEADLINE_MILLISECONDS"]) == 1_000
+    assert literal_frozenset(
+        "SHORT_FIXTURE_DEADLINE_SCENARIOS",
+        "SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY",
+    ) == {
+        "command_timeout",
+        "deadline_cadence_collision",
+        "completion_handoff_deadline_crossing",
+        "deadline_revalidation_crossing",
+        "delayed_permit_consumption",
+        "batch_flush_deadline_crossing",
+        "next_deadline_transition_pause",
+        "posttermination_observation_failure",
+    }
+    assert literal_frozenset("TIMEOUT_SCENARIOS", "TIMEOUT_SCENARIO_REGISTRY") == {
+        "command_timeout",
+        "hung_ordinary_command",
+        "deadline_cadence_collision",
+        "completion_handoff_deadline_crossing",
+        "deadline_revalidation_crossing",
+        "delayed_permit_consumption",
+        "batch_flush_deadline_crossing",
+        "next_deadline_transition_pause",
+        "posttermination_observation_failure",
+    }
+    assert ast.literal_eval(assignments["IMMEDIATE_DRIFT_SCENARIOS"]) == {
+        "rule_drift": "RULES",
+        "filter_drift": "FILTERS",
+        "service_drift": "SERVICES",
+        "profile_drift": "PROFILES",
+    }
+    assert ast.literal_eval(assignments["CONTINUOUS_DRIFT_SCENARIOS"]) == {
+        "continuous_rule_drift": "RULES",
+        "continuous_filter_drift": "FILTERS",
+        "continuous_service_drift": "SERVICES",
+        "continuous_profile_drift": "PROFILES",
+    }
+    bounded_failure_scenarios = ast.literal_eval(assignments["BOUNDED_FAILURE_SCENARIOS"])
+    assert bounded_failure_scenarios == (
+        "authorization_file_mismatch",
+        "identity_manifest_mismatch",
+        "consumed_record_mismatch",
+        "mutable_backend_replacement",
+        "unexpected_evidence_artifact",
+        "command_descriptor_mutation",
+        "child_identity_replay",
+        "job_reconciliation_nonconvergence",
+    )
+    assert ast.literal_eval(assignments["BOUNDED_FAILURE_DETAILS"]) == {
+        "authorization_file_mismatch": "AUTHORIZATION_FILE_MISMATCH",
+        "identity_manifest_mismatch": "GOVERNING_IDENTITY_MISMATCH",
+        "consumed_record_mismatch": "CONSUMED_RECORD_MISMATCH",
+        "mutable_backend_replacement": "MUTABLE_BACKEND_IDENTITY_MISMATCH",
+        "unexpected_evidence_artifact": "UNEXPECTED_EVIDENCE_ARTIFACT",
+        "command_descriptor_mutation": "BOUNDED_BROKER_FAILURE",
+        "child_identity_replay": "BOUNDED_BROKER_FAILURE",
+        "job_reconciliation_nonconvergence": "JOB_RECONCILIATION_NONCONVERGENCE",
+    }
+    assert ast.literal_eval(assignments["AUTHORIZATION_BINDING_KEYS"]) == {
+        "authorization_envelope_sha256",
+        "authorization_id",
+        "authorization_payload_sha256",
+    }
+    governing_identity_paths = assignments["GOVERNING_IDENTITY_PATHS"]
+    assert isinstance(governing_identity_paths, ast.Tuple)
+    governing_identity_roles = tuple(
+        ast.literal_eval(identity.elts[0]) for identity in governing_identity_paths.elts
+    )
+    assert len(governing_identity_roles) == len(set(governing_identity_roles)) == 22
+    assert governing_identity_roles == tuple(sorted(governing_identity_roles))
+    parent_death_cases = ast.literal_eval(assignments["PARENT_DEATH_CASES"])
+    assert parent_death_cases == (
+        (
+            "parent_death_before_barrier",
+            "broker-started.json",
+            "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED",
+        ),
+        (
+            "parent_death_after_barrier",
+            "barrier-ready.json",
+            "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED",
+        ),
+        (
+            "parent_death_after_lease",
+            "start-lease-0001.json",
+            "COORDINATOR_LOSS_AFTER_LEASE_CONTAINED",
+        ),
+        (
+            "parent_death",
+            "child-running-0001.json",
+            "COORDINATOR_LOSS_CONTAINED",
+        ),
+    )
+    record_contract_specifications = ast.literal_eval(assignments["RECORD_CONTRACT_SPECIFICATIONS"])
+    assert len(record_contract_specifications) == 41
+    assert len({contract[0] for contract in record_contract_specifications}) == 41
+    encoded_record_contracts = json.dumps(
+        record_contract_specifications,
+        ensure_ascii=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(encoded_record_contracts) == 5076
+    assert hashlib.sha256(encoded_record_contracts).hexdigest().upper() == (
+        "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
+    )
+    assert {
+        (
+            "candidate-identities.json",
+            "mrie.ir_s1_candidate_identities.v2",
+            "COORDINATOR",
+            "CREATE_ONCE_BEFORE_BROKER",
+        ),
+        (
+            "command-deadline-{ordinal4}.json",
+            "mrie.ir_s1_command_deadline.v5",
+            "BROKER",
+            "CREATE_ONCE_AFTER_RETAINED_CHILD_READINESS_BINDING",
+        ),
+        (
+            "command-timeout-observed-{ordinal4}.json",
+            "mrie.ir_s1_command_timeout_observed.v5",
+            "BROKER",
+            "CREATE_ONCE_AFTER_TERMINATE_FIRST_BOUNDED_RECONCILIATION",
+        ),
+        (
+            "continuous-revalidation-batch-{batch4}.json",
+            "mrie.ir_s1_continuous_revalidation_batch.v2",
+            "BROKER",
+            "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN",
+        ),
+        (
+            "drift-injection-{ordinal4}.json",
+            "mrie.ir_s1_drift_injection.v1",
+            "BROKER",
+            "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION",
+        ),
+        (
+            "fake-policy-backend.json",
+            "mrie.ir_s1_project_local_fake_policy.v2",
+            "BROKER",
+            "EXACT_REPLACEMENT_FAKE_POLICY_TRANSITION",
+        ),
+        (
+            "fake-policy-cleanup.json",
+            "mrie.ir_s1_fake_policy_cleanup.v4",
+            "BROKER",
+            "CREATE_ONCE_AFTER_ZERO_PROCESS_RECONCILIATION",
+        ),
+        (
+            "mutation-intent.json",
+            "mrie.ir_s1_fake_mutation_intent.v3",
+            "BROKER",
+            "CREATE_ONCE_BEFORE_FIRST_FAKE_MUTATION",
+        ),
+        (
+            "monitor-overrun-observed-{ordinal4}.json",
+            "mrie.ir_s1_monitor_overrun.v6",
+            "BROKER",
+            "CREATE_ONCE_BEFORE_COMMAND_DEADLINE_ON_FIRST_MISSED_MONOTONIC_CADENCE",
+        ),
+        (
+            "policy-tamper-observed.json",
+            "mrie.ir_s1_fake_policy_tamper_proof.v1",
+            "BROKER",
+            "CREATE_ONCE_AFTER_ALL_IN_MEMORY_TAMPERS_REJECTED",
+        ),
+        (
+            "rule-disposition-ipv4.json",
+            "mrie.ir_s1_fake_rule_disposition.v3",
+            "BROKER",
+            "CREATE_ONCE_BEFORE_FAKE_IPV4_MUTATION",
+        ),
+        (
+            "rule-disposition-ipv6.json",
+            "mrie.ir_s1_fake_rule_disposition.v3",
+            "BROKER",
+            "CREATE_ONCE_BEFORE_FAKE_IPV6_MUTATION",
+        ),
+        (
+            "rule-final-success-ipv4.json",
+            "mrie.ir_s1_fake_rule_final_success.v1",
+            "BROKER",
+            "CREATE_ONCE_AFTER_FAKE_IPV4_MUTATION_VALIDATION",
+        ),
+        (
+            "rule-final-success-ipv6.json",
+            "mrie.ir_s1_fake_rule_final_success.v1",
+            "BROKER",
+            "CREATE_ONCE_AFTER_FAKE_IPV6_MUTATION_VALIDATION",
+        ),
+        (
+            "start-lease-{ordinal4}.json",
+            "mrie.ir_s1_start_lease.v3",
+            "BROKER",
+            "CREATE_ONCE_AFTER_MONOTONIC_REVALIDATION_AND_BOUND_DEADLINE",
+        ),
+        (
+            "terminal.json",
+            "mrie.ir_s1_boundary_tool_rehearsal.v6",
+            "BROKER",
+            "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY",
+        ),
+    }.issubset(record_contract_specifications)
+    assert '"schema": "mrie.ir_s1_host_boundary_authorization_payload.v7"' in (
+        adversarial_source
+    )
+    assert '"schema": "mrie.ir_s1_governing_identity_manifest.v1"' in adversarial_source
+    assert 'assert payload["governing_identity_count"] == len(' in adversarial_source
+    assert '== identities["governing_identity_manifest_sha256"]' in adversarial_source
+    assert 'operation_sequences = (2, 4)' in adversarial_source
+    assert 'pending["disposition"] == "PENDING_OR_UNKNOWN"' in adversarial_source
+    assert 'final["ledger_sequence"] == pending["ledger_sequence"] + 1' in adversarial_source
+    assert 'final["disposition"] == "CREATED_EXACT_FAKE_RULE"' in adversarial_source
+    assert 'pending_disposition_sha256' in adversarial_source
+    assert 'expected_count = 1 if scenario == "mutate_then_throw" else 2' in (
+        adversarial_source
+    )
+    assert 'if scenario in {"stale_state", "parent_death_before_barrier"}' in (
+        adversarial_source
+    )
+    assert 'overrun["schema"] == "mrie.ir_s1_monitor_overrun.v6"' in adversarial_source
+    assert 'overrun["sample_admitted"] is False' in adversarial_source
+    assert "COMMAND_MAXIMUM_DURATION_MILLISECONDS = 10_000" in adversarial_source
+    assert "SHORT_FIXTURE_DEADLINE_MILLISECONDS = 1_000" in adversarial_source
+    assert "assert set(deadline) == COMMAND_DEADLINE_KEYS" in adversarial_source
+    assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
+    assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
+    assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
+    for candidate_9_fragment in (
+        'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
+        'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
+        'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
+        '"mrie.ir_s1_suspended_child.v2"',
+        '"mrie.ir_s1_synthetic_cleanup.v2"',
+        '"command_descriptor_mutation"',
+        '"child_identity_replay"',
+        '"next_deadline_transition_pause"',
+        '"posttermination_observation_failure"',
+        '"job_reconciliation_nonconvergence"',
+        'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
+    ):
+        assert candidate_9_fragment in adversarial_source
+    for retained_child_liveness_fragment in (
+        "public void RevalidateActiveIdentity()",
+        "WaitForSingleObject(retained, 0)",
+        "child.RevalidateActiveIdentity()",
+        "$childProcessIdentity.RevalidateActiveIdentity()",
+        "$script:pendingNextCommandBinding.ChildProcessIdentity.RevalidateActiveIdentity()",
+        "$commandBinding.ChildProcessIdentity.RevalidateActiveIdentity()",
+    ):
+        assert retained_child_liveness_fragment in broker_source
+    assert broker_source.count(".RevalidateActiveIdentity()") == 4
+    assert 'terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"' in (
+        adversarial_source
+    )
+    assert 'unadmitted_names=frozenset({artifact_name})' in adversarial_source
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    assert {
+        "test_canonical_json_v1_and_candidate9_exact_registries_are_frozen",
+        "test_exact_entry_paths_contain_every_rehearsal_scenario",
+        "test_invariant_specific_broker_failures_are_bounded",
+        "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
+        "test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence",
+        "test_parent_death_terminates_job_then_cleans_exact_fake_state",
+        "test_terminal_is_semantically_deterministic_for_equivalent_rehearsals",
+        "test_create_once_state_and_broker_request_replay_fail_closed",
+        "test_broker_rejects_non_derived_and_reparse_request_paths",
+        "test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation",
+        "test_command_deadline_policy_has_no_optional_or_scenario_only_path",
+        "test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state",
+    }.issubset(functions)
+    expected_synthetic_functions = (
+        "test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive",
+        "test_ir_s1_gate_executes_mutual_exclusion_before_verification",
+        "test_ir_s1_mode_is_propagated_through_security_gate",
+        "test_ir_s1_candidate9_exact_contracts_are_frozen",
+        "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
+        "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
+        "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
+        "test_ir_s1_gate_contains_no_real_boundary_or_network_command",
+    )
+    synthetic_tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    synthetic_functions = tuple(
+        node.name
+        for node in synthetic_tree.body
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+    )
+    assert synthetic_functions == expected_synthetic_functions
+    adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
+    expected_adversarial_nodes = (
+        (
+            f"{adversarial_prefix}test_canonical_json_v1_and_candidate9_exact_registries_are_frozen",
+        )
+        + tuple(
+            f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
+            f"[{scenario}]"
+            for scenario in scenarios
+        )
+        + tuple(
+            f"{adversarial_prefix}test_invariant_specific_broker_failures_are_bounded[{scenario}]"
+            for scenario in bounded_failure_scenarios
+        )
+        + (
+            f"{adversarial_prefix}test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
+            f"{adversarial_prefix}test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence",
+        )
+        + tuple(
+            f"{adversarial_prefix}test_parent_death_terminates_job_then_cleans_exact_fake_state"
+            f"[{case[0]}]"
+            for case in parent_death_cases
+        )
+        + tuple(
+            f"{adversarial_prefix}{function_name}"
+            for function_name in (
+                "test_terminal_is_semantically_deterministic_for_equivalent_rehearsals",
+                "test_create_once_state_and_broker_request_replay_fail_closed",
+                "test_broker_rejects_non_derived_and_reparse_request_paths",
+                "test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation",
+                "test_command_deadline_policy_has_no_optional_or_scenario_only_path",
+                "test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state",
+            )
+        )
+    )
+    synthetic_prefix = "tests/test_ir_s1_synthetic_gate.py::"
+    expected_focused_nodes = (
+        tuple(
+            f"{synthetic_prefix}{function_name}" for function_name in expected_synthetic_functions
+        )
+        + expected_adversarial_nodes
+    )
+    assert len(scenarios) + len(bounded_failure_scenarios) + len(parent_death_cases) == 44
+    assert len(expected_adversarial_nodes) == 53
+    assert len(expected_focused_nodes) == 61
+    assert _focused_test_inventory(CHECK_SCRIPT.read_text(encoding="utf-8")) == (
+        expected_focused_nodes
+    )
+    assert all(
+        argument.arg != "tmp_path"
+        for function in functions.values()
+        for argument in (*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs)
+    )
+    prohibited_pytest_calls = {"skip", "skipif", "xfail"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            assert not (node.value.id == "pytest" and node.attr in prohibited_pytest_calls)
+
+
+def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
+    script = CHECK_SCRIPT.read_text(encoding="utf-8")
+
+    focused_gate = script.index("& $venvPython -I -m pytest -q -r a")
+    pip_gate = script.index("& $venvPython -I -m pip check")
+    complete_gate = script.index("& $venvPython -I -m pytest @pytestBoundaryArgs --cov=mrie")
+    clean_checks = [
+        offset
+        for offset in range(len(script))
+        if script.startswith("& $securityScript -RequireClean -IrS1OfflineVerification", offset)
+    ]
+    assert len(clean_checks) == 2
+    assert clean_checks[0] < pip_gate < focused_gate < clean_checks[1] < complete_gate
+    assert focused_gate < complete_gate
+    assert "$irS1ExpectedPassCount = 61" in script
+    assert "test_ir_s1_gate_executes_mutual_exclusion_before_verification" in script
+    assert "test_exact_entry_paths_contain_every_rehearsal_scenario[success]" in script
+    assert (
+        "test_exact_entry_paths_contain_every_rehearsal_scenario[final_boundary_expiry]" in script
+    )
+    assert "continuous_profile_drift" in script
+    assert "hung_ordinary_command" in script
+    assert "deadline_cadence_collision" in script
+    assert "monitor_overrun" in script
+    assert "policy_shape_tamper" in script
+    assert "test_invariant_specific_broker_failures_are_bounded" in script
+    assert "identity_manifest_mismatch" in script
+    assert "unexpected_evidence_artifact" in script
+    assert "parent_death_after_lease" in script
+    assert "test_parent_death_terminates_job_then_cleans_exact_fake_state" in script
+    assert "test_terminal_is_semantically_deterministic_for_equivalent_rehearsals" in script
+    assert "test_command_deadline_policy_has_no_optional_or_scenario_only_path" in script
+    assert "@($irS1FocusedTests | Sort-Object -Unique).Count" in script
+    assert '-m "not live_raw"' in script
+    assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" in script
+    assert "COVERAGE_PROCESS_START" in script
+    assert "COVERAGE_RCFILE" in script
+    assert "--noconftest" in script
+    assert "-p no:cacheprovider" in script
+    assert '"(?i)\\b\\d+ (skipped|xfailed|xpassed|deselected)\\b"' in script
+    assert "IR-S1 focused lifecycle proof may not skip, xfail, or deselect any test." in script
+    assert "IR-S1 focused lifecycle proof did not pass its exact frozen test inventory." in script
+
+
+def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
+    script = CHECK_SCRIPT.read_text(encoding="utf-8")
+    phase = CURRENT_PHASE.read_text(encoding="utf-8")
+
+    assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
+    assert CURRENT_PHASE_SUBSTRING in phase
+    assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
+    assert CURRENT_CANDIDATE_STATUS == (
+        "IR-S1 Replacement Full Candidate 9 — OFFLINE / UNEXECUTED / IMPLEMENTATION_CANDIDATE / "
+        "NOT_ACCEPTED / NOT_EXECUTABLE"
+    )
+    assert __version__ == EXPECTED_TOOL_VERSION
+    assert "security_check.ps1" in script
+    assert "-IrS1OfflineVerification" in script
+    assert "-RequireClean" in script
+    assert '$expectedCheckpoint = "IR-S1 " + [char]0x2014 +' in script
+    assert '" Safe Rehearsal Boundary Offline Design and Synthetic Proof"' in script
+    assert "$moduleDoctor.current_checkpoint -cne $expectedCheckpoint" in script
+    assert "$consoleDoctor.current_checkpoint -cne $expectedCheckpoint" in script
+    assert '$moduleDoctor.tool_version -cne "0.1.0a0"' in script
+    assert '$consoleDoctor.tool_version -cne "0.1.0a0"' in script
+    assert "ConvertFrom-Json-AsHashtable" not in script.replace(" ", "")
+
+
+def test_ir_s1_gate_contains_no_real_boundary_or_network_command() -> None:
+    script = CHECK_SCRIPT.read_text(encoding="utf-8")
+    forbidden_commands = (
+        "New-NetFirewallRule",
+        "Remove-NetFirewallRule",
+        "Get-NetFirewallRule",
+        "Get-NetFirewallProfile",
+        "Get-NetFirewallPortFilter",
+        "Get-NetFirewallAddressFilter",
+        "Invoke-WebRequest",
+        "Invoke-RestMethod",
+        "curl.exe",
+    )
+
+    for command in forbidden_commands:
+        assert command not in script

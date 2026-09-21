@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [switch]$IrI1OfflineVerification
+    [switch]$IrI1OfflineVerification,
+    [switch]$IrS1OfflineVerification
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,7 +16,80 @@ $coverageJson = Join-Path $projectRoot ".mrie-coverage-check.json"
 $securityScript = Join-Path $projectRoot "scripts\security_check.ps1"
 $doctorBoundaryArgs = @()
 $pytestBoundaryArgs = @()
-if ($IrI1OfflineVerification) {
+$irS1FocusedTests = @(
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_executes_mutual_exclusion_before_verification",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_mode_is_propagated_through_security_gate",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate9_exact_contracts_are_frozen",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_python_harness_has_exact_non_skippable_inventory",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_runs_focused_proof_before_complete_gate",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_contains_no_real_boundary_or_network_command",
+    "tests/test_ir_s1_boundary_adversarial.py::test_canonical_json_v1_and_candidate9_exact_registries_are_frozen",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[success]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[mutate_then_throw]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[rule_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[filter_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[service_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[profile_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[command_timeout]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[hung_ordinary_command]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[deadline_cadence_collision]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[fast_schedule_capacity_boundary]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[completion_handoff_deadline_crossing]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[deadline_revalidation_crossing]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[delayed_permit_consumption]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[deadline_permit_binding_mismatch]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[batch_flush_deadline_crossing]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[next_deadline_transition_pause]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[posttermination_observation_failure]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[stale_lease]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[replayed_lease]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[stale_state]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[child_before_start]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[cleanup_while_active]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[fingerprint_mismatch]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[skipped_revalidation]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[duplicate_revalidation]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[final_boundary_expiry]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[continuous_rule_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[continuous_filter_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[continuous_service_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[continuous_profile_drift]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[monitor_overrun]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[policy_shape_tamper]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[authorization_file_mismatch]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[identity_manifest_mismatch]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[consumed_record_mismatch]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[mutable_backend_replacement]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[unexpected_evidence_artifact]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[command_descriptor_mutation]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[child_identity_replay]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_invariant_specific_broker_failures_are_bounded[job_reconciliation_nonconvergence]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
+    "tests/test_ir_s1_boundary_adversarial.py::test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence",
+    "tests/test_ir_s1_boundary_adversarial.py::test_parent_death_terminates_job_then_cleans_exact_fake_state[parent_death_before_barrier]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_parent_death_terminates_job_then_cleans_exact_fake_state[parent_death_after_barrier]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_parent_death_terminates_job_then_cleans_exact_fake_state[parent_death_after_lease]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_parent_death_terminates_job_then_cleans_exact_fake_state[parent_death]",
+    "tests/test_ir_s1_boundary_adversarial.py::test_terminal_is_semantically_deterministic_for_equivalent_rehearsals",
+    "tests/test_ir_s1_boundary_adversarial.py::test_create_once_state_and_broker_request_replay_fail_closed",
+    "tests/test_ir_s1_boundary_adversarial.py::test_broker_rejects_non_derived_and_reparse_request_paths",
+    "tests/test_ir_s1_boundary_adversarial.py::test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation",
+    "tests/test_ir_s1_boundary_adversarial.py::test_command_deadline_policy_has_no_optional_or_scenario_only_path",
+    "tests/test_ir_s1_boundary_adversarial.py::test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state"
+)
+$irS1ExpectedPassCount = 61
+if (
+    $irS1FocusedTests.Count -ne $irS1ExpectedPassCount -or
+    @($irS1FocusedTests | Sort-Object -Unique).Count -ne $irS1ExpectedPassCount
+) {
+    throw "The frozen IR-S1 focused test inventory is invalid."
+}
+if ($IrI1OfflineVerification -and $IrS1OfflineVerification) {
+    throw "IR-I1 and IR-S1 offline verification modes are mutually exclusive."
+}
+if ($IrI1OfflineVerification -or $IrS1OfflineVerification) {
     $doctorBoundaryArgs = @("--offline-no-protected-data")
     $pytestBoundaryArgs = @("-m", "not live_raw")
 }
@@ -39,18 +113,120 @@ if (-not (Test-Path -LiteralPath $venvMrie -PathType Leaf)) {
 $env:PYTHONUTF8 = "1"
 Push-Location -LiteralPath $projectRoot
 try {
-    & $venvPython -m pip check
+    if ($IrS1OfflineVerification) {
+        & $securityScript -RequireClean -IrS1OfflineVerification
+        if ($LASTEXITCODE -ne 0) {
+            throw "IR-S1 pre-rehearsal clean-state or security check failed."
+        }
+    }
+
+    & $venvPython -I -m pip check
     if ($LASTEXITCODE -ne 0) { throw "pip check failed." }
 
-    & $venvPython -m pytest @pytestBoundaryArgs --cov=mrie --cov-branch --cov-report=term-missing `
-        --cov-report="json:$coverageJson" --cov-fail-under=90
-    if ($LASTEXITCODE -ne 0) { throw "pytest or the coverage gate failed." }
+    if ($IrS1OfflineVerification) {
+        $irS1PytestEnvironment = @(
+            "PYTEST_ADDOPTS",
+            "PYTEST_PLUGINS",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD"
+        )
+        $irS1PriorEnvironment = @{}
+        foreach ($environmentName in $irS1PytestEnvironment) {
+            $irS1PriorEnvironment[$environmentName] = [Environment]::GetEnvironmentVariable(
+                $environmentName,
+                [EnvironmentVariableTarget]::Process
+            )
+        }
+        try {
+            [Environment]::SetEnvironmentVariable(
+                "PYTEST_ADDOPTS", $null, [EnvironmentVariableTarget]::Process
+            )
+            [Environment]::SetEnvironmentVariable(
+                "PYTEST_PLUGINS", $null, [EnvironmentVariableTarget]::Process
+            )
+            [Environment]::SetEnvironmentVariable(
+                "PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1", [EnvironmentVariableTarget]::Process
+            )
+            $irS1FocusedOutput = @(
+                & $venvPython -I -m pytest -q -r a --color=no --noconftest `
+                    -p no:cacheprovider -W error @irS1FocusedTests -m "not live_raw" 2>&1
+            )
+            $irS1FocusedExitCode = $LASTEXITCODE
+        }
+        finally {
+            foreach ($environmentName in $irS1PytestEnvironment) {
+                [Environment]::SetEnvironmentVariable(
+                    $environmentName,
+                    $irS1PriorEnvironment[$environmentName],
+                    [EnvironmentVariableTarget]::Process
+                )
+            }
+        }
+        $irS1FocusedOutput | ForEach-Object { Write-Host $_ }
+        $irS1FocusedSummary = $irS1FocusedOutput -join "`n"
+        if ($irS1FocusedExitCode -ne 0) {
+            throw "IR-S1 synthetic rehearsal or adversarial pre-gate failed."
+        }
+        if ($irS1FocusedSummary -match "(?i)\b\d+ (skipped|xfailed|xpassed|deselected)\b") {
+            throw "IR-S1 focused lifecycle proof may not skip, xfail, or deselect any test."
+        }
+        if ($irS1FocusedSummary -cnotmatch "(?m)^$irS1ExpectedPassCount passed in [0-9]+(?:\.[0-9]+)?s$") {
+            throw "IR-S1 focused lifecycle proof did not pass its exact frozen test inventory."
+        }
 
-    $coverage = Get-Content -LiteralPath $coverageJson -Raw | ConvertFrom-Json -AsHashtable
-    $statementCoverage = 100.0 * $coverage["totals"]["covered_lines"] / `
-        $coverage["totals"]["num_statements"]
-    $branchCoverage = 100.0 * $coverage["totals"]["covered_branches"] / `
-        $coverage["totals"]["num_branches"]
+        & $securityScript -RequireClean -IrS1OfflineVerification
+        if ($LASTEXITCODE -ne 0) {
+            throw "IR-S1 post-rehearsal clean-state or security check failed."
+        }
+    }
+
+    if ($IrS1OfflineVerification) {
+        $irS1FullPytestEnvironment = @(
+            "COVERAGE_FILE",
+            "COVERAGE_PROCESS_START",
+            "COVERAGE_RCFILE",
+            "PYTEST_ADDOPTS",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD",
+            "PYTEST_PLUGINS"
+        )
+        $irS1FullPytestPriorEnvironment = @{}
+        foreach ($environmentName in $irS1FullPytestEnvironment) {
+            $irS1FullPytestPriorEnvironment[$environmentName] = [Environment]::GetEnvironmentVariable(
+                $environmentName,
+                [EnvironmentVariableTarget]::Process
+            )
+        }
+        try {
+            foreach ($environmentName in $irS1FullPytestEnvironment) {
+                [Environment]::SetEnvironmentVariable(
+                    $environmentName, $null, [EnvironmentVariableTarget]::Process
+                )
+            }
+            & $venvPython -I -m pytest @pytestBoundaryArgs --cov=mrie --cov-branch `
+                --cov-report=term-missing --cov-report="json:$coverageJson" --cov-fail-under=90
+            $fullPytestExitCode = $LASTEXITCODE
+        }
+        finally {
+            foreach ($environmentName in $irS1FullPytestEnvironment) {
+                [Environment]::SetEnvironmentVariable(
+                    $environmentName,
+                    $irS1FullPytestPriorEnvironment[$environmentName],
+                    [EnvironmentVariableTarget]::Process
+                )
+            }
+        }
+    }
+    else {
+        & $venvPython -m pytest @pytestBoundaryArgs --cov=mrie --cov-branch `
+            --cov-report=term-missing --cov-report="json:$coverageJson" --cov-fail-under=90
+        $fullPytestExitCode = $LASTEXITCODE
+    }
+    if ($fullPytestExitCode -ne 0) { throw "pytest or the coverage gate failed." }
+
+    $coverage = Get-Content -LiteralPath $coverageJson -Raw | ConvertFrom-Json
+    $statementCoverage = 100.0 * $coverage.totals.covered_lines / `
+        $coverage.totals.num_statements
+    $branchCoverage = 100.0 * $coverage.totals.covered_branches / `
+        $coverage.totals.num_branches
     if ($statementCoverage -lt 90.0) { throw "Statement coverage is below 90%." }
     if ($branchCoverage -lt 90.0) { throw "Branch coverage is below 90%." }
     Write-Host ("Statement coverage: {0:N2}%" -f $statementCoverage)
@@ -86,7 +262,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Module doctor JSON command failed." }
     $moduleDoctor = $moduleDoctorJson | ConvertFrom-Json
     if ($moduleDoctor.counts.FAIL -ne 0) { throw "Module doctor JSON reported a failed check." }
-    if ($moduleDoctor.current_checkpoint -cne "IR-R1 — Governed Incremental Refresh Live Retrieval") {
+    $expectedCheckpoint = "IR-S1 " + [char]0x2014 +
+        " Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+    if ($moduleDoctor.current_checkpoint -cne $expectedCheckpoint) {
         throw "Module doctor JSON reported the wrong checkpoint."
     }
     if ($moduleDoctor.tool_version -cne "0.1.0a0") {
@@ -129,6 +307,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Console doctor JSON command failed." }
     $consoleDoctor = $consoleDoctorJson | ConvertFrom-Json
     if ($consoleDoctor.counts.FAIL -ne 0) { throw "Console doctor JSON reported a failed check." }
+    if ($consoleDoctor.current_checkpoint -cne $expectedCheckpoint) {
+        throw "Console doctor JSON reported the wrong checkpoint."
+    }
+    if ($consoleDoctor.tool_version -cne "0.1.0a0") {
+        throw "Console doctor JSON reported the wrong tool version."
+    }
     if ($consoleDoctor.checks.identifier -notcontains "root.runtime_reparse") {
         throw "Console doctor JSON omitted the runtime-reparse check."
     }
@@ -140,8 +324,15 @@ try {
     }
 
     $allowReproductionBackup = $env:MRIE_PHASE1D_REPRODUCTION -eq "1"
-    & $securityScript -AllowReproductionBackup:$allowReproductionBackup `
-        -IrI1OfflineVerification:$IrI1OfflineVerification
+    if ($IrS1OfflineVerification) {
+        & $securityScript -RequireClean `
+            -AllowReproductionBackup:$allowReproductionBackup `
+            -IrS1OfflineVerification
+    }
+    else {
+        & $securityScript -AllowReproductionBackup:$allowReproductionBackup `
+            -IrI1OfflineVerification:$IrI1OfflineVerification
+    }
     if ($LASTEXITCODE -ne 0) { throw "Security and secret checks failed." }
 }
 finally {
