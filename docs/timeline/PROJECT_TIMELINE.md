@@ -1187,3 +1187,35 @@ This file is append-only after its initial creation. Future entries may add veri
   environment changes, IR-R1 artifacts, and every Tier 1 or later-phase action remain
   unauthorized. Post-execution evidence must receive a fresh independent exact-byte
   review before it can support any later decision.
+
+## September 21, 2026 — Candidate 9 gate fails before any rehearsal lifecycle
+
+- The default sandbox launcher first failed before project code with Windows
+  `CreateProcessAsUserW failed: 5`. The same exact accepted command was then run once
+  through the approved non-elevated host runner:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File
+  .\scripts\check.ps1 -IrS1OfflineVerification`.
+- After approximately 93 seconds, the first security check exited 1. The exact error
+  was `ConvertTo-CanonicalBytes : The variable '$utf8' cannot be retrieved because
+  it has not been set`, reported at `scripts/security_check.ps1:735` under strict
+  mode.
+- The security script had loaded its in-memory path guard and retained read guards,
+  then entered canonical known-answer verification. Candidate 9 has no `$utf8`
+  initialization; `ConvertTo-CanonicalBytes` at lines 671–674 contains the only
+  `$utf8` reference. The stop preceded entry-contract and clean-state validation,
+  `pip check`, all focused and full pytest runs, doctor, Ruff, mypy, and every
+  coordinator/broker rehearsal lifecycle.
+- Git remained clean. `reports/ir-s1-boundary` and `.mrie-coverage-check.json` were
+  absent. All nine Candidate 9 identities and the 1,174-byte ordered bundle digest
+  remained unchanged. No `PASS_SYNTHETIC` result or synthetic evidence exists.
+- Exact outcome is
+  [`../manifests/ir_s1_replacement_full_candidate_9_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_9_execution_outcome.md).
+  Candidate 9 becomes `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its earlier static approval and user
+  acceptance remain historical facts, not runtime proof.
+- No network/source access, elevation, real host-policy access or mutation, live
+  raw/private or `M:` access, dependency/environment change, IR-R1 artifact, or Tier
+  1 action occurred or was consumed. IR-S1 narrows to `OFFLINE_CORRECTION_ONLY /
+  NO_TIER_1_AUTHORITY` for a distinct Candidate 10. That correction requires a new
+  exact freeze, fresh independent static review, and new explicit user acceptance
+  before any synthetic execution.
