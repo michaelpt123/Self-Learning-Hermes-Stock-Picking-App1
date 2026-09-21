@@ -656,7 +656,7 @@ function Get-IrS1RecordContractManifest {
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
             "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
     ) {
-        throw "The compact Candidate 9 record-contract tuple registry identity is invalid."
+        throw "The compact Candidate 10 record-contract tuple registry identity is invalid."
     }
     $records = @(
         foreach ($specification in $specifications) {
@@ -2102,7 +2102,7 @@ if (
     (Get-Sha256Hex -Bytes $expectedRecordContractBytes) -cne
         "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183"
 ) {
-        throw "The expanded Candidate 9 record-contract manifest identity is invalid."
+        throw "The expanded Candidate 10 record-contract manifest identity is invalid."
 }
 if (
     $payload.record_contract_count -ne [int]$expectedRecordContractManifest.records.Count -or

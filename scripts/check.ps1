@@ -20,12 +20,13 @@ $irS1FocusedTests = @(
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_executes_mutual_exclusion_before_verification",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_mode_is_propagated_through_security_gate",
-    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate9_exact_contracts_are_frozen",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate10_exact_contracts_are_frozen",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_python_harness_has_exact_non_skippable_inventory",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_runs_focused_proof_before_complete_gate",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_contains_no_real_boundary_or_network_command",
-    "tests/test_ir_s1_boundary_adversarial.py::test_canonical_json_v1_and_candidate9_exact_registries_are_frozen",
+    "tests/test_ir_s1_boundary_adversarial.py::test_canonical_json_v1_and_candidate10_exact_registries_are_frozen",
     "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[success]",
     "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[mutate_then_throw]",
     "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[rule_drift]",
@@ -79,7 +80,7 @@ $irS1FocusedTests = @(
     "tests/test_ir_s1_boundary_adversarial.py::test_command_deadline_policy_has_no_optional_or_scenario_only_path",
     "tests/test_ir_s1_boundary_adversarial.py::test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state"
 )
-$irS1ExpectedPassCount = 61
+$irS1ExpectedPassCount = 62
 if (
     $irS1FocusedTests.Count -ne $irS1ExpectedPassCount -or
     @($irS1FocusedTests | Sort-Object -Unique).Count -ne $irS1ExpectedPassCount

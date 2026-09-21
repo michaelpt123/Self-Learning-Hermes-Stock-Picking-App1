@@ -1219,3 +1219,48 @@ This file is append-only after its initial creation. Future entries may add veri
   NO_TIER_1_AUTHORITY` for a distinct Candidate 10. That correction requires a new
   exact freeze, fresh independent static review, and new explicit user acceptance
   before any synthetic execution.
+
+## September 21, 2026 — Candidate 10 corrected and frozen for fresh exact-byte static review
+
+- Candidate 10 initializes one strict UTF-8 encoder immediately after
+  `Set-StrictMode -Version Latest` in `scripts/security_check.ps1`, before the first
+  `$utf8.GetBytes` reference and before canonical known-answer evaluation. The
+  focused synthetic contract test adds an ordering-and-uniqueness regression, and
+  the dedicated focused inventory increases from 61 to 62 unique selectors.
+- Candidate 10 names replace stale Candidate 9 implementation labels and selector
+  names across the nine-file bundle. The exact coordinator, broker, and adversarial
+  test byte-count/SHA-256 pins were updated in both static consumers without changing
+  any record contract, scenario, coverage threshold, omission rule, authority
+  boundary, or prohibited-action check.
+- Authorized static verification exposed one pre-existing undefined `broker_source`
+  in the static contract test and locked Ruff 0.16.4 formatting drift in the two
+  IR-S1 test files. The missing project-local read was added, both files were
+  mechanically formatted with exact locked Ruff 0.16.4, and the tuple construction
+  was made Ruff-clean without changing selector order.
+- Windows PowerShell AST parsing returned zero errors for the check script, security
+  script, coordinator, and broker. Locked Ruff check returned `All checks passed!`;
+  locked Ruff format check reported all five Python candidate files formatted;
+  exact core pins reconciled; the focused inventory was exactly 62/62 unique; the
+  strict UTF-8 ordering check passed; and `git diff --check` passed.
+- A parse-only Python AST attempt stopped before reading project code because the
+  project `.venv` shim's recorded base Python executable was unavailable. No
+  environment repair or dependency change was authorized or attempted; standalone
+  locked Ruff successfully parsed and checked the Python files.
+- The exact Candidate 10 nine-file ordered compact manifest is 1,174 bytes at
+  SHA-256 `7071E7ABFA86EBD84F271C845CD69AAE2DBD142EF1CC256AA62BFCCC43F83237`.
+  Exact identities and limitations are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_10_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_10_static_freeze.md).
+  Status is `FROZEN / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW /
+  UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE`.
+- Candidate 9 remains `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`; its prior static approval, explicit
+  acceptance, exact identities, and pre-rehearsal failure remain unchanged. No test,
+  security/quality gate, doctor, coordinator, broker, fake backend, synthetic child,
+  or rehearsal lifecycle was executed for Candidate 10, so no `PASS_SYNTHETIC`
+  result or synthetic evidence exists.
+- No network/source access, DNS/socket/HTTP activity, elevation, UAC, real
+  firewall/filter/BFE/service/profile/policy-store access, live raw/private or `M:`
+  access, environment/dependency change, IR-R1 action, later checkpoint, or Tier 1
+  authority creation or consumption occurred. Fresh independent exact-byte static
+  review and then new explicit user acceptance are required before any Candidate 10
+  synthetic execution.

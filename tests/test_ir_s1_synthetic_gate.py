@@ -33,16 +33,16 @@ EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synt
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
-        206162,
-        "07E721580A9FC6F7CF625E4755CD9878D89351FF96693C7C10C56AFA63279DC2",
+        206164,
+        "CB9AAE1208B24868E591208C4C6A1B8B6B2246CDBD1D35594B31BCAE37C7B0C9",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        358057,
-        "3AC45983C629DC50BDE0CA98EE7CF92EF78C70DE96FAD899D2606C1C4123A45C",
+        358059,
+        "4744086A1F824267B96526DB9FF5903C21CBE5BDA2A95DA5BA02AA5D4F2D1414",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        198947,
-        "68014178C624267796627ECBDC37C2A3805D750F2509C50C0848A699C9F2DDA8",
+        198746,
+        "E9C3E1FBE9138193D46338DD17392A92F6690A7EB96EAD13B8A363DA0F054035",
     ),
 }
 
@@ -281,7 +281,7 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
     assert '$pending.disposition -cne "PENDING_OR_UNKNOWN"' in script
     assert '$finalSuccess.disposition -cne "CREATED_EXACT_FAKE_RULE"' in script
     for deadline_verifier_fragment in (
-        '$payload.command_maximum_duration_milliseconds -ne 10000',
+        "$payload.command_maximum_duration_milliseconds -ne 10000",
         '$deadline.schema -cne "mrie.ir_s1_command_deadline.v5"',
         '$lease.schema -cne "mrie.ir_s1_start_lease.v3"',
         '$continuous.schema -cne "mrie.ir_s1_continuous_revalidation_batch.v2"',
@@ -296,7 +296,26 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
         assert deadline_verifier_fragment in script
 
 
-def test_ir_s1_candidate9_exact_contracts_are_frozen() -> None:
+def test_ir_s1_security_initializes_strict_utf8_before_canonical_use() -> None:
+    source = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    initialization = "$utf8 = New-Object System.Text.UTF8Encoding($false, $true)"
+
+    assert source.count(initialization) == 1
+    assert source.count("$utf8.GetBytes") == 1
+    assert source.count("Assert-IrS1CanonicalJsonKnownAnswers") == 2
+
+    strict_mode = source.index("Set-StrictMode -Version Latest")
+    utf8_initialization = source.index(initialization)
+    canonical_byte_use = source.index("$utf8.GetBytes")
+    known_answer_evaluation = source.index(
+        "\n        Assert-IrS1CanonicalJsonKnownAnswers\n",
+        canonical_byte_use,
+    )
+
+    assert strict_mode < utf8_initialization < canonical_byte_use < known_answer_evaluation
+
+
+def test_ir_s1_candidate10_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -368,6 +387,7 @@ def test_ir_s1_candidate9_exact_contracts_are_frozen() -> None:
     assert hashlib.sha256(timeout_registry_bytes).hexdigest().upper() == (
         "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052"
     )
+
     def literal_registry(name: str) -> set[str]:
         node = assignments[name]
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
@@ -410,6 +430,7 @@ def test_ir_s1_candidate9_exact_contracts_are_frozen() -> None:
     ):
         assert known_answer_sha256 in adversarial_source
         assert known_answer_sha256 in security_source
+
     def canonical_serializer(source: str) -> str:
         start = source.index("function Compare-IrS1UnicodeScalarString")
         canonical_bytes = source.index("function ConvertTo-CanonicalBytes", start)
@@ -429,13 +450,12 @@ def test_ir_s1_candidate9_exact_contracts_are_frozen() -> None:
     ):
         assert frozen_identity in adversarial_source
         assert frozen_identity in security_source
-    assert "0F579F" not in "\n".join(
-        (security_source, coordinator_source, broker_source)
-    )
+    assert "0F579F" not in "\n".join((security_source, coordinator_source, broker_source))
 
 
 def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
+    broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
     tree = ast.parse(adversarial_source)
     assignments = {
         target.id: node.value
@@ -698,23 +718,17 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
             "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY",
         ),
     }.issubset(record_contract_specifications)
-    assert '"schema": "mrie.ir_s1_host_boundary_authorization_payload.v7"' in (
-        adversarial_source
-    )
+    assert '"schema": "mrie.ir_s1_host_boundary_authorization_payload.v7"' in (adversarial_source)
     assert '"schema": "mrie.ir_s1_governing_identity_manifest.v1"' in adversarial_source
     assert 'assert payload["governing_identity_count"] == len(' in adversarial_source
     assert '== identities["governing_identity_manifest_sha256"]' in adversarial_source
-    assert 'operation_sequences = (2, 4)' in adversarial_source
+    assert "operation_sequences = (2, 4)" in adversarial_source
     assert 'pending["disposition"] == "PENDING_OR_UNKNOWN"' in adversarial_source
     assert 'final["ledger_sequence"] == pending["ledger_sequence"] + 1' in adversarial_source
     assert 'final["disposition"] == "CREATED_EXACT_FAKE_RULE"' in adversarial_source
-    assert 'pending_disposition_sha256' in adversarial_source
-    assert 'expected_count = 1 if scenario == "mutate_then_throw" else 2' in (
-        adversarial_source
-    )
-    assert 'if scenario in {"stale_state", "parent_death_before_barrier"}' in (
-        adversarial_source
-    )
+    assert "pending_disposition_sha256" in adversarial_source
+    assert 'expected_count = 1 if scenario == "mutate_then_throw" else 2' in (adversarial_source)
+    assert 'if scenario in {"stale_state", "parent_death_before_barrier"}' in (adversarial_source)
     assert 'overrun["schema"] == "mrie.ir_s1_monitor_overrun.v6"' in adversarial_source
     assert 'overrun["sample_admitted"] is False' in adversarial_source
     assert "COMMAND_MAXIMUM_DURATION_MILLISECONDS = 10_000" in adversarial_source
@@ -723,7 +737,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_9_fragment in (
+    for candidate_10_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -736,7 +750,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_9_fragment in adversarial_source
+        assert candidate_10_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -747,13 +761,11 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     ):
         assert retained_child_liveness_fragment in broker_source
     assert broker_source.count(".RevalidateActiveIdentity()") == 4
-    assert 'terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"' in (
-        adversarial_source
-    )
-    assert 'unadmitted_names=frozenset({artifact_name})' in adversarial_source
+    assert 'terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"' in (adversarial_source)
+    assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate9_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate10_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -770,7 +782,8 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive",
         "test_ir_s1_gate_executes_mutual_exclusion_before_verification",
         "test_ir_s1_mode_is_propagated_through_security_gate",
-        "test_ir_s1_candidate9_exact_contracts_are_frozen",
+        "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
+        "test_ir_s1_candidate10_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -785,28 +798,24 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        (
-            f"{adversarial_prefix}test_canonical_json_v1_and_candidate9_exact_registries_are_frozen",
-        )
-        + tuple(
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate10_exact_registries_are_frozen",
+        *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
             for scenario in scenarios
-        )
-        + tuple(
+        ),
+        *(
             f"{adversarial_prefix}test_invariant_specific_broker_failures_are_bounded[{scenario}]"
             for scenario in bounded_failure_scenarios
-        )
-        + (
-            f"{adversarial_prefix}test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
-            f"{adversarial_prefix}test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence",
-        )
-        + tuple(
+        ),
+        f"{adversarial_prefix}test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
+        f"{adversarial_prefix}test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence",
+        *(
             f"{adversarial_prefix}test_parent_death_terminates_job_then_cleans_exact_fake_state"
             f"[{case[0]}]"
             for case in parent_death_cases
-        )
-        + tuple(
+        ),
+        *(
             f"{adversarial_prefix}{function_name}"
             for function_name in (
                 "test_terminal_is_semantically_deterministic_for_equivalent_rehearsals",
@@ -816,7 +825,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
                 "test_command_deadline_policy_has_no_optional_or_scenario_only_path",
                 "test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state",
             )
-        )
+        ),
     )
     synthetic_prefix = "tests/test_ir_s1_synthetic_gate.py::"
     expected_focused_nodes = (
@@ -827,7 +836,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     )
     assert len(scenarios) + len(bounded_failure_scenarios) + len(parent_death_cases) == 44
     assert len(expected_adversarial_nodes) == 53
-    assert len(expected_focused_nodes) == 61
+    assert len(expected_focused_nodes) == 62
     assert _focused_test_inventory(CHECK_SCRIPT.read_text(encoding="utf-8")) == (
         expected_focused_nodes
     )
@@ -856,7 +865,7 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
     assert len(clean_checks) == 2
     assert clean_checks[0] < pip_gate < focused_gate < clean_checks[1] < complete_gate
     assert focused_gate < complete_gate
-    assert "$irS1ExpectedPassCount = 61" in script
+    assert "$irS1ExpectedPassCount = 62" in script
     assert "test_ir_s1_gate_executes_mutual_exclusion_before_verification" in script
     assert "test_exact_entry_paths_contain_every_rehearsal_scenario[success]" in script
     assert (
@@ -894,8 +903,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 9 — OFFLINE / UNEXECUTED / IMPLEMENTATION_CANDIDATE / "
-        "NOT_ACCEPTED / NOT_EXECUTABLE"
+        "IR-S1 Replacement Full Candidate 10 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
     assert "security_check.ps1" in script

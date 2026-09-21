@@ -890,24 +890,28 @@ RULE_FINAL_SUCCESS_KEYS = AUTHORIZATION_BINDING_KEYS | {
     "schema",
 }
 
-FAKE_CLEANUP_KEYS = AUTHORIZATION_BINDING_KEYS | TIMEOUT_PROPAGATION_KEYS | {
-    "active_processes_before_cleanup",
-    "disposition",
-    "exact_fake_instances_removed",
-    "exact_fake_instances_remaining",
-    "ledger_sequence",
-    "reconciled_backend_sha256",
-    "reconciled_disposition_sequences",
-    "reconciled_filters_sha256",
-    "reconciled_instance_ids",
-    "reconciled_profiles_sha256",
-    "reconciled_rule_filter_fingerprint_sha256",
-    "reconciled_rules_sha256",
-    "reconciled_service_profile_fingerprint_sha256",
-    "reconciled_services_sha256",
-    "reconciliation_basis",
-    "schema",
-}
+FAKE_CLEANUP_KEYS = (
+    AUTHORIZATION_BINDING_KEYS
+    | TIMEOUT_PROPAGATION_KEYS
+    | {
+        "active_processes_before_cleanup",
+        "disposition",
+        "exact_fake_instances_removed",
+        "exact_fake_instances_remaining",
+        "ledger_sequence",
+        "reconciled_backend_sha256",
+        "reconciled_disposition_sequences",
+        "reconciled_filters_sha256",
+        "reconciled_instance_ids",
+        "reconciled_profiles_sha256",
+        "reconciled_rule_filter_fingerprint_sha256",
+        "reconciled_rules_sha256",
+        "reconciled_service_profile_fingerprint_sha256",
+        "reconciled_services_sha256",
+        "reconciliation_basis",
+        "schema",
+    }
+)
 
 EVIDENCE_ITEM_KEYS = {
     "byte_count",
@@ -1243,16 +1247,20 @@ def _matching_record_contracts(
         record
         for record in manifest["records"]
         if re.fullmatch(
-            re.escape(record["name_template"]).replace(
+            re.escape(record["name_template"])
+            .replace(
                 re.escape("{ordinal4}"),
                 r"\d{4}",
-            ).replace(re.escape("{batch4}"), r"\d{4}"),
+            )
+            .replace(re.escape("{batch4}"), r"\d{4}"),
             filename,
         )
     ]
 
 
-def _validate_canonical_json(value: object, *, depth: int = 0, ancestors: set[int] | None = None) -> None:
+def _validate_canonical_json(
+    value: object, *, depth: int = 0, ancestors: set[int] | None = None
+) -> None:
     if depth > 12:
         raise ValueError("canonical JSON nesting exceeds depth 12")
     if ancestors is None:
@@ -1333,8 +1341,7 @@ def _assert_canonical_capacity_sentinels_match_every_exact_byte_bound() -> None:
     )
     inventory = _canonical_capacity_sentinel(
         "mrie.ir_s1_evidence_inventory.v3",
-        1_024 + CAPACITY_MAXIMUM_INVENTORY_MEMBERS * 640
-        + CAPACITY_MAXIMUM_INVENTORY_MEMBERS,
+        1_024 + CAPACITY_MAXIMUM_INVENTORY_MEMBERS * 640 + CAPACITY_MAXIMUM_INVENTORY_MEMBERS,
     )
     timeout_tail = _canonical_capacity_sentinel(
         "mrie.ir_s1_command_timeout_observed.v5",
@@ -1452,9 +1459,9 @@ def _payload(rehearsal_id: str, scenario: str) -> dict[str, Any]:
     return {
         "authorization_id": rehearsal_id,
         "broker_relative_path": "scripts/ir_r1_no_egress_broker.ps1",
-        "capacity_contract_sha256": hashlib.sha256(
-            _canonical_bytes(_capacity_contract())
-        ).hexdigest().upper(),
+        "capacity_contract_sha256": hashlib.sha256(_canonical_bytes(_capacity_contract()))
+        .hexdigest()
+        .upper(),
         "child_identity_scheme": CHILD_IDENTITY_SCHEME,
         "command_descriptor_schema": COMMAND_DESCRIPTOR_SCHEMA,
         "command_deadline_duration_milliseconds": (
@@ -1475,11 +1482,11 @@ def _payload(rehearsal_id: str, scenario: str) -> dict[str, Any]:
         "governing_identity_count": len(governing_identities),
         "governing_identity_manifest_sha256": hashlib.sha256(
             _canonical_bytes(governing_identity_manifest)
-        ).hexdigest().upper(),
+        )
+        .hexdigest()
+        .upper(),
         "mode": "REHEARSE_TOOL",
-        "job_reconciliation_timeout_milliseconds": (
-            JOB_RECONCILIATION_TIMEOUT_MILLISECONDS
-        ),
+        "job_reconciliation_timeout_milliseconds": (JOB_RECONCILIATION_TIMEOUT_MILLISECONDS),
         "policy_backend": "PROJECT_LOCAL_FAKE",
         "proof_class": "SYNTHETIC_ORCHESTRATION_ONLY",
         "record_contract_count": len(record_contract_manifest["records"]),
@@ -1912,9 +1919,10 @@ def _assert_mutation_ledger(
         assert final["schema"] == "mrie.ir_s1_fake_rule_final_success.v1"
         assert final["ledger_sequence"] == pending["ledger_sequence"] + 1
         assert final["pending_ledger_sequence"] == pending["ledger_sequence"]
-        assert final["pending_disposition_sha256"] == hashlib.sha256(
-            pending_path.read_bytes()
-        ).hexdigest().upper()
+        assert (
+            final["pending_disposition_sha256"]
+            == hashlib.sha256(pending_path.read_bytes()).hexdigest().upper()
+        )
         assert final["address_family"] == family
         assert final["disposition"] == "CREATED_EXACT_FAKE_RULE"
         assert final["intended_operation"] == operation
@@ -2007,9 +2015,10 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
         assert record["global_batch_sequence"] == global_batch_sequence
         assert record["previous_batch_sequence"] == prior_sequence
         assert record["previous_batch_sha256"] == prior_hash
-        assert record["capacity_contract_sha256"] == hashlib.sha256(
-            _canonical_bytes(_capacity_contract())
-        ).hexdigest().upper()
+        assert (
+            record["capacity_contract_sha256"]
+            == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+        )
         samples = record["samples"]
         assert 1 <= record["sample_count"] == len(samples) <= CAPACITY_SAMPLES_PER_BATCH
         command_ordinal = record["command_ordinal"]
@@ -2047,9 +2056,10 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
             "sample_count": record["sample_count"],
             "samples": record["samples"],
         }
-        assert record["batch_sha256"] == hashlib.sha256(
-            _canonical_bytes(batch_payload)
-        ).hexdigest().upper()
+        assert (
+            record["batch_sha256"]
+            == hashlib.sha256(_canonical_bytes(batch_payload)).hexdigest().upper()
+        )
         prior_sequence = global_batch_sequence
         prior_hash = record["batch_sha256"]
     assert len(paths) <= CAPACITY_MAXIMUM_BATCHES_TOTAL
@@ -2089,9 +2099,7 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
     if scenario in CONTINUOUS_DRIFT_SCENARIOS:
         assert drift_observations
         assert drift_observations[0]["cadence_sequence"] == 3
-        assert drift_observations[0]["drift_component"] == CONTINUOUS_DRIFT_SCENARIOS[
-            scenario
-        ]
+        assert drift_observations[0]["drift_component"] == CONTINUOUS_DRIFT_SCENARIOS[scenario]
     else:
         assert not drift_observations
     if scenario == "monitor_overrun":
@@ -2106,13 +2114,15 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
         assert set(overrun) == MONITOR_OVERRUN_KEYS
         _assert_authorization_binding(state_root, overrun)
         assert overrun["schema"] == "mrie.ir_s1_monitor_overrun.v6"
-        assert overrun["capacity_contract_sha256"] == hashlib.sha256(
-            _canonical_bytes(_capacity_contract())
-        ).hexdigest().upper()
+        assert (
+            overrun["capacity_contract_sha256"]
+            == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+        )
         assert overrun["command_ordinal"] == 1
-        assert overrun["command_deadline_sha256"] == hashlib.sha256(
-            deadline_path.read_bytes()
-        ).hexdigest().upper()
+        assert (
+            overrun["command_deadline_sha256"]
+            == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
+        )
         assert overrun["last_admitted_cadence_sequence"] == global_sample_sequence
         assert overrun["deadline_precedence_checked"] is True
         assert overrun["active_processes_at_terminal_observation"] == 0
@@ -2126,9 +2136,7 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
         assert int(overrun["observed_monotonic_ticks"]) >= int(
             overrun["missed_interval_deadline_ticks"]
         )
-        assert int(overrun["observed_monotonic_ticks"]) < int(
-            deadline["deadline_monotonic_ticks"]
-        )
+        assert int(overrun["observed_monotonic_ticks"]) < int(deadline["deadline_monotonic_ticks"])
     else:
         assert not list(state_root.glob("monitor-overrun-observed-*.json"))
     if scenario in TIMEOUT_SCENARIOS:
@@ -2168,16 +2176,12 @@ def _assert_job_reconciliation_receipt(
     assert elapsed < (frequency * JOB_RECONCILIATION_TIMEOUT_MILLISECONDS + 999) // 1_000
     if first_observation_failed:
         assert receipt["first_posttermination_observation_active_processes"] is None
-        assert receipt["first_posttermination_observation_failure_code"] == (
-            "ACTIVE_QUERY_FAILED"
-        )
+        assert receipt["first_posttermination_observation_failure_code"] == ("ACTIVE_QUERY_FAILED")
         assert receipt["first_posttermination_observation_outcome"] == "FAILED"
         assert receipt["observation_failure_count"] == 1
         assert receipt["observation_sequence_final"] >= 3
     else:
-        assert isinstance(
-            receipt["first_posttermination_observation_active_processes"], int
-        )
+        assert isinstance(receipt["first_posttermination_observation_active_processes"], int)
         assert receipt["first_posttermination_observation_active_processes"] >= 0
         assert receipt["first_posttermination_observation_failure_code"] == "NONE"
         assert receipt["first_posttermination_observation_outcome"] == "OBSERVED"
@@ -2211,9 +2215,10 @@ def _assert_command_timeout_evidence(
         exit_code=408,
         first_observation_failed=scenario == "posttermination_observation_failure",
     )
-    assert timeout["job_reconciliation_receipt_sha256"] == hashlib.sha256(
-        _canonical_bytes(reconciliation)
-    ).hexdigest().upper()
+    assert (
+        timeout["job_reconciliation_receipt_sha256"]
+        == hashlib.sha256(_canonical_bytes(reconciliation)).hexdigest().upper()
+    )
 
     deadline_path = state_root / "command-deadline-0001.json"
     deadline = _read_json(deadline_path)
@@ -2224,27 +2229,29 @@ def _assert_command_timeout_evidence(
     expected_last_sequence = total_samples
     if tail_disposition == "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC":
         expected_last_sequence += timeout["uncommitted_tail_count"]
-    assert timeout["command_deadline_sha256"] == hashlib.sha256(
-        deadline_path.read_bytes()
-    ).hexdigest().upper()
-    assert timeout["command_deadline_issued_monotonic_ticks"] == deadline[
-        "issued_monotonic_ticks"
-    ]
+    assert (
+        timeout["command_deadline_sha256"]
+        == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
+    )
+    assert timeout["command_deadline_issued_monotonic_ticks"] == deadline["issued_monotonic_ticks"]
     assert timeout["deadline_monotonic_ticks"] == str(deadline_ticks)
-    assert timeout["command_deadline_duration_milliseconds"] == deadline[
-        "command_deadline_duration_milliseconds"
-    ]
+    assert (
+        timeout["command_deadline_duration_milliseconds"]
+        == deadline["command_deadline_duration_milliseconds"]
+    )
     assert timeout["command_deadline_policy"] == deadline["command_deadline_policy"]
-    assert timeout["command_maximum_duration_milliseconds"] == deadline[
-        "command_maximum_duration_milliseconds"
-    ]
+    assert (
+        timeout["command_maximum_duration_milliseconds"]
+        == deadline["command_maximum_duration_milliseconds"]
+    )
     assert timeout["monotonic_frequency"] == deadline["monotonic_frequency"]
     assert observed_ticks >= deadline_ticks
     assert reconciled_ticks >= observed_ticks
     assert timeout["last_admitted_cadence_sequence"] == expected_last_sequence
-    assert timeout["capacity_contract_sha256"] == hashlib.sha256(
-        _canonical_bytes(_capacity_contract())
-    ).hexdigest().upper()
+    assert (
+        timeout["capacity_contract_sha256"]
+        == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+    )
     expected_durable_hash = batch_records[-1]["batch_sha256"] if batch_records else "0" * 64
     if tail_disposition == "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED":
         expected_durable_hash = batch_records[-1]["previous_batch_sha256"]
@@ -2278,9 +2285,10 @@ def _assert_command_timeout_evidence(
         "post_deadline_sample_admitted": False,
         "post_deadline_terminal_outcome_admitted": False,
     }
-    assert timeout["no_post_deadline_sequence_proof_sha256"] == hashlib.sha256(
-        _canonical_bytes(sequence_proof)
-    ).hexdigest().upper()
+    assert (
+        timeout["no_post_deadline_sequence_proof_sha256"]
+        == hashlib.sha256(_canonical_bytes(sequence_proof)).hexdigest().upper()
+    )
     assert not (
         state_root / f"continuous-revalidation-batch-{len(cadence_paths) + 1:04d}.json"
     ).exists()
@@ -2309,9 +2317,7 @@ def _assert_command_timeout_evidence(
         assert (state_root / "command-output-0001.json").is_file()
         assert (state_root / "command-complete-0001.json").is_file()
     elif scenario == "deadline_revalidation_crossing":
-        assert timeout["precedence_stage"].endswith(
-            "_AFTER_RETAINED_DEADLINE_REVALIDATION"
-        )
+        assert timeout["precedence_stage"].endswith("_AFTER_RETAINED_DEADLINE_REVALIDATION")
         assert reconciliation["first_posttermination_observation_active_processes"] == 0
     elif scenario == "delayed_permit_consumption":
         assert timeout["precedence_stage"] == (
@@ -2340,9 +2346,7 @@ def _assert_command_timeout_evidence(
     else:
         assert scenario == "batch_flush_deadline_crossing"
         assert timeout["precedence_stage"].startswith("AFTER_CONTINUOUS_BATCH_WRITE")
-        assert timeout["uncommitted_tail_disposition"] == (
-            "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED"
-        )
+        assert timeout["uncommitted_tail_disposition"] == ("FLUSH_CROSSED_DEADLINE_NOT_ADMITTED")
         assert timeout["uncommitted_tail_count"] == 0
         assert reconciliation["first_posttermination_observation_active_processes"] == 0
         assert timeout["last_admitted_cadence_sequence"] == CAPACITY_SAMPLES_PER_BATCH
@@ -2394,9 +2398,7 @@ def _assert_drift_injection(state_root: Path, scenario: str) -> None:
         assert injection["trigger_after_cadence_sequence"] == 2
         observations = [
             sample
-            for batch_path in sorted(
-                state_root.glob("continuous-revalidation-batch-*.json")
-            )
+            for batch_path in sorted(state_root.glob("continuous-revalidation-batch-*.json"))
             for sample in _read_json(batch_path)["samples"]
         ]
         assert len(observations) >= 3
@@ -2466,9 +2468,10 @@ def _assert_timeout_propagation(
         timeout_path = state_root / "command-timeout-observed-0001.json"
         timeout = _read_json(timeout_path)
         assert record["timeout_deadline_monotonic_ticks"] == timeout["deadline_monotonic_ticks"]
-        assert record["timeout_evidence_sha256"] == hashlib.sha256(
-            timeout_path.read_bytes()
-        ).hexdigest().upper()
+        assert (
+            record["timeout_evidence_sha256"]
+            == hashlib.sha256(timeout_path.read_bytes()).hexdigest().upper()
+        )
         assert (
             record["timeout_last_admitted_cadence_sequence"]
             == timeout["last_admitted_cadence_sequence"]
@@ -2535,9 +2538,10 @@ def _assert_cleanup_evidence(
             assert reconciled == intended
             backend_path = state_root / "fake-policy-backend.json"
             assert backend_path.is_file()
-            assert reconciled["backend"] == hashlib.sha256(
-                backend_path.read_bytes()
-            ).hexdigest().upper()
+            assert (
+                reconciled["backend"]
+                == hashlib.sha256(backend_path.read_bytes()).hexdigest().upper()
+            )
         elif fake_disposition == "EXACT_INSTANCES_REMOVED":
             assert final_successes
             admitted = _hash_bundle(final_successes[-1], "observed")
@@ -2591,9 +2595,10 @@ def _assert_cleanup_evidence(
         exit_code=197,
         first_observation_failed=scenario == "posttermination_observation_failure",
     )
-    assert cleanup_ready["job_reconciliation_receipt_sha256"] == hashlib.sha256(
-        _canonical_bytes(cleanup_reconciliation)
-    ).hexdigest().upper()
+    assert (
+        cleanup_ready["job_reconciliation_receipt_sha256"]
+        == hashlib.sha256(_canonical_bytes(cleanup_reconciliation)).hexdigest().upper()
+    )
     _assert_timeout_propagation(state_root, cleanup_ready, scenario)
 
     _assert_local_cleanup_evidence(state_root, cleanup_writer)
@@ -2659,9 +2664,10 @@ def _assert_record_contract_and_authorization(
         "identities": payload["governing_identities"],
         "schema": "mrie.ir_s1_governing_identity_manifest.v1",
     }
-    assert payload["governing_identity_manifest_sha256"] == hashlib.sha256(
-        _canonical_bytes(identity_manifest)
-    ).hexdigest().upper()
+    assert (
+        payload["governing_identity_manifest_sha256"]
+        == hashlib.sha256(_canonical_bytes(identity_manifest)).hexdigest().upper()
+    )
     assert (
         payload["record_contract_manifest_sha256"]
         == hashlib.sha256(manifest_bytes).hexdigest().upper()
@@ -2718,9 +2724,7 @@ def _assert_command_deadline(
     child_ready_sha256 = hashlib.sha256(child_ready_path.read_bytes()).hexdigest().upper()
     expected_binding = {
         "authorization_payload_sha256": deadline["authorization_payload_sha256"],
-        "child_process_creation_filetime_utc": child_ready[
-            "process_creation_filetime_utc"
-        ],
+        "child_process_creation_filetime_utc": child_ready["process_creation_filetime_utc"],
         "child_process_id": child_ready["process_id"],
         "child_process_image_path": child_ready["process_image_path"],
         "child_ready_sha256": child_ready_sha256,
@@ -2732,13 +2736,15 @@ def _assert_command_deadline(
     assert deadline["child_ready_sha256"] == child_ready_sha256
     assert deadline["command_descriptor_sha256"] == descriptor_sha256
     assert deadline["child_process_id"] == child_ready["process_id"]
-    assert deadline["child_process_creation_filetime_utc"] == child_ready[
-        "process_creation_filetime_utc"
-    ]
+    assert (
+        deadline["child_process_creation_filetime_utc"]
+        == child_ready["process_creation_filetime_utc"]
+    )
     assert deadline["child_process_image_path"] == child_ready["process_image_path"]
-    assert deadline["command_binding_sha256"] == hashlib.sha256(
-        _canonical_bytes(expected_binding)
-    ).hexdigest().upper()
+    assert (
+        deadline["command_binding_sha256"]
+        == hashlib.sha256(_canonical_bytes(expected_binding)).hexdigest().upper()
+    )
     shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
     expected_duration = (
         SHORT_FIXTURE_DEADLINE_MILLISECONDS
@@ -2749,8 +2755,7 @@ def _assert_command_deadline(
     assert deadline["command_deadline_duration_milliseconds"] == expected_duration
     assert deadline["command_deadline_policy"] == expected_policy
     assert (
-        deadline["command_maximum_duration_milliseconds"]
-        == COMMAND_MAXIMUM_DURATION_MILLISECONDS
+        deadline["command_maximum_duration_milliseconds"] == COMMAND_MAXIMUM_DURATION_MILLISECONDS
     )
     issued = int(deadline["issued_monotonic_ticks"])
     duration_ticks = int(deadline["duration_ticks"])
@@ -2805,7 +2810,10 @@ def _assert_command_deadline(
         assert deadline["predecessor_start_lease_sha256"] == predecessor_hashes["start_lease"]
         assert deadline["predecessor_lease_consumed_sha256"] == predecessor_hashes["lease_consumed"]
         assert deadline["predecessor_command_output_sha256"] == predecessor_hashes["command_output"]
-        assert deadline["predecessor_command_complete_sha256"] == predecessor_hashes["command_complete"]
+        assert (
+            deadline["predecessor_command_complete_sha256"]
+            == predecessor_hashes["command_complete"]
+        )
         predecessor_deadline = predecessor_records["deadline"]
         transition_binding = {
             "child_process_creation_filetime_utc": predecessor_deadline[
@@ -2816,9 +2824,7 @@ def _assert_command_deadline(
             "child_ready_sha256": predecessor_deadline["child_ready_sha256"],
             "command_complete_sha256": predecessor_hashes["command_complete"],
             "command_binding_sha256": predecessor_deadline["command_binding_sha256"],
-            "command_descriptor_sha256": predecessor_deadline[
-                "command_descriptor_sha256"
-            ],
+            "command_descriptor_sha256": predecessor_deadline["command_descriptor_sha256"],
             "command_output_sha256": predecessor_hashes["command_output"],
             "command_ordinal": predecessor_ordinal,
             "deadline_sha256": predecessor_hashes["deadline"],
@@ -2830,9 +2836,10 @@ def _assert_command_deadline(
             "stage": "IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE",
             "transition": "ISSUE_NEXT_COMMAND_DEADLINE",
         }
-        assert deadline["predecessor_transition_binding_sha256"] == hashlib.sha256(
-            _canonical_bytes(transition_binding)
-        ).hexdigest().upper()
+        assert (
+            deadline["predecessor_transition_binding_sha256"]
+            == hashlib.sha256(_canonical_bytes(transition_binding)).hexdigest().upper()
+        )
     return deadline
 
 
@@ -2880,14 +2887,11 @@ def _assert_invariant_specific_lease_rejection(
         assert lease["command_ordinal"] == ordinal
         assert (
             lease["command_deadline_sha256"]
-            == hashlib.sha256(
-                (state_root / f"command-deadline-{suffix}.json").read_bytes()
-            ).hexdigest().upper()
+            == hashlib.sha256((state_root / f"command-deadline-{suffix}.json").read_bytes())
+            .hexdigest()
+            .upper()
         )
-        assert (
-            lease["command_deadline_monotonic_ticks"]
-            == deadline["deadline_monotonic_ticks"]
-        )
+        assert lease["command_deadline_monotonic_ticks"] == deadline["deadline_monotonic_ticks"]
         assert (
             lease["command_deadline_duration_milliseconds"]
             == deadline["command_deadline_duration_milliseconds"]
@@ -2897,9 +2901,10 @@ def _assert_invariant_specific_lease_rejection(
         assert lease["command_descriptor_sha256"] == deadline["command_descriptor_sha256"]
         assert lease["child_ready_sha256"] == deadline["child_ready_sha256"]
         assert lease["process_id"] == deadline["child_process_id"]
-        assert lease["process_creation_filetime_utc"] == deadline[
-            "child_process_creation_filetime_utc"
-        ]
+        assert (
+            lease["process_creation_filetime_utc"]
+            == deadline["child_process_creation_filetime_utc"]
+        )
         assert lease["process_image_path"] == deadline["child_process_image_path"]
         assert (
             lease["command_maximum_duration_milliseconds"]
@@ -3010,9 +3015,7 @@ def _assert_lease_chain(state_root: Path, scenario: str) -> None:
     assert barrier["policy_backend"] == "PROJECT_LOCAL_FAKE"
 
     expected_count = (
-        2
-        if scenario in {"success", "replayed_lease", "fast_schedule_capacity_boundary"}
-        else 1
+        2 if scenario in {"success", "replayed_lease", "fast_schedule_capacity_boundary"} else 1
     )
     leases = sorted(state_root.glob("start-lease-*.json"))
     prestarts = sorted(state_root.glob("prestart-revalidation-*.json"))
@@ -3075,14 +3078,11 @@ def _assert_lease_chain(state_root: Path, scenario: str) -> None:
         assert lease["command_ordinal"] == ordinal
         assert (
             lease["command_deadline_sha256"]
-            == hashlib.sha256(
-                (state_root / f"command-deadline-{suffix}.json").read_bytes()
-            ).hexdigest().upper()
+            == hashlib.sha256((state_root / f"command-deadline-{suffix}.json").read_bytes())
+            .hexdigest()
+            .upper()
         )
-        assert (
-            lease["command_deadline_monotonic_ticks"]
-            == deadline["deadline_monotonic_ticks"]
-        )
+        assert lease["command_deadline_monotonic_ticks"] == deadline["deadline_monotonic_ticks"]
         assert (
             lease["command_deadline_duration_milliseconds"]
             == deadline["command_deadline_duration_milliseconds"]
@@ -3164,9 +3164,10 @@ def _assert_output_manifest(
     assert set(manifest) == OUTPUT_MANIFEST_KEYS
     assert manifest["schema"] == "mrie.ir_s1_rehearsal_output_manifest.v3"
     assert manifest["publication_stage"] == "OUTPUT_WRITTEN"
-    assert manifest["capacity_contract_sha256"] == hashlib.sha256(
-        _canonical_bytes(_capacity_contract())
-    ).hexdigest().upper()
+    assert (
+        manifest["capacity_contract_sha256"]
+        == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+    )
     assert manifest["total_continuous_batches"] <= CAPACITY_MAXIMUM_BATCHES_TOTAL
     assert manifest["total_continuous_samples"] <= CAPACITY_MAXIMUM_SAMPLES_TOTAL
     assert manifest["broker_registry_peak"] <= CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX
@@ -3177,7 +3178,10 @@ def _assert_output_manifest(
     assert manifest["aggregate_handle_peak_with_auxiliary"] <= 288
     if manifest["capacity_fixture_command_count"] == 2:
         assert manifest["broker_registry_peak"] == CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK
-        assert manifest["coordinator_registry_peak"] == CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK
+        assert (
+            manifest["coordinator_registry_peak"]
+            == CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK
+        )
         assert (
             manifest["aggregate_handle_peak_with_auxiliary"]
             == CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY
@@ -3253,9 +3257,10 @@ def _assert_evidence_inventory(
     }
     _assert_authorization_binding(state_root, inventory)
     assert inventory["schema"] == "mrie.ir_s1_evidence_inventory.v3"
-    assert inventory["capacity_contract_sha256"] == hashlib.sha256(
-        _canonical_bytes(_capacity_contract())
-    ).hexdigest().upper()
+    assert (
+        inventory["capacity_contract_sha256"]
+        == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+    )
     assert inventory["hard_item_cap"] == CAPACITY_MAXIMUM_INVENTORY_MEMBERS
     assert inventory["publication_stage"] == "INVENTORY_SEALED"
     assert inventory["item_count"] <= CAPACITY_MAXIMUM_INVENTORY_MEMBERS
@@ -3264,7 +3269,9 @@ def _assert_evidence_inventory(
     assert inventory["item_count"] == terminal["evidence_inventory_count"]
     assert inventory["item_count"] == len(inventory["items"])
     assert inventory["registry_count_after_seal"] == inventory["registry_count_before_seal"] + 1
-    assert inventory["projected_retained_identity_peak"] == inventory["registry_count_before_seal"] + 2
+    assert (
+        inventory["projected_retained_identity_peak"] == inventory["registry_count_before_seal"] + 2
+    )
     assert inventory["projected_retained_identity_peak"] <= 128
     assert inventory["retained_identity_reuse_count"] >= inventory["item_count"]
     assert all(path.is_file() for path in state_root.iterdir())
@@ -3353,9 +3360,7 @@ def _assert_common_terminal(
     assert terminal["status"] == "PASS_SYNTHETIC"
     assert terminal["proof_class"] == "SYNTHETIC_ORCHESTRATION_ONLY"
     assert terminal["policy_backend"] == "PROJECT_LOCAL_FAKE"
-    assert terminal["bootstrap_retained_identity_count"] == (
-        8 if scenario == "stale_state" else 7
-    )
+    assert terminal["bootstrap_retained_identity_count"] == (8 if scenario == "stale_state" else 7)
     bootstrap_names = [
         "authorization.json",
         "candidate-identities.json",
@@ -3370,22 +3375,26 @@ def _assert_common_terminal(
     bootstrap_manifest = [
         {
             "relative_path": bootstrap_name,
-            "sha256": hashlib.sha256((state_root / bootstrap_name).read_bytes()).hexdigest().upper(),
+            "sha256": hashlib.sha256((state_root / bootstrap_name).read_bytes())
+            .hexdigest()
+            .upper(),
         }
         for bootstrap_name in bootstrap_names
     ]
-    assert terminal["bootstrap_retained_identity_digest_sha256"] == hashlib.sha256(
-        _canonical_bytes(bootstrap_manifest)
-    ).hexdigest().upper()
+    assert (
+        terminal["bootstrap_retained_identity_digest_sha256"]
+        == hashlib.sha256(_canonical_bytes(bootstrap_manifest)).hexdigest().upper()
+    )
     reservation = _read_json(state_root / "state-root-reservation.json")
     assert set(reservation) == {"authorization_payload_sha256", "coordinator_pid", "schema"}
     assert reservation["schema"] == "mrie.ir_s1_state_root_reservation.v1"
-    assert reservation["authorization_payload_sha256"] == _authorization_binding(state_root)[
-        "authorization_payload_sha256"
-    ]
-    assert reservation["coordinator_pid"] == _read_json(state_root / "request.json")[
-        "coordinator_pid"
-    ]
+    assert (
+        reservation["authorization_payload_sha256"]
+        == _authorization_binding(state_root)["authorization_payload_sha256"]
+    )
+    assert (
+        reservation["coordinator_pid"] == _read_json(state_root / "request.json")["coordinator_pid"]
+    )
     unexpected_state = state_root / "unexpected-state.json"
     if scenario == "stale_state":
         assert _read_json(unexpected_state) == {
@@ -3399,9 +3408,10 @@ def _assert_common_terminal(
         terminal["job_reconciliation_receipt_sha256"]
         == cleanup_ready["job_reconciliation_receipt_sha256"]
     )
-    assert terminal["capacity_contract_sha256"] == hashlib.sha256(
-        _canonical_bytes(_capacity_contract())
-    ).hexdigest().upper()
+    assert (
+        terminal["capacity_contract_sha256"]
+        == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+    )
     assert terminal["publication_stage"] == "TERMINAL_WRITTEN"
     assert re.fullmatch(r"[0-9A-F]{64}", terminal["final_continuous_batch_sha256"])
     assert 0 <= terminal["total_continuous_batches"] <= CAPACITY_MAXIMUM_BATCHES_TOTAL
@@ -3424,8 +3434,7 @@ def _assert_common_terminal(
     )
     assert 0 <= terminal["uncommitted_tail_count"] < CAPACITY_SAMPLES_PER_BATCH
     batch_records = [
-        _read_json(path)
-        for path in sorted(state_root.glob("continuous-revalidation-batch-*.json"))
+        _read_json(path) for path in sorted(state_root.glob("continuous-revalidation-batch-*.json"))
     ]
     expected_chain_head = batch_records[-1]["batch_sha256"] if batch_records else "0" * 64
     expected_batch_count = len(batch_records)
@@ -3450,8 +3459,7 @@ def _assert_common_terminal(
         "AUTHORIZED_SHORTER_FIXTURE" if shorter_fixture else "UNIVERSAL_MAXIMUM"
     )
     assert (
-        terminal["command_maximum_duration_milliseconds"]
-        == COMMAND_MAXIMUM_DURATION_MILLISECONDS
+        terminal["command_maximum_duration_milliseconds"] == COMMAND_MAXIMUM_DURATION_MILLISECONDS
     )
     assert terminal["host_boundary_authority_state"] == "NOT_GRANTED"
     assert terminal["host_boundary_authority_consumed"] is False
@@ -3505,9 +3513,7 @@ def _assert_common_terminal(
         def evidence_sha256(name: str) -> str:
             path = state_root / name
             return (
-                hashlib.sha256(path.read_bytes()).hexdigest().upper()
-                if path.exists()
-                else "NONE"
+                hashlib.sha256(path.read_bytes()).hexdigest().upper() if path.exists() else "NONE"
             )
 
         lease_path = state_root / f"start-lease-{suffix}.json"
@@ -3523,38 +3529,31 @@ def _assert_common_terminal(
             else "NOT_ISSUED"
         )
         expected_terminal_transition_binding = {
-            "child_process_creation_filetime_utc": deadline[
-                "child_process_creation_filetime_utc"
-            ],
+            "child_process_creation_filetime_utc": deadline["child_process_creation_filetime_utc"],
             "child_process_id": deadline["child_process_id"],
             "child_process_image_path": deadline["child_process_image_path"],
             "child_ready_sha256": deadline["child_ready_sha256"],
-            "command_complete_sha256": evidence_sha256(
-                f"command-complete-{suffix}.json"
-            ),
+            "command_complete_sha256": evidence_sha256(f"command-complete-{suffix}.json"),
             "command_binding_sha256": deadline["command_binding_sha256"],
             "command_descriptor_sha256": deadline["command_descriptor_sha256"],
             "command_output_sha256": evidence_sha256(f"command-output-{suffix}.json"),
             "command_ordinal": ordinal,
-            "deadline_sha256": hashlib.sha256(deadline_path.read_bytes())
-            .hexdigest()
-            .upper(),
+            "deadline_sha256": hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper(),
             "gate_sequence": terminal["terminal_permit_gate_sequence"],
             "lease_binding_state": lease_binding_state,
-            "lease_consumed_sha256": evidence_sha256(
-                f"lease-consumed-{suffix}.json"
-            ),
+            "lease_consumed_sha256": evidence_sha256(f"lease-consumed-{suffix}.json"),
             "lease_sha256": evidence_sha256(f"start-lease-{suffix}.json"),
             "next_command_binding_sha256": "NONE",
             "stage": "IMMEDIATELY_BEFORE_TERMINAL_ACCEPTANCE",
             "transition": "ACCEPT_SCENARIO_TERMINAL",
         }
-        assert terminal_permit_checked_ticks < int(
-            deadline["deadline_monotonic_ticks"]
+        assert terminal_permit_checked_ticks < int(deadline["deadline_monotonic_ticks"])
+        assert (
+            terminal["terminal_permit_transition_binding_sha256"]
+            == hashlib.sha256(_canonical_bytes(expected_terminal_transition_binding))
+            .hexdigest()
+            .upper()
         )
-        assert terminal["terminal_permit_transition_binding_sha256"] == hashlib.sha256(
-            _canonical_bytes(expected_terminal_transition_binding)
-        ).hexdigest().upper()
     assert terminal["child_created_before_ready"] is False
     assert terminal["zero_active_processes_before_cleanup"] is True
     conservative_residual = scenario == "mutate_then_throw" or scenario in (
@@ -3644,7 +3643,7 @@ def _assert_output_slot_claims(
     )
 
 
-def test_canonical_json_v1_and_candidate9_exact_registries_are_frozen() -> None:
+def test_canonical_json_v1_and_candidate10_exact_registries_are_frozen() -> None:
     vectors = (
         (
             {
@@ -3739,9 +3738,7 @@ def test_canonical_json_v1_and_candidate9_exact_registries_are_frozen() -> None:
     )
     assert hashlib.sha256(
         _canonical_bytes(sorted(JOB_RECONCILIATION_RECEIPT_KEYS))
-    ).hexdigest().upper() == (
-        "7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498"
-    )
+    ).hexdigest().upper() == ("7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498")
     terminal_registry = _canonical_bytes(sorted(TERMINAL_KEYS))
     assert len(TERMINAL_KEYS) == 87
     assert len(terminal_registry) == 2_556
@@ -3797,12 +3794,11 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
         "identities": expected_identities,
         "schema": "mrie.ir_s1_governing_identity_manifest.v1",
     }
-    assert identities["governing_identity_manifest_sha256"] == hashlib.sha256(
-        _canonical_bytes(expected_identity_manifest)
-    ).hexdigest().upper()
-    authorization_payload = _read_json(state_root / "authorization.json")[
-        "authorization_payload"
-    ]
+    assert (
+        identities["governing_identity_manifest_sha256"]
+        == hashlib.sha256(_canonical_bytes(expected_identity_manifest)).hexdigest().upper()
+    )
+    authorization_payload = _read_json(state_root / "authorization.json")["authorization_payload"]
     assert authorization_payload["governing_identities"] == expected_identities
     assert authorization_payload["governing_identity_count"] == 22
     assert (
@@ -3821,17 +3817,14 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
         assert output["schema"] == "mrie.ir_s1_bounded_command_output.v3"
         deadline_path = state_root / f"command-deadline-{output['command_ordinal']:04d}.json"
         deadline = _read_json(deadline_path)
-        assert output["command_deadline_sha256"] == hashlib.sha256(
-            deadline_path.read_bytes()
-        ).hexdigest().upper()
+        assert (
+            output["command_deadline_sha256"]
+            == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
+        )
         assert output["command_binding_sha256"] == deadline["command_binding_sha256"]
         assert output["command_descriptor_sha256"] == deadline["command_descriptor_sha256"]
-        assert output["command_deadline_monotonic_ticks"] == deadline[
-            "deadline_monotonic_ticks"
-        ]
-        assert int(output["admitted_monotonic_ticks"]) < int(
-            deadline["deadline_monotonic_ticks"]
-        )
+        assert output["command_deadline_monotonic_ticks"] == deadline["deadline_monotonic_ticks"]
+        assert int(output["admitted_monotonic_ticks"]) < int(deadline["deadline_monotonic_ticks"])
         assert output["deadline_expired"] is False
         assert output["stdout_byte_count"] == 0
         assert output["stderr_byte_count"] == 0
@@ -3844,19 +3837,14 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
         assert complete["schema"] == "mrie.ir_s1_command_complete.v3"
         deadline_path = state_root / f"command-deadline-{complete['command_ordinal']:04d}.json"
         deadline = _read_json(deadline_path)
-        assert complete["command_deadline_sha256"] == hashlib.sha256(
-            deadline_path.read_bytes()
-        ).hexdigest().upper()
-        assert complete["command_binding_sha256"] == deadline["command_binding_sha256"]
-        assert complete["command_descriptor_sha256"] == deadline[
-            "command_descriptor_sha256"
-        ]
-        assert complete["command_deadline_monotonic_ticks"] == deadline[
-            "deadline_monotonic_ticks"
-        ]
-        assert int(complete["admitted_monotonic_ticks"]) < int(
-            deadline["deadline_monotonic_ticks"]
+        assert (
+            complete["command_deadline_sha256"]
+            == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
         )
+        assert complete["command_binding_sha256"] == deadline["command_binding_sha256"]
+        assert complete["command_descriptor_sha256"] == deadline["command_descriptor_sha256"]
+        assert complete["command_deadline_monotonic_ticks"] == deadline["deadline_monotonic_ticks"]
+        assert int(complete["admitted_monotonic_ticks"]) < int(deadline["deadline_monotonic_ticks"])
         assert complete["deadline_expired"] is False
 
     if scenario == "success":
@@ -3892,9 +3880,7 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
             "command_timeout": "COMMAND_TIMEOUT_CONTAINED",
             "hung_ordinary_command": "UNIVERSAL_COMMAND_TIMEOUT_CONTAINED",
             "deadline_cadence_collision": "DEADLINE_CADENCE_COLLISION_CONTAINED",
-            "completion_handoff_deadline_crossing": (
-                "COMPLETION_HANDOFF_DEADLINE_CONTAINED"
-            ),
+            "completion_handoff_deadline_crossing": ("COMPLETION_HANDOFF_DEADLINE_CONTAINED"),
             "deadline_revalidation_crossing": "DEADLINE_REVALIDATION_CROSSING_CONTAINED",
             "delayed_permit_consumption": "DELAYED_PERMIT_CONSUMPTION_CONTAINED",
             "batch_flush_deadline_crossing": "BATCH_FLUSH_DEADLINE_CROSSING_CONTAINED",
@@ -3941,12 +3927,10 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
         assert terminal["broker_registry_peak"] == CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK
         assert terminal["job_terminated"] is True
         assert {
-            _read_json(path)["exit_code"]
-            for path in state_root.glob("command-output-*.json")
+            _read_json(path)["exit_code"] for path in state_root.glob("command-output-*.json")
         } == {410}
         assert {
-            _read_json(path)["exit_code"]
-            for path in state_root.glob("command-complete-*.json")
+            _read_json(path)["exit_code"] for path in state_root.glob("command-complete-*.json")
         } == {410}
         assert not (state_root / "continuous-revalidation-batch-0041.json").exists()
         assert {
@@ -4050,9 +4034,7 @@ def test_invariant_specific_broker_failures_are_bounded(scenario: str) -> None:
         if scenario == "authorization_file_mismatch":
             assert authorization != request["authorization"]
             assert (
-                hashlib.sha256((state_root / "authorization.json").read_bytes())
-                .hexdigest()
-                .upper()
+                hashlib.sha256((state_root / "authorization.json").read_bytes()).hexdigest().upper()
                 != request["authorization_envelope_sha256"]
             )
         else:
@@ -4148,9 +4130,10 @@ def test_invariant_specific_broker_failures_are_bounded(scenario: str) -> None:
         assert descriptor["command_ordinal"] == 1
         assert descriptor["scenario"] == scenario
         assert descriptor["arguments"][-1] == "[System.Threading.Thread]::Sleep(251)"
-        assert child_ready["command_descriptor_sha256"] != hashlib.sha256(
-            _canonical_bytes(descriptor)
-        ).hexdigest().upper()
+        assert (
+            child_ready["command_descriptor_sha256"]
+            != hashlib.sha256(_canonical_bytes(descriptor)).hexdigest().upper()
+        )
         assert not list(state_root.glob("command-deadline-*.json"))
         assert not list(state_root.glob("start-lease-*.json"))
         assert not list(state_root.glob("lease-consumed-*.json"))
@@ -4324,13 +4307,8 @@ def test_terminal_is_semantically_deterministic_for_equivalent_rehearsals() -> N
             assert re.fullmatch(r"[0-9A-F]{64}", terminal[field])
         assert re.fullmatch(r"[0-9a-f]{32}", terminal["terminal_slot_token"])
         assert int(terminal["terminal_permit_final_checked_monotonic_ticks"]) > 0
-    assert all(
-        first_terminal[field] != second_terminal[field]
-        for field in identity_bound_fields
-    )
-    assert {
-        field: first_terminal[field] for field in sorted(invariant_fields)
-    } == {
+    assert all(first_terminal[field] != second_terminal[field] for field in identity_bound_fields)
+    assert {field: first_terminal[field] for field in sorted(invariant_fields)} == {
         field: second_terminal[field] for field in sorted(invariant_fields)
     }
 
@@ -4439,8 +4417,10 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert '"hung_ordinary_command"' in coordinator
     assert '"hung_ordinary_command"' in broker
 
-    loop_anchor = 'for ($ordinal = 1; $ordinal -le $commandCount; $ordinal++) {'
-    loop_start = broker.index(loop_anchor, broker.index("if ($barrierReady -and -not $coordinatorLoss)"))
+    loop_anchor = "for ($ordinal = 1; $ordinal -le $commandCount; $ordinal++) {"
+    loop_start = broker.index(
+        loop_anchor, broker.index("if ($barrierReady -and -not $coordinatorLoss)")
+    )
     readiness_wait = broker.index(
         "$readinessObserved = Wait-ForPathOrLoss",
         loop_start,
@@ -4509,11 +4489,12 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert '"IMMEDIATELY_BEFORE_TERMINAL_ACCEPTANCE"' in broker
     assert "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED" in broker
     assert "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC" in broker
-    assert 'if ($items.Count -ge $capacityMaximumInventoryMembers)' in broker
+    assert "if ($items.Count -ge $capacityMaximumInventoryMembers)" in broker
     assert 'if ($scenario -eq "completion_handoff_deadline_crossing")' in broker
-    assert broker.count(
-        "public static void Terminate(MrieIrS1BrokerJobHandle job, uint exitCode)"
-    ) == 1
+    assert (
+        broker.count("public static void Terminate(MrieIrS1BrokerJobHandle job, uint exitCode)")
+        == 1
+    )
     assert "public static void Stop(" not in broker
     assert "private const uint StopAccess" not in broker
     assert "private const uint QueryAccess = 0x0004;" in broker
@@ -4571,9 +4552,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert '($Stage + "_AFTER_RETAINED_DEADLINE_REVALIDATION")' in broker
     assert '(([string]$Permit.Stage) + "_FINAL_ADJACENT_CONSUMPTION")' in broker
     assert "function Invoke-TerminateFirstBoundedJobReconciliation" in broker
-    reconciliation_start = broker.index(
-        "function Invoke-TerminateFirstBoundedJobReconciliation"
-    )
+    reconciliation_start = broker.index("function Invoke-TerminateFirstBoundedJobReconciliation")
     reconciliation_terminate = broker.index(
         "[MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)", reconciliation_start
     )
@@ -4625,13 +4604,12 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert broker.index('$script:publicationStage = "INVENTORY_SEALING"') < broker.index(
         '$script:publicationStage = "INVENTORY_SEALED"'
     )
-    assert broker.index("$candidateStateRoot =") < broker.index(
-        "Assert-IrS1StateCapacity -ProspectiveStateRoot $candidateStateRoot"
-    ) < broker.index("$stateRoot = $candidateStateRoot")
     assert (
-        "-RequestedInventoryMembers ($capacityMaximumInventoryMembers + 1)"
-        in coordinator
+        broker.index("$candidateStateRoot =")
+        < broker.index("Assert-IrS1StateCapacity -ProspectiveStateRoot $candidateStateRoot")
+        < broker.index("$stateRoot = $candidateStateRoot")
     )
+    assert "-RequestedInventoryMembers ($capacityMaximumInventoryMembers + 1)" in coordinator
     assert (
         "-ProspectiveRetainedIdentityMaximum "
         "($capacityRetainedIdentityCapPerProcess + 1)" in coordinator

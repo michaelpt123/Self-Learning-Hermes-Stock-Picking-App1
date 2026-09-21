@@ -8,6 +8,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+$utf8 = New-Object System.Text.UTF8Encoding($false, $true)
 
 $expectedRoot = "C:\Projects\Market Rotation Intelligence Engine"
 $expectedLockHash = "7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E"
@@ -58,18 +59,18 @@ function Test-IrS1EntryContracts {
     $irS1FrozenFileContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ByteCount = [long]206162
-            Sha256 = "07E721580A9FC6F7CF625E4755CD9878D89351FF96693C7C10C56AFA63279DC2"
+            ByteCount = [long]206164
+            Sha256 = "CB9AAE1208B24868E591208C4C6A1B8B6B2246CDBD1D35594B31BCAE37C7B0C9"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]358057
-            Sha256 = "3AC45983C629DC50BDE0CA98EE7CF92EF78C70DE96FAD899D2606C1C4123A45C"
+            ByteCount = [long]358059
+            Sha256 = "4744086A1F824267B96526DB9FF5903C21CBE5BDA2A95DA5BA02AA5D4F2D1414"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]198947
-            Sha256 = "68014178C624267796627ECBDC37C2A3805D750F2509C50C0848A699C9F2DDA8"
+            ByteCount = [long]198746
+            Sha256 = "E9C3E1FBE9138193D46338DD17392A92F6690A7EB96EAD13B8A363DA0F054035"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -1301,7 +1302,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 9 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 10 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]
