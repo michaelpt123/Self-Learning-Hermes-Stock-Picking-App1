@@ -1159,3 +1159,31 @@ This file is append-only after its initial creation. Future entries may add veri
   decision is explicit user acceptance of this exact bundle and, separately, whether
   to direct the bounded fake-backend execution sequence. All Tier 1, live retrieval,
   egress, host-security, and later-phase actions remain unauthorized.
+
+## September 21, 2026 — Candidate 9 explicitly accepted for bounded offline synthetic execution
+
+- Immediately after being asked to accept the exact Candidate 9 bundle and authorize
+  only the bounded offline fake-backend rehearsal and complete-gate sequence, the
+  user replied, “ok let's continue you're on high.” The direct contextual response
+  is recorded as explicit acceptance and direction to continue at `GPT-5.6 Sol /
+  High`.
+- The accepted target is commit
+  `c6b9a6ad61bd9e9e5226635b7b085e14d280da8e` and the ordered 1,174-byte bundle
+  manifest SHA-256
+  `7D5D18DAA00E8BCBCEB5D0D7DAB8DFDAD772F7453A3E48CFA36C7269140DF724`.
+  A clean-worktree pre-acceptance revalidation matched all nine reviewed byte counts
+  and SHA-256 identities.
+- Exact acceptance and scope are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_9_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_9_acceptance.md).
+  Status becomes `EXPLICITLY_ACCEPTED /
+  AUTHORIZED_FOR_BOUNDED_OFFLINE_SYNTHETIC_EXECUTION / UNEXECUTED`.
+- Authority is Tier 2/3 only: the exact non-elevated coordinator/broker entry paths,
+  deterministic project-local fake backend, harmless synthetic children, governed
+  success/repeat/adversarial lifecycles, focused tests, complete gate, and disposable
+  project-local synthetic evidence. The accepted candidate bytes may not be edited
+  or substituted before execution.
+- No project execution occurred while recording acceptance. Network/source access,
+  real host-policy access or mutation, elevation, live raw/private or `M:` access,
+  environment changes, IR-R1 artifacts, and every Tier 1 or later-phase action remain
+  unauthorized. Post-execution evidence must receive a fresh independent exact-byte
+  review before it can support any later decision.
