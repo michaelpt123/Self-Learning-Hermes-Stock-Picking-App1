@@ -37,13 +37,37 @@ At C:\Projects\Market Rotation Intelligence Engine\scripts\security_check.ps1:74
 
 Candidate 10's strict UTF-8 initialization allowed the first security check to pass
 the former Candidate 9 undefined-variable failure and enter canonical known-answer
-evaluation. The loop's first known-answer vector then failed its combined length,
-hex, or SHA-256 identity assertion at `scripts/security_check.ps1:738–742`.
+evaluation. A known-answer vector then failed its combined length, hex, or SHA-256
+identity assertion at `scripts/security_check.ps1:738–742`.
 
-The generic assertion does not identify which of those three comparisons differed
-or expose the observed bytes. Static source inspection alone did not establish that
-subcondition. No diagnostic execution, extracted-function execution, candidate
-edit, or retry was authorized or performed.
+The generic assertion did not identify the vector or which comparison differed and
+did not expose the observed bytes. At outcome-recording time, no diagnostic
+execution, extracted-function execution, candidate edit, or retry was authorized
+or performed.
+
+## Subsequent Candidate 11 offline diagnosis
+
+After the user separately authorized Candidate 11 correction work, project-local
+source analysis and independent Windows PowerShell language-semantics checks
+established the exact first failure without loading or executing any Candidate 10
+function:
+
+- vector 1's fixed literal is internally consistent at 71 bytes and SHA-256
+  `ACAC0830B9848FEC0803EC6952409BF685EACA1414CBCF7D6E235527AF234AA7`;
+- the first failing vector is vector 2, the Unicode-key vector;
+- Candidate 10 constructs it with `[ordered]`, whose comparer collapses decomposed
+  `e` plus `U+0301` and precomposed `U+00E9` rather than retaining both exact keys;
+- the resulting vector is 84 bytes rather than 103, with SHA-256
+  `3F233FA2A7F5995CD1509C23CE26F687BB1765243AB1AC45891FD2BA25C90E1B`
+  rather than
+  `AFC1DA737C115E68849EFAE90E42153522ABB60916A9F4EFFDAB01964FF9B253`;
+  therefore length, hex, and SHA-256 comparisons all differ; and
+- a second latent failure follows: `continue` inside the string-escape `switch`
+  continues that switch rather than the enclosing character loop, so matched
+  control characters are appended again by the fall-through path.
+
+This refinement does not change the failed execution outcome or authorize a retry.
+Candidate 10 remains retired.
 
 ## Stop point and non-evidence boundary
 

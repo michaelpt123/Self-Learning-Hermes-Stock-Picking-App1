@@ -70,7 +70,7 @@ function Test-IrS1EntryContracts {
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]198746
-            Sha256 = "E9C3E1FBE9138193D46338DD17392A92F6690A7EB96EAD13B8A363DA0F054035"
+            Sha256 = "2D97BCD4515E38ED57F67389DEF742D375AFB3D3D7B6245738DB6C25EA414FB4"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -570,15 +570,17 @@ function ConvertTo-IrS1CanonicalJson {
             if ($unit -ge 0xDC00 -and $unit -le 0xDFFF) {
                 throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates."
             }
-            switch ($unit) {
-                8 { [void]$builder.Append('\b'); continue }
-                9 { [void]$builder.Append('\t'); continue }
-                10 { [void]$builder.Append('\n'); continue }
-                12 { [void]$builder.Append('\f'); continue }
-                13 { [void]$builder.Append('\r'); continue }
-                34 { [void]$builder.Append('\'); [void]$builder.Append([char]34); continue }
-                92 { [void]$builder.Append('\\'); continue }
+            if ($unit -eq 8) { [void]$builder.Append('\b'); continue }
+            if ($unit -eq 9) { [void]$builder.Append('\t'); continue }
+            if ($unit -eq 10) { [void]$builder.Append('\n'); continue }
+            if ($unit -eq 12) { [void]$builder.Append('\f'); continue }
+            if ($unit -eq 13) { [void]$builder.Append('\r'); continue }
+            if ($unit -eq 34) {
+                [void]$builder.Append('\')
+                [void]$builder.Append([char]34)
+                continue
             }
+            if ($unit -eq 92) { [void]$builder.Append('\\'); continue }
             if ($unit -lt 0x20) {
                 [void]$builder.Append('\u')
                 [void]$builder.Append($unit.ToString("x4", [System.Globalization.CultureInfo]::InvariantCulture))
@@ -692,7 +694,10 @@ function Assert-IrS1CanonicalJsonKnownAnswers {
     $bmpPrivateUse = [string][char]0xE000
     $linearB = [char]::ConvertFromUtf32(0x10000)
     $grinningFace = [char]::ConvertFromUtf32(0x1F600)
-    $unicodeVector = [ordered]@{ A = "ascii" }
+    $unicodeVector = [System.Collections.Generic.Dictionary[string, object]]::new(
+        [System.StringComparer]::Ordinal
+    )
+    $unicodeVector["A"] = "ascii"
     $unicodeVector[$decomposedEAcute] = "decomposed"
     $unicodeVector[$precomposedEAcute] = "precomposed"
     $unicodeVector[$bmpPrivateUse] = "bmp-private"
@@ -1302,7 +1307,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 10 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 11 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]

@@ -1357,3 +1357,31 @@ This file is append-only after its initial creation. Future entries may add veri
   change, IR-R1 action, later checkpoint, or Tier 1 authority creation or
   consumption occurred. Candidate 11 correction is not authorized without a new
   explicit user direction.
+
+## September 21, 2026 — Candidate 11 correction authorized and frozen for review
+
+- The user stated `great I fuly authorize the next steps` immediately after the
+  recommended Candidate 11 scope. The direction was bounded to offline diagnosis,
+  root-cause correction, regression, exact-pin reconciliation, and a new static
+  freeze. It did not authorize Candidate 11 execution or any Tier 1 action.
+- Offline diagnosis refined Candidate 10's generic failure: vector 1 is internally
+  sound; vector 2 is the first failure because `[ordered]` collapses decomposed and
+  precomposed acute-e keys. The result was 84 rather than 103 bytes and differed in
+  length, hex, and SHA-256. A second latent switch-local escape-continuation defect
+  was also found. No Candidate 10 function or gate was executed.
+- Candidate 11 uses an ordinal dictionary, makes escape handling exclusive to the
+  enclosing character loop, adds a regression that would fail Candidate 10, updates
+  every affected exact pin, advances the focused inventory to 63 unique selectors,
+  and updates Candidate 11 governance anchors without weakening a known answer or
+  contract.
+- The exact nine-file ordered compact manifest is 1,174 bytes at SHA-256
+  `95D4F9299A746BC3AD335A1828FD198F1216F97D8B92C978336466502BF29E88`.
+  Exact identities and static/parse evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_11_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_11_static_freeze.md).
+- Candidate 11 is `FROZEN / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW /
+  UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE`. Candidate 9 and Candidate 10 remain
+  separately retired and must not be rerun. No pytest, project script, gate, doctor,
+  coordinator, broker, fake backend, synthetic child, or rehearsal lifecycle ran.
+- No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
+  access, live raw/private or `M:` access, dependency/environment change, IR-R1
+  action, later checkpoint, or Tier 1 authority creation or consumption occurred.
