@@ -1325,3 +1325,35 @@ This file is append-only after its initial creation. Future entries may add veri
   DNS/socket/HTTP activity, elevation/UAC, real host-policy access, live raw/private
   or `M:` access, environment/dependency change, IR-R1 action, later checkpoint, or
   Tier 1 authority creation or consumption occurred.
+
+## September 21, 2026 — Candidate 10 fails its first canonical known-answer check before rehearsal
+
+- After acceptance commit `a31e896ed3258773f4bde8f4813f590bdc923b58`, the
+  clean worktree, exact nine identities, 1,174-byte ordered manifest at SHA-256
+  `7071E7ABFA86EBD84F271C845CD69AAE2DBD142EF1CC256AA62BFCCC43F83237`,
+  and absent residue were revalidated.
+- The exact accepted command ran once:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File
+  .\scripts\check.ps1 -IrS1OfflineVerification`.
+- It exited 1 after 89.2 seconds during the first security check with
+  `IR-S1 canonical JSON known-answer identity is invalid` at
+  `scripts/security_check.ps1:742`. Candidate 10 passed the former undefined-`$utf8`
+  point but the first known-answer vector failed its combined length, hex, or
+  SHA-256 assertion. The generic failure does not identify which subcondition
+  differed, and no diagnostic execution was performed.
+- The stop preceded entry-contract and clean-state validation, pip, focused or full
+  pytest, doctor, Ruff, mypy, coordinator, broker, fake backend, synthetic child,
+  and every rehearsal lifecycle. No alternate command, workaround, or retry ran.
+- Git remained clean; all nine identities and the ordered digest were unchanged;
+  `reports/ir-s1-boundary` and `.mrie-coverage-check.json` were absent. No
+  `PASS_SYNTHETIC` result or synthetic evidence exists.
+- Exact outcome is
+  [`../manifests/ir_s1_replacement_full_candidate_10_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_10_execution_outcome.md).
+  Candidate 10 becomes `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Candidate 9 remains separately
+  retired and also must not be rerun.
+- No network/source access, DNS/socket/HTTP activity, elevation/UAC, real
+  host-policy access, live raw/private or `M:` access, environment/dependency
+  change, IR-R1 action, later checkpoint, or Tier 1 authority creation or
+  consumption occurred. Candidate 11 correction is not authorized without a new
+  explicit user direction.
