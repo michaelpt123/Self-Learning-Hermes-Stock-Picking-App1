@@ -1412,3 +1412,33 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
   access, live raw/private or `M:` access, dependency/environment change, IR-R1
   action, later checkpoint, or Tier 1 authority creation or consumption occurred.
+
+## September 21, 2026 — Candidate 12 three-copy serializer correction frozen for review
+
+- The user explicitly authorized `Candidate 12’s offline three-copy serializer
+  correction, expanded regression, repinning, and exact freeze`. The direction
+  authorized only bounded offline correction and freeze preparation; it did not
+  authorize Candidate 12 execution or any Tier 1 action.
+- The coordinator and broker now use the same exclusive escape branches as the
+  security serializer. The expanded source regression checks all three copies,
+  rejects the defective switch form, validates every governed escape branch and
+  enclosing-loop continuation, and requires whitespace-normalized equality.
+- All affected core pins, selectors, Candidate 12 labels, doctor/CLI anchors, and
+  downstream nine-file identities were reconciled. The focused inventory remains
+  exactly 63 unique selectors.
+- The exact ordered compact nine-file manifest is 1,174 bytes at SHA-256
+  `E3AA4D80C086963C4ADAE1607FEB4D90D17C4A69EA12180BEDE8A9757E7CF9E6`.
+  Exact identities and static/parse-only evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_12_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_12_static_freeze.md).
+- Candidate 12 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. Candidate 9 and Candidate 10 remain retired and must not be
+  rerun. Candidate 11 remains rejected and must never be executed.
+- Python and PowerShell AST parsing, locked Ruff lint/format, source-level
+  serializer equality, exact-pin reconciliation, focused-inventory reconciliation,
+  residue absence, and diff whitespace checks passed. No pytest, project script,
+  gate, doctor, coordinator, broker, fake backend, synthetic child, or rehearsal
+  lifecycle ran; no `PASS_SYNTHETIC` evidence exists.
+- No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
+  access, live raw/private or `M:` access, dependency/environment change, IR-R1
+  action, later checkpoint, or Tier 1 authority creation or consumption occurred.

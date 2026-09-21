@@ -300,15 +300,17 @@ function ConvertTo-IrS1CanonicalJson {
             if ($unit -ge 0xDC00 -and $unit -le 0xDFFF) {
                 throw "Canonical JSON strings may not contain unpaired UTF-16 surrogates."
             }
-            switch ($unit) {
-                8 { [void]$builder.Append('\b'); continue }
-                9 { [void]$builder.Append('\t'); continue }
-                10 { [void]$builder.Append('\n'); continue }
-                12 { [void]$builder.Append('\f'); continue }
-                13 { [void]$builder.Append('\r'); continue }
-                34 { [void]$builder.Append('\'); [void]$builder.Append([char]34); continue }
-                92 { [void]$builder.Append('\\'); continue }
+            if ($unit -eq 8) { [void]$builder.Append('\b'); continue }
+            if ($unit -eq 9) { [void]$builder.Append('\t'); continue }
+            if ($unit -eq 10) { [void]$builder.Append('\n'); continue }
+            if ($unit -eq 12) { [void]$builder.Append('\f'); continue }
+            if ($unit -eq 13) { [void]$builder.Append('\r'); continue }
+            if ($unit -eq 34) {
+                [void]$builder.Append('\')
+                [void]$builder.Append([char]34)
+                continue
             }
+            if ($unit -eq 92) { [void]$builder.Append('\\'); continue }
             if ($unit -lt 0x20) {
                 [void]$builder.Append('\u')
                 [void]$builder.Append($unit.ToString("x4", [System.Globalization.CultureInfo]::InvariantCulture))
