@@ -1264,3 +1264,38 @@ This file is append-only after its initial creation. Future entries may add veri
   authority creation or consumption occurred. Fresh independent exact-byte static
   review and then new explicit user acceptance are required before any Candidate 10
   synthetic execution.
+
+## September 21, 2026 — Candidate 10 exact-byte static review approved; user acceptance pending
+
+- Three fresh independent read-only review tracks and the root audit reviewed exact
+  commit `5647d55865c27d8ad3ca10c5c8061ede821e353e` against parent
+  `493d3c28a7442825b448ccb55e501553b7231863`. Every track and the root returned
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- Opening and closing checks matched all nine Candidate 10 identities and rebuilt
+  the ordered compact manifest as exactly 1,174 bytes at SHA-256
+  `7071E7ABFA86EBD84F271C845CD69AAE2DBD142EF1CC256AA62BFCCC43F83237`.
+  The worktree was clean, Candidate 9's three governing records were unchanged, and
+  `reports/ir-s1-boundary` plus `.mrie-coverage-check.json` were absent.
+- Review confirmed strict mode at security line 10, one strict UTF-8 encoder at line
+  11, the sole canonical-byte use at line 675, known-answer invocation at line 3699,
+  and the focused ordering regression at synthetic-gate lines 299–315. Exact pins,
+  62 unique selectors, all parametrized IDs, locked Ruff formatting, PowerShell
+  parsing, and unchanged security/lifecycle contracts reconciled.
+- One root inline-parser wrapper was malformed: Windows PowerShell resolved
+  `scripts/check.ps1` with the remaining file paths as extra positional arguments.
+  Parameter binding rejected the command before script initialization or body
+  execution. No security/quality check, test, doctor, coordinator, broker, fake
+  backend, synthetic child, or rehearsal lifecycle ran; no runtime result or
+  `PASS_SYNTHETIC` evidence exists. The clean state, absent residue, and exact bytes
+  were immediately reconfirmed. The event is a disclosed review-process anomaly,
+  not Candidate 10 execution evidence and not a candidate finding.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_10_independent_review.md`](../manifests/ir_s1_replacement_full_candidate_10_independent_review.md).
+  Candidate 10 becomes `INDEPENDENTLY_APPROVED / PENDING_EXPLICIT_USER_ACCEPTANCE /
+  UNEXECUTED / NOT_EXECUTABLE`. This review grants no execution authority; a new
+  explicit user acceptance of the exact bundle is required first.
+- Candidate 9 remains `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. No network/source access,
+  DNS/socket/HTTP activity, elevation/UAC, real host-policy access, live raw/private
+  or `M:` access, environment/dependency change, IR-R1 action, later checkpoint, or
+  Tier 1 authority creation or consumption occurred.
