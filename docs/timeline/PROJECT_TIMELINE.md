@@ -1385,3 +1385,30 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
   access, live raw/private or `M:` access, dependency/environment change, IR-R1
   action, later checkpoint, or Tier 1 authority creation or consumption occurred.
+
+## September 21, 2026 — Candidate 11 rejected in fresh exact-byte static review
+
+- Three independent read-only static tracks plus a root closing audit reviewed
+  commit `86e4e6036cddfbbda9fa7e50c8d28ab04c8586d1` and its exact 1,174-byte
+  ordered manifest at SHA-256
+  `95D4F9299A746BC3AD335A1828FD198F1216F97D8B92C978336466502BF29E88`.
+- Exact-contract and lifecycle/security tracks independently returned
+  `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`. The governance/Python track returned no
+  additional finding. Root independently reproduced the same P1 and set the overall
+  verdict to `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`.
+- Candidate 11 corrects escape control flow only in `scripts/security_check.ps1`.
+  The exact coordinator and broker still use switch-local `continue`, then append
+  the original character again. Their canonical serializer blocks differ from the
+  corrected security block, contradicting the mandatory source-equality test and
+  retaining invalid escaping for runtime Windows paths.
+- Exact rejection evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_11_rejection.md`](../manifests/ir_s1_replacement_full_candidate_11_rejection.md).
+  Candidate 11 is rejected, unexecuted, not accepted, and must never be executed.
+  Candidate 12 correction is not authorized without a new explicit user direction.
+- All nine identities and the ordered digest remained unchanged; Git was clean;
+  `reports/ir-s1-boundary` and `.mrie-coverage-check.json` were absent. No pytest,
+  project script, gate, doctor, coordinator, broker, fake backend, synthetic child,
+  or rehearsal lifecycle ran. No `PASS_SYNTHETIC` evidence exists.
+- No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
+  access, live raw/private or `M:` access, dependency/environment change, IR-R1
+  action, later checkpoint, or Tier 1 authority creation or consumption occurred.
