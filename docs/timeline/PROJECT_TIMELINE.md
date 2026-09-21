@@ -1299,3 +1299,29 @@ This file is append-only after its initial creation. Future entries may add veri
   DNS/socket/HTTP activity, elevation/UAC, real host-policy access, live raw/private
   or `M:` access, environment/dependency change, IR-R1 action, later checkpoint, or
   Tier 1 authority creation or consumption occurred.
+
+## September 21, 2026 — Candidate 10 exact bundle explicitly accepted; bounded offline execution directed
+
+- The user replied, `ok, this exact Candidate 10 bundle is explicitly accepted`,
+  directly after receiving its exact zero-finding static verdict and acceptance
+  boundary, then added, `you can continue with the direct execution after you
+  complete`.
+- The accepted target is Candidate 10 commit
+  `5647d55865c27d8ad3ca10c5c8061ede821e353e`, reviewed at evidence commit
+  `0a4ec0872e07395835cddac1b4c2f09001e00b26`: nine exact files whose ordered compact
+  manifest is 1,174 bytes at SHA-256
+  `7071E7ABFA86EBD84F271C845CD69AAE2DBD142EF1CC256AA62BFCCC43F83237`.
+- The decision is `EXPLICITLY_ACCEPTED /
+  AUTHORIZED_FOR_BOUNDED_OFFLINE_SYNTHETIC_EXECUTION / UNEXECUTED`. Execution may
+  begin only after the acceptance record is committed. The exact accepted files may
+  not be edited or substituted; any candidate-byte change requires a new freeze,
+  review, and acceptance.
+- Exact acceptance evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_10_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_10_acceptance.md).
+  No test, gate, doctor, coordinator, broker, fake backend, child process, or
+  rehearsal lifecycle ran while recording the decision. No `PASS_SYNTHETIC` result
+  or synthetic evidence exists.
+- Candidate 9 remains retired and must not be rerun. No network/source access,
+  DNS/socket/HTTP activity, elevation/UAC, real host-policy access, live raw/private
+  or `M:` access, environment/dependency change, IR-R1 action, later checkpoint, or
+  Tier 1 authority creation or consumption occurred.
