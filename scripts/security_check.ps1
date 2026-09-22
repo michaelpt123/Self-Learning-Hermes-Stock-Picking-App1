@@ -51,6 +51,73 @@ function New-PythonInvocationEnvelopeBase64 {
     return [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($envelopeJson))
 }
 
+function Invoke-PythonInvocationEnvelope {
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$PythonPath,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Bootstrap,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$InvocationBase64
+    )
+
+    if (
+        $InvocationBase64 -cnotmatch
+            '\A(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?\z'
+    ) {
+        throw "Security Python invocation envelope Base64 is invalid."
+    }
+    if ($Bootstrap.IndexOf([char]0) -ge 0) {
+        throw "Security Python invocation bootstrap contains a null character."
+    }
+
+    $invocationProgram = (
+        "_mrie_security_invocation_envelope_base64 = '$InvocationBase64'" +
+        [Environment]::NewLine +
+        $Bootstrap
+    )
+    $utf8NoBom = [Text.UTF8Encoding]::new($false, $true)
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $PythonPath
+    $startInfo.Arguments = "-I -S -B -"
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardInput = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.StandardInputEncoding = $utf8NoBom
+    $startInfo.StandardOutputEncoding = $utf8NoBom
+    $startInfo.StandardErrorEncoding = $utf8NoBom
+
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    try {
+        if (-not $process.Start()) {
+            throw "Security Python invocation process did not start."
+        }
+        $standardOutputTask = $process.StandardOutput.ReadToEndAsync()
+        $standardErrorTask = $process.StandardError.ReadToEndAsync()
+        $process.StandardInput.Write($invocationProgram)
+        $process.StandardInput.Close()
+        $process.WaitForExit()
+        $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
+        $standardError = $standardErrorTask.GetAwaiter().GetResult()
+        return [pscustomobject]@{
+            ExitCode = [int]$process.ExitCode
+            StandardOutput = [string]$standardOutput
+            StandardError = [string]$standardError
+        }
+    }
+    finally {
+        $process.Dispose()
+    }
+}
+
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
 }
@@ -70,7 +137,7 @@ function Test-IrS1EntryContracts {
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]198746
-            Sha256 = "43E34D878637449FF6D18C970A4BBA772BF344DFB2B833337CCF70B7F6E48B4F"
+            Sha256 = "9FE204EA5CD5670768B36B28F4925A8A639F5D0BA6ED3FE1299EABFC9F24552B"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -1307,7 +1374,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 14 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 15 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]
@@ -4230,8 +4297,8 @@ def _reject_duplicate_json_members(pairs):
 
 
 try:
-    envelope_base64 = sys.stdin.read().rstrip("\r\n")
-    if not envelope_base64:
+    envelope_base64 = _mrie_security_invocation_envelope_base64
+    if not isinstance(envelope_base64, str) or not envelope_base64:
         raise ValueError("empty invocation envelope")
     envelope_bytes = base64.b64decode(envelope_base64, validate=True)
     envelope = json.loads(
@@ -4279,8 +4346,17 @@ exec(compile(program, "<mrie-security-check>", "exec"), {"__name__": "__main__"}
         -ProgramBase64 $trackedScannerBase64 `
         -StandardInput $importInventoryJson `
         -InvocationArguments @($projectRoot, $expectedLockHash)
-    $trackedInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
-    if ($LASTEXITCODE -ne 0) {
+    $trackedInvocation = Invoke-PythonInvocationEnvelope `
+        -PythonPath $venvPython `
+        -Bootstrap $pythonEnvelopeBootstrap `
+        -InvocationBase64 $trackedInvocationBase64
+    if ($trackedInvocation.StandardOutput) {
+        [Console]::Out.Write($trackedInvocation.StandardOutput)
+    }
+    if ($trackedInvocation.StandardError) {
+        [Console]::Error.Write($trackedInvocation.StandardError)
+    }
+    if ($trackedInvocation.ExitCode -ne 0) {
         throw "Tracked-file containment, lock, or secret verification failed."
     }
 
@@ -4476,8 +4552,17 @@ raise SystemExit(1 if failed else 0)
         -ProgramBase64 $networkScannerBase64 `
         -StandardInput $importInventoryJson `
         -InvocationArguments $networkInvocationArguments
-    $networkInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
-    if ($LASTEXITCODE -ne 0) {
+    $networkInvocation = Invoke-PythonInvocationEnvelope `
+        -PythonPath $venvPython `
+        -Bootstrap $pythonEnvelopeBootstrap `
+        -InvocationBase64 $networkInvocationBase64
+    if ($networkInvocation.StandardOutput) {
+        [Console]::Out.Write($networkInvocation.StandardOutput)
+    }
+    if ($networkInvocation.StandardError) {
+        [Console]::Error.Write($networkInvocation.StandardError)
+    }
+    if ($networkInvocation.ExitCode -ne 0) {
         throw "An unauthorized external-network or brokerage import exists in runtime source."
     }
 
@@ -4499,8 +4584,17 @@ runpy.run_module("mrie.__main__", run_name="__main__")
         -ProgramBase64 $moduleRunnerBase64 `
         -StandardInput $importInventoryJson `
         -InvocationArguments @($projectRoot, "warehouse", "status", "--json")
-    $warehouseJson = $warehouseInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
-    if ($LASTEXITCODE -ne 0) { throw "Warehouse status failed during security verification." }
+    $warehouseInvocation = Invoke-PythonInvocationEnvelope `
+        -PythonPath $venvPython `
+        -Bootstrap $pythonEnvelopeBootstrap `
+        -InvocationBase64 $warehouseInvocationBase64
+    if ($warehouseInvocation.StandardError) {
+        [Console]::Error.Write($warehouseInvocation.StandardError)
+    }
+    if ($warehouseInvocation.ExitCode -ne 0) {
+        throw "Warehouse status failed during security verification."
+    }
+    $warehouseJson = $warehouseInvocation.StandardOutput
     $warehouse = $warehouseJson | ConvertFrom-Json
     if (-not $warehouse.is_current -or $warehouse.current_version -ne 1) {
         throw "Warehouse migration state is not the accepted version."
@@ -4511,8 +4605,17 @@ runpy.run_module("mrie.__main__", run_name="__main__")
         -ProgramBase64 $moduleRunnerBase64 `
         -StandardInput $importInventoryJson `
         -InvocationArguments $doctorInvocationArguments
-    $doctorJson = $doctorInvocationBase64 | & $venvPython -I -S -B -c $pythonEnvelopeBootstrap
-    if ($LASTEXITCODE -ne 0) { throw "Doctor failed during security verification." }
+    $doctorInvocation = Invoke-PythonInvocationEnvelope `
+        -PythonPath $venvPython `
+        -Bootstrap $pythonEnvelopeBootstrap `
+        -InvocationBase64 $doctorInvocationBase64
+    if ($doctorInvocation.StandardError) {
+        [Console]::Error.Write($doctorInvocation.StandardError)
+    }
+    if ($doctorInvocation.ExitCode -ne 0) {
+        throw "Doctor failed during security verification."
+    }
+    $doctorJson = $doctorInvocation.StandardOutput
     $doctor = $doctorJson | ConvertFrom-Json
     if ($doctor.counts.FAIL -ne 0) { throw "Doctor reported a failed security check." }
 

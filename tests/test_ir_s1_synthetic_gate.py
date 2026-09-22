@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import base64
 import hashlib
 import json
 import os
@@ -28,6 +29,12 @@ CURRENT_PHASE = ROOT / "docs/CURRENT_PHASE.md"
 POWERSHELL = (
     Path(os.environ["SYSTEMROOT"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 )
+WINDOWS_POWERSHELL_ENV = {
+    "PSModuleAnalysisCachePath": os.devnull,
+    "SystemDrive": os.environ["SYSTEMDRIVE"],
+    "SystemRoot": os.environ["SYSTEMROOT"],
+    "WINDIR": os.environ["WINDIR"],
+}
 POWERSHELL_COMMAND_INVENTORY_PROGRAM = r"""
 $path = [Console]::In.ReadToEnd()
 if ([string]::IsNullOrWhiteSpace($path)) {
@@ -69,7 +76,7 @@ FROZEN_CORE_IDENTITIES = {
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         198746,
-        "43E34D878637449FF6D18C970A4BBA772BF344DFB2B833337CCF70B7F6E48B4F",
+        "9FE204EA5CD5670768B36B28F4925A8A639F5D0BA6ED3FE1299EABFC9F24552B",
     ),
 }
 
@@ -134,7 +141,7 @@ def _powershell_command_inventory(path: Path) -> tuple[str, ...]:
             POWERSHELL_COMMAND_INVENTORY_PROGRAM,
         ],
         cwd=ROOT,
-        env={"SystemRoot": os.environ["SYSTEMROOT"], "WINDIR": os.environ["WINDIR"]},
+        env=WINDOWS_POWERSHELL_ENV,
         input=str(path),
         capture_output=True,
         check=False,
@@ -169,7 +176,7 @@ def test_ir_s1_gate_executes_mutual_exclusion_before_verification() -> None:
             "-IrS1OfflineVerification",
         ],
         cwd=ROOT,
-        env={"SystemRoot": os.environ["SYSTEMROOT"], "WINDIR": os.environ["WINDIR"]},
+        env=WINDOWS_POWERSHELL_ENV,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         check=False,
@@ -188,6 +195,114 @@ def test_ir_s1_powershell_inventory_transports_space_path_via_stdin() -> None:
 
     assert len(inventory) == len(set(inventory)) == 37
     assert "Set-StrictMode" in inventory
+
+
+def test_ir_s1_security_transports_quoted_multiline_python_via_stdin() -> None:
+    security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    bootstrap_match = re.search(
+        r"\$pythonEnvelopeBootstrap = @'\n(?P<program>.*?)\n'@",
+        security_source,
+        flags=re.DOTALL,
+    )
+    helper_match = re.search(
+        r"^function Invoke-PythonInvocationEnvelope \{.*?^\}\n",
+        security_source,
+        flags=re.DOTALL | re.MULTILINE,
+    )
+
+    assert bootstrap_match is not None
+    assert helper_match is not None
+    bootstrap = bootstrap_match.group("program")
+    helper = helper_match.group(0)
+    frozen_invocations = re.findall(
+        r"\$(?P<result>[A-Za-z][A-Za-z0-9]*) = Invoke-PythonInvocationEnvelope `\n"
+        r"\s+-PythonPath \$venvPython `\n"
+        r"\s+-Bootstrap \$pythonEnvelopeBootstrap `\n"
+        r"\s+-InvocationBase64 \$(?P<variable>[A-Za-z][A-Za-z0-9]*)",
+        security_source,
+    )
+    assert frozen_invocations == [
+        ("trackedInvocation", "trackedInvocationBase64"),
+        ("networkInvocation", "networkInvocationBase64"),
+        ("warehouseInvocation", "warehouseInvocationBase64"),
+        ("doctorInvocation", "doctorInvocationBase64"),
+    ]
+    assert "-c $pythonEnvelopeBootstrap" not in security_source
+    assert "$invocationProgram | & $PythonPath" not in security_source
+    for stream_transport_fragment in (
+        '$startInfo.Arguments = "-I -S -B -"',
+        "$startInfo.RedirectStandardInput = $true",
+        "$startInfo.RedirectStandardOutput = $true",
+        "$startInfo.RedirectStandardError = $true",
+        "$process.StandardOutput.ReadToEndAsync()",
+        "$process.StandardError.ReadToEndAsync()",
+        "$process.StandardInput.Write($invocationProgram)",
+        "$process.StandardInput.Close()",
+        "$process.WaitForExit()",
+        "ExitCode = [int]$process.ExitCode",
+    ):
+        assert stream_transport_fragment in helper
+    assert "\"_mrie_security_invocation_envelope_base64 = '$InvocationBase64'\"" in security_source
+    assert "envelope_base64 = _mrie_security_invocation_envelope_base64" in bootstrap
+    assert "sys.stdin.read()" not in bootstrap
+
+    python_source = '''import json
+message = """line one
+line two"""
+payload = {"double": 'single', "message": message}
+print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+'''
+    python_source_base64 = base64.b64encode(python_source.encode("utf-8")).decode("ascii")
+    invocation_envelope = json.dumps(
+        {
+            "argv": [],
+            "program_base64": python_source_base64,
+            "schema": "mrie.security_python_invocation.v1",
+            "stdin_text": "",
+        },
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+    invocation_base64 = base64.b64encode(invocation_envelope.encode("utf-8")).decode("ascii")
+    python_path = str(ROOT / ".venv" / "Scripts" / "python.exe").replace("'", "''")
+    powershell_program = rf"""{helper}
+$pythonEnvelopeBootstrap = @'
+{bootstrap}
+'@
+$result = Invoke-PythonInvocationEnvelope `
+    -PythonPath '{python_path}' `
+    -Bootstrap $pythonEnvelopeBootstrap `
+    -InvocationBase64 '{invocation_base64}'
+if ($result.StandardError) {{ [Console]::Error.Write($result.StandardError) }}
+if ($result.ExitCode -ne 0) {{ exit $result.ExitCode }}
+[Console]::Out.Write($result.StandardOutput)
+"""
+    encoded_command = base64.b64encode(powershell_program.encode("utf-16-le")).decode("ascii")
+    completed = subprocess.run(
+        [
+            str(POWERSHELL),
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-EncodedCommand",
+            encoded_command,
+        ],
+        cwd=ROOT,
+        env=WINDOWS_POWERSHELL_ENV,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        text=True,
+        encoding="utf-8",
+        timeout=10,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert json.loads(completed.stdout) == {
+        "double": "single",
+        "message": "line one\nline two",
+    }
 
 
 def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
@@ -365,7 +480,7 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate14_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate15_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -787,7 +902,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_14_fragment in (
+    for candidate_15_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -800,7 +915,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_14_fragment in adversarial_source
+        assert candidate_15_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -815,7 +930,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate14_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate15_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -832,10 +947,11 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive",
         "test_ir_s1_gate_executes_mutual_exclusion_before_verification",
         "test_ir_s1_powershell_inventory_transports_space_path_via_stdin",
+        "test_ir_s1_security_transports_quoted_multiline_python_via_stdin",
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate14_exact_contracts_are_frozen",
+        "test_ir_s1_candidate15_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -850,7 +966,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate14_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate15_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -888,7 +1004,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     )
     assert len(scenarios) + len(bounded_failure_scenarios) + len(parent_death_cases) == 44
     assert len(expected_adversarial_nodes) == 53
-    assert len(expected_focused_nodes) == 64
+    assert len(expected_focused_nodes) == 65
     assert _focused_test_inventory(CHECK_SCRIPT.read_text(encoding="utf-8")) == (
         expected_focused_nodes
     )
@@ -917,7 +1033,7 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
     assert len(clean_checks) == 2
     assert clean_checks[0] < pip_gate < focused_gate < clean_checks[1] < complete_gate
     assert focused_gate < complete_gate
-    assert "$irS1ExpectedPassCount = 64" in script
+    assert "$irS1ExpectedPassCount = 65" in script
     assert "test_ir_s1_gate_executes_mutual_exclusion_before_verification" in script
     assert "test_exact_entry_paths_contain_every_rehearsal_scenario[success]" in script
     assert (
@@ -955,7 +1071,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 14 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 15 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

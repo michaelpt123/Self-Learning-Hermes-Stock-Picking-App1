@@ -1661,3 +1661,43 @@ This file is append-only after its initial creation. Future entries may add veri
   access, dependency/environment change, elevation/UAC, real host-policy access,
   IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
   occurred.
+
+## September 22, 2026 — Candidate 15 explicit-stream correction frozen for fresh review
+
+- The user explicitly authorized Candidate 15's offline correction for all four
+  embedded-Python security invocations, expanded regression, repinning, and new
+  exact freeze. Candidate 14's pre-rehearsal failure and retired identity remain
+  unchanged and were not rerun.
+- The first Candidate 15 draft used a native Windows PowerShell stdin pipeline.
+  Fixed-text preparation probes showed that direct quote transport succeeded but
+  captured output and exit status were not dependable. That draft was discarded
+  before freeze. The final helper uses explicit UTF-8 redirected
+  `System.Diagnostics.Process` streams, concurrently drains stdout/stderr, closes
+  stdin explicitly, and returns an explicit exit code plus both output streams.
+- The expanded mandatory regression extracts the exact helper and exact bootstrap,
+  binds each tracked/network/warehouse/doctor call and envelope variable, forbids
+  the former Python `-c` and native-pipe paths, and transports quote-heavy
+  multiline fixed text through Windows PowerShell to the project interpreter.
+  The focused selector inventory advances from 64 to 65.
+- Static/parse-only preparation passed: five Python AST parses, four PowerShell AST
+  parses, locked Ruff lint and format, the exact extracted-helper/bootstrap
+  fixed-text probe, 37/37 coordinator and 76/76 broker command-surface
+  reconciliation with zero unresolved commands or differences, three core pins in
+  both consumers, 65 unique focused selectors, governance anchors, residue checks,
+  and `git diff --check`.
+- The exact ordered compact nine-file Candidate 15 manifest is 1,174 bytes at
+  SHA-256
+  `04A03FD23F49E71567307593780C50D5C353FFCDF1F28C20C24C29A47E601F67`.
+  Exact identities and preparation evidence are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_15_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_15_static_freeze.md).
+- Candidate 15 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. No pytest test, project PowerShell script, security/quality gate,
+  doctor command, coordinator, broker, fake backend, synthetic child, rehearsal
+  lifecycle, runtime result, or `PASS_SYNTHETIC` evidence exists.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred. Fresh highest-capability exact-byte static review and later explicit
+  user acceptance of these exact bytes are required before any Candidate 15
+  execution.
