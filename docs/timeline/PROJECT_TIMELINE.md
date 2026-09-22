@@ -1626,3 +1626,38 @@ This file is append-only after its initial creation. Future entries may add veri
   change, elevation/UAC, real firewall/filter/BFE/service/profile/policy-store
   access, IR-R1 action, later checkpoint, or Tier 1 authority is granted or
   consumed.
+
+## September 22, 2026 — Candidate 14 failed in first security pass before rehearsal
+
+- After acceptance commit `e529d5c870fe2cb51e9fa6b5cf2e32f6e1c3357d`
+  was clean and all nine exact identities reconciled, the accepted command ran once:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`.
+- The command exited 1 after approximately 94 seconds during the first security
+  pass. It had reached the IR-S1 canonical known answers, exact entry contracts, and
+  clean-state validation, then stopped in tracked-file containment, lock, and secret
+  verification at `scripts/security_check.ps1:4282–4284`.
+- The frozen multi-line `$pythonEnvelopeBootstrap` was passed directly after
+  Python's `-c`. Its intended
+  `raise ValueError("duplicate invocation envelope member")` source arrived as
+  `raise ValueError(duplicate`, and Python returned
+  `SyntaxError: '(' was never closed`. The same unsafe bootstrap transport appears
+  at four frozen security invocations; the first failed and the later three were not
+  reached.
+- The stop was before `pip check`, the 64 focused tests, the post-focused security
+  pass, full pytest, doctor completion, Ruff, mypy, coordinator, broker, fake
+  backend, synthetic child, or any success, repeat, adversarial, cleanup, or
+  evidence-capture rehearsal. No runtime result or `PASS_SYNTHETIC` evidence exists.
+- Post-failure reconciliation found HEAD unchanged at the acceptance commit, Git
+  clean, all nine identities unchanged, the ordered manifest still exactly 1,174
+  bytes at SHA-256
+  `317179CAF05BC1CC12ECBA21D032D621AA0D860FBC8AD8674681F2A25B67B652`,
+  and both `reports/ir-s1-boundary` and `.mrie-coverage-check.json` absent.
+- Exact outcome evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_14_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_14_execution_outcome.md).
+  Candidate 14 becomes `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Candidate 15 correction is not
+  authorized without a new explicit user direction.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred.
