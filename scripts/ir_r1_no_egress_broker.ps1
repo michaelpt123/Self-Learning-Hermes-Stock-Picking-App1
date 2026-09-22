@@ -4474,20 +4474,33 @@ function Invoke-SyntheticCapacityBoundarySamples {
     }
     $script:syntheticCapacityCommandsCompleted++
     if ($CommandOrdinal -eq $capacityMaximumCommands) {
-        foreach ($attempt in @(
-            [pscustomobject]@{ Kind = "SAMPLE401"; Action = { Assert-IrS1SampleCapacity -CommandSampleCount 201 -GlobalSampleCount 401 } },
-            [pscustomobject]@{ Kind = "BATCH41"; Action = { Assert-IrS1BatchCapacity -CommandBatchCount 21 -GlobalBatchCount 41 } },
-            [pscustomobject]@{ Kind = "HANDLE129"; Action = { Assert-IrS1RetainedIdentityCapacity -ProspectiveCount 129 } }
-        )) {
-            $rejected = $false
-            try { & $attempt.Action } catch { $rejected = $true }
-            if (-not $rejected) { throw "A synthetic capacity cap-plus-one predicate was accepted." }
-            switch ($attempt.Kind) {
-                "SAMPLE401" { $script:syntheticSample401Rejected = $true }
-                "BATCH41" { $script:syntheticBatch41Rejected = $true }
-                "HANDLE129" { $script:syntheticHandle129Rejected = $true }
-            }
+        $sample401Rejected = $false
+        try {
+            Assert-IrS1SampleCapacity -CommandSampleCount 201 -GlobalSampleCount 401
         }
+        catch { $sample401Rejected = $true }
+        if (-not $sample401Rejected) {
+            throw "A synthetic capacity cap-plus-one predicate was accepted."
+        }
+        $script:syntheticSample401Rejected = $true
+
+        $batch41Rejected = $false
+        try {
+            Assert-IrS1BatchCapacity -CommandBatchCount 21 -GlobalBatchCount 41
+        }
+        catch { $batch41Rejected = $true }
+        if (-not $batch41Rejected) {
+            throw "A synthetic capacity cap-plus-one predicate was accepted."
+        }
+        $script:syntheticBatch41Rejected = $true
+
+        $handle129Rejected = $false
+        try { Assert-IrS1RetainedIdentityCapacity -ProspectiveCount 129 }
+        catch { $handle129Rejected = $true }
+        if (-not $handle129Rejected) {
+            throw "A synthetic capacity cap-plus-one predicate was accepted."
+        }
+        $script:syntheticHandle129Rejected = $true
         if ([System.IO.File]::Exists((Join-Path $stateRoot "continuous-revalidation-batch-0041.json"))) {
             throw "The rejected forty-first batch created evidence."
         }

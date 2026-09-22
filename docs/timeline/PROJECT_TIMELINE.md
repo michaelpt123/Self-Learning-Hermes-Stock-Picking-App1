@@ -1442,3 +1442,61 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
   access, live raw/private or `M:` access, dependency/environment change, IR-R1
   action, later checkpoint, or Tier 1 authority creation or consumption occurred.
+
+## September 22, 2026 — Candidate 12 documentation correction and exact-byte rejection
+
+- Documentation-only correction commit
+  `9c282dd056eb7a170ca161b61a0afe40522778e9` changed only
+  `docs/CURRENT_PHASE.md`: Candidate 11's former freeze became explicitly
+  historical and superseded, and Candidate 12's freeze record was added to the
+  governing-documents section. All nine Candidate 12 bundle blobs remained
+  identical to candidate commit `d9b4e3e0693bcf27db899ad408c4262d65762863`.
+- Fresh independent read-only exact-byte review plus root audit returned
+  `REJECT / ONE_P1 / ZERO_P2 / ONE_P3` for the unchanged 1,174-byte ordered
+  manifest at SHA-256
+  `E3AA4D80C086963C4ADAE1607FEB4D90D17C4A69EA12180BEDE8A9757E7CF9E6`.
+- P1: the coordinator and broker exact command inventories do not equal their
+  security allowlists, and the broker contains unresolved dynamic invocation
+  `& $attempt.Action`. `Test-IrS1EntryContracts` would reject the exact candidate
+  during the mandatory first security check before rehearsal.
+- P3: the current-state heading in `docs/PROJECT_MEMORY.md` still said Candidate 12
+  was not authorized immediately before the entry recording its bounded correction
+  and freeze authorization. Canonical authority remained restrictive.
+- Exact findings, positive static evidence, and disposition are in
+  [`../manifests/ir_s1_replacement_full_candidate_12_rejection.md`](../manifests/ir_s1_replacement_full_candidate_12_rejection.md).
+  Candidate 12 is rejected, unexecuted, not accepted, and must never be executed.
+- No pytest test, project script, gate, doctor, coordinator, broker, fake backend,
+  synthetic child, or rehearsal lifecycle ran. No network/source, elevation, real
+  host-policy, live raw/private, `M:`, dependency/environment, IR-R1, later-phase,
+  or Tier 1 action occurred.
+
+## September 22, 2026 — Candidate 13 exact-entry correction frozen for review
+
+- The user authorized the proposed Candidate 13 offline correction, raw-AST
+  regression, documentation correction, repinning, and exact freeze. The direction
+  authorized no Candidate 13 execution or Tier 1 action.
+- The coordinator security allowlist now equals its 37 parsed named commands. The
+  broker allowlist now equals its 76 parsed named commands. Both entries contain
+  zero unresolved command ASTs and zero allowlist differences.
+- The broker's dynamic capacity predicate invocation was replaced by explicit
+  static sample, batch, and retained-handle checks. The regression now rejects null
+  command names against the raw AST collection before projecting command names.
+- The stale Project Memory heading is explicitly historical. Candidate 12's exact
+  rejection and all earlier candidate failures remain preserved.
+- The exact ordered compact nine-file Candidate 13 manifest is 1,174 bytes at
+  SHA-256
+  `F80E4FF3D59732756FBF31EAEEC2325A1F5EB992AEBA4672579BFEB52938DC1D`.
+  Exact identities and static/parse-only evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_13_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_13_static_freeze.md).
+- Candidate 13 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. Candidates 11 and 12 remain rejected and must never be executed;
+  Candidates 9 and 10 remain retired and must not be rerun.
+- Python and PowerShell AST parsing, locked Ruff lint/format, exact entry-command
+  inventory comparison, core-pin reconciliation, 63-selector inventory
+  reconciliation, residue absence, and diff whitespace checks passed. No pytest,
+  project script, gate, doctor, coordinator, broker, fake backend, synthetic child,
+  or rehearsal lifecycle ran; no `PASS_SYNTHETIC` evidence exists.
+- No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
+  access, live raw/private or `M:` access, dependency/environment change, IR-R1
+  action, later checkpoint, or Tier 1 authority creation or consumption occurred.

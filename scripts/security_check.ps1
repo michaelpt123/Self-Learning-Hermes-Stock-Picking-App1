@@ -64,13 +64,13 @@ function Test-IrS1EntryContracts {
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]358151
-            Sha256 = "B71E03129885A66CE2C91F81036D50A8326B5AE62361FF3D515A198E60C39110"
+            ByteCount = [long]358286
+            Sha256 = "8D1821DC4D2CA98204A85DAA4A76BC679CC1282D971E52D8978CD62D90072164"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]198746
-            Sha256 = "0D9354BFFAC95B642B3DB0A06B1C4AB8961AE3A065382EEFC6C76D298B925CC2"
+            Sha256 = "F7674C90FC28FCF011DE299AF775FD778FEB315589BC03BDC0D5238C3F3D02DD"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -110,8 +110,8 @@ function Test-IrS1EntryContracts {
                 "ConvertTo-CheckedMonotonicTicks",
                 "ConvertTo-CommandArgument",
                 "ConvertTo-IrS1CanonicalJson",
-                "ConvertTo-Json",
                 "ForEach-Object",
+                "Get-FileSha256",
                 "Get-IrS1RecordContractManifest",
                 "Get-IrS1CapacityContract",
                 "Get-Item",
@@ -130,6 +130,7 @@ function Test-IrS1EntryContracts {
                 "Sort-Object",
                 "Start-Sleep",
                 "Wait-ForEvidence",
+                "Where-Object",
                 "Write-CreateOnceJson"
             )
         },
@@ -159,7 +160,6 @@ function Test-IrS1EntryContracts {
                 "ConvertTo-CanonicalBytes",
                 "ConvertTo-CheckedMonotonicTicks",
                 "ConvertTo-IrS1CanonicalJson",
-                "ConvertTo-Json",
                 "Ensure-ProcessTempCleanup",
                 "ForEach-Object",
                 "Get-FakePolicyFingerprints",
@@ -1307,7 +1307,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 12 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 13 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]

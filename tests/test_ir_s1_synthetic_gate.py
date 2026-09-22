@@ -37,12 +37,12 @@ FROZEN_CORE_IDENTITIES = {
         "7C7F8FD83AFC90627F73335CA46689C77180650B91381BCB7E910EEEDD0834DC",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        358151,
-        "B71E03129885A66CE2C91F81036D50A8326B5AE62361FF3D515A198E60C39110",
+        358286,
+        "8D1821DC4D2CA98204A85DAA4A76BC679CC1282D971E52D8978CD62D90072164",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         198746,
-        "0D9354BFFAC95B642B3DB0A06B1C4AB8961AE3A065382EEFC6C76D298B925CC2",
+        "F7674C90FC28FCF011DE299AF775FD778FEB315589BC03BDC0D5238C3F3D02DD",
     ),
 }
 
@@ -106,15 +106,18 @@ $tree = [System.Management.Automation.Language.Parser]::ParseFile(
 if (@($errors).Count -ne 0) {
     throw "PowerShell parse failed."
 }
-$commands = @(
+$commandAsts = @(
     $tree.FindAll(
         { param($node) $node -is [System.Management.Automation.Language.CommandAst] },
         $true
-    ) | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
+    )
 )
-if (@($commands | Where-Object { $null -eq $_ }).Count -ne 0) {
+if (@($commandAsts | Where-Object { $null -eq $_.GetCommandName() }).Count -ne 0) {
     throw "PowerShell command inventory contains an unresolved command."
 }
+$commands = @(
+    $commandAsts | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
+)
 $commands | ForEach-Object { [Console]::Out.WriteLine($_) }
 """
     completed = subprocess.run(
@@ -193,9 +196,9 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
     assert "GuardTreeWithInventory($testsRoot)" in script
     assert "GuardTreeWithInventory($irS1BoundaryBase)" in script
     assert "dynamic or unresolved command invocation" in script
-    assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 36
+    assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 37
     assert set(coordinator_allowlist) == set(coordinator_inventory)
-    assert len(broker_allowlist) == len(set(broker_allowlist)) == 77
+    assert len(broker_allowlist) == len(set(broker_allowlist)) == 76
     assert set(broker_allowlist) == set(broker_inventory)
     assert "Get-IrS1RecordContractManifest" in coordinator_allowlist
     assert "New-GoverningIdentityRecord" in coordinator_allowlist
@@ -349,7 +352,7 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate12_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate13_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -771,7 +774,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_12_fragment in (
+    for candidate_13_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -784,7 +787,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_12_fragment in adversarial_source
+        assert candidate_13_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -799,7 +802,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate12_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate13_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -818,7 +821,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate12_exact_contracts_are_frozen",
+        "test_ir_s1_candidate13_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -833,7 +836,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate12_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate13_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -938,7 +941,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 12 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 13 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
