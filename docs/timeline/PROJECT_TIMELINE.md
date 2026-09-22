@@ -1743,3 +1743,48 @@ This file is append-only after its initial creation. Future entries may add veri
   lifecycle, network/source access, dependency or environment change, live
   destination access, IR-R1 action, later-phase action, or Tier 1 authority
   creation or consumption occurred during this review and governance recording.
+
+## September 22, 2026 — Candidate 16 compatibility correction frozen for fresh review
+
+- The user explicitly authorized Candidate 16's offline correction, expanded
+  regression, repinning, and exact freeze. Candidate 15's exact `REJECT /
+  TWO_P1 / ONE_P2 / ZERO_P3` outcome remains controlling for Candidate 15; its
+  bytes were not edited or executed.
+- The corrected helper removes the unsupported Windows PowerShell 5.1/.NET
+  Framework `ProcessStartInfo.StandardInputEncoding` assignment. It encodes the
+  complete invocation program with strict UTF-8 before process start, writes the
+  bytes through the redirected input base stream, flushes, and closes it.
+- The isolated Python child now uses `-I -S -B -X utf8 -`, while the parent retains
+  strict UTF-8 decoders and concurrent output/error draining. This binds the child
+  streams to UTF-8 without relying on ignored `PYTHON*` environment variables or
+  the host locale.
+- The expanded exact-helper/bootstrap regression reproduces production
+  stop-on-error and strict-mode semantics. It covers quote-heavy multiline Unicode
+  stdout with empty success stderr and a separate Unicode stderr case with empty
+  stdout and exact exit-code 23 propagation. The regression is frozen as source
+  but was not executed during preparation.
+- Candidate labels and selectors advance to Candidate 16. The exact four
+  embedded-Python caller bindings remain frozen, the focused inventory remains 65
+  unique selectors, and the changed adversarial-test identity is repinned in both
+  exact static consumers without weakening any gate or contract.
+- Static/parse-only preparation passed: five Python AST parses, four Windows
+  PowerShell 5.1 AST parses, locked Ruff lint and format, read-only Windows
+  PowerShell type-surface reflection, 37/37 coordinator and 76/76 broker command
+  reconciliation, exact core pins in both consumers, the 65-selector inventory,
+  governance/label reconciliation, residue checks, and `git diff --check`.
+- The exact ordered compact nine-file Candidate 16 manifest is 1,174 bytes at
+  SHA-256
+  `2F1399A26DFFC795486C4CC44C4540B99F9F5AADDE9FE635A764ADF68AF7B47F`.
+  Exact identities and preparation evidence are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_16_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_16_static_freeze.md).
+- Candidate 16 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. No pytest test, project PowerShell script, security/quality gate,
+  doctor command, helper transport, coordinator, broker, fake backend, synthetic
+  child, rehearsal lifecycle, runtime result, or `PASS_SYNTHETIC` evidence exists.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred. Fresh highest-capability exact-byte static review and later explicit
+  user acceptance of these exact bytes are required before any Candidate 16
+  execution.

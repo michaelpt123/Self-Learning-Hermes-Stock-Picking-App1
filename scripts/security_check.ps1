@@ -82,15 +82,15 @@ function Invoke-PythonInvocationEnvelope {
         $Bootstrap
     )
     $utf8NoBom = [Text.UTF8Encoding]::new($false, $true)
+    $invocationBytes = $utf8NoBom.GetBytes($invocationProgram)
     $startInfo = [Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $PythonPath
-    $startInfo.Arguments = "-I -S -B -"
+    $startInfo.Arguments = "-I -S -B -X utf8 -"
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
     $startInfo.RedirectStandardInput = $true
     $startInfo.RedirectStandardOutput = $true
     $startInfo.RedirectStandardError = $true
-    $startInfo.StandardInputEncoding = $utf8NoBom
     $startInfo.StandardOutputEncoding = $utf8NoBom
     $startInfo.StandardErrorEncoding = $utf8NoBom
 
@@ -102,7 +102,12 @@ function Invoke-PythonInvocationEnvelope {
         }
         $standardOutputTask = $process.StandardOutput.ReadToEndAsync()
         $standardErrorTask = $process.StandardError.ReadToEndAsync()
-        $process.StandardInput.Write($invocationProgram)
+        $process.StandardInput.BaseStream.Write(
+            $invocationBytes,
+            0,
+            $invocationBytes.Length
+        )
+        $process.StandardInput.BaseStream.Flush()
         $process.StandardInput.Close()
         $process.WaitForExit()
         $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
@@ -137,7 +142,7 @@ function Test-IrS1EntryContracts {
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]198746
-            Sha256 = "9FE204EA5CD5670768B36B28F4925A8A639F5D0BA6ED3FE1299EABFC9F24552B"
+            Sha256 = "6DEF222B4DD2CF3F9158D6183D7B85B84397B297C9FF2EF71EA0C4D08512C9C7"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -1374,7 +1379,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 15 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 16 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]

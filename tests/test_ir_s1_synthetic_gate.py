@@ -76,7 +76,7 @@ FROZEN_CORE_IDENTITIES = {
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         198746,
-        "9FE204EA5CD5670768B36B28F4925A8A639F5D0BA6ED3FE1299EABFC9F24552B",
+        "6DEF222B4DD2CF3F9158D6183D7B85B84397B297C9FF2EF71EA0C4D08512C9C7",
     ),
 }
 
@@ -151,6 +151,28 @@ def _powershell_command_inventory(path: Path) -> tuple[str, ...]:
     )
     assert completed.returncode == 0, completed.stderr
     return tuple(line for line in completed.stdout.splitlines() if line)
+
+
+def _run_windows_powershell_program(program: str) -> subprocess.CompletedProcess[str]:
+    encoded_command = base64.b64encode(program.encode("utf-16-le")).decode("ascii")
+    return subprocess.run(
+        [
+            str(POWERSHELL),
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-EncodedCommand",
+            encoded_command,
+        ],
+        cwd=ROOT,
+        env=WINDOWS_POWERSHELL_ENV,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        text=True,
+        encoding="utf-8",
+        timeout=10,
+    )
 
 
 def test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive() -> None:
@@ -230,79 +252,110 @@ def test_ir_s1_security_transports_quoted_multiline_python_via_stdin() -> None:
     assert "-c $pythonEnvelopeBootstrap" not in security_source
     assert "$invocationProgram | & $PythonPath" not in security_source
     for stream_transport_fragment in (
-        '$startInfo.Arguments = "-I -S -B -"',
+        '$startInfo.Arguments = "-I -S -B -X utf8 -"',
         "$startInfo.RedirectStandardInput = $true",
         "$startInfo.RedirectStandardOutput = $true",
         "$startInfo.RedirectStandardError = $true",
+        "$startInfo.StandardOutputEncoding = $utf8NoBom",
+        "$startInfo.StandardErrorEncoding = $utf8NoBom",
+        "$invocationBytes = $utf8NoBom.GetBytes($invocationProgram)",
+        "$process.StandardInput.BaseStream.Write(",
+        "$process.StandardInput.BaseStream.Flush()",
         "$process.StandardOutput.ReadToEndAsync()",
         "$process.StandardError.ReadToEndAsync()",
-        "$process.StandardInput.Write($invocationProgram)",
         "$process.StandardInput.Close()",
         "$process.WaitForExit()",
         "ExitCode = [int]$process.ExitCode",
     ):
         assert stream_transport_fragment in helper
+    assert "StandardInputEncoding" not in helper
+    assert helper.index("$invocationBytes = $utf8NoBom.GetBytes($invocationProgram)") < (
+        helper.index("$process.Start()")
+    )
     assert "\"_mrie_security_invocation_envelope_base64 = '$InvocationBase64'\"" in security_source
     assert "envelope_base64 = _mrie_security_invocation_envelope_base64" in bootstrap
     assert "sys.stdin.read()" not in bootstrap
 
-    python_source = '''import json
+    def invocation_base64(python_source: str) -> str:
+        python_source_base64 = base64.b64encode(python_source.encode("utf-8")).decode("ascii")
+        invocation_envelope = json.dumps(
+            {
+                "argv": [],
+                "program_base64": python_source_base64,
+                "schema": "mrie.security_python_invocation.v1",
+                "stdin_text": "",
+            },
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        return base64.b64encode(invocation_envelope.encode("utf-8")).decode("ascii")
+
+    success_source = '''import json
 message = """line one
 line two"""
-payload = {"double": 'single', "message": message}
-print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+payload = {"double": 'single', "message": message, "unicode": "em dash — café"}
+print(json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
 '''
-    python_source_base64 = base64.b64encode(python_source.encode("utf-8")).decode("ascii")
-    invocation_envelope = json.dumps(
-        {
-            "argv": [],
-            "program_base64": python_source_base64,
-            "schema": "mrie.security_python_invocation.v1",
-            "stdin_text": "",
-        },
-        ensure_ascii=True,
-        separators=(",", ":"),
-        sort_keys=True,
-    )
-    invocation_base64 = base64.b64encode(invocation_envelope.encode("utf-8")).decode("ascii")
     python_path = str(ROOT / ".venv" / "Scripts" / "python.exe").replace("'", "''")
-    powershell_program = rf"""{helper}
+    success_program = rf"""$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+{helper}
 $pythonEnvelopeBootstrap = @'
 {bootstrap}
 '@
 $result = Invoke-PythonInvocationEnvelope `
     -PythonPath '{python_path}' `
     -Bootstrap $pythonEnvelopeBootstrap `
-    -InvocationBase64 '{invocation_base64}'
-if ($result.StandardError) {{ [Console]::Error.Write($result.StandardError) }}
-if ($result.ExitCode -ne 0) {{ exit $result.ExitCode }}
-[Console]::Out.Write($result.StandardOutput)
-"""
-    encoded_command = base64.b64encode(powershell_program.encode("utf-16-le")).decode("ascii")
-    completed = subprocess.run(
-        [
-            str(POWERSHELL),
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-EncodedCommand",
-            encoded_command,
-        ],
-        cwd=ROOT,
-        env=WINDOWS_POWERSHELL_ENV,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=False,
-        text=True,
-        encoding="utf-8",
-        timeout=10,
+    -InvocationBase64 '{invocation_base64(success_source)}'
+if ($result.ExitCode -ne 0) {{ throw "Unexpected success-path exit code." }}
+if ($result.StandardError.Length -ne 0) {{ throw "Unexpected success-path standard error." }}
+[Console]::Out.Write(
+    [Convert]::ToBase64String(
+        [Text.Encoding]::UTF8.GetBytes($result.StandardOutput)
     )
+)
+"""
+    success = _run_windows_powershell_program(success_program)
 
-    assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout) == {
+    assert success.returncode == 0, success.stderr
+    assert success.stderr == ""
+    success_output = base64.b64decode(success.stdout).decode("utf-8")
+    assert json.loads(success_output) == {
         "double": "single",
         "message": "line one\nline two",
+        "unicode": "em dash — café",
     }
+
+    failure_source = """import sys
+sys.stderr.write("failure — café")
+raise SystemExit(23)
+"""
+    failure_program = rf"""$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+{helper}
+$pythonEnvelopeBootstrap = @'
+{bootstrap}
+'@
+$result = Invoke-PythonInvocationEnvelope `
+    -PythonPath '{python_path}' `
+    -Bootstrap $pythonEnvelopeBootstrap `
+    -InvocationBase64 '{invocation_base64(failure_source)}'
+if ($result.ExitCode -ne 23) {{ throw "Unexpected failure-path exit code." }}
+if ($result.StandardOutput.Length -ne 0) {{ throw "Unexpected failure-path standard output." }}
+if ($result.StandardError.Length -eq 0) {{ throw "Expected failure-path standard error." }}
+[Console]::Error.Write(
+    [Convert]::ToBase64String(
+        [Text.Encoding]::UTF8.GetBytes($result.StandardError)
+    )
+)
+exit $result.ExitCode
+"""
+    failure = _run_windows_powershell_program(failure_program)
+
+    assert failure.returncode == 23
+    assert failure.stdout == ""
+    assert base64.b64decode(failure.stderr).decode("utf-8") == "failure — café"
 
 
 def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
@@ -480,7 +533,7 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate15_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate16_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -902,7 +955,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_15_fragment in (
+    for candidate_16_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -915,7 +968,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_15_fragment in adversarial_source
+        assert candidate_16_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -930,7 +983,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate15_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate16_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -951,7 +1004,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate15_exact_contracts_are_frozen",
+        "test_ir_s1_candidate16_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -966,7 +1019,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate15_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate16_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -1071,7 +1124,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 15 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 16 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
