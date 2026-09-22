@@ -1941,3 +1941,34 @@ This file is append-only after its initial creation. Future entries may add veri
   access, dependency/environment change, elevation/UAC, real host-policy access,
   IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
   occurred.
+
+## September 22, 2026 — Candidate 17 rejected before execution
+
+- Three fresh independent read-only exact-byte static review tracks plus root
+  reconciled commit `dccb525a10bc64ffa80319f7f4271aec490d6662`, parent
+  `7f2b8f02884e9254788d4b3711085afa3f29a4a7`, tree
+  `d75b43680418546c5ea52653f011ca89f4fb595e`, all nine ordinary `100644`
+  blobs, and the clean worktree.
+- The exact ordered compact nine-file manifest remains 1,174 bytes at SHA-256
+  `B25C2467A9F430FD2D93DD45C4F9F536C3EC19163925E9C0EADC95121ECC54E4`.
+- Fresh review returns `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`. Both exact entry
+  scripts require the new final `ValueFromRemainingArguments` object-array
+  parameter, but `scripts/security_check.ps1` still requires the removed
+  `$args.Count` guard and independently forbids `ValueFromRemainingArguments`.
+- The governed exact command invokes that security contract before `pip check` or the
+  65-selector focused suite. Candidate 17 is therefore statically guaranteed to
+  stop in its mandatory initial security pass before any focused test or rehearsal
+  lifecycle.
+- The regression omission is supporting evidence for the one P1, not a separate
+  finding: the new assertions freeze the entry scripts and parameter-list strings
+  but do not require replacement of the contradictory security predicates.
+- Candidate 17 becomes `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. Candidate 18 correction is not
+  authorized without a new explicit user direction.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_17_rejection.md`](../manifests/ir_s1_replacement_full_candidate_17_rejection.md).
+- No pytest test, project script, gate, doctor command, entry path, coordinator,
+  broker, fake backend, synthetic child, or rehearsal lifecycle ran. No
+  network/source access, live raw/private or `M:` access, dependency/environment
+  change, elevation/UAC, real host-policy access, IR-R1 action, later-phase action,
+  or Tier 1 authority creation or consumption occurred.
