@@ -1557,3 +1557,44 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
   access, live raw/private or `M:` access, dependency/environment change, IR-R1
   action, later checkpoint, or Tier 1 authority creation or consumption occurred.
+
+## September 22, 2026 — Candidate 14 exact-byte static review approved; user acceptance pending
+
+- Three fresh independent read-only exact-byte review tracks plus the root audit
+  reviewed commit `24d722b9e0d5450ff0b1640f9bcbf3a584afc21c` against parent
+  `25095dc669cbea074c159cb7ba153204593f140b` and tree
+  `8c637054586f62028437323de0274a9dca03aed1`. Every track and the root returned
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- Opening and closing checks matched all nine Candidate 14 identities and rebuilt
+  the ordered compact manifest as exactly 1,174 bytes at SHA-256
+  `317179CAF05BC1CC12ECBA21D032D621AA0D860FBC8AD8674681F2A25B67B652`.
+  Both core-pin consumers matched, Candidate 13's exact rejection and 1,174-byte
+  manifest at `F80E4FF3…` remained preserved, both declared residue paths were
+  absent, and the worktree contained only this governance recording at closing.
+- The exact Windows PowerShell parser program received both complete space-
+  containing entry paths through standard input and returned 37/37 coordinator and
+  76/76 broker unique named commands, empty stderr, zero unresolved command ASTs,
+  and exact allowlist equality. Strict-mode probes produced the same inventories;
+  blank-input probes failed closed as required.
+- The focused inventory reconciled to 64 unique selectors in exact source order:
+  11 synthetic functions plus 53 adversarial nodes, including 32 rehearsal
+  scenarios, eight bounded failures, and four parent-death cases. The new
+  transport regression is mandatory and undecorated. Gate ordering, exact-pass
+  enforcement, skip/xfail rejection, serializers, known answers, and security
+  contracts remain unchanged and fail-closed.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_14_independent_review.md`](../manifests/ir_s1_replacement_full_candidate_14_independent_review.md).
+  Candidate 14 becomes `INDEPENDENTLY_APPROVED /
+  PENDING_EXPLICIT_USER_ACCEPTANCE / UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE`.
+  Static approval grants no execution authority; a fresh explicit user acceptance
+  of the exact bundle is required first.
+- The default Codex Windows sandbox launcher failed before running either attempted
+  command. Subsequent read-only checks used the alternate same-user host runner
+  without UAC or administrator elevation; all repository reads remained inside the
+  authorized root. Parser-only subprocesses invoked the Windows PowerShell parser
+  API and did not execute either target script.
+- No pytest test, project script, gate, doctor, coordinator, broker, fake backend,
+  synthetic child, or rehearsal lifecycle ran. No runtime result or
+  `PASS_SYNTHETIC` evidence exists. No network/source, real host-policy, live raw/
+  private, `M:`, dependency/environment, IR-R1, later-checkpoint, or Tier 1 action
+  occurred or was consumed.
