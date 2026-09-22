@@ -1701,3 +1701,45 @@ This file is append-only after its initial creation. Future entries may add veri
   occurred. Fresh highest-capability exact-byte static review and later explicit
   user acceptance of these exact bytes are required before any Candidate 15
   execution.
+
+## September 22, 2026 — Candidate 15 rejected in fresh exact-byte static review
+
+- Fresh independent read-only exact-byte static review tracks and root
+  reconciliation reviewed commit
+  `0e23a332ec974e71b05b22d8cbe62ce56952c680`, parent
+  `927888f7b272368a033e5946adbb42ec26855568`, tree
+  `530e276f440fb58d73ff5777f6523785d8f9db47`, and the exact 1,174-byte ordered
+  manifest SHA-256
+  `04A03FD23F49E71567307593780C50D5C353FFCDF1F28C20C24C29A47E601F67`.
+- The reconciled overall verdict is `REJECT / TWO_P1 / ONE_P2 / ZERO_P3`.
+- P1 #1: on Windows PowerShell 5.1/.NET Framework,
+  `System.Diagnostics.ProcessStartInfo` lacks `StandardInputEncoding`. The
+  production verifier uses `$ErrorActionPreference = "Stop"`, so assigning that
+  property terminates before `Process.Start()`. The regression extracts only the
+  helper/bootstrap and omits the production stop-on-error prologue, allowing the
+  unsupported assignment to continue under default semantics instead of proving
+  production behavior.
+- P1 #2: the isolated Python child uses `-I -S -B -` without an interpreter flag
+  that forces UTF-8. Isolation ignores `PYTHONUTF8=1`, while the PowerShell
+  parent strictly decodes UTF-8 and the doctor can emit non-ASCII JSON, including
+  U+2014 with `ensure_ascii=False`. The regression covers only ASCII output and
+  therefore does not prove the required encoding contract.
+- P2: the regression does not reproduce production stop/strict semantics, does
+  not assert empty stderr, and does not exercise a nonzero child exit through
+  the wrapper's propagation path. The ASCII-only coverage gap supports P1 #2
+  and is not counted as an additional issue.
+- Positive evidence remains preserved: all nine frozen artifact identities and
+  both core pin consumers reconcile exactly; the complete selector inventory is
+  65 unique selectors (12 synthetic and 53 adversarial) with exact parameter
+  IDs; the reviewed PowerShell and Python sources parse; the coordinator and
+  broker inventories reconcile at 37/37 and 76/76; Candidate 9–14 history is
+  consistent; and the reviewed residue paths are absent.
+- The controlling rejection record is
+  [`ir_s1_replacement_full_candidate_15_rejection.md`](../manifests/ir_s1_replacement_full_candidate_15_rejection.md).
+  Candidate 15 remains unexecuted and not accepted and must never be executed.
+  Candidate 16 is not authorized.
+- No pytest test, project PowerShell script, security/quality gate, doctor
+  command, coordinator, broker, fake backend, synthetic child, rehearsal
+  lifecycle, network/source access, dependency or environment change, live
+  destination access, IR-R1 action, later-phase action, or Tier 1 authority
+  creation or consumption occurred during this review and governance recording.
