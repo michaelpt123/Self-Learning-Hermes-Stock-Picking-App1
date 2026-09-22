@@ -131,18 +131,18 @@ function Test-IrS1EntryContracts {
     $irS1FrozenFileContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ByteCount = [long]206256
-            Sha256 = "7C7F8FD83AFC90627F73335CA46689C77180650B91381BCB7E910EEEDD0834DC"
+            ByteCount = [long]207207
+            Sha256 = "BD47B9E98B3F5BEE38AA57772313182752FBC09D7EEE098589DA52614B1DD83A"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]358286
-            Sha256 = "8D1821DC4D2CA98204A85DAA4A76BC679CC1282D971E52D8978CD62D90072164"
+            ByteCount = [long]359237
+            Sha256 = "CA00A1BEF7657E23BDE90DF065DC53C277F840CBD7A4099DB180F0AEC914BF7D"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]198746
-            Sha256 = "6DEF222B4DD2CF3F9158D6183D7B85B84397B297C9FF2EF71EA0C4D08512C9C7"
+            ByteCount = [long]199535
+            Sha256 = "CDC973F95CF89E5715B67346BADC5BD6B6AB01BF5B95F962D989371D5F55717F"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -165,7 +165,7 @@ function Test-IrS1EntryContracts {
     $irS1EntryContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            Parameters = @("Mode", "Scenario", "RehearsalId")
+            Parameters = @("Mode", "Scenario", "RehearsalId", "UnexpectedArguments")
             AllowedCommands = @(
                 "Add-CheckedMonotonicTicks",
                 "Add-RetainedPathIdentity",
@@ -208,7 +208,7 @@ function Test-IrS1EntryContracts {
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            Parameters = @("Mode", "RequestPath")
+            Parameters = @("Mode", "RequestPath", "UnexpectedArguments")
             AllowedCommands = @(
                 "Add-CheckedMonotonicTicks",
                 "Add-CoordinatorCommandEvidence",
@@ -1379,7 +1379,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 16 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 17 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]

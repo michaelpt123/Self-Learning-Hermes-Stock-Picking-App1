@@ -1901,3 +1901,43 @@ This file is append-only after its initial creation. Future entries may add veri
   access, dependency or persistent environment change, elevation/UAC, real host-
   policy access, IR-R1 action, later-phase action, or Tier 1 authority creation or
   consumption occurred.
+
+## September 22, 2026 — Candidate 17 entry-path correction frozen for fresh review
+
+- The user explicitly authorized Candidate 17's offline correction, expanded
+  entry-path regressions, repinning, and exact freeze. Candidate 16 remains
+  `EXECUTION_FAILED / NOT_RUNTIME_APPROVED / RETIRED_FROM_EXECUTION /
+  MUST_NOT_BE_RERUN`; its exact attempt was not rerun or relabeled.
+- Both PowerShell entry scripts now expose a final explicit
+  `ValueFromRemainingArguments` object array initialized to empty. Zero extra
+  arguments no longer read unset `$args` under strict mode, while nonempty captured
+  input reaches the unchanged project-controlled rejection before state
+  construction.
+- Expanded focused assertions bind the zero-extra coordinator pre-state capacity
+  rejection, the zero-extra broker outside-boundary rejection, and both exact
+  extra-argument cases to the intended messages while forbidding
+  `VariableIsUndefined` and `PositionalParameterNotFound`.
+- Both production copies now expose exact fixture sample and batch constants,
+  retain unchanged production maxima, and equality-bind the fixture values to the
+  production values and independently derived fixture arithmetic. The stale
+  coordinator fail-closed test message was corrected to the production text.
+- Security's exact parameter inventories add only `UnexpectedArguments`; the 37
+  coordinator and 76 broker command surfaces remain unchanged. Candidate labels
+  advance to Candidate 17, the exact core pins are updated in both consumers, and
+  the focused inventory remains 65 unique selectors.
+- Static/parse-only preparation passed without executing a test, project script,
+  gate, doctor command, entry path, coordinator, broker, fake backend, synthetic
+  child, or rehearsal lifecycle.
+- The exact ordered compact nine-file Candidate 17 manifest is 1,174 bytes at
+  SHA-256
+  `B25C2467A9F430FD2D93DD45C4F9F536C3EC19163925E9C0EADC95121ECC54E4`.
+  Exact identities and preparation evidence are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_17_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_17_static_freeze.md).
+- Candidate 17 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. It requires fresh highest-capability exact-byte review and later
+  new explicit user acceptance before any execution.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred.

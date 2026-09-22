@@ -57,13 +57,16 @@ param(
 
     [Parameter(Mandatory = $true)]
     [ValidatePattern("^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")]
-    [string]$RehearsalId
+    [string]$RehearsalId,
+
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [object[]]$UnexpectedArguments = @()
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-if ($args.Count -ne 0) {
+if ($UnexpectedArguments.Count -ne 0) {
     throw "Unexpected positional arguments are prohibited."
 }
 
@@ -125,6 +128,9 @@ $capacityCalculatedBrokerRetainedIdentityMax = 117
 $capacityFixtureBrokerRetainedIdentityPeak = 102
 $capacityFixtureCoordinatorRetainedIdentityPeak = 56
 $capacityFixtureAggregateHandlePeakWithAuxiliary = 190
+$capacityFixtureSamplesPerCommand = 200
+$capacityFixtureTotalSamples = 400
+$capacityFixtureTotalBatches = 40
 $capacityFixtureInventoryMembers = 74
 $capacityFixtureFinalJsonRecords = 77
 $capacityFixtureFinalPhaseByteBound = 4128474
@@ -506,9 +512,9 @@ function Get-IrS1CapacityContract {
         capacity_fixture_final_json_records = $capacityFixtureFinalJsonRecords
         capacity_fixture_final_phase_byte_bound = $capacityFixtureFinalPhaseByteBound
         capacity_fixture_inventory_members = $capacityFixtureInventoryMembers
-        capacity_fixture_samples_per_command = $capacityMaximumSamplesPerCommand
-        capacity_fixture_total_batches = $capacityMaximumBatchesTotal
-        capacity_fixture_total_samples = $capacityMaximumSamplesTotal
+        capacity_fixture_samples_per_command = $capacityFixtureSamplesPerCommand
+        capacity_fixture_total_batches = $capacityFixtureTotalBatches
+        capacity_fixture_total_samples = $capacityFixtureTotalSamples
         command_deadline_milliseconds = $commandMaximumDurationMilliseconds
         command_deadline_ticks = $deadlineTicks.ToString()
         fixed_preinventory_records = $capacityFixedPreInventoryRecords
@@ -578,12 +584,14 @@ function Assert-IrS1CapacityContract {
         58073 + (3 * $maxRecordBytes) + 4
     )
     $calculatedRootEntryEnvelope = $capacityMaximumFinalJsonRecords + 1 + 2 + 1
-    $calculatedFixtureInventoryMembers = 14 + 16 + $capacityMaximumBatchesTotal + 4
+    $calculatedFixtureTotalSamples = $capacityMaximumCommands * $capacityFixtureSamplesPerCommand
+    $calculatedFixtureTotalBatches = $capacityMaximumCommands * $capacityMaximumBatchesPerCommand
+    $calculatedFixtureInventoryMembers = 14 + 16 + $capacityFixtureTotalBatches + 4
     $calculatedFixtureFinalRecords = $calculatedFixtureInventoryMembers + 3
     $calculatedFixtureBrokerPeak = 26 + $calculatedFixtureInventoryMembers + 2
     $calculatedFixtureFinalPhaseBytes = (
         (34 * $maxRecordBytes) +
-        ($capacityMaximumBatchesTotal * 43018) +
+        ($capacityFixtureTotalBatches * 43018) +
         48458 + (2 * $maxRecordBytes)
     )
     $calculatedFixtureAggregatePeak = (
@@ -602,6 +610,14 @@ function Assert-IrS1CapacityContract {
         $capacityFixtureCoordinatorRetainedIdentityPeak -ne 56 -or
         $capacityFixtureAggregateHandlePeakWithAuxiliary -ne 190 -or
         $capacityFixtureAggregateHandlePeakWithAuxiliary -gt $capacityAggregateSupervisoryHandleCap -or
+        $capacityFixtureSamplesPerCommand -ne 200 -or
+        $capacityFixtureSamplesPerCommand -ne $capacityMaximumSamplesPerCommand -or
+        $capacityFixtureTotalSamples -ne 400 -or
+        $capacityFixtureTotalSamples -ne $capacityMaximumSamplesTotal -or
+        $calculatedFixtureTotalSamples -ne $capacityFixtureTotalSamples -or
+        $capacityFixtureTotalBatches -ne 40 -or
+        $capacityFixtureTotalBatches -ne $capacityMaximumBatchesTotal -or
+        $calculatedFixtureTotalBatches -ne $capacityFixtureTotalBatches -or
         ($capacityCalculatedBrokerRetainedIdentityMax + $capacityRetainedIdentityCapPerProcess + (2 * $capacityAuxiliaryHandleCapPerProcess)) -ne 277 -or
         277 -gt $capacityAggregateSupervisoryHandleCap -or
         $capacityFixtureInventoryMembers -ne 74 -or

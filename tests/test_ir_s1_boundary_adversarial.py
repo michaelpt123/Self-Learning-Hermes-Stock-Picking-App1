@@ -3643,7 +3643,7 @@ def _assert_output_slot_claims(
     )
 
 
-def test_canonical_json_v1_and_candidate16_exact_registries_are_frozen() -> None:
+def test_canonical_json_v1_and_candidate17_exact_registries_are_frozen() -> None:
     vectors = (
         (
             {
@@ -4001,7 +4001,9 @@ def test_capacity_cap_plus_one_is_rejected_before_state_or_authority() -> None:
     completed = _run_coordinator(rehearsal_id, "capacity_cap_plus_one")
     assert completed.returncode != 0
     assert completed.stdout == b""
-    assert b"IR-S1 offline verification failed closed" in completed.stderr
+    assert b"IR-S1 coordinator failed closed." in completed.stderr
+    assert b"VariableIsUndefined" not in completed.stderr
+    assert b"PositionalParameterNotFound" not in completed.stderr
     assert b"PASS_SYNTHETIC" not in completed.stderr
     assert not list(BOUNDARY_BASE.glob(f"{rehearsal_id}-*"))
 
@@ -4331,6 +4333,9 @@ def test_create_once_state_and_broker_request_replay_fail_closed() -> None:
 def test_broker_rejects_non_derived_and_reparse_request_paths() -> None:
     outside = _run_broker(ROOT / "pyproject.toml")
     assert outside.returncode != 0
+    assert b"The broker request is outside the IR-S1 boundary tree." in outside.stderr
+    assert b"VariableIsUndefined" not in outside.stderr
+    assert b"PositionalParameterNotFound" not in outside.stderr
     assert b"PASS_SYNTHETIC" not in outside.stdout
 
     rehearsal_id = "ir-s1-test-reparse"
@@ -4363,8 +4368,11 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
 
     assert '[ValidateSet("REHEARSE_TOOL")]' in coordinator
     assert '[ValidateSet("REHEARSE_TOOL")]' in broker
-    assert "$args.Count -ne 0" in coordinator
-    assert "$args.Count -ne 0" in broker
+    for source in (coordinator, broker):
+        assert "[Parameter(ValueFromRemainingArguments = $true)]" in source
+        assert "[object[]]$UnexpectedArguments = @()" in source
+        assert "if ($UnexpectedArguments.Count -ne 0)" in source
+        assert "$args" not in source
     assert "scripts/ir_r1_no_egress_broker.ps1" in coordinator
     assert "reports\\ir-s1-boundary" in combined
     forbidden = (
@@ -4704,8 +4712,12 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     assert invalid_scenario.returncode != 0
     assert coordinator_extra.returncode != 0
     assert b"Unexpected positional arguments are prohibited." in coordinator_extra.stderr
+    assert b"VariableIsUndefined" not in coordinator_extra.stderr
+    assert b"PositionalParameterNotFound" not in coordinator_extra.stderr
     assert broker_extra.returncode != 0
     assert b"Unexpected positional arguments are prohibited." in broker_extra.stderr
+    assert b"VariableIsUndefined" not in broker_extra.stderr
+    assert b"PositionalParameterNotFound" not in broker_extra.stderr
     assert b"PASS_SYNTHETIC" not in coordinator_extra.stdout
     assert b"PASS_SYNTHETIC" not in broker_extra.stdout
     assert not any(BOUNDARY_BASE.glob("ir-s1-test-invalid-*"))
