@@ -1865,3 +1865,39 @@ This file is append-only after its initial creation. Future entries may add veri
   acceptance. No network/source access, live raw/private or `M:` access,
   dependency/environment change, elevation/UAC, real host-policy access, IR-R1
   action, later-phase action, or Tier 1 authority was granted or consumed.
+
+## September 22, 2026 — Candidate 16 failed its exact focused pre-gate and was retired
+
+- From clean acceptance commit
+  `ab333eedcc660725debe0204a156ff4dd1196030`, all nine identities and the exact
+  1,174-byte ordered-manifest SHA-256
+  `2F1399A26DFFC795486C4CC44C4540B99F9F5AADDE9FE635A764ADF68AF7B47F`
+  were reconfirmed, and both governed residue paths were absent.
+- The exact accepted command ran once:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`.
+  It exited 1 after approximately 209 seconds. No alternate command or retry ran.
+- The initial security/secret pass succeeded for 369 tracked files with clear Git-
+  history signatures, and `pip check` reported no broken requirements. The exact
+  65-selector focused pre-gate then returned `51 failed, 14 passed in 87.25s`.
+- Repeated entry-path cases failed before state construction because strict mode
+  read unset `$args` in the coordinator; the broker contains the same frozen guard.
+  The focused suite also exposed a missing exact
+  `$capacityFixtureSamplesPerCommand = 200` source contract and showed that Windows
+  PowerShell rejects an extra positional argument during parameter binding before
+  the scripts' custom rejection guard can run.
+- The stop was before the post-focused security pass, full pytest/coverage, Ruff,
+  mypy, doctor completion, or accepted evidence capture. No successful rehearsal
+  lifecycle, runtime approval, synthetic evidence, or `PASS_SYNTHETIC` result
+  exists.
+- Post-failure reconciliation found HEAD unchanged, Git clean, and all nine bytes
+  and the ordered manifest unchanged. `.mrie-coverage-check.json` was absent. The
+  run-created `reports/ir-s1-boundary` directory was empty and was removed during
+  bounded cleanup, restoring both governed residue paths to absent.
+- Exact evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_16_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_16_execution_outcome.md).
+  Candidate 16 becomes `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Candidate 17 is not authorized.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency or persistent environment change, elevation/UAC, real host-
+  policy access, IR-R1 action, later-phase action, or Tier 1 authority creation or
+  consumption occurred.
