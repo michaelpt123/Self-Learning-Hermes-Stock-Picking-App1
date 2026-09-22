@@ -28,6 +28,33 @@ CURRENT_PHASE = ROOT / "docs/CURRENT_PHASE.md"
 POWERSHELL = (
     Path(os.environ["SYSTEMROOT"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 )
+POWERSHELL_COMMAND_INVENTORY_PROGRAM = r"""
+$path = [Console]::In.ReadToEnd()
+if ([string]::IsNullOrWhiteSpace($path)) {
+    throw "PowerShell parse path is unavailable."
+}
+$tokens = $null
+$errors = $null
+$tree = [System.Management.Automation.Language.Parser]::ParseFile(
+    $path, [ref]$tokens, [ref]$errors
+)
+if (@($errors).Count -ne 0) {
+    throw "PowerShell parse failed."
+}
+$commandAsts = @(
+    $tree.FindAll(
+        { param($node) $node -is [System.Management.Automation.Language.CommandAst] },
+        $true
+    )
+)
+if (@($commandAsts | Where-Object { $null -eq $_.GetCommandName() }).Count -ne 0) {
+    throw "PowerShell command inventory contains an unresolved command."
+}
+$commands = @(
+    $commandAsts | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
+)
+$commands | ForEach-Object { [Console]::Out.WriteLine($_) }
+"""
 
 EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
 EXPECTED_TOOL_VERSION = "0.1.0a0"
@@ -42,7 +69,7 @@ FROZEN_CORE_IDENTITIES = {
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         198746,
-        "F7674C90FC28FCF011DE299AF775FD778FEB315589BC03BDC0D5238C3F3D02DD",
+        "43E34D878637449FF6D18C970A4BBA772BF344DFB2B833337CCF70B7F6E48B4F",
     ),
 }
 
@@ -97,29 +124,6 @@ def _focused_test_inventory(check_script: str) -> tuple[str, ...]:
 
 
 def _powershell_command_inventory(path: Path) -> tuple[str, ...]:
-    parser_program = r"""
-$tokens = $null
-$errors = $null
-$tree = [System.Management.Automation.Language.Parser]::ParseFile(
-    $args[0], [ref]$tokens, [ref]$errors
-)
-if (@($errors).Count -ne 0) {
-    throw "PowerShell parse failed."
-}
-$commandAsts = @(
-    $tree.FindAll(
-        { param($node) $node -is [System.Management.Automation.Language.CommandAst] },
-        $true
-    )
-)
-if (@($commandAsts | Where-Object { $null -eq $_.GetCommandName() }).Count -ne 0) {
-    throw "PowerShell command inventory contains an unresolved command."
-}
-$commands = @(
-    $commandAsts | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
-)
-$commands | ForEach-Object { [Console]::Out.WriteLine($_) }
-"""
     completed = subprocess.run(
         [
             str(POWERSHELL),
@@ -127,12 +131,11 @@ $commands | ForEach-Object { [Console]::Out.WriteLine($_) }
             "-NoProfile",
             "-NonInteractive",
             "-Command",
-            parser_program,
-            str(path),
+            POWERSHELL_COMMAND_INVENTORY_PROGRAM,
         ],
         cwd=ROOT,
         env={"SystemRoot": os.environ["SYSTEMROOT"], "WINDIR": os.environ["WINDIR"]},
-        stdin=subprocess.DEVNULL,
+        input=str(path),
         capture_output=True,
         check=False,
         text=True,
@@ -175,6 +178,16 @@ def test_ir_s1_gate_executes_mutual_exclusion_before_verification() -> None:
 
     assert completed.returncode != 0
     assert b"mutually exclusive" in completed.stderr
+
+
+def test_ir_s1_powershell_inventory_transports_space_path_via_stdin() -> None:
+    assert " " in str(COORDINATOR_SCRIPT)
+    assert "[Console]::In.ReadToEnd()" in POWERSHELL_COMMAND_INVENTORY_PROGRAM
+    assert "$args" not in POWERSHELL_COMMAND_INVENTORY_PROGRAM
+    inventory = _powershell_command_inventory(COORDINATOR_SCRIPT)
+
+    assert len(inventory) == len(set(inventory)) == 37
+    assert "Set-StrictMode" in inventory
 
 
 def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
@@ -352,7 +365,7 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate13_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate14_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -774,7 +787,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_13_fragment in (
+    for candidate_14_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -787,7 +800,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_13_fragment in adversarial_source
+        assert candidate_14_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -802,7 +815,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate13_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate14_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -818,10 +831,11 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     expected_synthetic_functions = (
         "test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive",
         "test_ir_s1_gate_executes_mutual_exclusion_before_verification",
+        "test_ir_s1_powershell_inventory_transports_space_path_via_stdin",
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate13_exact_contracts_are_frozen",
+        "test_ir_s1_candidate14_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -836,7 +850,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate13_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate14_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -874,7 +888,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     )
     assert len(scenarios) + len(bounded_failure_scenarios) + len(parent_death_cases) == 44
     assert len(expected_adversarial_nodes) == 53
-    assert len(expected_focused_nodes) == 63
+    assert len(expected_focused_nodes) == 64
     assert _focused_test_inventory(CHECK_SCRIPT.read_text(encoding="utf-8")) == (
         expected_focused_nodes
     )
@@ -903,7 +917,7 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
     assert len(clean_checks) == 2
     assert clean_checks[0] < pip_gate < focused_gate < clean_checks[1] < complete_gate
     assert focused_gate < complete_gate
-    assert "$irS1ExpectedPassCount = 63" in script
+    assert "$irS1ExpectedPassCount = 64" in script
     assert "test_ir_s1_gate_executes_mutual_exclusion_before_verification" in script
     assert "test_exact_entry_paths_contain_every_rehearsal_scenario[success]" in script
     assert (
@@ -941,7 +955,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 13 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 14 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

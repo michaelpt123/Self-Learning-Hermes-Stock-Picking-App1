@@ -1500,3 +1500,60 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
   access, live raw/private or `M:` access, dependency/environment change, IR-R1
   action, later checkpoint, or Tier 1 authority creation or consumption occurred.
+
+## September 22, 2026 — Candidate 13 exact-byte rejection
+
+- Three fresh independent read-only exact-byte review tracks plus root audit
+  reviewed commit `25095dc669cbea074c159cb7ba153204593f140b` and the exact
+  1,174-byte ordered manifest at SHA-256
+  `F80E4FF3D59732756FBF31EAEEC2325A1F5EB992AEBA4672579BFEB52938DC1D`.
+- The overall verdict is `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`. The mandatory
+  command-inventory helper appended MRIE's space-containing parse path after
+  Windows PowerShell `-Command` while reading `$args[0]`. A harmless argument-
+  shape probe showed the trailing path is parsed as command text and `$args`
+  remains empty, so the frozen mandatory focused proof cannot pass.
+- The exact 37 coordinator and 76 broker named command inventories, zero unresolved
+  command ASTs, allowlists, static dispatch, serializers, known answers, core pins,
+  and 63 unique focused selectors otherwise reconciled.
+- Exact findings and disposition are in
+  [`../manifests/ir_s1_replacement_full_candidate_13_rejection.md`](../manifests/ir_s1_replacement_full_candidate_13_rejection.md).
+  Candidate 13 is rejected, unexecuted, not accepted, and must never be executed.
+- No pytest test, project script, gate, doctor, coordinator, broker, fake backend,
+  synthetic child, or rehearsal lifecycle ran. No `PASS_SYNTHETIC` evidence exists.
+  No network/source, elevation, real host-policy, live raw/private, `M:`,
+  dependency/environment, IR-R1, later-phase, or Tier 1 action occurred.
+
+## September 22, 2026 — Candidate 14 safe path-transport correction frozen for review
+
+- The user authorized only Candidate 14's offline Windows-PowerShell-safe parse-
+  path correction, argument-transport regression, Candidate 13 rejection
+  preservation, repinning, and new exact freeze. No Candidate 14 execution or
+  Tier 1 action was authorized.
+- The command-inventory parser now receives the complete exact path through
+  standard input with `[Console]::In.ReadToEnd()`, rejects an absent path, and no
+  longer appends the path after `-Command` or reads `$args[0]`.
+- A dedicated focused regression uses MRIE's actual space-containing coordinator
+  path, requires the standard-input transport, forbids `$args`, and freezes the
+  37-command unique result. The existing dual-entry proof preserves the 37/76
+  inventories, zero unresolved command ASTs, and exact allowlist equality.
+- Candidate labels, selectors, the adversarial core pin in both consumers, and all
+  downstream identities were reconciled. The focused inventory advances to exactly
+  64 unique selectors.
+- The exact ordered compact nine-file Candidate 14 manifest is 1,174 bytes at
+  SHA-256
+  `317179CAF05BC1CC12ECBA21D032D621AA0D860FBC8AD8674681F2A25B67B652`.
+  Exact identities and static/parse-only evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_14_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_14_static_freeze.md).
+- Candidate 14 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. Candidates 11 through 13 remain rejected and must never be
+  executed; Candidates 9 and 10 remain retired and must not be rerun.
+- Python and PowerShell AST parsing, locked Ruff lint/format, exact standard-input
+  parser transport, 37/76 inventory reconciliation, core-pin reconciliation,
+  64-selector inventory reconciliation, residue absence, and diff whitespace checks
+  passed. No pytest test, project script, gate, doctor, coordinator, broker, fake
+  backend, synthetic child, or rehearsal lifecycle ran; no `PASS_SYNTHETIC`
+  evidence exists.
+- No network/source access, DNS/socket/HTTP activity, elevation/UAC, real host-policy
+  access, live raw/private or `M:` access, dependency/environment change, IR-R1
+  action, later checkpoint, or Tier 1 authority creation or consumption occurred.
