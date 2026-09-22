@@ -1788,3 +1788,47 @@ This file is append-only after its initial creation. Future entries may add veri
   occurred. Fresh highest-capability exact-byte static review and later explicit
   user acceptance of these exact bytes are required before any Candidate 16
   execution.
+
+## September 22, 2026 — Candidate 16 independently approved; explicit acceptance pending
+
+- Three fresh independent read-only exact-byte static review tracks plus root
+  reconciliation reviewed commit
+  `71c8dc4c2eb82a169cfa4b2c8f3acf5bed5809eb`, parent
+  `cc937405559f105970cd39a0701d59aa895c1218`, tree
+  `4dd2184e128f1df9543189912d52e9373f0567fb`, and all nine exact Git blobs.
+- Every track reconstructed the 1,174-byte ordered compact manifest at SHA-256
+  `2F1399A26DFFC795486C4CC44C4540B99F9F5AADDE9FE635A764ADF68AF7B47F`.
+  Commit bytes, worktree bytes, freeze table, both core-pin consumers, and ordinary
+  `100644` file modes reconciled exactly.
+- The reconciled verdict is `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- Candidate 15 P1 #1 is closed: the unsupported Windows PowerShell 5.1
+  `StandardInputEncoding` property is absent; strict UTF-8 no-BOM bytes are created
+  before child launch and written through the supported redirected base-stream
+  byte overload, then flushed and closed.
+- Candidate 15 P1 #2 is closed: the exact isolated child arguments are
+  `-I -S -B -X utf8 -`, binding child streams to UTF-8 while parent output/error
+  readers retain strict UTF-8 decoding.
+- Candidate 15's P2 is closed: the regression extracts the exact helper/bootstrap,
+  runs under production stop/strict semantics, proves Unicode success output with
+  empty success stderr, and proves Unicode failure stderr with empty stdout and
+  exact exit-code 23 propagation.
+- Static reconciliation also passed for the four exact caller bindings, five Python
+  and four PowerShell parses, Ruff lint/format, 37/37 coordinator and 76/76 broker
+  command surfaces, 65 unique non-skippable selectors, both pin consumers,
+  canonical known answers and frozen registries/contracts, unchanged coverage and
+  omission guards, prior-candidate history, governance anchors, clean worktree,
+  and absent residue paths.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_16_independent_review.md`](../manifests/ir_s1_replacement_full_candidate_16_independent_review.md).
+  Candidate 16 becomes `INDEPENDENTLY_APPROVED /
+  PENDING_EXPLICIT_USER_ACCEPTANCE / UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE /
+  STATIC_ONLY`.
+- No pytest test, project PowerShell script, security/quality gate, helper transport,
+  doctor command, coordinator, broker, fake backend, Candidate helper child,
+  synthetic child, rehearsal lifecycle, runtime result, or `PASS_SYNTHETIC`
+  evidence exists. Candidate 16 may not execute until the user explicitly accepts
+  this exact bundle and that acceptance is recorded.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred.
