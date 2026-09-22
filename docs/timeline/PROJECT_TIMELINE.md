@@ -1832,3 +1832,36 @@ This file is append-only after its initial creation. Future entries may add veri
   access, dependency/environment change, elevation/UAC, real host-policy access,
   IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
   occurred.
+
+## September 22, 2026 — Candidate 16 explicitly accepted before bounded execution
+
+- After the fresh exact-byte static verdict `APPROVE / ZERO_P1 / ZERO_P2 /
+  ZERO_P3`, the user explicitly accepted the exact Candidate 16 bundle so the
+  acceptance could be recorded before bounded offline execution.
+- The accepted candidate is commit
+  `71c8dc4c2eb82a169cfa4b2c8f3acf5bed5809eb`; review evidence is commit
+  `b5cfe3d092c68f9c9cc03fe00348dfdc8b608377`. Its exact compact ordered manifest
+  remains 1,174 bytes at SHA-256
+  `2F1399A26DFFC795486C4CC44C4540B99F9F5AADDE9FE635A764ADF68AF7B47F`.
+- All nine identities, the clean worktree, unchanged bundle bytes across the review-
+  evidence commit, and absent residue paths were reconfirmed immediately before the
+  acceptance record was created.
+- Exact acceptance evidence and exclusions are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_16_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_16_acceptance.md).
+- Candidate 16 becomes `EXPLICITLY_ACCEPTED /
+  AUTHORIZED_FOR_BOUNDED_OFFLINE_SYNTHETIC_EXECUTION / UNEXECUTED`. Execution may
+  begin only after this acceptance record is committed and the nine identities and
+  clean worktree are reconfirmed.
+- The authorized command is exactly
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`.
+  Its scope is limited to the frozen project-local fake backend, harmless synthetic
+  children, governed disposable evidence, and the focused, complete-gate, doctor,
+  repeat, and adversarial sequence reached by that command.
+- Candidate 9, Candidate 10, and Candidate 14 remain retired and must not be rerun.
+  Candidates 11 through 13 and Candidate 15 remain rejected and must never be
+  executed. No prior outcome is relabeled.
+- No test, project script, gate, helper transport, doctor command, coordinator,
+  broker, fake backend, synthetic child, or rehearsal lifecycle ran while recording
+  acceptance. No network/source access, live raw/private or `M:` access,
+  dependency/environment change, elevation/UAC, real host-policy access, IR-R1
+  action, later-phase action, or Tier 1 authority was granted or consumed.
