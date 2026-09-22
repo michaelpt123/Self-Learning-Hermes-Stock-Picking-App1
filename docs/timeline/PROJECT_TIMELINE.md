@@ -1598,3 +1598,31 @@ This file is append-only after its initial creation. Future entries may add veri
   `PASS_SYNTHETIC` evidence exists. No network/source, real host-policy, live raw/
   private, `M:`, dependency/environment, IR-R1, later-checkpoint, or Tier 1 action
   occurred or was consumed.
+
+## September 22, 2026 — Candidate 14 exact bundle explicitly accepted; bounded offline execution authorized
+
+- The user explicitly accepted the exact Candidate 14 nine-file ordered bundle and
+  directed that acceptance be recorded before its bounded offline execution.
+- The accepted candidate is commit
+  `24d722b9e0d5450ff0b1640f9bcbf3a584afc21c`; its exact compact ordered manifest is
+  1,174 bytes at SHA-256
+  `317179CAF05BC1CC12ECBA21D032D621AA0D860FBC8AD8674681F2A25B67B652`.
+  Static review evidence is commit
+  `7671bf2126185b4d11b5222f83cb07c149833fbc` with verdict
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- The exact acceptance and scope are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_14_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_14_acceptance.md).
+  Execution may start only after that record is committed and the nine accepted
+  identities and clean worktree are reconfirmed.
+- Authorization is limited to the exact command
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`, the frozen project-local fake
+  backend, harmless synthetic children, disposable in-root evidence, and the
+  governed focused, complete-gate, doctor, deterministic-repeat, and adversarial
+  sequence reached by that command.
+- Candidate 14 remains unexecuted at acceptance recording. Candidate 9 and Candidate
+  10 remain retired and must not be rerun; Candidates 11 through 13 remain rejected
+  and must never be executed. No prior outcome is relabeled.
+- No network/source access, live raw/private or `M:` access, dependency/environment
+  change, elevation/UAC, real firewall/filter/BFE/service/profile/policy-store
+  access, IR-R1 action, later checkpoint, or Tier 1 authority is granted or
+  consumed.
