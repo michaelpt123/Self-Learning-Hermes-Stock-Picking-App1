@@ -214,7 +214,7 @@ def test_console_script(arguments: list[str], expected: str) -> None:
 
 def test_cli_doctor_human_output() -> None:
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 18 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 19 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     result = RUNNER.invoke(app, ["doctor", "--offline-no-protected-data"])

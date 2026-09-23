@@ -2035,3 +2035,39 @@ This file is append-only after its initial creation. Future entries may add veri
   network/source access, live raw/private or `M:` access, dependency/environment
   change, elevation/UAC, real host-policy access, IR-R1 action, later-phase action,
   or Tier 1 authority creation or consumption occurred.
+
+## September 22, 2026 — Candidate 19 regression correction frozen
+
+- The user explicitly authorized Candidate 19's narrow offline regression
+  correction, repinning, and exact refreeze. Candidate 18 remains `REJECTED /
+  ZERO_P1 / ONE_P2 / ZERO_P3 / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED`; its exact bytes and review record were not altered.
+- The fragment-only regression is replaced by a complete 25,035-byte production-
+  function fingerprint, exact mandatory-call ordering, and a derived isolated
+  behavior harness specification for both exact entries, fourteen parse-valid
+  negative entry mutations, and a differently worded stale rejection.
+- Candidate labels and selector names advance without adding a lifecycle scenario.
+  The focused inventory remains 66 unique selectors: 13 synthetic and 53
+  adversarial. The renamed adversarial registry test is repinned in both exact
+  static consumers; coordinator and broker bytes and 37/76 command inventories
+  remain unchanged.
+- Static/parse-only preparation passed: four Windows PowerShell 5.1 file parses,
+  fifteen coordinator fixture parses, locked Ruff lint and format, exact
+  validator fingerprint and invocation reconciliation, 37/76 command inventories,
+  selector resolution, core-pin reconciliation, residue checks, and whitespace
+  checks.
+- The exact ordered compact nine-file Candidate 19 manifest is 1,174 bytes at
+  SHA-256
+  `0281E5FF858FA330016EC9D9E3501D1BE0DC04A15A937EB95B6B8000746B828F`.
+  Exact identities and preparation evidence are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_19_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_19_static_freeze.md).
+- Candidate 19 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. No pytest test, project script, gate, doctor command, entry
+  path, contract harness, coordinator, broker, fake backend, synthetic child, or
+  rehearsal lifecycle ran.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred. Fresh highest-capability exact-byte static review and later explicit
+  user acceptance are required before any Candidate 19 execution.

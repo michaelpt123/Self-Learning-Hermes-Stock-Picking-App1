@@ -80,7 +80,8 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         "Candidate 15 is rejected and must never be executed.\n"
         "Candidate 16 is not runtime approved, is retired, and must not be rerun.\n"
         "Candidate 17 is rejected and must never be executed.\n"
-        "Candidate 18 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n",
+        "Candidate 18 is rejected and must never be executed.\n"
+        "Candidate 19 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -132,7 +133,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_18_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_19_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -145,7 +146,7 @@ def test_doctor_rejects_phase_without_candidate_18_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 18" in checks["phase.current"].explanation
+    assert "Candidate 19" in checks["phase.current"].explanation
 
 
 def test_offline_doctor_never_opens_protected_data(

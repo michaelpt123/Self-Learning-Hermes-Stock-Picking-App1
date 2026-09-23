@@ -76,7 +76,7 @@ FROZEN_CORE_IDENTITIES = {
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         199535,
-        "64F925C86016EE7451325F4E68E6C52C4817851A9E2EE915C08FCA10E5F7F816",
+        "5E39815F1A513BFB482C2A7D5DE3E4C76713581CAC01704A9398E9D0613999D8",
     ),
 }
 
@@ -173,6 +173,74 @@ def _run_windows_powershell_program(program: str) -> subprocess.CompletedProcess
         encoding="utf-8",
         timeout=10,
     )
+
+
+def _entry_contract_function(security_source: str) -> str:
+    start_marker = "function Test-IrS1EntryContracts {"
+    end_marker = "\nfunction Compare-IrS1UnicodeScalarString {"
+    assert security_source.count(start_marker) == 1
+    assert security_source.count(end_marker) == 1
+    start = security_source.index(start_marker)
+    end = security_source.index(end_marker, start)
+    return security_source[start:end]
+
+
+def _replace_once(source: str, old: str, new: str) -> str:
+    assert source.count(old) == 1
+    return source.replace(old, new, 1)
+
+
+def _candidate19_security_contract_surface_is_exact(security_source: str) -> bool:
+    if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
+        "EF706FF53FB70174793170140C7CF2A94179F4CDDD7AC349D95164711E56CFD1"
+    ):
+        return False
+    try:
+        contract_function = _entry_contract_function(security_source)
+    except (AssertionError, ValueError):
+        return False
+    if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
+        "BA3B39F9F15B57D3587A453F35ED9F62B74784AB05B620576665481903E3A91B"
+    ):
+        return False
+    invocation = "\n        Test-IrS1EntryContracts\n"
+    if security_source.count(invocation) != 1:
+        return False
+    known_answers = security_source.find("\n        Assert-IrS1CanonicalJsonKnownAnswers\n")
+    invocation_index = security_source.find(invocation)
+    clean_state = security_source.find("\n        Test-IrS1CleanState\n")
+    return -1 < known_answers < invocation_index < clean_state
+
+
+def _run_entry_contract_harness(
+    case_root: Path,
+    contract_function: str,
+    coordinator_source: str,
+    broker_source: str,
+) -> subprocess.CompletedProcess[str]:
+    scripts_root = case_root / "scripts"
+    scripts_root.mkdir(parents=True)
+    (scripts_root / COORDINATOR_SCRIPT.name).write_text(coordinator_source, encoding="utf-8")
+    (scripts_root / BROKER_SCRIPT.name).write_text(broker_source, encoding="utf-8")
+    encoded_root = base64.b64encode(str(case_root).encode("utf-8")).decode("ascii")
+    program = f"""
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false, $true)
+$projectRoot = [System.Text.Encoding]::UTF8.GetString(
+    [System.Convert]::FromBase64String("{encoded_root}")
+)
+{contract_function}
+try {{
+    Test-IrS1EntryContracts
+    [Console]::Out.Write("PASS")
+}}
+catch {{
+    [Console]::Error.Write($_.Exception.Message)
+    exit 17
+}}
+"""
+    return _run_windows_powershell_program(program)
 
 
 def test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive() -> None:
@@ -535,28 +603,210 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate18_security_contract_rejects_stale_entry_predicates() -> None:
+def test_ir_s1_candidate19_security_contract_is_behaviorally_bound(tmp_path: Path) -> None:
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    contract_function = _entry_contract_function(security_source)
+    behavior_contract_function = _replace_once(
+        contract_function,
+        "    foreach ($frozenFileContract in $irS1FrozenFileContracts) {",
+        "    foreach ($frozenFileContract in @()) {",
+    )
+    coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
+    broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
 
-    assert "if ($entryText -notmatch 'if \\(\\$args\\.Count -ne 0\\)')" not in security_source
-    assert "(?i)ValueFromRemainingArguments|\\[Alias\\s*\\(" not in security_source
-    for required_ast_contract in (
-        "$parameterAsts = @($entryAst.ParamBlock.Parameters)",
-        '$unexpectedParameter.Name.VariablePath.UserPath -cne "UnexpectedArguments"',
-        '$unexpectedTypeConstraints[0].TypeName.FullName -cne "object[]"',
-        '$remainingArgumentsAttribute.TypeName.FullName -cne "Parameter"',
-        '"ValueFromRemainingArguments"',
-        "$unexpectedParameter.DefaultValue.Extent.Text -cne '@()'",
-        '$node.VariablePath.UserPath -ieq "args"',
-        "$residualInputGuards.Count -ne 1",
-        "[object]::ReferenceEquals($topLevelStatements[2], $residualInputGuards[0])",
-        "'$UnexpectedArguments.Count -ne 0'",
-        "'\"Unexpected positional arguments are prohibited.\"'",
-    ):
-        assert required_ast_contract in security_source
+    assert _candidate19_security_contract_surface_is_exact(security_source)
+    exact = _run_entry_contract_harness(
+        tmp_path / "exact",
+        behavior_contract_function,
+        coordinator_source,
+        broker_source,
+    )
+    assert exact.returncode == 0, exact.stderr
+    assert exact.stdout == "PASS"
+    assert exact.stderr == ""
+
+    guard = (
+        "if ($UnexpectedArguments.Count -ne 0) {\n"
+        '    throw "Unexpected positional arguments are prohibited."\n'
+        "}\n"
+    )
+    guard_after_root = _replace_once(coordinator_source, guard + "\n", "")
+    guard_after_root = _replace_once(
+        guard_after_root,
+        '$expectedRoot = "C:\\Projects\\Market Rotation Intelligence Engine"\n',
+        '$expectedRoot = "C:\\Projects\\Market Rotation Intelligence Engine"\n\n' + guard,
+    )
+    entry_mutations = (
+        (
+            "parameter_count",
+            _replace_once(
+                coordinator_source,
+                "    [Parameter(ValueFromRemainingArguments = $true)]",
+                "    [string]$UnexpectedExtra,\n\n"
+                "    [Parameter(ValueFromRemainingArguments = $true)]",
+            ),
+            "exposes an unexpected caller parameter",
+        ),
+        (
+            "parameter_order",
+            _replace_once(
+                coordinator_source,
+                "[object[]]$UnexpectedArguments = @()",
+                "[object[]]$UnexpectedArgumentsDrift = @()",
+            ),
+            "parameter order differs from the reviewed contract",
+        ),
+        (
+            "attribute_count",
+            _replace_once(
+                coordinator_source,
+                "[Parameter(ValueFromRemainingArguments = $true)]\n    [object[]]",
+                "[Parameter(ValueFromRemainingArguments = $true)]\n"
+                "    [ValidateNotNull()]\n    [object[]]",
+            ),
+            "attributes differ from the reviewed object-array contract",
+        ),
+        (
+            "type_count",
+            _replace_once(
+                coordinator_source,
+                "[object[]]$UnexpectedArguments = @()",
+                "[object][object[]]$UnexpectedArguments = @()",
+            ),
+            "attributes differ from the reviewed object-array contract",
+        ),
+        (
+            "remaining_arguments_false",
+            _replace_once(
+                coordinator_source,
+                "[Parameter(ValueFromRemainingArguments = $true)]",
+                "[Parameter(ValueFromRemainingArguments = $false)]",
+            ),
+            "must use the one exact remaining-arguments attribute",
+        ),
+        (
+            "default_nonempty",
+            _replace_once(
+                coordinator_source,
+                "[object[]]$UnexpectedArguments = @()",
+                '[object[]]$UnexpectedArguments = @("drift")',
+            ),
+            "must use the exact empty-array default",
+        ),
+        (
+            "alias",
+            _replace_once(
+                coordinator_source,
+                "    [string]$Mode,",
+                '    [Alias("ModeAlias")]\n    [string]$Mode,',
+            ),
+            "exposes a prohibited parameter alias",
+        ),
+        (
+            "second_catch_all",
+            _replace_once(
+                coordinator_source,
+                '[Parameter(Mandatory = $true)]\n    [ValidateSet("REHEARSE_TOOL")]',
+                "[Parameter(Mandatory = $true, ValueFromRemainingArguments = $true)]\n"
+                '    [ValidateSet("REHEARSE_TOOL")]',
+            ),
+            "exposes an unreviewed catch-all input surface",
+        ),
+        (
+            "automatic_args_case_variant",
+            _replace_once(
+                coordinator_source,
+                guard,
+                guard + "\n$ArGs.Count | Out-Null\n",
+            ),
+            "may not read the strict-mode-unsafe automatic args variable",
+        ),
+        (
+            "guard_position",
+            guard_after_root,
+            "residual-input guard differs from the reviewed pre-state contract",
+        ),
+        (
+            "guard_condition",
+            _replace_once(
+                coordinator_source,
+                "$UnexpectedArguments.Count -ne 0",
+                "$UnexpectedArguments.Count -gt 0",
+            ),
+            "residual-input guard differs from the reviewed pre-state contract",
+        ),
+        (
+            "guard_else",
+            _replace_once(
+                coordinator_source,
+                guard,
+                guard.rstrip() + "\nelse {\n    $null = $UnexpectedArguments\n}\n",
+            ),
+            "residual-input guard differs from the reviewed pre-state contract",
+        ),
+        (
+            "guard_body_count",
+            _replace_once(
+                coordinator_source,
+                '    throw "Unexpected positional arguments are prohibited."',
+                '    throw "Unexpected positional arguments are prohibited."\n'
+                "    $null = $UnexpectedArguments",
+            ),
+            "residual-input guard differs from the reviewed pre-state contract",
+        ),
+        (
+            "guard_throw_type",
+            _replace_once(
+                coordinator_source,
+                '    throw "Unexpected positional arguments are prohibited."',
+                '    $null = "Unexpected positional arguments are prohibited."',
+            ),
+            "residual-input guard differs from the reviewed pre-state contract",
+        ),
+    )
+    for case_name, mutated_coordinator, expected_error in entry_mutations:
+        completed = _run_entry_contract_harness(
+            tmp_path / case_name,
+            behavior_contract_function,
+            mutated_coordinator,
+            broker_source,
+        )
+        assert completed.returncode == 17
+        assert completed.stdout == ""
+        assert expected_error in completed.stderr
+
+    stale_predicate = (
+        "        $entryText = [System.IO.File]::ReadAllText($entryPath, "
+        "[System.Text.Encoding]::UTF8)\n"
+    )
+    stale_contract_function = _replace_once(
+        behavior_contract_function,
+        stale_predicate,
+        stale_predicate
+        + "        if ([regex]::IsMatch($entryText, "
+        + "'(?i)ValueFromRemainingArguments')) {\n"
+        + '            throw "Alternate stale catch-all rejection."\n'
+        + "        }\n",
+    )
+    stale = _run_entry_contract_harness(
+        tmp_path / "alternate_stale_predicate",
+        stale_contract_function,
+        coordinator_source,
+        broker_source,
+    )
+    assert stale.returncode == 17
+    assert stale.stdout == ""
+    assert "Alternate stale catch-all rejection." in stale.stderr
+
+    assert not _candidate19_security_contract_surface_is_exact(
+        security_source.replace("\n        Test-IrS1EntryContracts\n", "\n", 1)
+    )
+    assert not _candidate19_security_contract_surface_is_exact(
+        security_source.replace(contract_function, stale_contract_function, 1)
+    )
 
 
-def test_ir_s1_candidate18_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate19_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -978,7 +1228,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_18_fragment in (
+    for candidate_19_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -991,7 +1241,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_18_fragment in adversarial_source
+        assert candidate_19_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -1006,7 +1256,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate18_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate19_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -1027,8 +1277,8 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate18_security_contract_rejects_stale_entry_predicates",
-        "test_ir_s1_candidate18_exact_contracts_are_frozen",
+        "test_ir_s1_candidate19_security_contract_is_behaviorally_bound",
+        "test_ir_s1_candidate19_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -1043,7 +1293,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate18_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate19_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -1148,7 +1398,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 18 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 19 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
