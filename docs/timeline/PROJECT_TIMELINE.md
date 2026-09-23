@@ -2071,3 +2071,34 @@ This file is append-only after its initial creation. Future entries may add veri
   IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
   occurred. Fresh highest-capability exact-byte static review and later explicit
   user acceptance are required before any Candidate 19 execution.
+
+## September 23, 2026 — Candidate 19 rejected before execution
+
+- Three fresh independent read-only exact-byte static review tracks plus root
+  reconciled commit `9e0103e66e214eefb381a1f3062ed7eb87dc3e67`, parent
+  `746a5ae8eed77863e0dc5062a4b25eca3c05d16b`, tree
+  `0d5b33975b0d4f440d3abbb812701fc89ebe8e82`, all nine ordinary `100644`
+  blobs, and the clean worktree.
+- The exact ordered compact nine-file manifest remains 1,174 bytes at SHA-256
+  `0281E5FF858FA330016EC9D9E3501D1BE0DC04A15A937EB95B6B8000746B828F`.
+- Fresh review returns `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`. The exact
+  validator/script fingerprints, mandatory invocation and order, fourteen
+  mutation classes, 66 focused selectors, 37/76 command inventories, and frozen
+  production boundaries otherwise reconcile.
+- The P1 is the mandatory behavior-harness transport. The derived 25,014-character
+  validator alone becomes a 66,704-character UTF-16LE/Base64 value supplied to
+  `powershell.exe -EncodedCommand`, above Windows' 32,767-character process
+  command-line maximum before the wrapper, executable, switches, or quoting are
+  counted. Windows PowerShell therefore cannot start the first harness case, and
+  the mandatory focused pre-gate cannot pass or reach a rehearsal lifecycle.
+- Candidate 19 becomes `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. Candidate 20 correction is not
+  authorized without new explicit user direction.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_19_rejection.md`](../manifests/ir_s1_replacement_full_candidate_19_rejection.md).
+- No pytest test, project script, gate, doctor command, entry path, contract
+  harness, coordinator, broker, fake backend, synthetic child, or rehearsal
+  lifecycle ran. No network/source access, live raw/private or `M:` access,
+  dependency/environment change, elevation/UAC, real host-policy access, IR-R1
+  action, later-phase action, or Tier 1 authority creation or consumption
+  occurred.
