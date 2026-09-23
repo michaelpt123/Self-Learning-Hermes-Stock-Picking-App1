@@ -3643,7 +3643,7 @@ def _assert_output_slot_claims(
     )
 
 
-def test_canonical_json_v1_and_candidate19_exact_registries_are_frozen() -> None:
+def test_canonical_json_v1_and_candidate20_exact_registries_are_frozen() -> None:
     vectors = (
         (
             {

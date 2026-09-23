@@ -35,6 +35,7 @@ WINDOWS_POWERSHELL_ENV = {
     "SystemRoot": os.environ["SYSTEMROOT"],
     "WINDIR": os.environ["WINDIR"],
 }
+WINDOWS_PROCESS_COMMAND_LINE_LIMIT = 32_767
 POWERSHELL_COMMAND_INVENTORY_PROGRAM = r"""
 $path = [Console]::In.ReadToEnd()
 if ([string]::IsNullOrWhiteSpace($path)) {
@@ -76,7 +77,7 @@ FROZEN_CORE_IDENTITIES = {
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         199535,
-        "5E39815F1A513BFB482C2A7D5DE3E4C76713581CAC01704A9398E9D0613999D8",
+        "51A692C198FB7470FD96FF6525248B9E599F3D4A3EFB6A87CE085B36F5391AC3",
     ),
 }
 
@@ -175,6 +176,43 @@ def _run_windows_powershell_program(program: str) -> subprocess.CompletedProcess
     )
 
 
+def _windows_powershell_file_command(script_path: Path) -> tuple[str, ...]:
+    return (
+        str(POWERSHELL),
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(script_path),
+    )
+
+
+def _windows_process_command_line_length(command: tuple[str, ...]) -> int:
+    return len(subprocess.list2cmdline(command)) + 1
+
+
+def _run_windows_powershell_file(script_path: Path) -> subprocess.CompletedProcess[str]:
+    command = _windows_powershell_file_command(script_path)
+    command_line_length = _windows_process_command_line_length(command)
+    if command_line_length > WINDOWS_PROCESS_COMMAND_LINE_LIMIT:
+        raise AssertionError(
+            "Windows PowerShell file command exceeds the Windows process command-line limit."
+        )
+    return subprocess.run(
+        command,
+        cwd=ROOT,
+        env=WINDOWS_POWERSHELL_ENV,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        text=True,
+        encoding="utf-8",
+        timeout=10,
+    )
+
+
 def _entry_contract_function(security_source: str) -> str:
     start_marker = "function Test-IrS1EntryContracts {"
     end_marker = "\nfunction Compare-IrS1UnicodeScalarString {"
@@ -190,9 +228,9 @@ def _replace_once(source: str, old: str, new: str) -> str:
     return source.replace(old, new, 1)
 
 
-def _candidate19_security_contract_surface_is_exact(security_source: str) -> bool:
+def _candidate20_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "EF706FF53FB70174793170140C7CF2A94179F4CDDD7AC349D95164711E56CFD1"
+        "D6355473781C0AFE089A3DD3928D90A384F3910F2FB1E918272136756413502B"
     ):
         return False
     try:
@@ -200,7 +238,7 @@ def _candidate19_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "BA3B39F9F15B57D3587A453F35ED9F62B74784AB05B620576665481903E3A91B"
+        "BB36892836A22B004B37A849FE8CCC3DE5410689C9CA4E24B0DECC9DE742692D"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -212,18 +250,9 @@ def _candidate19_security_contract_surface_is_exact(security_source: str) -> boo
     return -1 < known_answers < invocation_index < clean_state
 
 
-def _run_entry_contract_harness(
-    case_root: Path,
-    contract_function: str,
-    coordinator_source: str,
-    broker_source: str,
-) -> subprocess.CompletedProcess[str]:
-    scripts_root = case_root / "scripts"
-    scripts_root.mkdir(parents=True)
-    (scripts_root / COORDINATOR_SCRIPT.name).write_text(coordinator_source, encoding="utf-8")
-    (scripts_root / BROKER_SCRIPT.name).write_text(broker_source, encoding="utf-8")
+def _entry_contract_harness_program(case_root: Path, contract_function: str) -> str:
     encoded_root = base64.b64encode(str(case_root).encode("utf-8")).decode("ascii")
-    program = f"""
+    return f"""
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false, $true)
@@ -240,7 +269,25 @@ catch {{
     exit 17
 }}
 """
-    return _run_windows_powershell_program(program)
+
+
+def _run_entry_contract_harness(
+    case_root: Path,
+    contract_function: str,
+    coordinator_source: str,
+    broker_source: str,
+) -> subprocess.CompletedProcess[str]:
+    scripts_root = case_root / "scripts"
+    scripts_root.mkdir(parents=True)
+    (scripts_root / COORDINATOR_SCRIPT.name).write_text(coordinator_source, encoding="utf-8")
+    (scripts_root / BROKER_SCRIPT.name).write_text(broker_source, encoding="utf-8")
+    harness_path = case_root / "entry-contract-harness.ps1"
+    harness_path.write_text(
+        _entry_contract_harness_program(case_root, contract_function),
+        encoding="utf-8-sig",
+        newline="\n",
+    )
+    return _run_windows_powershell_file(harness_path)
 
 
 def test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive() -> None:
@@ -603,7 +650,106 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate19_security_contract_is_behaviorally_bound(tmp_path: Path) -> None:
+def test_ir_s1_candidate20_harness_transport_is_windows_safe(tmp_path: Path) -> None:
+    security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    contract_function = _entry_contract_function(security_source)
+    behavior_contract_function = _replace_once(
+        contract_function,
+        "    foreach ($frozenFileContract in $irS1FrozenFileContracts) {",
+        "    foreach ($frozenFileContract in @()) {",
+    )
+    case_root = tmp_path / "transport path with spaces"
+    harness_path = case_root / "entry-contract-harness.ps1"
+    program = _entry_contract_harness_program(case_root, behavior_contract_function)
+    command = _windows_powershell_file_command(harness_path)
+
+    assert len(base64.b64encode(program.encode("utf-16-le"))) > (WINDOWS_PROCESS_COMMAND_LINE_LIMIT)
+    assert " " in str(harness_path)
+    assert command[-2:] == ("-File", str(harness_path))
+    assert "-EncodedCommand" not in command
+    assert all(behavior_contract_function not in argument for argument in command)
+    assert _windows_process_command_line_length(command) <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
+
+    synthetic_tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    functions = {
+        node.name: node for node in synthetic_tree.body if isinstance(node, ast.FunctionDef)
+    }
+    harness_function = functions["_run_entry_contract_harness"]
+    harness_direct_calls = [
+        node.func.id
+        for node in ast.walk(harness_function)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    ]
+    assert harness_direct_calls.count("_entry_contract_harness_program") == 1
+    assert harness_direct_calls.count("_run_windows_powershell_file") == 1
+    assert "_run_windows_powershell_program" not in harness_direct_calls
+    harness_runner_calls = [
+        node
+        for node in ast.walk(harness_function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_run_windows_powershell_file"
+    ]
+    assert len(harness_runner_calls) == 1
+    assert isinstance(harness_runner_calls[0].args[0], ast.Name)
+    assert harness_runner_calls[0].args[0].id == "harness_path"
+    harness_writes = [
+        node
+        for node in ast.walk(harness_function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "harness_path"
+        and node.func.attr == "write_text"
+    ]
+    assert len(harness_writes) == 1
+    assert isinstance(harness_writes[0].args[0], ast.Call)
+    assert isinstance(harness_writes[0].args[0].func, ast.Name)
+    assert harness_writes[0].args[0].func.id == "_entry_contract_harness_program"
+    assert [argument.id for argument in harness_writes[0].args[0].args] == [
+        "case_root",
+        "contract_function",
+    ]
+    write_keywords = {keyword.arg: keyword.value for keyword in harness_writes[0].keywords}
+    assert ast.literal_eval(write_keywords["encoding"]) == "utf-8-sig"
+    assert ast.literal_eval(write_keywords["newline"]) == "\n"
+
+    runner_function = functions["_run_windows_powershell_file"]
+    runner_direct_calls = [
+        node.func.id
+        for node in ast.walk(runner_function)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    ]
+    assert runner_direct_calls.count("_windows_powershell_file_command") == 1
+    command_assignments = [
+        node
+        for node in ast.walk(runner_function)
+        if isinstance(node, ast.Assign)
+        and len(node.targets) == 1
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id == "command"
+    ]
+    assert len(command_assignments) == 1
+    assert isinstance(command_assignments[0].value, ast.Call)
+    assert isinstance(command_assignments[0].value.func, ast.Name)
+    assert command_assignments[0].value.func.id == "_windows_powershell_file_command"
+    assert isinstance(command_assignments[0].value.args[0], ast.Name)
+    assert command_assignments[0].value.args[0].id == "script_path"
+    process_runs = [
+        node
+        for node in ast.walk(runner_function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "subprocess"
+        and node.func.attr == "run"
+    ]
+    assert len(process_runs) == 1
+    assert isinstance(process_runs[0].args[0], ast.Name)
+    assert process_runs[0].args[0].id == "command"
+
+
+def test_ir_s1_candidate20_security_contract_is_behaviorally_bound(tmp_path: Path) -> None:
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     contract_function = _entry_contract_function(security_source)
     behavior_contract_function = _replace_once(
@@ -614,7 +760,7 @@ def test_ir_s1_candidate19_security_contract_is_behaviorally_bound(tmp_path: Pat
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
 
-    assert _candidate19_security_contract_surface_is_exact(security_source)
+    assert _candidate20_security_contract_surface_is_exact(security_source)
     exact = _run_entry_contract_harness(
         tmp_path / "exact",
         behavior_contract_function,
@@ -798,15 +944,15 @@ def test_ir_s1_candidate19_security_contract_is_behaviorally_bound(tmp_path: Pat
     assert stale.stdout == ""
     assert "Alternate stale catch-all rejection." in stale.stderr
 
-    assert not _candidate19_security_contract_surface_is_exact(
+    assert not _candidate20_security_contract_surface_is_exact(
         security_source.replace("\n        Test-IrS1EntryContracts\n", "\n", 1)
     )
-    assert not _candidate19_security_contract_surface_is_exact(
+    assert not _candidate20_security_contract_surface_is_exact(
         security_source.replace(contract_function, stale_contract_function, 1)
     )
 
 
-def test_ir_s1_candidate19_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate20_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -1228,7 +1374,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_19_fragment in (
+    for candidate_20_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -1241,7 +1387,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_19_fragment in adversarial_source
+        assert candidate_20_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -1256,7 +1402,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate19_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate20_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -1277,8 +1423,9 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate19_security_contract_is_behaviorally_bound",
-        "test_ir_s1_candidate19_exact_contracts_are_frozen",
+        "test_ir_s1_candidate20_harness_transport_is_windows_safe",
+        "test_ir_s1_candidate20_security_contract_is_behaviorally_bound",
+        "test_ir_s1_candidate20_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -1293,7 +1440,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate19_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate20_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -1331,7 +1478,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     )
     assert len(scenarios) + len(bounded_failure_scenarios) + len(parent_death_cases) == 44
     assert len(expected_adversarial_nodes) == 53
-    assert len(expected_focused_nodes) == 66
+    assert len(expected_focused_nodes) == 67
     assert _focused_test_inventory(CHECK_SCRIPT.read_text(encoding="utf-8")) == (
         expected_focused_nodes
     )
@@ -1360,7 +1507,7 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
     assert len(clean_checks) == 2
     assert clean_checks[0] < pip_gate < focused_gate < clean_checks[1] < complete_gate
     assert focused_gate < complete_gate
-    assert "$irS1ExpectedPassCount = 66" in script
+    assert "$irS1ExpectedPassCount = 67" in script
     assert "test_ir_s1_gate_executes_mutual_exclusion_before_verification" in script
     assert "test_exact_entry_paths_contain_every_rehearsal_scenario[success]" in script
     assert (
@@ -1398,7 +1545,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 19 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 20 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

@@ -2102,3 +2102,44 @@ This file is append-only after its initial creation. Future entries may add veri
   dependency/environment change, elevation/UAC, real host-policy access, IR-R1
   action, later-phase action, or Tier 1 authority creation or consumption
   occurred.
+
+## September 23, 2026 — Candidate 20 Windows-safe transport correction frozen
+
+- The user explicitly authorized Candidate 20's offline Windows-safe behavior-
+  harness transport correction, transport-bound regression, repinning, and new
+  exact freeze. Candidate 19 remains `REJECTED / ONE_P1 / ZERO_P2 / ZERO_P3 /
+  UNEXECUTED / NOT_ACCEPTED / MUST_NOT_BE_EXECUTED`; its exact bytes and review
+  record were not altered.
+- The generated behavior harness now travels through a disposable
+  `entry-contract-harness.ps1` file encoded with a Windows PowerShell 5.1-safe
+  UTF-8 BOM and launched through a bounded `-File` command. The production-sized
+  validator is absent from every process argument, and the launcher fails closed
+  if the modeled Windows command line exceeds 32,767 characters.
+- A new mandatory regression proves the former UTF-16LE/Base64 program exceeds
+  the Windows limit, binds the actual harness path to file transport, verifies
+  the BOM-safe write, excludes `-EncodedCommand` and the validator payload from
+  the arguments, and binds `subprocess.run` to the bounded command tuple.
+- The complete normalized 25,035-byte validator is repinned at SHA-256
+  `BB36892836A22B004B37A849FE8CCC3DE5410689C9CA4E24B0DECC9DE742692D`.
+  The focused inventory advances to 67 unique selectors: 14 synthetic and 53
+  adversarial. Coordinator and broker bytes and their 37/76 command inventories
+  remain unchanged.
+- Static/parse-only preparation passed: four Windows PowerShell 5.1 file parses,
+  locked Ruff lint and format, validator fingerprint and mandatory-invocation
+  reconciliation, transport-length calculations, selector resolution, core-pin
+  reconciliation, residue checks, and whitespace checks.
+- The exact ordered compact nine-file Candidate 20 manifest is 1,174 bytes at
+  SHA-256
+  `62AAA98143AF339D50655AC6E68328BD60265C1836F0B5A0F52CC2A8CAF451C6`.
+  Exact identities and preparation evidence are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_20_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_20_static_freeze.md).
+- Candidate 20 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. No pytest test, project script, gate, doctor command, entry
+  path, contract harness, coordinator, broker, fake backend, synthetic child, or
+  rehearsal lifecycle ran.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred. Fresh highest-capability exact-byte static review and later explicit
+  user acceptance are required before any Candidate 20 execution.
