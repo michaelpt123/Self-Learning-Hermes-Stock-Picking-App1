@@ -2005,3 +2005,33 @@ This file is append-only after its initial creation. Future entries may add veri
   remain unchanged. No network/source access, live raw/private or `M:` access,
   dependency/environment change, elevation/UAC, real host-policy access, IR-R1
   action, later-phase action, or Tier 1 authority creation or consumption occurred.
+
+## September 22, 2026 — Candidate 18 rejected before execution
+
+- Three fresh independent read-only exact-byte static review tracks plus root
+  reconciled commit `3109b1f993db7494a54935227331010e7d89e828`, parent
+  `e0ee215952b30d24e721d67998b50ee11cd40a83`, tree
+  `02a6a12f441680fdc557a765a55ba61f54c718cb`, all nine ordinary `100644`
+  blobs, and the clean worktree.
+- The exact ordered compact nine-file manifest remains 1,174 bytes at SHA-256
+  `4041C83B0625F550F25B162F073804386B67FA772D1C1156BE2D18ADE037BBCA`.
+- Fresh review returns `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`. Candidate 18's
+  exact security implementation is statically coherent, invoked by the mandatory
+  initial security path, and accepts both frozen entry ASTs.
+- The P2 is the new source-fragment regression at
+  `tests/test_ir_s1_synthetic_gate.py:538–556`. Counterfactual evaluation showed
+  that it still passes without critical validator branches, without the mandatory
+  `Test-IrS1EntryContracts` invocation, and with a differently written stale
+  rejecting predicate. Focused assertions can therefore still coexist with a
+  rejecting mandatory pre-gate, contrary to Candidate 17 correction requirement
+  3.
+- Candidate 18 becomes `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. Candidate 19 correction is not
+  authorized without new explicit user direction.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_18_rejection.md`](../manifests/ir_s1_replacement_full_candidate_18_rejection.md).
+- No pytest test, project script, gate, doctor command, entry path, coordinator,
+  broker, fake backend, synthetic child, or rehearsal lifecycle ran. No
+  network/source access, live raw/private or `M:` access, dependency/environment
+  change, elevation/UAC, real host-policy access, IR-R1 action, later-phase action,
+  or Tier 1 authority creation or consumption occurred.
