@@ -2143,3 +2143,39 @@ This file is append-only after its initial creation. Future entries may add veri
   IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
   occurred. Fresh highest-capability exact-byte static review and later explicit
   user acceptance are required before any Candidate 20 execution.
+
+## September 23, 2026 — Candidate 20 rejected before execution
+
+- Three fresh independent read-only exact-byte static review tracks plus root
+  reconciled commit `e466fca0e0ae71dfb042177349cf5629db75c2fd`, parent
+  `1ebd528325a28d71a321875891f25ff7b72f8e23`, tree
+  `15bfb2525ef311cf0f29e5033647e5dd138c42f5`, all nine ordinary `100644`
+  blobs, and the clean worktree.
+- The exact ordered compact nine-file manifest remains 1,174 bytes at SHA-256
+  `62AAA98143AF339D50655AC6E68328BD60265C1836F0B5A0F52CC2A8CAF451C6`.
+- Fresh review returns `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`. The exact current
+  disposable UTF-8-with-BOM harness file and bounded, payload-free `-File`
+  launcher are statically safe. The validator/security fingerprints, mandatory
+  invocation, exact entries, fourteen mutation classes, 67 focused selectors,
+  37/76 command inventories, and frozen production boundaries otherwise
+  reconcile.
+- The P2 is the mandatory transport regression at
+  `tests/test_ir_s1_synthetic_gate.py:653–749`. It checks the pure command builder
+  separately and recognizes `ast.Assign`, but it neither binds the final tuple at
+  `subprocess.run` nor recognizes `ast.AugAssign`. A production-sized trailing
+  process argument can therefore be appended after the checked construction
+  while every current assertion still passes. The same regression contract
+  counts Unicode code points rather than Windows UTF-16 code units; the exact
+  ASCII paths and large command-line margin make that part of the same correction
+  requirement rather than a distinct current-path finding.
+- Candidate 20 becomes `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. Candidate 21 correction is not
+  authorized without new explicit user direction.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_20_rejection.md`](../manifests/ir_s1_replacement_full_candidate_20_rejection.md).
+- No pytest test, project script, gate, doctor command, entry path, contract
+  harness, coordinator, broker, fake backend, synthetic child, or rehearsal
+  lifecycle ran. No network/source access, live raw/private or `M:` access,
+  dependency/environment change, elevation/UAC, real host-policy access, IR-R1
+  action, later-phase action, or Tier 1 authority creation or consumption
+  occurred.
