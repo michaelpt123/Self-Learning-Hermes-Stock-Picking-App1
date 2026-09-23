@@ -76,7 +76,7 @@ FROZEN_CORE_IDENTITIES = {
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         199535,
-        "CDC973F95CF89E5715B67346BADC5BD6B6AB01BF5B95F962D989371D5F55717F",
+        "64F925C86016EE7451325F4E68E6C52C4817851A9E2EE915C08FCA10E5F7F816",
     ),
 }
 
@@ -535,7 +535,28 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate17_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate18_security_contract_rejects_stale_entry_predicates() -> None:
+    security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
+
+    assert "if ($entryText -notmatch 'if \\(\\$args\\.Count -ne 0\\)')" not in security_source
+    assert "(?i)ValueFromRemainingArguments|\\[Alias\\s*\\(" not in security_source
+    for required_ast_contract in (
+        "$parameterAsts = @($entryAst.ParamBlock.Parameters)",
+        '$unexpectedParameter.Name.VariablePath.UserPath -cne "UnexpectedArguments"',
+        '$unexpectedTypeConstraints[0].TypeName.FullName -cne "object[]"',
+        '$remainingArgumentsAttribute.TypeName.FullName -cne "Parameter"',
+        '"ValueFromRemainingArguments"',
+        "$unexpectedParameter.DefaultValue.Extent.Text -cne '@()'",
+        '$node.VariablePath.UserPath -ieq "args"',
+        "$residualInputGuards.Count -ne 1",
+        "[object]::ReferenceEquals($topLevelStatements[2], $residualInputGuards[0])",
+        "'$UnexpectedArguments.Count -ne 0'",
+        "'\"Unexpected positional arguments are prohibited.\"'",
+    ):
+        assert required_ast_contract in security_source
+
+
+def test_ir_s1_candidate18_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -957,7 +978,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_17_fragment in (
+    for candidate_18_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -970,7 +991,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_17_fragment in adversarial_source
+        assert candidate_18_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -985,7 +1006,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate17_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate18_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -1006,7 +1027,8 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate17_exact_contracts_are_frozen",
+        "test_ir_s1_candidate18_security_contract_rejects_stale_entry_predicates",
+        "test_ir_s1_candidate18_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -1021,7 +1043,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate17_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate18_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -1059,7 +1081,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     )
     assert len(scenarios) + len(bounded_failure_scenarios) + len(parent_death_cases) == 44
     assert len(expected_adversarial_nodes) == 53
-    assert len(expected_focused_nodes) == 65
+    assert len(expected_focused_nodes) == 66
     assert _focused_test_inventory(CHECK_SCRIPT.read_text(encoding="utf-8")) == (
         expected_focused_nodes
     )
@@ -1088,7 +1110,7 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
     assert len(clean_checks) == 2
     assert clean_checks[0] < pip_gate < focused_gate < clean_checks[1] < complete_gate
     assert focused_gate < complete_gate
-    assert "$irS1ExpectedPassCount = 65" in script
+    assert "$irS1ExpectedPassCount = 66" in script
     assert "test_ir_s1_gate_executes_mutual_exclusion_before_verification" in script
     assert "test_exact_entry_paths_contain_every_rehearsal_scenario[success]" in script
     assert (
@@ -1126,7 +1148,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 17 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 18 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

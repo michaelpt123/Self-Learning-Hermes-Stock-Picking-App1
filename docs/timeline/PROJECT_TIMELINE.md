@@ -1972,3 +1972,36 @@ This file is append-only after its initial creation. Future entries may add veri
   network/source access, live raw/private or `M:` access, dependency/environment
   change, elevation/UAC, real host-policy access, IR-R1 action, later-phase action,
   or Tier 1 authority creation or consumption occurred.
+
+## September 22, 2026 — Candidate 18 narrow offline correction frozen
+
+- The user explicitly authorized Candidate 18's narrow offline security-contract
+  correction, regression expansion, repinning, and exact freeze.
+- `Test-IrS1EntryContracts` now enforces the exact final `UnexpectedArguments`
+  AST: ordered final position, sole `ValueFromRemainingArguments = $true`
+  attribute, `[object[]]` type, `@()` default, exact pre-state rejection guard,
+  complete `$args` absence, no aliases, and no second catch-all surface.
+- The contradictory Candidate 17 text predicates were removed. A dedicated focused
+  regression binds `scripts/security_check.ps1` itself to the corrected contract
+  and requires both stale predicates to remain absent.
+- The frozen focused inventory is 66 unique selectors: 13 synthetic and 53
+  adversarial. The coordinator and broker remain byte-identical with their exact
+  37/76 command inventories. The renamed adversarial registry test is repinned in
+  both static consumers.
+- Windows PowerShell 5.1 parse/AST checks, Python AST parsing, locked Ruff
+  lint/format, exact selector reconciliation, pin reconciliation, and whitespace
+  checks passed. No pytest test, project script, gate, doctor command, entry path,
+  coordinator, broker, fake backend, synthetic child, or rehearsal lifecycle ran.
+- The exact ordered compact nine-file Candidate 18 manifest is 1,174 bytes at
+  SHA-256
+  `4041C83B0625F550F25B162F073804386B67FA772D1C1156BE2D18ADE037BBCA`.
+  Exact identities and preparation evidence are preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_18_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_18_static_freeze.md).
+- Candidate 18 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE`. Fresh highest-capability exact-byte static review and later new
+  explicit user acceptance are required before any execution.
+- Candidate 17's exact rejection and every earlier failed or rejected disposition
+  remain unchanged. No network/source access, live raw/private or `M:` access,
+  dependency/environment change, elevation/UAC, real host-policy access, IR-R1
+  action, later-phase action, or Tier 1 authority creation or consumption occurred.

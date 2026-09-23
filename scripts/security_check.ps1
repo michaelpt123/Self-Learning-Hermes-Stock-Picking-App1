@@ -142,7 +142,7 @@ function Test-IrS1EntryContracts {
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]199535
-            Sha256 = "CDC973F95CF89E5715B67346BADC5BD6B6AB01BF5B95F962D989371D5F55717F"
+            Sha256 = "64F925C86016EE7451325F4E68E6C52C4817851A9E2EE915C08FCA10E5F7F816"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -342,14 +342,138 @@ function Test-IrS1EntryContracts {
         if ($null -ne $entryAst.DynamicParamBlock) {
             throw "IR-S1 exact entry path may not define dynamic parameters."
         }
+        $parameterAsts = @($entryAst.ParamBlock.Parameters)
         $actualParameters = @(
-            $entryAst.ParamBlock.Parameters |
-                ForEach-Object { $_.Name.VariablePath.UserPath } |
-                Sort-Object
+            $parameterAsts | ForEach-Object { $_.Name.VariablePath.UserPath }
         )
-        $expectedParameters = @([string[]]$entryContract.Parameters | Sort-Object)
-        if (Compare-Object -ReferenceObject $expectedParameters -DifferenceObject $actualParameters) {
+        $expectedParameters = @([string[]]$entryContract.Parameters)
+        if ($actualParameters.Count -ne $expectedParameters.Count) {
             throw "IR-S1 exact entry path exposes an unexpected caller parameter: '$entryPath'."
+        }
+        for ($parameterIndex = 0; $parameterIndex -lt $expectedParameters.Count; $parameterIndex++) {
+            if ($actualParameters[$parameterIndex] -cne $expectedParameters[$parameterIndex]) {
+                throw "IR-S1 exact entry path parameter order differs from the reviewed contract: '$entryPath'."
+            }
+        }
+
+        $unexpectedParameter = $parameterAsts[$parameterAsts.Count - 1]
+        if ($unexpectedParameter.Name.VariablePath.UserPath -cne "UnexpectedArguments") {
+            throw "IR-S1 exact entry path must end with the reviewed residual-input parameter."
+        }
+        $unexpectedParameterAttributes = @(
+            $unexpectedParameter.Attributes |
+                Where-Object { $_ -is [System.Management.Automation.Language.AttributeAst] }
+        )
+        $unexpectedTypeConstraints = @(
+            $unexpectedParameter.Attributes |
+                Where-Object { $_ -is [System.Management.Automation.Language.TypeConstraintAst] }
+        )
+        if (
+            $unexpectedParameterAttributes.Count -ne 1 -or
+            $unexpectedTypeConstraints.Count -ne 1 -or
+            $unexpectedTypeConstraints[0].TypeName.FullName -cne "object[]"
+        ) {
+            throw "IR-S1 residual-input parameter attributes differ from the reviewed object-array contract."
+        }
+        $remainingArgumentsAttribute = $unexpectedParameterAttributes[0]
+        if (
+            $remainingArgumentsAttribute.TypeName.FullName -cne "Parameter" -or
+            $remainingArgumentsAttribute.PositionalArguments.Count -ne 0 -or
+            $remainingArgumentsAttribute.NamedArguments.Count -ne 1 -or
+            $remainingArgumentsAttribute.NamedArguments[0].ArgumentName -cne
+                "ValueFromRemainingArguments" -or
+            $remainingArgumentsAttribute.NamedArguments[0].Argument -isnot
+                [System.Management.Automation.Language.VariableExpressionAst] -or
+            $remainingArgumentsAttribute.NamedArguments[0].Argument.VariablePath.UserPath -cne "true" -or
+            $remainingArgumentsAttribute.NamedArguments[0].Argument.Extent.Text -cne '$true'
+        ) {
+            throw "IR-S1 residual-input parameter must use the one exact remaining-arguments attribute."
+        }
+        if (
+            $unexpectedParameter.DefaultValue -isnot
+                [System.Management.Automation.Language.ArrayExpressionAst] -or
+            $unexpectedParameter.DefaultValue.Extent.Text -cne '@()' -or
+            $unexpectedParameter.DefaultValue.SubExpression.Statements.Count -ne 0
+        ) {
+            throw "IR-S1 residual-input parameter must use the exact empty-array default."
+        }
+
+        $aliasAttributes = @()
+        $remainingArgumentsAttributes = @()
+        foreach ($parameterAst in $parameterAsts) {
+            foreach ($attributeAst in @(
+                $parameterAst.Attributes |
+                    Where-Object { $_ -is [System.Management.Automation.Language.AttributeAst] }
+            )) {
+                if (
+                    [regex]::IsMatch(
+                        $attributeAst.TypeName.FullName,
+                        '(?i)(^|\.)Alias(Attribute)?$'
+                    )
+                ) {
+                    $aliasAttributes += $attributeAst
+                }
+                if (@(
+                    $attributeAst.NamedArguments |
+                        Where-Object { $_.ArgumentName -ieq "ValueFromRemainingArguments" }
+                ).Count -ne 0) {
+                    $remainingArgumentsAttributes += $attributeAst
+                }
+            }
+        }
+        if ($aliasAttributes.Count -ne 0) {
+            throw "IR-S1 exact entry path exposes a prohibited parameter alias."
+        }
+        if (
+            $remainingArgumentsAttributes.Count -ne 1 -or
+            -not [object]::ReferenceEquals(
+                $remainingArgumentsAttributes[0],
+                $remainingArgumentsAttribute
+            )
+        ) {
+            throw "IR-S1 exact entry path exposes an unreviewed catch-all input surface."
+        }
+
+        $automaticArgsReferences = @(
+            $entryAst.FindAll(
+                {
+                    param($node)
+                    $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $node.VariablePath.UserPath -ieq "args"
+                },
+                $true
+            )
+        )
+        if ($automaticArgsReferences.Count -ne 0) {
+            throw "IR-S1 exact entry path may not read the strict-mode-unsafe automatic args variable."
+        }
+
+        $topLevelStatements = @($entryAst.EndBlock.Statements)
+        $residualInputGuards = @(
+            $entryAst.FindAll(
+                {
+                    param($node)
+                    $node -is [System.Management.Automation.Language.IfStatementAst] -and
+                        $node.Extent.Text -match '\$UnexpectedArguments'
+                },
+                $true
+            )
+        )
+        if (
+            $topLevelStatements.Count -lt 4 -or
+            $residualInputGuards.Count -ne 1 -or
+            -not [object]::ReferenceEquals($topLevelStatements[2], $residualInputGuards[0]) -or
+            $residualInputGuards[0].Clauses.Count -ne 1 -or
+            $null -ne $residualInputGuards[0].ElseClause -or
+            $residualInputGuards[0].Clauses[0].Item1.Extent.Text -cne
+                '$UnexpectedArguments.Count -ne 0' -or
+            $residualInputGuards[0].Clauses[0].Item2.Statements.Count -ne 1 -or
+            $residualInputGuards[0].Clauses[0].Item2.Statements[0] -isnot
+                [System.Management.Automation.Language.ThrowStatementAst] -or
+            $residualInputGuards[0].Clauses[0].Item2.Statements[0].Pipeline.Extent.Text -cne
+                '"Unexpected positional arguments are prohibited."'
+        ) {
+            throw "IR-S1 exact entry path residual-input guard differs from the reviewed pre-state contract."
         }
         $commandAsts = @(
             $entryAst.FindAll(
@@ -374,12 +498,6 @@ function Test-IrS1EntryContracts {
             }
         }
         $entryText = [System.IO.File]::ReadAllText($entryPath, [System.Text.Encoding]::UTF8)
-        if ($entryText -notmatch 'if \(\$args\.Count -ne 0\)') {
-            throw "IR-S1 exact entry path must reject all residual positional input."
-        }
-        if ($entryText -match '(?i)ValueFromRemainingArguments|\[Alias\s*\(') {
-            throw "IR-S1 exact entry path exposes an alias or catch-all input surface."
-        }
         $nativeLibraries = @(
             [regex]::Matches($entryText, 'DllImport\("([^"]+)"') |
                 ForEach-Object { $_.Groups[1].Value } |
@@ -1379,7 +1497,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 17 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 18 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]
