@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from unittest import mock
 
 from mrie import __version__
 from mrie.doctor import (
@@ -77,7 +78,7 @@ FROZEN_CORE_IDENTITIES = {
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         199535,
-        "51A692C198FB7470FD96FF6525248B9E599F3D4A3EFB6A87CE085B36F5391AC3",
+        "A92E99B9030726F7B55ECA5045D09EA244DC5910396DEFF6DFC94C52CD339050",
     ),
 }
 
@@ -190,7 +191,8 @@ def _windows_powershell_file_command(script_path: Path) -> tuple[str, ...]:
 
 
 def _windows_process_command_line_length(command: tuple[str, ...]) -> int:
-    return len(subprocess.list2cmdline(command)) + 1
+    command_line = subprocess.list2cmdline(command)
+    return len(command_line.encode("utf-16-le", errors="strict")) // 2 + 1
 
 
 def _run_windows_powershell_file(script_path: Path) -> subprocess.CompletedProcess[str]:
@@ -228,9 +230,9 @@ def _replace_once(source: str, old: str, new: str) -> str:
     return source.replace(old, new, 1)
 
 
-def _candidate20_security_contract_surface_is_exact(security_source: str) -> bool:
+def _candidate21_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "D6355473781C0AFE089A3DD3928D90A384F3910F2FB1E918272136756413502B"
+        "00833C8B01B150A52FF0F43C53825F8B433FD5CC1F9FC861F2680CF1CF499DD5"
     ):
         return False
     try:
@@ -238,7 +240,7 @@ def _candidate20_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "BB36892836A22B004B37A849FE8CCC3DE5410689C9CA4E24B0DECC9DE742692D"
+        "DF51C1A1E16F715E8EBC3234FD3157ADE3F5E7D1A8C35E9B3E5C5FD9313BC6D1"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -650,7 +652,7 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate20_harness_transport_is_windows_safe(tmp_path: Path) -> None:
+def test_ir_s1_candidate21_harness_transport_is_windows_safe(tmp_path: Path) -> None:
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     contract_function = _entry_contract_function(security_source)
     behavior_contract_function = _replace_once(
@@ -658,17 +660,85 @@ def test_ir_s1_candidate20_harness_transport_is_windows_safe(tmp_path: Path) -> 
         "    foreach ($frozenFileContract in $irS1FrozenFileContracts) {",
         "    foreach ($frozenFileContract in @()) {",
     )
-    case_root = tmp_path / "transport path with spaces"
+    coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
+    broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
+    case_root = tmp_path / "transport \U0001f680 path with spaces"
     harness_path = case_root / "entry-contract-harness.ps1"
     program = _entry_contract_harness_program(case_root, behavior_contract_function)
     command = _windows_powershell_file_command(harness_path)
+    expected_command = (
+        str(POWERSHELL),
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(harness_path),
+    )
+    command_line = subprocess.list2cmdline(command)
+    expected_command_line_length = len(command_line.encode("utf-16-le", errors="strict")) // 2 + 1
 
     assert len(base64.b64encode(program.encode("utf-16-le"))) > (WINDOWS_PROCESS_COMMAND_LINE_LIMIT)
+    assert command == expected_command
     assert " " in str(harness_path)
+    assert command_line.count("\U0001f680") == 1
     assert command[-2:] == ("-File", str(harness_path))
     assert "-EncodedCommand" not in command
     assert all(behavior_contract_function not in argument for argument in command)
-    assert _windows_process_command_line_length(command) <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
+    assert expected_command_line_length == len(command_line) + 2
+    assert _windows_process_command_line_length(command) == expected_command_line_length
+    assert expected_command_line_length <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
+
+    astral_count = WINDOWS_PROCESS_COMMAND_LINE_LIMIT // 2 + 17
+    overlimit_path = Path("C:/") / ("\U0001f680" * astral_count + ".ps1")
+    overlimit_command = _windows_powershell_file_command(overlimit_path)
+    overlimit_command_line = subprocess.list2cmdline(overlimit_command)
+    legacy_code_point_length = len(overlimit_command_line) + 1
+    exact_code_unit_length = (
+        len(overlimit_command_line.encode("utf-16-le", errors="strict")) // 2 + 1
+    )
+    assert legacy_code_point_length <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
+    assert exact_code_unit_length > WINDOWS_PROCESS_COMMAND_LINE_LIMIT
+    assert _windows_process_command_line_length(overlimit_command) == exact_code_unit_length
+
+    captured_result = subprocess.CompletedProcess(
+        args=expected_command,
+        returncode=0,
+        stdout="",
+        stderr="",
+    )
+    with mock.patch.object(subprocess, "run", return_value=captured_result) as process_run:
+        result = _run_entry_contract_harness(
+            case_root,
+            behavior_contract_function,
+            coordinator_source,
+            broker_source,
+        )
+        assert result is captured_result
+        process_run.assert_called_once_with(
+            expected_command,
+            cwd=ROOT,
+            env=WINDOWS_POWERSHELL_ENV,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+            text=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        process_run.reset_mock()
+        try:
+            _run_windows_powershell_file(overlimit_path)
+        except AssertionError as error:
+            assert "exceeds the Windows process command-line limit" in str(error)
+        else:
+            raise AssertionError("Over-limit UTF-16 file command was not rejected.")
+        process_run.assert_not_called()
+
+    harness_bytes = harness_path.read_bytes()
+    assert harness_bytes == b"\xef\xbb\xbf" + program.encode("utf-8")
+    assert b"\r\n" not in harness_bytes
 
     synthetic_tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
     functions = {
@@ -715,12 +785,19 @@ def test_ir_s1_candidate20_harness_transport_is_windows_safe(tmp_path: Path) -> 
     assert ast.literal_eval(write_keywords["newline"]) == "\n"
 
     runner_function = functions["_run_windows_powershell_file"]
+    assert tuple(type(statement) for statement in runner_function.body) == (
+        ast.Assign,
+        ast.Assign,
+        ast.If,
+        ast.Return,
+    )
     runner_direct_calls = [
         node.func.id
         for node in ast.walk(runner_function)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
     ]
     assert runner_direct_calls.count("_windows_powershell_file_command") == 1
+    assert runner_direct_calls.count("_windows_process_command_line_length") == 1
     command_assignments = [
         node
         for node in ast.walk(runner_function)
@@ -735,6 +812,63 @@ def test_ir_s1_candidate20_harness_transport_is_windows_safe(tmp_path: Path) -> 
     assert command_assignments[0].value.func.id == "_windows_powershell_file_command"
     assert isinstance(command_assignments[0].value.args[0], ast.Name)
     assert command_assignments[0].value.args[0].id == "script_path"
+
+    def expression_root(node: ast.expr) -> ast.expr:
+        while isinstance(node, (ast.Attribute, ast.Subscript)):
+            node = node.value
+        return node
+
+    command_bindings = [
+        node
+        for node in ast.walk(runner_function)
+        if isinstance(node, ast.Name)
+        and node.id == "command"
+        and isinstance(node.ctx, (ast.Store, ast.Del))
+    ]
+    assert command_bindings == [command_assignments[0].targets[0]]
+    assert not any(
+        isinstance(node, ast.AugAssign)
+        and isinstance(expression_root(node.target), ast.Name)
+        and expression_root(node.target).id == "command"
+        for node in ast.walk(runner_function)
+    )
+    assert not any(
+        isinstance(node, (ast.Attribute, ast.Subscript))
+        and isinstance(node.ctx, (ast.Store, ast.Del))
+        and isinstance(expression_root(node), ast.Name)
+        and expression_root(node).id == "command"
+        for node in ast.walk(runner_function)
+    )
+
+    length_assignment = runner_function.body[1]
+    assert isinstance(length_assignment, ast.Assign)
+    assert len(length_assignment.targets) == 1
+    assert isinstance(length_assignment.targets[0], ast.Name)
+    assert length_assignment.targets[0].id == "command_line_length"
+    assert isinstance(length_assignment.value, ast.Call)
+    assert isinstance(length_assignment.value.func, ast.Name)
+    assert length_assignment.value.func.id == "_windows_process_command_line_length"
+    assert len(length_assignment.value.args) == 1
+    assert isinstance(length_assignment.value.args[0], ast.Name)
+    assert length_assignment.value.args[0].id == "command"
+
+    length_guard = runner_function.body[2]
+    assert isinstance(length_guard, ast.If)
+    assert isinstance(length_guard.test, ast.Compare)
+    assert isinstance(length_guard.test.left, ast.Name)
+    assert length_guard.test.left.id == "command_line_length"
+    assert len(length_guard.test.ops) == 1
+    assert isinstance(length_guard.test.ops[0], ast.Gt)
+    assert len(length_guard.test.comparators) == 1
+    assert isinstance(length_guard.test.comparators[0], ast.Name)
+    assert length_guard.test.comparators[0].id == "WINDOWS_PROCESS_COMMAND_LINE_LIMIT"
+    assert len(length_guard.body) == 1
+    assert isinstance(length_guard.body[0], ast.Raise)
+    assert not length_guard.orelse
+
+    runner_return = runner_function.body[3]
+    assert isinstance(runner_return, ast.Return)
+    assert isinstance(runner_return.value, ast.Call)
     process_runs = [
         node
         for node in ast.walk(runner_function)
@@ -745,11 +879,12 @@ def test_ir_s1_candidate20_harness_transport_is_windows_safe(tmp_path: Path) -> 
         and node.func.attr == "run"
     ]
     assert len(process_runs) == 1
+    assert process_runs[0] is runner_return.value
     assert isinstance(process_runs[0].args[0], ast.Name)
     assert process_runs[0].args[0].id == "command"
 
 
-def test_ir_s1_candidate20_security_contract_is_behaviorally_bound(tmp_path: Path) -> None:
+def test_ir_s1_candidate21_security_contract_is_behaviorally_bound(tmp_path: Path) -> None:
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     contract_function = _entry_contract_function(security_source)
     behavior_contract_function = _replace_once(
@@ -760,7 +895,7 @@ def test_ir_s1_candidate20_security_contract_is_behaviorally_bound(tmp_path: Pat
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
 
-    assert _candidate20_security_contract_surface_is_exact(security_source)
+    assert _candidate21_security_contract_surface_is_exact(security_source)
     exact = _run_entry_contract_harness(
         tmp_path / "exact",
         behavior_contract_function,
@@ -944,15 +1079,15 @@ def test_ir_s1_candidate20_security_contract_is_behaviorally_bound(tmp_path: Pat
     assert stale.stdout == ""
     assert "Alternate stale catch-all rejection." in stale.stderr
 
-    assert not _candidate20_security_contract_surface_is_exact(
+    assert not _candidate21_security_contract_surface_is_exact(
         security_source.replace("\n        Test-IrS1EntryContracts\n", "\n", 1)
     )
-    assert not _candidate20_security_contract_surface_is_exact(
+    assert not _candidate21_security_contract_surface_is_exact(
         security_source.replace(contract_function, stale_contract_function, 1)
     )
 
 
-def test_ir_s1_candidate20_exact_contracts_are_frozen() -> None:
+def test_ir_s1_candidate21_exact_contracts_are_frozen() -> None:
     adversarial_source = ADVERSARIAL_TEST.read_text(encoding="utf-8")
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
@@ -1374,7 +1509,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
     assert "assert set(fake_cleanup) == FAKE_CLEANUP_KEYS" in adversarial_source
-    for candidate_20_fragment in (
+    for candidate_21_fragment in (
         'COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"',
         'DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"',
         'CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
@@ -1387,7 +1522,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         '"job_reconciliation_nonconvergence"',
         'synthetic_cleanup["coordinator_preinventory_writes_closed"] is True',
     ):
-        assert candidate_20_fragment in adversarial_source
+        assert candidate_21_fragment in adversarial_source
     for retained_child_liveness_fragment in (
         "public void RevalidateActiveIdentity()",
         "WaitForSingleObject(retained, 0)",
@@ -1402,7 +1537,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
-        "test_canonical_json_v1_and_candidate20_exact_registries_are_frozen",
+        "test_canonical_json_v1_and_candidate21_exact_registries_are_frozen",
         "test_exact_entry_paths_contain_every_rehearsal_scenario",
         "test_invariant_specific_broker_failures_are_bounded",
         "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
@@ -1423,9 +1558,9 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate20_harness_transport_is_windows_safe",
-        "test_ir_s1_candidate20_security_contract_is_behaviorally_bound",
-        "test_ir_s1_candidate20_exact_contracts_are_frozen",
+        "test_ir_s1_candidate21_harness_transport_is_windows_safe",
+        "test_ir_s1_candidate21_security_contract_is_behaviorally_bound",
+        "test_ir_s1_candidate21_exact_contracts_are_frozen",
         "test_ir_s1_python_harness_has_exact_non_skippable_inventory",
         "test_ir_s1_gate_runs_focused_proof_before_complete_gate",
         "test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
@@ -1440,7 +1575,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert synthetic_functions == expected_synthetic_functions
     adversarial_prefix = "tests/test_ir_s1_boundary_adversarial.py::"
     expected_adversarial_nodes = (
-        f"{adversarial_prefix}test_canonical_json_v1_and_candidate20_exact_registries_are_frozen",
+        f"{adversarial_prefix}test_canonical_json_v1_and_candidate21_exact_registries_are_frozen",
         *(
             f"{adversarial_prefix}test_exact_entry_paths_contain_every_rehearsal_scenario"
             f"[{scenario}]"
@@ -1545,7 +1680,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 20 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 21 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

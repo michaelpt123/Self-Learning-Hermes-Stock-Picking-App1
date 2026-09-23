@@ -2179,3 +2179,54 @@ This file is append-only after its initial creation. Future entries may add veri
   dependency/environment change, elevation/UAC, real host-policy access, IR-R1
   action, later-phase action, or Tier 1 authority creation or consumption
   occurred.
+
+## September 23, 2026 — Candidate 21 final-launch regression correction frozen
+
+- The user explicitly authorized: “I explicitly authorize Candidate 21’s narrow
+  offline regression correction, final-launch capture, post-build mutation
+  rejection, UTF-16-unit calculation, non-BMP regression, repinning, and exact
+  freeze.”
+- Candidate 20 remains `REJECTED / ZERO_P1 / ONE_P2 / ZERO_P3 / UNEXECUTED /
+  NOT_ACCEPTED / MUST_NOT_BE_EXECUTED` at exact 1,174-byte ordered-manifest
+  SHA-256
+  `62AAA98143AF339D50655AC6E68328BD60265C1836F0B5A0F52CC2A8CAF451C6`.
+  Its exact freeze and rejection records were not edited, substituted, accepted,
+  or executed.
+- Candidate 21 preserves the safe disposable UTF-8-with-BOM and LF harness file
+  and bounded `powershell.exe -File <path>` transport. Its mandatory regression
+  calls the actual file runner with `subprocess.run` mocked, captures the exact
+  final launch tuple without starting Windows PowerShell, and proves the captured
+  tuple is exactly the intended bounded `-File` command.
+- The runner-source binding permits only the reviewed initial `command` store,
+  rejects every later `Store` or `Del` rooted at `command`, expressly rejects
+  `AugAssign`, binds the length check before the sole return-site
+  `subprocess.run(command)`, and preserves the no-payload assertion.
+- Windows command-line size is now calculated in UTF-16LE code units including
+  the terminating NUL. A non-BMP counterfactual proves a command can remain below
+  the legacy Unicode-code-point count while exceeding the exact Windows limit;
+  the exact helper rejects it before process creation.
+- The complete normalized `Test-IrS1EntryContracts` validator remains 25,035
+  bytes and is repinned at SHA-256
+  `DF51C1A1E16F715E8EBC3234FD3157ADE3F5E7D1A8C35E9B3E5C5FD9313BC6D1`.
+  Mandatory invocation and ordering, both exact-entry cases, fourteen negative
+  mutation classes, the differently worded stale-predicate counterfactual, and
+  unchanged 37/76 production command inventories remain bound.
+- The focused inventory remains exactly 67 unique selectors: 14 synthetic and 53
+  adversarial. No selector, lifecycle scenario, coverage threshold, or omission
+  rule was removed or weakened.
+- The exact ordered compact nine-file Candidate 21 manifest is 1,174 bytes at
+  SHA-256
+  `1D05DF57444421FBC2013718188D4A88290E597C98DC4BAF371B9B5BE265290A`.
+  Exact identities and the static-only preparation record are in
+  [`../manifests/ir_s1_replacement_full_candidate_21_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_21_static_freeze.md).
+- Candidate 21 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE`. No pytest test, project script, gate, doctor
+  command, entry path, contract harness, coordinator, broker, fake backend,
+  synthetic child, or rehearsal lifecycle ran; no runtime result or
+  `PASS_SYNTHETIC` evidence exists.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred. Fresh highest-capability exact-byte static review and later explicit
+  user acceptance are required before any Candidate 21 execution.
