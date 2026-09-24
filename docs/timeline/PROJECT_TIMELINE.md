@@ -2560,3 +2560,33 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 24 explicitly accepted; execution remains unauthorized
+
+- The static-approval milestone is preserved at review-evidence commit
+  `e9fdc9d4e0d861c8bb50da9b8e5cf8f735d72ad0`, directly above exact Candidate
+  24 commit `eb9615edb4106ca6cf130dd4b2f0d44051a2acd0`. The reconciled verdict remains
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` for the exact 1,174-byte ordered
+  manifest SHA-256
+  `6AD6B2CCC3CD68757F4F7D2436EB738F28AB490BEBB4073CE17FCEB8B6606052`.
+- The root explicitly told the user that recording approval and acceptance would
+  still not authorize execution. The user then stated exactly: "I explicitly
+  authorize recording this approval and accept the exact commit and manifest."
+- Exact acceptance is preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_24_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_24_acceptance.md).
+  It binds only the exact candidate commit, review-evidence commit, and ordered
+  manifest above.
+- Final Candidate 24 status is `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / ZERO_P1 / ZERO_P2 / ZERO_P3 / UNEXECUTED /
+  EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY /
+  NO_TIER_1_AUTHORITY`.
+- Authority is `NO_OFFLINE_EXECUTION_AUTHORITY_GRANTED /
+  NO_AUTHORITY_CONSUMED`. A separate future explicit execution authorization
+  identifying the accepted candidate, review evidence, manifest, bounded command,
+  and scope is required before any Candidate 24 execution.
+- No test, project script, gate, doctor, entry path, behavior harness,
+  coordinator, broker, fake backend, synthetic child, rehearsal lifecycle, or
+  evidence capture ran. No runtime approval or `PASS_SYNTHETIC` evidence exists.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
