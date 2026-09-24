@@ -2337,3 +2337,40 @@ This file is append-only after its initial creation. Future entries may add veri
   [`../manifests/ir_s1_replacement_full_candidate_21_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_21_execution_outcome.md).
 - No network/source, live raw/private, `M:`, elevation/UAC, real host-security,
   dependency/environment, IR-R1, later-phase, or Tier 1 action occurred.
+
+## September 23, 2026 — Candidate 22 native-output correction frozen; fresh exact-byte review required
+
+- Under the user's explicit instruction to continue through Sol/High work,
+  Candidate 22 was prepared as a distinct offline correction. Candidate 21's
+  failed exact attempt and never-rerun disposition remain unchanged.
+- The focused pytest launch no longer exposes native stderr to global
+  `$ErrorActionPreference = "Stop"`. Its exact 68-selector plus option vector
+  is transported through a unique create-once UTF-8 project-local pytest response
+  file, and `Invoke-IrS1CapturedProcess` separately captures complete stdout,
+  complete stderr, and the integer exit code through `ProcessStartInfo`.
+- The response file rejects NUL/CR/LF-bearing arguments, is passed through one
+  quoted `@file` argument, and is removed in `finally` only after this invocation
+  created it. Global fail-fast handling and every existing summary, no-skip, and
+  exact-pass-count contract remain in force.
+- A new mandatory regression extracts the exact production capture function and
+  binds it to a harmless local child that emits two stdout lines, an exception-
+  group-shaped two-line stderr stream, and exit code 23. The test also binds the
+  production helper call, create-once response file, cleanup, separate streams,
+  and absence of the former direct pytest launch.
+- The focused inventory is exactly 68 unique selectors: 15 synthetic and 53
+  adversarial. No prior selector, lifecycle scenario, coverage threshold, or
+  omission rule was removed or weakened.
+- Python AST parsing, Windows PowerShell parser-only inspection, and locked Ruff
+  lint/format checks passed. No pytest test, project script, gate, doctor command,
+  entry path, contract harness, coordinator, broker, fake backend, synthetic
+  child, or rehearsal lifecycle ran during Candidate 22 preparation.
+- The exact ordered compact nine-file manifest is 1,174 bytes at SHA-256
+  `47FC5BA31D4AB6A812E4FE246004E222CC67F1881DF0B106C4A6A9B1386EAA25`.
+  Exact identities and static-only evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_22_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_22_static_freeze.md).
+- Candidate 22 is `FROZEN / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW /
+  UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE`. Fresh highest-capability review and
+  later new explicit acceptance are required before any execution.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
