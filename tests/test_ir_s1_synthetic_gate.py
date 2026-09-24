@@ -272,9 +272,9 @@ def _candidate23_security_contract_surface_is_exact(security_source: str) -> boo
     return -1 < known_answers < invocation_index < clean_state
 
 
-def _candidate23_focused_gate_surface_is_exact(check_source: str) -> bool:
+def _candidate24_focused_gate_surface_is_exact(check_source: str) -> bool:
     if hashlib.sha256(check_source.encode("utf-8")).hexdigest().upper() != (
-        "DB45131AA39C74B6BD32E2513F98D34B994F8E18E14EC0C0870756B5CC49F5D2"
+        "16ADEF472E5D1E676018C6487E76C43B8D1032CB7466F9A9080C8C69946CDDE2"
     ):
         return False
     try:
@@ -287,7 +287,7 @@ def _candidate23_focused_gate_surface_is_exact(check_source: str) -> bool:
     ):
         return False
     if hashlib.sha256(focused_gate_function.encode("utf-8")).hexdigest().upper() != (
-        "6FFC768453AECC2AEBB2D5B1FBB646D87C15516CF03DC3C06C7058CAEC779DAE"
+        "F997C5A674B3E52253658F00CFF22EBF05D060F53A56A70B67611FD0FE0E46D6"
     ):
         return False
     invocation = (
@@ -709,13 +709,13 @@ def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_
     assert serializers[1:] == serializers[:1] * 2
 
 
-def test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound(
+def test_ir_s1_candidate24_focused_gate_failure_path_is_behaviorally_bound(
     tmp_path: Path,
 ) -> None:
     check_source = CHECK_SCRIPT.read_text(encoding="utf-8")
     captured_process_function = _captured_process_function(check_source)
     focused_gate_function = _focused_pytest_gate_function(check_source)
-    assert _candidate23_focused_gate_surface_is_exact(check_source)
+    assert _candidate24_focused_gate_surface_is_exact(check_source)
 
     # Bind strict UTF-8 decoding and the explicit Windows CRLF-preservation contract
     # directly through the exact production capture helper.
@@ -791,6 +791,54 @@ def test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound(
         focused_gate_function.index("if ($focusedExitCode -ne 0)")
     )
 
+    def run_focused_success_summary(
+        case_root: Path,
+        summary: str,
+    ) -> subprocess.CompletedProcess[str]:
+        case_root.mkdir(parents=True)
+        case_harness = case_root / "focused success summary harness.ps1"
+        encoded_case_root = base64.b64encode(str(case_root).encode()).decode()
+        encoded_summary = base64.b64encode(summary.encode()).decode()
+        case_harness.write_text(
+            '$ErrorActionPreference = "Stop"\n'
+            "Set-StrictMode -Version Latest\n"
+            + "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false, $true)\n"
+            + "function Invoke-IrS1CapturedProcess {\n"
+            + "    [CmdletBinding()]\n"
+            + "    param(\n"
+            + "        [Parameter(Mandatory = $true)][string]$FilePath,\n"
+            + "        [Parameter(Mandatory = $true)][string]$Arguments,\n"
+            + "        [Parameter(Mandatory = $true)][string]$WorkingDirectory\n"
+            + "    )\n"
+            + f'    $standardOutput = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("{encoded_summary}"))\n'
+            + "    return [pscustomobject]@{\n"
+            + "        ExitCode = 0\n"
+            + "        StandardOutput = $standardOutput\n"
+            + '        StandardError = ""\n'
+            + "    }\n"
+            + "}\n"
+            + focused_gate_function
+            + "\n"
+            + f'$caseRoot = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("{encoded_case_root}"))\n'
+            + "Invoke-IrS1FocusedPytestGate -FilePath 'stubbed-python.exe' "
+            + "-WorkingDirectory $caseRoot -FocusedArguments @('-q') -ExpectedPassCount 1\n"
+            + '[Console]::Out.Write("SUMMARY-ACCEPTED")\n',
+            encoding="utf-8-sig",
+            newline="\n",
+        )
+        return _run_windows_powershell_file(case_harness)
+
+    for case_name, summary in (
+        ("short duration", "1 passed in 0.01s\r\n"),
+        ("long duration", "1 passed in 60.00s (0:01:00)\r\n"),
+    ):
+        success_root = tmp_path / case_name
+        success = run_focused_success_summary(success_root, summary)
+        assert success.returncode == 0, success.stderr
+        assert success.stderr == ""
+        assert "SUMMARY-ACCEPTED" in success.stdout
+        assert not tuple(success_root.glob(".mrie-ir-s1-focused-*.args"))
+
     def run_focused_gate(case_root: Path, function_source: str) -> subprocess.CompletedProcess[str]:
         case_root.mkdir(parents=True)
         failing_test = case_root / "test_focused_failure_雪.py"
@@ -799,7 +847,7 @@ def test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound(
             "def test_focused_failure() -> None:\n"
             '    print("FOCUSED-STDOUT-雪", flush=True)\n'
             '    print("FOCUSED-STDERR-Ω", file=sys.stderr, flush=True)\n'
-            '    raise AssertionError("candidate23 expected failure")\n',
+            '    raise AssertionError("candidate24 expected failure")\n',
             encoding="utf-8",
             newline="\n",
         )
@@ -852,7 +900,7 @@ def test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound(
         overwritten_gate,
         1,
     )
-    assert not _candidate23_focused_gate_surface_is_exact(overwritten_source)
+    assert not _candidate24_focused_gate_surface_is_exact(overwritten_source)
     overwritten = run_focused_gate(tmp_path / "overwritten exit", overwritten_gate)
     assert overwritten.returncode == 1
     assert "failed with exit code 1." not in overwritten.stderr
@@ -868,7 +916,7 @@ def test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound(
     )
     bypassed_gate = _replace_once(focused_gate_function, nonzero_guard, "")
     bypassed_source = check_source.replace(focused_gate_function, bypassed_gate, 1)
-    assert not _candidate23_focused_gate_surface_is_exact(bypassed_source)
+    assert not _candidate24_focused_gate_surface_is_exact(bypassed_source)
     bypassed = run_focused_gate(tmp_path / "bypassed guard", bypassed_gate)
     assert bypassed.returncode == 1
     assert "failed with exit code 1." not in bypassed.stderr
@@ -1783,7 +1831,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "test_ir_s1_mode_is_propagated_through_security_gate",
         "test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
         "test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-        "test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound",
+        "test_ir_s1_candidate24_focused_gate_failure_path_is_behaviorally_bound",
         "test_ir_s1_candidate23_harness_transport_is_windows_safe",
         "test_ir_s1_candidate23_security_contract_is_behaviorally_bound",
         "test_ir_s1_candidate23_exact_contracts_are_frozen",
@@ -1892,7 +1940,7 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
     assert "COVERAGE_PROCESS_START" in script
     assert "COVERAGE_RCFILE" in script
     assert "--noconftest" in script
-    assert "-p no:cacheprovider" in script
+    assert '                "-p",\n                "no:cacheprovider",\n' in script
     assert '"(?i)\\b\\d+ (skipped|xfailed|xpassed|deselected)\\b"' in script
     assert "IR-S1 focused lifecycle proof may not skip, xfail, or deselect any test." in script
     assert "IR-S1 focused lifecycle proof did not pass its exact frozen test inventory." in script
@@ -1906,7 +1954,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert CURRENT_PHASE_SUBSTRING in phase
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 23 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 24 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

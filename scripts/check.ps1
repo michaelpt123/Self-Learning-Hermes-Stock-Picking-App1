@@ -167,7 +167,7 @@ function Invoke-IrS1FocusedPytestGate {
     if ($focusedSummary -match "(?i)\b\d+ (skipped|xfailed|xpassed|deselected)\b") {
         throw "IR-S1 focused lifecycle proof may not skip, xfail, or deselect any test."
     }
-    if ($focusedSummary -cnotmatch "(?m)^$ExpectedPassCount passed in [0-9]+(?:\.[0-9]+)?s$") {
+    if ($focusedSummary -cnotmatch "(?m)^$ExpectedPassCount passed in [0-9]+(?:\.[0-9]+)?s(?: \([0-9]+:[0-5][0-9]:[0-5][0-9]\))?$") {
         throw "IR-S1 focused lifecycle proof did not pass its exact frozen test inventory."
     }
 }
@@ -180,7 +180,7 @@ $irS1FocusedTests = @(
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_mode_is_propagated_through_security_gate",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate24_focused_gate_failure_path_is_behaviorally_bound",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_harness_transport_is_windows_safe",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_security_contract_is_behaviorally_bound",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_exact_contracts_are_frozen",

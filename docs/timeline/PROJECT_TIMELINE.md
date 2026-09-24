@@ -2485,3 +2485,43 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 24 correction frozen; fresh exact-byte review required
+
+- Under the user's bounded offline authorization, Candidate 24 closes only
+  Candidate 23's two P1 correction requirements. Candidate 23 remains
+  `REJECTED / TWO_P1 / ZERO_P2 / ZERO_P3 / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED` and its exact bytes remain unchanged.
+- The mandatory cache-provider assertion now binds the exact adjacent `-p` and
+  `no:cacheprovider` response-file argument lines instead of requiring a
+  nonexistent contiguous source substring.
+- The exact-pass expression now accepts locked pytest 9.1.1's optional valid
+  parenthesized `H:MM:SS` duration suffix while preserving the exact pass count,
+  nonzero stop, and no-skip/no-xfail/no-deselection contracts. Static regression
+  definitions cover both a short summary and `60.00s (0:01:00)`; the harness was
+  not executed.
+- Static extraction reconciled the unchanged 25,035-byte entry-contract SHA-256
+  `C0B2F9E4A583F74CEC31C0840EA5174036EA87A4172E141539847B1C29E19B43`,
+  unchanged 1,882-byte capture-helper SHA-256
+  `E6A9E593CC17325B9E27A26353B62D111C513EB1A35B4DF8FAEC1867A05E94B9`,
+  and corrected 3,478-byte focused-gate SHA-256
+  `F997C5A674B3E52253658F00CFF22EBF05D060F53A56A70B67611FD0FE0E46D6`.
+- The focused inventory remains exactly 68 unique selectors: 15 synthetic plus
+  53 adversarial. The coordinator, broker, adversarial-test, and security-script
+  bytes remain unchanged.
+- Read-only byte/hash calculation, Python AST parsing for five files, Windows
+  PowerShell parser-only inspection for four files, locked Ruff lint and format
+  checks for five files, function-fingerprint extraction, and selector inventory
+  all passed. No pytest test, project script, gate, security check, doctor,
+  candidate entry path, behavior harness, coordinator, broker, synthetic child,
+  or rehearsal lifecycle ran.
+- The exact ordered compact nine-file manifest is 1,174 bytes at SHA-256
+  `6AD6B2CCC3CD68757F4F7D2436EB738F28AB490BEBB4073CE17FCEB8B6606052`.
+  Exact identities and static-only evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_24_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_24_static_freeze.md).
+- Candidate 24 is `FROZEN / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW /
+  UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE`. Fresh highest-capability review
+  and later new explicit acceptance are required before any execution.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
