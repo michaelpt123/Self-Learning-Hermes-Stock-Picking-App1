@@ -2230,3 +2230,50 @@ This file is append-only after its initial creation. Future entries may add veri
   IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
   occurred. Fresh highest-capability exact-byte static review and later explicit
   user acceptance are required before any Candidate 21 execution.
+
+## September 23, 2026 — Candidate 21 independently approved; acceptance pending
+
+- Three fresh independent read-only exact-byte static review tracks plus root
+  audit reviewed commit `773a033a874152882619bdb71d5aaca66bb11db9`, parent
+  `25bc02c7284c421babbf1a14e00d9d3ffa56eeca`, and tree
+  `dcf03c53ff7c668e55c3264e40e4f14e54c3ad20`.
+- All nine ordinary `100644` Git blobs and worktree files reconcile to the
+  Candidate 21 freeze table. The ordered compact manifest reconstructs to exactly
+  1,174 bytes at SHA-256
+  `1D05DF57444421FBC2013718188D4A88290E597C98DC4BAF371B9B5BE265290A`.
+- The Candidate 20 P2 is closed. The mandatory regression calls the actual
+  harness/file-runner chain under a mocked `subprocess.run`, captures the exact
+  final eight-element `powershell.exe -File <harness>` tuple and complete kwargs,
+  and proves the over-limit case is rejected before process creation.
+- The runner permits only the reviewed initial `command` binding and preserves
+  the checked immutable tuple through its sole `subprocess.run(command)` return.
+  Exact body-shape and AST bindings reject additional assignment, annotated
+  assignment, named expression, destructuring, deletion, `AugAssign`, and rooted
+  attribute or subscript mutation.
+- Windows command-line size is calculated in strict UTF-16LE code units including
+  the terminating NUL. Independent reconstruction of the non-BMP counterfactual
+  produced a legacy code-point length of 16,531 and an exact unit length of
+  32,931, so the former false accept is now rejected.
+- The complete normalized `Test-IrS1EntryContracts` validator is 25,035 bytes at
+  SHA-256
+  `DF51C1A1E16F715E8EBC3234FD3157ADE3F5E7D1A8C35E9B3E5C5FD9313BC6D1`.
+  Its invocation ordering, strict UTF-8 initialization, exact core pins, 67
+  focused selectors with all 44 parameter IDs, 37/76 exact command inventories,
+  and no-omission contracts reconcile.
+- Windows PowerShell 5.1 parser-only inspection found zero errors in all four
+  PowerShell candidate files. Locked Ruff lint and format checks passed on all
+  five Python candidate files. Candidate 20's freeze and rejection records and
+  every earlier history record remain unchanged.
+- All tracks and root return `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. Exact review
+  evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_21_independent_review.md`](../manifests/ir_s1_replacement_full_candidate_21_independent_review.md).
+- Candidate 21 becomes `INDEPENDENTLY_APPROVED /
+  PENDING_EXPLICIT_USER_ACCEPTANCE / UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE /
+  STATIC_ONLY`. No pytest test, project script, gate, doctor command, entry path,
+  contract harness, coordinator, broker, fake backend, synthetic child, or
+  rehearsal lifecycle ran; no runtime result or `PASS_SYNTHETIC` evidence exists.
+- No network/source access, DNS/socket/HTTP activity, live raw/private or `M:`
+  access, dependency/environment change, elevation/UAC, real host-policy access,
+  IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
+  occurred. A new explicit user acceptance of the exact Candidate 21 bundle is
+  required before any bounded offline execution.
