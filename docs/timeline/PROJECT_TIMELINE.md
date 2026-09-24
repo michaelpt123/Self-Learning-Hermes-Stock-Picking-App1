@@ -2449,3 +2449,39 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 23 rejected; bounded Candidate 24 correction authorized
+
+- Fresh independent read-only exact-byte static review completed at
+  `2026-09-24T09:12:00-04:00` against exact Candidate 23 commit
+  `074b34d26f7d4827e3992b3238233c7bca1f3b92`, parent
+  `8f405581d083bfd792804b5ee86ebbab35ded12d`, and tree
+  `fe526cdde838ec81c02fb540fa5edf396ca1c994`.
+- The nine Git blobs, worktree files, ordinary modes, byte counts, and SHA-256
+  identities reconciled. The ordered compact manifest remains exactly 1,174
+  bytes at SHA-256
+  `E5A7F0B722D57ECE86DDEBA8F250074ED151FA62ABFB3AAF5568699E1306C0FD`.
+- The reconciled verdict is `REJECT / TWO_P1 / ZERO_P2 / ZERO_P3`.
+- P1: the selected mandatory test requires the contiguous source substring
+  `-p no:cacheprovider`, but production stores `-p` and `no:cacheprovider` as
+  separate response-file arguments. The exact source has zero contiguous
+  occurrences, so the mandatory test deterministically fails.
+- P1: the anchored success-summary parser accepts only the seconds-only
+  `68 passed` form and rejects locked pytest 9.1.1's valid parenthesized
+  `H:MM:SS` suffix for runs at or above 60 seconds. Preserved Candidate 16
+  exact-host evidence demonstrates that duration form for the same focused-suite
+  family.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_23_rejection.md`](../manifests/ir_s1_replacement_full_candidate_23_rejection.md).
+  Candidate 23 is rejected, unexecuted, not accepted, and must never be
+  executed. Candidate 23's exact freeze remains preserved unchanged.
+- The user explicitly authorized only a bounded Candidate 24 offline correction
+  and exact-freeze preparation for those two P1 findings. Candidate 24 is not
+  yet frozen, accepted, or executable; fresh independent exact-byte static
+  review and later new explicit acceptance remain required before execution.
+- No pytest test, project script, gate, doctor, entry path, contract harness,
+  coordinator, broker, fake backend, synthetic child, or rehearsal lifecycle
+  ran. No runtime approval or `PASS_SYNTHETIC` evidence exists.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
