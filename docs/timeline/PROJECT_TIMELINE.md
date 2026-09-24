@@ -2525,3 +2525,38 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 24 independently approved; acceptance still required
+
+- Three fresh independent Ultra read-only exact-byte static review tracks plus
+  root reconciliation completed against exact Candidate 24 commit
+  `eb9615edb4106ca6cf130dd4b2f0d44051a2acd0`, parent
+  `a0be01d1878d00aaaff410cfb287d48fc1a4ed3e`, and tree
+  `30824765640f42d2e39db2ecf66cbe12bf5a50d3`.
+- The nine ordinary Git blobs, worktree files, byte counts, SHA-256 identities,
+  Candidate 23 rejection, Candidate 24 freeze, and ordered-manifest construction
+  reconciled exactly. The ordered compact manifest remains exactly 1,174 bytes
+  at SHA-256
+  `6AD6B2CCC3CD68757F4F7D2436EB738F28AB490BEBB4073CE17FCEB8B6606052`.
+- The correction-contract track confirmed that the mandatory cache-provider
+  assertion binds the separate adjacent `-p` and `no:cacheprovider` arguments
+  and that the success-summary contract accepts both locked pytest 9.1.1 forms
+  while preserving exactly 68 passes and every no-skip/no-xfail/no-deselection,
+  nonzero-stop, cleanup, and response-file contract.
+- The security/no-egress track confirmed the unchanged coordinator, broker,
+  adversarial-test, and security-script bytes; propagated pins; 68-selector
+  inventory; function fingerprints; coverage constraints; and authority
+  boundaries without a new prohibited surface.
+- All three tracks and root reconciliation returned
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. Exact evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_24_independent_review.md`](../manifests/ir_s1_replacement_full_candidate_24_independent_review.md).
+- This is static approval only. No pytest test, project script, gate, doctor,
+  entry path, behavior harness, coordinator, broker, fake backend, synthetic
+  child, or rehearsal lifecycle ran; no runtime approval or `PASS_SYNTHETIC`
+  evidence exists.
+- Candidate 24 is `INDEPENDENTLY_APPROVED /
+  PENDING_EXPLICIT_USER_ACCEPTANCE / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE / STATIC_ONLY`. Review created and consumed no authority.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
