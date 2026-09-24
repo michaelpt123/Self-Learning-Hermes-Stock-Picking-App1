@@ -2590,3 +2590,37 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 24 separately authorized for one bounded offline synthetic attempt
+
+- After Candidate 24's exact static approval and acceptance had been recorded
+  with execution expressly withheld, the user stated exactly: "I separately
+  authorize the exact bounded offline IR-S1 execution."
+- The authorization binds only Candidate 24 commit
+  `eb9615edb4106ca6cf130dd4b2f0d44051a2acd0`, review-evidence commit
+  `e9fdc9d4e0d861c8bb50da9b8e5cf8f735d72ad0`, acceptance commit
+  `8a7eb71cd3bca527d8ccc1820d0697755a8a2078`, and the exact 1,174-byte
+  ordered-manifest SHA-256
+  `6AD6B2CCC3CD68757F4F7D2436EB738F28AB490BEBB4073CE17FCEB8B6606052`.
+- The only authorized runtime command, after the documentation-only
+  authorization commit is `HEAD` and the clean exact-identity/no-residue
+  preflight passes, is:
+
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`
+
+- Status is `EXPLICITLY_AUTHORIZED_FOR_ONE_BOUNDED_OFFLINE_SYNTHETIC_EXECUTION /
+  UNEXECUTED / TIER_2_3_ONLY / NO_TIER_1_AUTHORITY`. Once PowerShell or project
+  code starts, any terminal result closes the one attempt; failure retires the
+  candidate and no retry, workaround, alternate command, or diagnostic execution
+  is permitted. A runner failure before PowerShell or project code starts is not
+  Candidate 24 runtime evidence and permits only the identical command through an
+  approved non-elevated runner after preflight is repeated.
+- Exact authorization, preflight, runtime-stop, evidence, consumption,
+  exclusions, outcome-recording, and post-execution-review boundaries are in
+  [`../manifests/ir_s1_replacement_full_candidate_24_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_24_execution_authorization.md).
+- No test, project script, gate, doctor, entry path, behavior harness,
+  coordinator, broker, fake backend, synthetic child, rehearsal lifecycle, or
+  evidence capture ran while recording this authority. No network/source, live
+  raw/private, `M:`, dependency/environment, elevation/UAC, real host-security,
+  IR-R1, later-phase, or Tier 1 action occurred; no Tier 1 authority was created
+  or consumed.
