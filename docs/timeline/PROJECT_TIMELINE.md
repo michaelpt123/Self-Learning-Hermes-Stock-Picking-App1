@@ -2307,3 +2307,33 @@ This file is append-only after its initial creation. Future entries may add veri
   real firewall/filter/BFE/service/profile/policy-store, dependency/environment,
   IR-R1, Checkpoint 3C, IR-A1, Phase 6–11, or other Tier 1 authority. All prior
   failures and rejections remain unchanged.
+
+## September 23, 2026 — Candidate 21 exact attempt failed during focused-pre-gate native-stderr handling
+
+- The accepted command ran once from acceptance commit
+  `5537e47142c34051b8613c55ce0d22f115295ea6` after clean-state, nine-file
+  identity, 1,174-byte manifest, and no-residue preflight all passed.
+- The command exited 1 after approximately 224.5 seconds. Initial security and
+  secret checks passed with 381 tracked files and clear history signatures;
+  `pip check` reported no broken requirements.
+- During the exact 67-selector focused pytest pre-gate, native standard error
+  began with `+ Exception Group Traceback (most recent call last):`. Global
+  `$ErrorActionPreference = "Stop"` promoted that record to a terminating
+  `NativeCommandError` at `scripts/check.ps1:156` before the wrapper captured the
+  complete pytest output, exit code, or reliable pass/fail counts. The missing
+  details are not inferred and Candidate 21 will not be rerun to reconstruct
+  them.
+- The stop was before post-focused security, full pytest/coverage, Ruff, mypy,
+  doctor completion, final security, or accepted evidence capture. No
+  `PASS_SYNTHETIC` result exists.
+- Post-failure reconciliation confirmed clean Git, all nine accepted identities
+  unchanged, the manifest still at
+  `1D05DF57444421FBC2013718188D4A88290E597C98DC4BAF371B9B5BE265290A`,
+  `.mrie-coverage-check.json` absent, and an empty run-created
+  `reports/ir-s1-boundary` directory. The verified-empty directory was removed,
+  restoring both governed residue paths to absent.
+- Candidate 21 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Exact evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_21_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_21_execution_outcome.md).
+- No network/source, live raw/private, `M:`, elevation/UAC, real host-security,
+  dependency/environment, IR-R1, later-phase, or Tier 1 action occurred.
