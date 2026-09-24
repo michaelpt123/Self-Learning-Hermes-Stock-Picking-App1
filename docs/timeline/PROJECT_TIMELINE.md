@@ -2277,3 +2277,33 @@ This file is append-only after its initial creation. Future entries may add veri
   IR-R1 action, later-phase action, or Tier 1 authority creation or consumption
   occurred. A new explicit user acceptance of the exact Candidate 21 bundle is
   required before any bounded offline execution.
+
+## September 23, 2026 — Candidate 21 explicitly accepted; bounded offline execution authorized but not started
+
+- The user stated: “I explicitly accept Candidate 21 commit
+  `773a033a874152882619bdb71d5aaca66bb11db9` and manifest SHA-256
+  `1D05DF…290A`, after which acceptance can be recorded before any bounded
+  execution.”
+- The abbreviated digest unambiguously resolves to the reviewed 1,174-byte
+  ordered compact nine-file manifest SHA-256
+  `1D05DF57444421FBC2013718188D4A88290E597C98DC4BAF371B9B5BE265290A`.
+  The accepted candidate is commit `773a033a874152882619bdb71d5aaca66bb11db9`;
+  its independent-review evidence commit is
+  `42c354a47fa1099b1c518aaed79652719e0c90af`.
+- Candidate 21 is now `EXPLICITLY_ACCEPTED /
+  AUTHORIZED_FOR_BOUNDED_OFFLINE_SYNTHETIC_EXECUTION / UNEXECUTED /
+  NO_TIER_1_AUTHORITY`. Exact acceptance evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_21_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_21_acceptance.md).
+- The only accepted command is:
+
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`
+
+- Before that command may run, the worktree must be clean and all nine accepted
+  identities plus the ordered-manifest digest must be revalidated. No test,
+  project script, gate, doctor command, entry path, contract harness,
+  coordinator, broker, fake backend, synthetic child, or rehearsal lifecycle ran
+  while recording this acceptance.
+- The acceptance creates no network/source, live raw/private, `M:`, elevation/UAC,
+  real firewall/filter/BFE/service/profile/policy-store, dependency/environment,
+  IR-R1, Checkpoint 3C, IR-A1, Phase 6–11, or other Tier 1 authority. All prior
+  failures and rejections remain unchanged.
