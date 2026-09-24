@@ -73,6 +73,105 @@ function Invoke-IrS1CapturedProcess {
     }
 }
 
+function Invoke-IrS1FocusedPytestGate {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$FilePath,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$WorkingDirectory,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string[]]$FocusedArguments,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateRange(1, 10000)]
+        [int]$ExpectedPassCount
+    )
+
+    foreach ($argument in $FocusedArguments) {
+        if (
+            $argument.IndexOf([char]0) -ge 0 -or
+            $argument.IndexOf("`r") -ge 0 -or
+            $argument.IndexOf("`n") -ge 0
+        ) {
+            throw "IR-S1 focused pytest argument is not response-file safe."
+        }
+    }
+    $focusedArgumentsPath = Join-Path $WorkingDirectory (
+        ".mrie-ir-s1-focused-" + [guid]::NewGuid().ToString("N") + ".args"
+    )
+    if ($focusedArgumentsPath.IndexOf('"') -ge 0) {
+        throw "IR-S1 focused pytest response-file path contains a quote."
+    }
+    $focusedArgumentsCreated = $false
+    try {
+        $argumentStream = New-Object System.IO.FileStream(
+            $focusedArgumentsPath,
+            [System.IO.FileMode]::CreateNew,
+            [System.IO.FileAccess]::Write,
+            [System.IO.FileShare]::None
+        )
+        $focusedArgumentsCreated = $true
+        try {
+            $argumentWriter = New-Object System.IO.StreamWriter(
+                $argumentStream,
+                (New-Object System.Text.UTF8Encoding($false, $true))
+            )
+            try {
+                foreach ($argument in $FocusedArguments) {
+                    $argumentWriter.WriteLine($argument)
+                }
+            }
+            finally {
+                $argumentWriter.Dispose()
+            }
+        }
+        finally {
+            $argumentStream.Dispose()
+        }
+        $focusedProcess = Invoke-IrS1CapturedProcess `
+            -FilePath $FilePath `
+            -Arguments ('-I -X utf8 -m pytest "@' + $focusedArgumentsPath + '"') `
+            -WorkingDirectory $WorkingDirectory
+    }
+    finally {
+        if (
+            $focusedArgumentsCreated -and
+            (Test-Path -LiteralPath $focusedArgumentsPath -PathType Leaf)
+        ) {
+            Remove-Item -LiteralPath $focusedArgumentsPath -Force
+        }
+    }
+
+    $focusedExitCode = [int]$focusedProcess.ExitCode
+    $focusedStandardOutput = [string]$focusedProcess.StandardOutput
+    $focusedStandardError = [string]$focusedProcess.StandardError
+    if ($focusedStandardOutput.Length -ne 0) {
+        Write-Host -NoNewline $focusedStandardOutput
+    }
+    if ($focusedStandardError.Length -ne 0) {
+        Write-Host -NoNewline $focusedStandardError
+    }
+    if ($focusedExitCode -ne 0) {
+        throw "IR-S1 synthetic rehearsal or adversarial pre-gate failed with exit code $focusedExitCode."
+    }
+
+    $focusedSummary = (
+        $focusedStandardOutput + "`n" + $focusedStandardError
+    ).Replace("`r`n", "`n").TrimEnd([char[]]"`r`n")
+    if ($focusedSummary -match "(?i)\b\d+ (skipped|xfailed|xpassed|deselected)\b") {
+        throw "IR-S1 focused lifecycle proof may not skip, xfail, or deselect any test."
+    }
+    if ($focusedSummary -cnotmatch "(?m)^$ExpectedPassCount passed in [0-9]+(?:\.[0-9]+)?s$") {
+        throw "IR-S1 focused lifecycle proof did not pass its exact frozen test inventory."
+    }
+}
+
 $irS1FocusedTests = @(
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_executes_mutual_exclusion_before_verification",
@@ -81,15 +180,15 @@ $irS1FocusedTests = @(
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_mode_is_propagated_through_security_gate",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_security_initializes_strict_utf8_before_canonical_use",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes",
-    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate22_focused_pytest_capture_preserves_native_stderr",
-    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate22_harness_transport_is_windows_safe",
-    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate22_security_contract_is_behaviorally_bound",
-    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate22_exact_contracts_are_frozen",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_focused_gate_failure_path_is_behaviorally_bound",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_harness_transport_is_windows_safe",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_security_contract_is_behaviorally_bound",
+    "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_exact_contracts_are_frozen",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_python_harness_has_exact_non_skippable_inventory",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_runs_focused_proof_before_complete_gate",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_contains_no_real_boundary_or_network_command",
-    "tests/test_ir_s1_boundary_adversarial.py::test_canonical_json_v1_and_candidate22_exact_registries_are_frozen",
+    "tests/test_ir_s1_boundary_adversarial.py::test_canonical_json_v1_and_candidate23_exact_registries_are_frozen",
     "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[success]",
     "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[mutate_then_throw]",
     "tests/test_ir_s1_boundary_adversarial.py::test_exact_entry_paths_contain_every_rehearsal_scenario[rule_drift]",
@@ -221,63 +320,11 @@ try {
                 "-W",
                 "error"
             ) + $irS1FocusedTests + @("-m", "not live_raw")
-            foreach ($argument in $irS1FocusedArguments) {
-                if (
-                    $argument.IndexOf([char]0) -ge 0 -or
-                    $argument.IndexOf("`r") -ge 0 -or
-                    $argument.IndexOf("`n") -ge 0
-                ) {
-                    throw "IR-S1 focused pytest argument is not response-file safe."
-                }
-            }
-            $irS1FocusedArgumentsPath = Join-Path $projectRoot (
-                ".mrie-ir-s1-focused-" + [guid]::NewGuid().ToString("N") + ".args"
-            )
-            if ($irS1FocusedArgumentsPath.IndexOf('"') -ge 0) {
-                throw "IR-S1 focused pytest response-file path contains a quote."
-            }
-            $irS1FocusedArgumentsCreated = $false
-            try {
-                $argumentStream = New-Object System.IO.FileStream(
-                    $irS1FocusedArgumentsPath,
-                    [System.IO.FileMode]::CreateNew,
-                    [System.IO.FileAccess]::Write,
-                    [System.IO.FileShare]::None
-                )
-                $irS1FocusedArgumentsCreated = $true
-                try {
-                    $argumentWriter = New-Object System.IO.StreamWriter(
-                        $argumentStream,
-                        (New-Object System.Text.UTF8Encoding($false, $true))
-                    )
-                    try {
-                        foreach ($argument in $irS1FocusedArguments) {
-                            $argumentWriter.WriteLine($argument)
-                        }
-                    }
-                    finally {
-                        $argumentWriter.Dispose()
-                    }
-                }
-                finally {
-                    $argumentStream.Dispose()
-                }
-                $irS1FocusedProcess = Invoke-IrS1CapturedProcess `
-                    -FilePath $venvPython `
-                    -Arguments ('-I -m pytest "@' + $irS1FocusedArgumentsPath + '"') `
-                    -WorkingDirectory $projectRoot
-            }
-            finally {
-                if (
-                    $irS1FocusedArgumentsCreated -and
-                    (Test-Path -LiteralPath $irS1FocusedArgumentsPath -PathType Leaf)
-                ) {
-                    Remove-Item -LiteralPath $irS1FocusedArgumentsPath -Force
-                }
-            }
-            $irS1FocusedExitCode = [int]$irS1FocusedProcess.ExitCode
-            $irS1FocusedStandardOutput = [string]$irS1FocusedProcess.StandardOutput
-            $irS1FocusedStandardError = [string]$irS1FocusedProcess.StandardError
+            Invoke-IrS1FocusedPytestGate `
+                -FilePath $venvPython `
+                -WorkingDirectory $projectRoot `
+                -FocusedArguments $irS1FocusedArguments `
+                -ExpectedPassCount $irS1ExpectedPassCount
         }
         finally {
             foreach ($environmentName in $irS1PytestEnvironment) {
@@ -288,25 +335,6 @@ try {
                 )
             }
         }
-        if ($irS1FocusedStandardOutput.Length -ne 0) {
-            Write-Host -NoNewline $irS1FocusedStandardOutput
-        }
-        if ($irS1FocusedStandardError.Length -ne 0) {
-            Write-Host -NoNewline $irS1FocusedStandardError
-        }
-        $irS1FocusedSummary = (
-            $irS1FocusedStandardOutput + "`n" + $irS1FocusedStandardError
-        ).Replace("`r`n", "`n").TrimEnd([char[]]"`r`n")
-        if ($irS1FocusedExitCode -ne 0) {
-            throw "IR-S1 synthetic rehearsal or adversarial pre-gate failed."
-        }
-        if ($irS1FocusedSummary -match "(?i)\b\d+ (skipped|xfailed|xpassed|deselected)\b") {
-            throw "IR-S1 focused lifecycle proof may not skip, xfail, or deselect any test."
-        }
-        if ($irS1FocusedSummary -cnotmatch "(?m)^$irS1ExpectedPassCount passed in [0-9]+(?:\.[0-9]+)?s$") {
-            throw "IR-S1 focused lifecycle proof did not pass its exact frozen test inventory."
-        }
-
         & $securityScript -RequireClean -IrS1OfflineVerification
         if ($LASTEXITCODE -ne 0) {
             throw "IR-S1 post-rehearsal clean-state or security check failed."

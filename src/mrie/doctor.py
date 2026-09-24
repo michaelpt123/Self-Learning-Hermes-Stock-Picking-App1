@@ -56,7 +56,7 @@ CURRENT_PHASE_SUBSTRING: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
 )
 CURRENT_CANDIDATE_STATUS: Final[str] = (
-    "IR-S1 Replacement Full Candidate 22 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+    "IR-S1 Replacement Full Candidate 23 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
     "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
 )
 CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
@@ -73,7 +73,8 @@ CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 19 is rejected and must never be executed.",
     "Candidate 20 is rejected and must never be executed.",
     "Candidate 21 is retired from execution and must not be rerun.",
-    "Candidate 22 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
+    "Candidate 22 is rejected and must never be executed.",
+    "Candidate 23 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
 )
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
@@ -992,7 +993,7 @@ def collect_checks(
         )
         phase_failure = (
             "CURRENT_PHASE.md does not preserve the active checkpoint, Candidate 9 and "
-            "Candidates 10, 14, 16, and 21 retired, Candidates 11 through 13, 15, and 17 through 20 rejected execution boundaries, and Candidate 22 offline/"
+            "Candidates 10, 14, 16, and 21 retired, Candidates 11 through 13, 15, and 17 through 20 and 22 rejected execution boundaries, and Candidate 23 offline/"
             "unexecuted/pending-review/not-accepted/not-executable governance anchors."
         )
     except GovernedFileError:

@@ -2412,3 +2412,40 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 23 correction frozen; fresh exact-byte review required
+
+- The user explicitly authorized the bounded Candidate 23 offline correction and
+  exact-freeze preparation. Candidate 22's rejection and Candidate 21's failed
+  exact attempt and never-rerun disposition remain unchanged.
+- Candidate 23 closes only Candidate 22's three P1 and one P2 correction
+  requirements: it repins the final normalized 25,035-byte entry-contract
+  fingerprint; adds explicit `-X utf8` to the isolated focused child; binds the
+  capture helper to preserved Windows CRLF and non-ASCII stdout/stderr; and
+  places response-file creation, final launch, separate-stream replay, unique
+  exit retention, cleanup, nonzero stop, and pass-summary validation in one exact
+  production function.
+- The mandatory regression now exercises that complete response-file failure path
+  with non-ASCII stdout/stderr, requires the exact nonzero exit in the terminal
+  error, proves no continuation and no response-file residue, and behaviorally
+  rejects exit-overwrite and guard-bypass counterfactuals.
+- The focused inventory remains exactly 68 unique selectors: 15 synthetic plus
+  53 adversarial. The coordinator and broker bytes remain unchanged. No coverage
+  threshold, omission, lifecycle selector, security boundary, or no-egress
+  contract was removed or weakened.
+- Static preparation only: all five Python candidate files passed AST parsing and
+  locked Ruff lint/format checks; all four PowerShell candidate files passed
+  parser-only inspection; exact pins, Candidate 23 governance anchors, and the
+  nine-file manifest reconciled. No pytest test, project script, gate, doctor,
+  entry path, behavior harness, coordinator, broker, fake backend, synthetic
+  child, or rehearsal lifecycle ran.
+- The exact ordered compact nine-file manifest is 1,174 bytes at SHA-256
+  `E5A7F0B722D57ECE86DDEBA8F250074ED151FA62ABFB3AAF5568699E1306C0FD`.
+  Exact identities and static-only evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_23_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_23_static_freeze.md).
+- Candidate 23 is `FROZEN / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW /
+  UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE`. Fresh highest-capability review and
+  later new explicit acceptance are required before any execution.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.

@@ -142,7 +142,7 @@ function Test-IrS1EntryContracts {
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]199535
-            Sha256 = "564927F3F03AD0CE5E6A43757DA4202BE9D369A5C449DC321722445AB01389D3"
+            Sha256 = "5D47E0FCE79F53B678C46EBE02B14EAACCF588FE917740E2B900E0FC9806080E"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -1497,7 +1497,7 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
                 "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
         ) {
-        throw "IR-S1 compact Candidate 22 record-contract registry identity is invalid."
+        throw "IR-S1 compact Candidate 23 record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]
