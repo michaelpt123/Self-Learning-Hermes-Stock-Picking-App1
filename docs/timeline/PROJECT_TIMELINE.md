@@ -2374,3 +2374,41 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 22 rejected on fresh exact-byte static review
+
+- Three fresh independent read-only tracks plus root audit reviewed exact commit
+  `6ab05d36d3633c03a86d5bc24c7a62a882757e86`, parent
+  `ccca2f7e07935ecda0e9d2ceaed1ed3f80ac6ec1`, and tree
+  `0e417434a4afa47c9abb14318fcdfccab3d17776`.
+- All nine Git blobs, worktree files, modes, byte counts, and SHA-256 identities
+  reconciled. The ordered compact manifest remains exactly 1,174 bytes at
+  SHA-256
+  `47FC5BA31D4AB6A812E4FE246004E222CC67F1881DF0B106C4A6A9B1386EAA25`.
+- The reconciled verdict is `REJECT / THREE_P1 / ONE_P2 / ZERO_P3`.
+- P1: Candidate 22 changed the normalized 25,035-byte
+  `Test-IrS1EntryContracts` surface to SHA-256
+  `2E64E35A54B8AB701B974DD2315FE4E3407AA03348B82FCDA0EC39BEAC7B1C48`
+  while the mandatory test retained Candidate 21's digest, guaranteeing failure.
+- P1: the mandatory native-stream regression writes through redirected Windows
+  Python text streams, which preserve CRLF through the production capture helper,
+  but its exact assertions require LF-only values.
+- P1: the focused isolated Python child omits explicit `-X utf8`; isolated mode
+  ignores the attempted `PYTHONUTF8` environment control while the parent
+  strictly decodes both redirected streams as UTF-8. Non-ASCII pytest diagnostics
+  can therefore defeat the required complete-output and exact-exit capture.
+- P2: the regression executes the helper alone and does not behaviorally bind
+  the exact response-file launch, stream replay, unique exit retention, nonzero
+  stop, or no-continuation path. Direct exit overwrite or guard-neutralization
+  counterfactuals remain invisible to every current assertion.
+- Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_22_rejection.md`](../manifests/ir_s1_replacement_full_candidate_22_rejection.md).
+  Candidate 22 is rejected, unexecuted, not accepted, and must never be
+  executed. Candidate 23 correction is not authorized without new explicit user
+  direction.
+- No pytest test, project script, gate, doctor command, entry path, contract
+  harness, coordinator, broker, fake backend, synthetic child, or rehearsal
+  lifecycle ran. No runtime approval or `PASS_SYNTHETIC` evidence exists.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
