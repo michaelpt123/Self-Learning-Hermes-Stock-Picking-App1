@@ -2624,3 +2624,50 @@ This file is append-only after its initial creation. Future entries may add veri
   raw/private, `M:`, dependency/environment, elevation/UAC, real host-security,
   IR-R1, later-phase, or Tier 1 action occurred; no Tier 1 authority was created
   or consumed.
+
+## September 24, 2026 — Candidate 24 exact attempt failed in the initial security doctor check
+
+- The one exact Candidate 24 attempt was launched at approximately 16:19 EDT
+  from execution-authorization commit
+  `c908660341c5e01df7e915dd1d6b32774f1d9661` and failed at approximately 16:22
+  EDT with exit code 1 after a tool wall duration of 122.9 seconds. The only
+  command executed was:
+
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`
+
+- The attempt remained bound to exact Candidate 24 commit
+  `eb9615edb4106ca6cf130dd4b2f0d44051a2acd0`, review-evidence commit
+  `e9fdc9d4e0d861c8bb50da9b8e5cf8f735d72ad0`, acceptance commit
+  `8a7eb71cd3bca527d8ccc1820d0697755a8a2078`, and the 1,174-byte ordered
+  manifest SHA-256
+  `6AD6B2CCC3CD68757F4F7D2436EB738F28AB490BEBB4073CE17FCEB8B6606052`.
+- The warehouse-status/current-Migration-1 check immediately before doctor
+  passed. Doctor returned nonzero, and `scripts/security_check.ps1:4739` threw
+  `Doctor failed during security verification.` before the initial security
+  success marker. `pip check`, all 68 focused selectors, post-security, full
+  pytest/coverage, Ruff, format, mypy, later doctors, coordinator, broker, fake
+  backend, synthetic child, and rehearsal did not run.
+- Post-run reconciliation found Git clean at
+  `c908660341c5e01df7e915dd1d6b32774f1d9661`; all nine hashes, modes, and the
+  manifest remained exact; `reports/ir-s1-boundary` and
+  `.mrie-coverage-check.json` were absent; zero response files existed; and no
+  Candidate 24 or governed residue was observed. No `PASS_SYNTHETIC` evidence
+  exists.
+- Static comparison establishes `ONE_P1_MANDATORY_GATE_BLOCKER`: the exact
+  `doctor.py` anchor `Candidate 22 is rejected and must never be executed.` does
+  not match the canonical `CURRENT_PHASE.md` text `Candidate 22 is rejected,
+  unexecuted, not accepted, and must never be executed.`, so `phase.current`
+  deterministically fails. `ONE_P2_LOST_DIAGNOSTIC_EVIDENCE` also applies:
+  `security_check.ps1` forwards doctor standard error but discards captured
+  doctor standard output on nonzero before parsing or emission, so additional
+  doctor failures cannot be excluded.
+- Candidate 24 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its candidate-specific attempt is
+  closed. No retry, workaround, alternate command, or diagnostic execution is
+  authorized. A new corrected candidate would be required, but no Candidate 25
+  has been created or authorized.
+- `NO_TIER_1_AUTHORITY_CREATED / NO_TIER_1_AUTHORITY_CONSUMED` controls. No
+  network/source, live raw/private, `M:`, dependency/environment, elevation/UAC,
+  real host-security, IR-R1, later-phase, or Tier 1 action occurred. Exact
+  evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_24_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_24_execution_outcome.md).
