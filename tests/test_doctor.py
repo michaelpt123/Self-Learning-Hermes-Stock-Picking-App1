@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from mrie.doctor import (
+    CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CheckStatus,
     DoctorAccessMode,
@@ -84,9 +85,11 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         "Candidate 19 is rejected and must never be executed.\n"
         "Candidate 20 is rejected and must never be executed.\n"
         "Candidate 21 is retired from execution and must not be rerun.\n"
-        "Candidate 22 is rejected and must never be executed.\n"
+        "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed.\n"
         "Candidate 23 is rejected and must never be executed.\n"
-        "Candidate 24 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n",
+        "Candidate 24 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
+        "Candidate 24 is not runtime approved, is retired, and must not be rerun.\n"
+        "Candidate 25 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -138,7 +141,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_24_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_25_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -151,7 +154,43 @@ def test_doctor_rejects_phase_without_candidate_24_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 24" in checks["phase.current"].explanation
+    assert "Candidate 25" in checks["phase.current"].explanation
+
+
+def test_doctor_candidate_25_anchors_match_committed_current_phase() -> None:
+    current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
+    canonical_candidate_22 = (
+        "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    stale_candidate_22 = "Candidate 22 is rejected and must never be executed."
+
+    assert canonical_candidate_22 in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert stale_candidate_22 not in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert current_phase.count(canonical_candidate_22) == 1
+    assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
+
+
+def test_doctor_rejects_stale_candidate_22_short_anchor(tmp_path: Path) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    current_phase_path = root / "docs/CURRENT_PHASE.md"
+    canonical_candidate_22 = (
+        "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    stale_candidate_22 = "Candidate 22 is rejected and must never be executed."
+    current_phase = current_phase_path.read_text(encoding="utf-8")
+    assert current_phase.count(canonical_candidate_22) == 1
+
+    checks_before_mutation = {check.identifier: check for check in collect_checks(root)}
+    assert checks_before_mutation["phase.current"].status is CheckStatus.PASS
+
+    current_phase_path.write_text(
+        current_phase.replace(canonical_candidate_22, stale_candidate_22, 1),
+        encoding="utf-8",
+    )
+
+    checks = {check.identifier: check for check in collect_checks(root)}
+
+    assert checks["phase.current"].status is CheckStatus.FAIL
 
 
 def test_offline_doctor_never_opens_protected_data(

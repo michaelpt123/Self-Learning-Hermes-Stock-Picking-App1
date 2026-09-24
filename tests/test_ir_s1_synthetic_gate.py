@@ -245,14 +245,24 @@ def _focused_pytest_gate_function(check_source: str) -> str:
     return check_source[start:end]
 
 
+def _doctor_result_block(security_source: str) -> str:
+    start_marker = "    if ($doctorInvocation.ExitCode -ne 0) {"
+    end_marker = '\n\n    Write-Host "MRIE security and secret checks passed."'
+    assert security_source.count(start_marker) == 1
+    assert security_source.count(end_marker) == 1
+    start = security_source.index(start_marker)
+    end = security_source.index(end_marker, start)
+    return security_source[start:end]
+
+
 def _replace_once(source: str, old: str, new: str) -> str:
     assert source.count(old) == 1
     return source.replace(old, new, 1)
 
 
-def _candidate23_security_contract_surface_is_exact(security_source: str) -> bool:
+def _candidate25_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "E6BF6ED3BFBD7978ACDE13F8E1DE13763631B5D7A0804B3128DF45D0B95E40F0"
+        "BFDC07C519EB8A226A5A336EE93FE94A2B6C1C1A9B48B02CCE83E776D34984A9"
     ):
         return False
     try:
@@ -410,6 +420,11 @@ def test_ir_s1_security_transports_quoted_multiline_python_via_stdin() -> None:
     assert helper_match is not None
     bootstrap = bootstrap_match.group("program")
     helper = helper_match.group(0)
+    doctor_result_block = _doctor_result_block(security_source)
+    assert len(doctor_result_block.encode("utf-8")) == 3258
+    assert hashlib.sha256(doctor_result_block.encode("utf-8")).hexdigest().upper() == (
+        "278004A70F6129AB57AC07D3DE9A3D2B03F10DCB9F334CD52B82BB77FDB9E89C"
+    )
     frozen_invocations = re.findall(
         r"\$(?P<result>[A-Za-z][A-Za-z0-9]*) = Invoke-PythonInvocationEnvelope `\n"
         r"\s+-PythonPath \$venvPython `\n"
@@ -530,6 +545,127 @@ exit $result.ExitCode
     assert failure.returncode == 23
     assert failure.stdout == ""
     assert base64.b64decode(failure.stderr).decode("utf-8") == "failure — café"
+
+    def run_doctor_result_block(
+        result_block: str,
+        standard_output: str,
+        standard_error: str,
+    ) -> subprocess.CompletedProcess[bytes]:
+        encoded_output = base64.b64encode(standard_output.encode("utf-8")).decode("ascii")
+        encoded_error = base64.b64encode(standard_error.encode("utf-8")).decode("ascii")
+        program = (
+            '$ErrorActionPreference = "Stop"\n'
+            "Set-StrictMode -Version Latest\n"
+            "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false, $true)\n"
+            "$doctorInvocation = [pscustomobject]@{\n"
+            "    ExitCode = 23\n"
+            "    StandardOutput = [Text.Encoding]::UTF8.GetString("
+            f'[Convert]::FromBase64String("{encoded_output}"))\n'
+            "    StandardError = [Text.Encoding]::UTF8.GetString("
+            f'[Convert]::FromBase64String("{encoded_error}"))\n'
+            "}\n" + result_block + '\n[Console]::Out.Write("CONTINUED-AFTER-NONZERO-DOCTOR")\n'
+        )
+        encoded_command = base64.b64encode(program.encode("utf-16-le")).decode("ascii")
+        return subprocess.run(
+            [
+                str(POWERSHELL),
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-EncodedCommand",
+                encoded_command,
+            ],
+            cwd=ROOT,
+            env=WINDOWS_POWERSHELL_ENV,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+
+    doctor_stdout = (
+        json.dumps(
+            {
+                "checks": [
+                    {
+                        "explanation": "phase anchor failed — café",
+                        "identifier": "phase.current",
+                        "status": "FAIL",
+                    },
+                    {
+                        "explanation": "configuration failed 雪",
+                        "identifier": "config.valid",
+                        "status": "FAIL",
+                    },
+                ],
+                "counts": {"FAIL": 2, "INFO": 0, "PASS": 34, "WARN": 0},
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        + "\r\n"
+    )
+    doctor_stderr = "DOCTOR-STDERR-Ω\r\n"
+    exact_doctor = run_doctor_result_block(
+        doctor_result_block,
+        doctor_stdout,
+        doctor_stderr,
+    )
+    expected_diagnostic = (
+        '\r\nDoctor failing check identifiers: ["phase.current","config.valid"]\r\n'
+    )
+
+    assert exact_doctor.returncode != 0
+    assert exact_doctor.stdout == doctor_stdout.encode("utf-8")
+    assert exact_doctor.stderr.startswith((doctor_stderr + expected_diagnostic).encode("utf-8"))
+    assert b"Doctor failed during security verification." in exact_doctor.stderr
+    assert b"CONTINUED-AFTER-NONZERO-DOCTOR" not in exact_doctor.stdout
+
+    stdout_replay = (
+        "        if ($doctorInvocation.StandardOutput) {\n"
+        "            [Console]::Out.Write($doctorInvocation.StandardOutput)\n"
+        "        }\n"
+    )
+    without_stdout = _replace_once(doctor_result_block, stdout_replay, "")
+    missing_stdout = run_doctor_result_block(without_stdout, doctor_stdout, doctor_stderr)
+    assert missing_stdout.returncode != 0
+    assert missing_stdout.stdout == b""
+
+    stderr_replay = (
+        "        if ($doctorInvocation.StandardError) {\n"
+        "            [Console]::Error.Write($doctorInvocation.StandardError)\n"
+        "        }\n"
+    )
+    without_stderr = _replace_once(doctor_result_block, stderr_replay, "")
+    missing_stderr = run_doctor_result_block(without_stderr, doctor_stdout, doctor_stderr)
+    assert missing_stderr.returncode != 0
+    assert not missing_stderr.stderr.startswith(doctor_stderr.encode("utf-8"))
+
+    without_identifier_collection = _replace_once(
+        doctor_result_block,
+        "                    $doctorFailIdentifiers += $doctorFailIdentifier\n",
+        "",
+    )
+    missing_identifiers = run_doctor_result_block(
+        without_identifier_collection,
+        doctor_stdout,
+        doctor_stderr,
+    )
+    assert missing_identifiers.returncode != 0
+    assert b"Doctor failing check identifiers:" not in missing_identifiers.stderr
+    assert b"Doctor failing-check diagnostics unavailable or invalid." in (
+        missing_identifiers.stderr
+    )
+
+    bypassed_nonzero = _replace_once(
+        doctor_result_block,
+        "    if ($doctorInvocation.ExitCode -ne 0) {",
+        "    if ($false) {",
+    )
+    healthy_stdout = '{"checks":[],"counts":{"FAIL":0}}\r\n'
+    bypassed = run_doctor_result_block(bypassed_nonzero, healthy_stdout, "")
+    assert bypassed.returncode == 0
+    assert bypassed.stdout == b"CONTINUED-AFTER-NONZERO-DOCTOR"
 
 
 def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
@@ -1168,7 +1304,7 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
 
-    assert _candidate23_security_contract_surface_is_exact(security_source)
+    assert _candidate25_security_contract_surface_is_exact(security_source)
     exact = _run_entry_contract_harness(
         tmp_path / "exact",
         behavior_contract_function,
@@ -1352,10 +1488,10 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     assert stale.stdout == ""
     assert "Alternate stale catch-all rejection." in stale.stderr
 
-    assert not _candidate23_security_contract_surface_is_exact(
+    assert not _candidate25_security_contract_surface_is_exact(
         security_source.replace("\n        Test-IrS1EntryContracts\n", "\n", 1)
     )
-    assert not _candidate23_security_contract_surface_is_exact(
+    assert not _candidate25_security_contract_surface_is_exact(
         security_source.replace(contract_function, stale_contract_function, 1)
     )
 
@@ -1949,12 +2085,28 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
 def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     script = CHECK_SCRIPT.read_text(encoding="utf-8")
     phase = CURRENT_PHASE.read_text(encoding="utf-8")
+    canonical_candidate_22 = (
+        "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    stale_candidate_22 = "Candidate 22 is rejected and must never be executed."
+    candidate_24_retired = (
+        "Candidate 24 is not runtime approved, is retired, and must not be rerun."
+    )
+    candidate_25_frozen = (
+        "Candidate 25 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
+    assert canonical_candidate_22 in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert stale_candidate_22 not in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert phase.count(canonical_candidate_22) == 1
+    assert candidate_24_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_25_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 24 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 25 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

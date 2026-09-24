@@ -4732,11 +4732,70 @@ runpy.run_module("mrie.__main__", run_name="__main__")
         -PythonPath $venvPython `
         -Bootstrap $pythonEnvelopeBootstrap `
         -InvocationBase64 $doctorInvocationBase64
+    if ($doctorInvocation.ExitCode -ne 0) {
+        if ($doctorInvocation.StandardOutput) {
+            [Console]::Out.Write($doctorInvocation.StandardOutput)
+        }
+        if ($doctorInvocation.StandardError) {
+            [Console]::Error.Write($doctorInvocation.StandardError)
+        }
+        $doctorFailureDiagnostic = "Doctor failing-check diagnostics unavailable or invalid."
+        try {
+            $doctorFailure = $doctorInvocation.StandardOutput | ConvertFrom-Json
+            $declaredFailCount = $doctorFailure.counts.FAIL
+            if (
+                $null -eq $declaredFailCount -or
+                (
+                    $declaredFailCount -isnot [int] -and
+                    $declaredFailCount -isnot [long]
+                ) -or
+                [long]$declaredFailCount -lt 1 -or
+                [long]$declaredFailCount -gt 64
+            ) {
+                throw "Doctor failure count is invalid."
+            }
+            $doctorChecks = @($doctorFailure.checks)
+            if ($doctorChecks.Count -lt [long]$declaredFailCount -or $doctorChecks.Count -gt 128) {
+                throw "Doctor failure check inventory is invalid."
+            }
+            $doctorFailIdentifiers = @()
+            $doctorFailIdentifierSet = [System.Collections.Generic.HashSet[string]]::new(
+                [System.StringComparer]::Ordinal
+            )
+            foreach ($doctorCheck in $doctorChecks) {
+                if ($null -eq $doctorCheck) {
+                    throw "Doctor failure check entry is invalid."
+                }
+                if ([string]$doctorCheck.status -ceq "FAIL") {
+                    $doctorFailIdentifier = $doctorCheck.identifier
+                    if (
+                        $doctorFailIdentifier -isnot [string] -or
+                        $doctorFailIdentifier.Length -lt 1 -or
+                        $doctorFailIdentifier.Length -gt 64 -or
+                        $doctorFailIdentifier -cnotmatch '\A[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\z' -or
+                        -not $doctorFailIdentifierSet.Add($doctorFailIdentifier)
+                    ) {
+                        throw "Doctor failing-check identifier is invalid."
+                    }
+                    $doctorFailIdentifiers += $doctorFailIdentifier
+                }
+            }
+            if ($doctorFailIdentifiers.Count -ne [long]$declaredFailCount) {
+                throw "Doctor failure count does not match its failing-check inventory."
+            }
+            $doctorFailureDiagnostic = (
+                "Doctor failing check identifiers: " +
+                (ConvertTo-Json -InputObject @($doctorFailIdentifiers) -Compress)
+            )
+        }
+        catch {
+            $doctorFailureDiagnostic = "Doctor failing-check diagnostics unavailable or invalid."
+        }
+        [Console]::Error.Write("`r`n" + $doctorFailureDiagnostic + "`r`n")
+        throw "Doctor failed during security verification."
+    }
     if ($doctorInvocation.StandardError) {
         [Console]::Error.Write($doctorInvocation.StandardError)
-    }
-    if ($doctorInvocation.ExitCode -ne 0) {
-        throw "Doctor failed during security verification."
     }
     $doctorJson = $doctorInvocation.StandardOutput
     $doctor = $doctorJson | ConvertFrom-Json

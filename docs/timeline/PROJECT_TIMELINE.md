@@ -2671,3 +2671,50 @@ This file is append-only after its initial creation. Future entries may add veri
   real host-security, IR-R1, later-phase, or Tier 1 action occurred. Exact
   evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_24_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_24_execution_outcome.md).
+
+## September 24, 2026 — Candidate 25 bounded correction frozen; fresh exact-byte review required
+
+- The user authorized only the bounded Candidate 25 offline correction and
+  exact-freeze preparation for Candidate 24's recorded
+  `ONE_P1_MANDATORY_GATE_BLOCKER / ONE_P2_LOST_DIAGNOSTIC_EVIDENCE`.
+  Candidate 24 remains `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`; its exact bytes, records, and
+  closed candidate-specific authority remain unchanged.
+- Candidate 25 corrects the doctor/current-phase mismatch by requiring the exact
+  canonical Candidate 22 sentence and adding both Candidate 24's retired
+  never-rerun anchor and Candidate 25's frozen pending-review anchor while
+  preserving Candidate 24's historical freeze anchor.
+- On a nonzero doctor result, the security pass now preserves complete captured
+  doctor standard output and standard error before the mandatory stop. A bounded
+  parser validates the declared failure count and unique failing-check
+  identifiers and emits either their compact list or an explicit invalid-or-
+  unavailable diagnostic.
+- Static regression definitions bind the exact 3,258-byte doctor-result block,
+  UTF-8 stdout/stderr replay, identifier summary, fallback, nonzero stop, and no
+  continuation. Counterfactuals remove stdout replay, stderr replay, identifier
+  collection, or the nonzero guard. None of those definitions was executed.
+- The protected coordinator, broker, adversarial-test, and complete-check-script
+  bytes remain unchanged. The focused inventory remains exactly 68 unique
+  selectors: 15 synthetic plus 53 adversarial. The entry-contract, captured-
+  process, and focused-gate fingerprints remain unchanged.
+- Read-only byte/hash calculation, canonical compact-manifest reconstruction,
+  Python AST parsing for five files, Windows PowerShell parser-only inspection
+  for four files, locked Ruff lint and format checks for five files, exact
+  function/block fingerprint extraction, selector and anchor reconciliation,
+  and Git whitespace validation passed.
+- No pytest test, project script, security or quality gate, doctor, entry path,
+  contract harness, coordinator, broker, fake backend, synthetic child, or
+  rehearsal lifecycle ran. No runtime result or `PASS_SYNTHETIC` evidence exists.
+- The exact ordered compact nine-file manifest is 1,174 bytes at SHA-256
+  `C71FED6601AAE7369D9D4D23290B48B21EE1D62287E8FEAAEFCC18BBC1580EE9`.
+  Exact identities and static-only evidence are in
+  [`../manifests/ir_s1_replacement_full_candidate_25_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_25_static_freeze.md).
+- Candidate 25 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. No offline execution or Tier 1
+  authority exists or was consumed. Fresh independent exact-byte static review
+  and later separate explicit user acceptance are required before any execution-
+  authorization decision.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
