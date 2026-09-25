@@ -64,6 +64,130 @@ $commands = @(
 )
 $commands | ForEach-Object { [Console]::Out.WriteLine($_) }
 """
+POWERSHELL_RUNTIME_GUARD_AST_PROGRAM = r"""
+$source = [Console]::In.ReadToEnd()
+$tokens = $null
+$errors = $null
+$tree = [System.Management.Automation.Language.Parser]::ParseInput(
+    $source, [ref]$tokens, [ref]$errors
+)
+if (@($errors).Count -ne 0) {
+    [Console]::Out.Write("PARSE_ERROR")
+    return
+}
+
+$state = "EXACT"
+$statements = @($tree.EndBlock.Statements)
+$anchorText = '$script:retainedIdentityReuses = 0'
+$anchors = @(
+    $statements | Where-Object {
+        $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $_.Extent.Text -ceq $anchorText
+    }
+)
+if ($anchors.Count -ne 1) {
+    $state = "INEXACT"
+}
+
+$anchor = if ($anchors.Count -eq 1) { $anchors[0] } else { $null }
+$anchorIndex = -1
+if ($null -ne $anchor) {
+    for ($index = 0; $index -lt $statements.Count; $index++) {
+        if ([object]::ReferenceEquals($statements[$index], $anchor)) {
+            $anchorIndex = $index
+            break
+        }
+    }
+}
+
+$expectedTypes = @(
+    "IfStatementAst",
+    "AssignmentStatementAst",
+    "IfStatementAst",
+    "IfStatementAst",
+    "IfStatementAst",
+    "IfStatementAst"
+)
+if ($anchorIndex -ne 72 -or ($anchorIndex + 7) -ge $statements.Count) {
+    $state = "INEXACT"
+}
+else {
+    for ($offset = 0; $offset -lt $expectedTypes.Count; $offset++) {
+        if (
+            $statements[$anchorIndex + $offset + 1].GetType().Name -cne
+            $expectedTypes[$offset]
+        ) {
+            $state = "INEXACT"
+        }
+    }
+    $following = $statements[$anchorIndex + 7]
+    if (
+        $following -isnot [System.Management.Automation.Language.FunctionDefinitionAst] -or
+        $following.Name -cne "Assert-NoReparseChain"
+    ) {
+        $state = "INEXACT"
+    }
+}
+
+if ($null -ne $anchor) {
+    $bypassTypeNames = @(
+        "ReturnStatementAst",
+        "ExitStatementAst",
+        "BreakStatementAst",
+        "ContinueStatementAst"
+    )
+    $bypassNodes = @(
+        $tree.FindAll(
+            {
+                param($node)
+                $node.Extent.StartOffset -lt $anchor.Extent.StartOffset -and
+                $node.GetType().Name -in $bypassTypeNames
+            },
+            $true
+        )
+    )
+    foreach ($node in $bypassNodes) {
+        $ancestor = $node.Parent
+        $insideFunction = $false
+        while ($null -ne $ancestor) {
+            if (
+                $ancestor -is
+                [System.Management.Automation.Language.FunctionDefinitionAst]
+            ) {
+                $insideFunction = $true
+                break
+            }
+            $ancestor = $ancestor.Parent
+        }
+        if (-not $insideFunction) {
+            $state = "INEXACT"
+        }
+    }
+}
+
+$traps = @(
+    $tree.FindAll(
+        { param($node) $node -is [System.Management.Automation.Language.TrapStatementAst] },
+        $true
+    )
+)
+foreach ($trap in $traps) {
+    $ancestor = $trap.Parent
+    $insideFunction = $false
+    while ($null -ne $ancestor) {
+        if ($ancestor -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+            $insideFunction = $true
+            break
+        }
+        $ancestor = $ancestor.Parent
+    }
+    if (-not $insideFunction) {
+        $state = "INEXACT"
+    }
+}
+
+[Console]::Out.Write($state)
+"""
 
 EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
 EXPECTED_TOOL_VERSION = "0.1.0a0"
@@ -260,15 +384,55 @@ def _replace_once(source: str, old: str, new: str) -> str:
     return source.replace(old, new, 1)
 
 
-def _runtime_path_guard_contract_is_exact(coordinator_source: str) -> bool:
+def _powershell_runtime_guard_ast_state(coordinator_source: str) -> str:
+    encoded_command = base64.b64encode(
+        POWERSHELL_RUNTIME_GUARD_AST_PROGRAM.encode("utf-16-le")
+    ).decode("ascii")
+    completed = subprocess.run(
+        [
+            str(POWERSHELL),
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-EncodedCommand",
+            encoded_command,
+        ],
+        cwd=ROOT,
+        env=WINDOWS_POWERSHELL_ENV,
+        input=coordinator_source,
+        capture_output=True,
+        check=False,
+        text=True,
+        encoding="utf-8",
+        timeout=10,
+    )
+    if completed.returncode != 0:
+        return "PARSER_FAILURE"
+    state = completed.stdout.strip()
+    if state not in {"EXACT", "INEXACT", "PARSE_ERROR"}:
+        return "PARSER_FAILURE"
+    return state
+
+
+def _runtime_path_guard_contract_state(coordinator_source: str) -> str:
+    ast_state = _powershell_runtime_guard_ast_state(coordinator_source)
+    if ast_state != "EXACT":
+        return ast_state
     start_marker = "$script:retainedIdentityReuses = 0\n"
     end_marker = "\nfunction Assert-NoReparseChain {"
     if coordinator_source.count(start_marker) != 1:
-        return False
+        return "INEXACT"
     if coordinator_source.count(end_marker) != 1:
-        return False
+        return "INEXACT"
     start = coordinator_source.index(start_marker) + len(start_marker)
     end = coordinator_source.index(end_marker, start)
+    reviewed_prefix = coordinator_source[:end].encode("utf-8")
+    if len(reviewed_prefix) != 7142:
+        return "INEXACT"
+    if hashlib.sha256(reviewed_prefix).hexdigest().upper() != (
+        "D0ED392D10CDB92E8D9728227B94BD2BD84CB566B2F4594724381E92C799824E"
+    ):
+        return "INEXACT"
     actual = coordinator_source[start:end]
     expected = r"""
 if ($projectRoot -cne $expectedRoot) {
@@ -299,7 +463,11 @@ if (-not [System.IO.File]::Exists($syntheticChildPath)) {
     throw "The exact synthetic-child executable is unavailable."
 }
 """
-    return actual == expected
+    return "EXACT" if actual == expected else "INEXACT"
+
+
+def _runtime_path_guard_contract_is_exact(coordinator_source: str) -> bool:
+    return _runtime_path_guard_contract_state(coordinator_source) == "EXACT"
 
 
 def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
@@ -307,12 +475,48 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
         tree = ast.parse(adversarial_source)
     except SyntaxError:
         return False
-    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
-    function = functions.get("test_parent_death_terminates_job_then_cleans_exact_fake_state")
-    if function is None:
+    target_name = "test_parent_death_terminates_job_then_cleans_exact_fake_state"
+    named_definitions = [
+        node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == target_name
+    ]
+    if len(named_definitions) != 1:
         return False
-    top_level_tries = [node for node in function.body if isinstance(node, ast.Try)]
-    if len(top_level_tries) != 1:
+    function = named_definitions[0]
+    if not isinstance(function, ast.FunctionDef):
+        return False
+    expected_prefix = ast.parse(
+        """
+rehearsal_id = f"ir-s1-test-{scenario.replace('_', '-')}"
+state_root = _state_root(rehearsal_id, scenario)
+process = subprocess.Popen(
+    _coordinator_command(rehearsal_id, scenario),
+    cwd=ROOT,
+    env=_minimal_environment(),
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+)
+"""
+    ).body
+    if len(function.body) != len(expected_prefix) + 1:
+        return False
+    actual_prefix = ast.Module(body=function.body[:-1], type_ignores=[])
+    expected_prefix_module = ast.Module(body=expected_prefix, type_ignores=[])
+    if ast.dump(actual_prefix) != ast.dump(expected_prefix_module):
+        return False
+    if any(isinstance(node, ast.Return) for node in ast.walk(function)):
+        return False
+    outer_try = function.body[-1]
+    if not isinstance(outer_try, ast.Try):
+        return False
+    if outer_try.handlers or outer_try.orelse:
+        return False
+    if any(
+        isinstance(node, (ast.Try, ast.TryStar)) and (node.handlers or node.orelse)
+        for node in ast.walk(function)
+    ):
         return False
     expected = ast.parse(
         """
@@ -335,7 +539,7 @@ finally:
 """
     ).body[0]
     assert isinstance(expected, ast.Try)
-    actual_finally = ast.Module(body=top_level_tries[0].finalbody, type_ignores=[])
+    actual_finally = ast.Module(body=outer_try.finalbody, type_ignores=[])
     expected_finally = ast.Module(body=expected.finalbody, type_ignores=[])
     return ast.dump(actual_finally) == ast.dump(expected_finally)
 
@@ -850,9 +1054,62 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
             guard_open,
             f"if ($false) {{\n{indented_guard}\n}}",
         ),
+        "pre_anchor_return": _replace_once(
+            coordinator_source,
+            "$script:retainedIdentityReuses = 0\n",
+            "return\n$script:retainedIdentityReuses = 0\n",
+        ),
+        "pre_anchor_exit": _replace_once(
+            coordinator_source,
+            "$script:retainedIdentityReuses = 0\n",
+            "exit 0\n$script:retainedIdentityReuses = 0\n",
+        ),
+        "pre_anchor_environment_exit": _replace_once(
+            coordinator_source,
+            "$script:retainedIdentityReuses = 0\n",
+            "[System.Environment]::Exit(0)\n$script:retainedIdentityReuses = 0\n",
+        ),
+        "pre_anchor_subexpression_return": _replace_once(
+            coordinator_source,
+            "$script:retainedIdentityReuses = 0\n",
+            "$null = $(return)\n$script:retainedIdentityReuses = 0\n",
+        ),
+        "pre_anchor_swallowing_trap": _replace_once(
+            coordinator_source,
+            "$script:retainedIdentityReuses = 0\n",
+            "trap { continue }\n$script:retainedIdentityReuses = 0\n",
+        ),
+        "surrounding_false_block": _replace_once(
+            _replace_once(
+                coordinator_source,
+                "$script:retainedIdentityReuses = 0\n",
+                "if ($false) {\n$script:retainedIdentityReuses = 0\n",
+            ),
+            "\nfunction Assert-NoReparseChain {",
+            "\n}\nfunction Assert-NoReparseChain {",
+        ),
+        "surrounding_true_block": _replace_once(
+            _replace_once(
+                coordinator_source,
+                "$script:retainedIdentityReuses = 0\n",
+                "if ($true) {\n$script:retainedIdentityReuses = 0\n",
+            ),
+            "\nfunction Assert-NoReparseChain {",
+            "\n}\nfunction Assert-NoReparseChain {",
+        ),
+        "surrounding_swallowing_handler": _replace_once(
+            _replace_once(
+                coordinator_source,
+                "$script:retainedIdentityReuses = 0\n",
+                "try {\n$script:retainedIdentityReuses = 0\n",
+            ),
+            "\nfunction Assert-NoReparseChain {",
+            "\n}\ncatch {\n    continue\n}\nfunction Assert-NoReparseChain {",
+        ),
     }
-    for mutated_coordinator in guard_counterfactuals.values():
-        assert not _runtime_path_guard_contract_is_exact(mutated_coordinator)
+    for case_name, mutated_coordinator in guard_counterfactuals.items():
+        state = _runtime_path_guard_contract_state(mutated_coordinator)
+        assert state == "INEXACT", f"{case_name}: {state}"
     assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 37
     assert set(coordinator_allowlist) == set(coordinator_inventory)
     assert len(broker_allowlist) == len(set(broker_allowlist)) == 76
@@ -1674,6 +1931,54 @@ def test_ir_s1_candidate23_exact_contracts_are_frozen() -> None:
     assert parent_death_source is not None
     assert _parent_death_cleanup_contract_is_exact(adversarial_source)
     cleanup_counterfactuals = {
+        "return_before_try": _replace_once(
+            adversarial_source,
+            """        stderr=subprocess.PIPE,
+    )
+    try:
+        _wait_for_path(state_root / wait_marker)
+""",
+            """        stderr=subprocess.PIPE,
+    )
+    return
+    try:
+        _wait_for_path(state_root / wait_marker)
+""",
+        ),
+        "return_inside_try": _replace_once(
+            adversarial_source,
+            """    try:
+        _wait_for_path(state_root / wait_marker)
+""",
+            """    try:
+        return
+        _wait_for_path(state_root / wait_marker)
+""",
+        ),
+        "swallowing_outer_handler": _replace_once(
+            adversarial_source,
+            """        _assert_recorded_processes_exited(state_root)
+    finally:
+""",
+            """        _assert_recorded_processes_exited(state_root)
+    except BaseException:
+        pass
+    finally:
+""",
+        ),
+        "outer_else": _replace_once(
+            adversarial_source,
+            """        _assert_recorded_processes_exited(state_root)
+    finally:
+""",
+            """        _assert_recorded_processes_exited(state_root)
+    except BaseException:
+        raise
+    else:
+        pass
+    finally:
+""",
+        ),
         "missing_wait": _replace_once(
             adversarial_source,
             "                process.wait(timeout=5)\n",
@@ -1750,8 +2055,9 @@ def test_ir_s1_candidate23_exact_contracts_are_frozen() -> None:
             "                pass\n",
         ),
     }
-    for mutated_adversarial in cleanup_counterfactuals.values():
-        assert not _parent_death_cleanup_contract_is_exact(mutated_adversarial)
+    for case_name, mutated_adversarial in cleanup_counterfactuals.items():
+        ast.parse(mutated_adversarial)
+        assert not _parent_death_cleanup_contract_is_exact(mutated_adversarial), case_name
     assignments = {
         target.id: node.value
         for node in tree.body
@@ -2360,6 +2666,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 27 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_27_rejected = (
+        "Candidate 27 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_28_frozen = (
+        "Candidate 28 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -2372,9 +2685,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_26_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_26_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_27_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_27_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_28_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 27 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 28 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

@@ -3050,3 +3050,43 @@ This file is append-only after its initial creation. Future entries may add veri
   Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
   Exact review evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_27_rejection.md`](../manifests/ir_s1_replacement_full_candidate_27_rejection.md).
+
+## September 25, 2026 — Candidate 28 correction frozen for review
+
+- The user stated exactly: "I explicitly authorize a bounded Candidate 28
+  offline correction." This authorized only the distinct Tier 3 regression
+  corrections, counterfactual coverage, repinning, static/parse checks, freeze
+  record, governance recording, and evidence commit from clean rejection-evidence
+  parent `7010ba1751513e5e0fefc9bb28072bd0819d5067`.
+- The production coordinator remains byte-identical. The runtime-path regression
+  now binds the normalized script-entry prefix plus the direct top-level anchor,
+  root check, expected-runtime assignment, exact guard, three executable checks,
+  and following function boundary through PowerShell AST and exact source checks.
+  Seventeen parser-valid counterfactuals cover the nine prior semantic mutations
+  and eight pre-anchor, trap, block, and swallowing-handler bypass classes.
+- The production parent-death cleanup remains byte-identical. Its regression now
+  binds the exact launch prefix, requires the cleanup-bearing outer try as the
+  immediate fourth and final top-level statement, rejects returns and handler or
+  else paths, and retains the exact nested-finally comparison. Twelve
+  parser-valid counterfactuals cover the eight prior cleanup mutations and four
+  reachability/failure-propagation bypasses.
+- The exact ordered nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `E8FDEC060C15BE7AF1565DC4130ABB868A99E1E382F19EF369219E6CD735DA1D`.
+  The coordinator, broker, adversarial test, check script, and security script
+  remain byte-identical; all affected identities and fingerprints are repinned.
+- Static-only verification comprised Python AST, Windows PowerShell parser-only,
+  locked Ruff lint/format, exact hashes and fingerprints, selector and command
+  inventories, Git whitespace, governance, and residue checks. No pytest test,
+  project script, gate, doctor, entry path, behavior harness, coordinator,
+  broker, child, or rehearsal ran. No runtime result or `PASS_SYNTHETIC`
+  evidence exists.
+- Candidate 28 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 27 remains rejected
+  and must never be executed; all earlier retired/rejected dispositions remain
+  unchanged.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
+  occurred or was authorized. Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_28_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_28_static_freeze.md).
