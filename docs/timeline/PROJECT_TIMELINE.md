@@ -2718,3 +2718,39 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 25 independently approved; explicit acceptance still required
+
+- Three fresh independent Ultra read-only exact-byte static review tracks
+  completed against Candidate 25 commit
+  `9054ea119d0ed65e57b09e509eb67cbfe8f9eae9`, parent
+  `a49b1c40e782b4c0a4e1837abeaa0c9181490168`, and tree
+  `cf8f6b6fdd213c38560e1f5bd10c6eef9b62e87f`.
+- The nine ordinary Git blobs, worktree files, modes, byte counts, SHA-256
+  identities, Candidate 24 failed/retired/no-rerun disposition, Candidate 25
+  freeze, and compact ordered-manifest construction reconciled exactly. The
+  manifest remains 1,174 bytes at SHA-256
+  `C71FED6601AAE7369D9D4D23290B48B21EE1D62287E8FEAAEFCC18BBC1580EE9`.
+- The defect-closure track confirmed the canonical Candidate 22 doctor anchor,
+  both preserved Candidate 24 anchors, Candidate 25 freeze anchor, complete
+  nonzero doctor stdout/stderr replay, bounded validated failing-check
+  identifier summary, explicit invalid-diagnostic fallback, mandatory stop, and
+  static counterfactual bindings.
+- The security/no-egress track confirmed the unchanged coordinator, broker,
+  adversarial-test, and complete-check-script bytes; exact fingerprints;
+  68-selector inventory; propagated pins; coverage constraints; and authority
+  boundaries without a new prohibited surface.
+- All three tracks returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. Exact
+  evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_25_independent_review.md`](../manifests/ir_s1_replacement_full_candidate_25_independent_review.md).
+- This is static approval only. No pytest test, project script, gate, doctor,
+  entry path, behavior harness, coordinator, broker, fake backend, synthetic
+  child, or rehearsal lifecycle ran; no runtime approval or `PASS_SYNTHETIC`
+  evidence exists.
+- Candidate 25 is `INDEPENDENTLY_APPROVED /
+  PENDING_EXPLICIT_USER_ACCEPTANCE / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE / STATIC_ONLY`. Review granted no offline execution authority
+  and created or consumed no Tier 1 authority.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
