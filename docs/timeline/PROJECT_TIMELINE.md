@@ -2754,3 +2754,31 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 25 explicitly accepted; execution remains unauthorized
+
+- Candidate 25's unanimous static approval is preserved at review-evidence
+  commit `eab23224fb662dccc4e430a2b18e2261c4b880ab`, directly above exact
+  Candidate 25 commit `9054ea119d0ed65e57b09e509eb67cbfe8f9eae9`.
+  The verdict remains `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` for the exact
+  1,174-byte ordered-manifest SHA-256
+  `C71FED6601AAE7369D9D4D23290B48B21EE1D62287E8FEAAEFCC18BBC1580EE9`.
+- The user stated exactly: "I explicitly authorize recording this approval and
+  accept the exact commit and manifest."
+- Exact acceptance is preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_25_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_25_acceptance.md).
+  It binds only the exact candidate commit, review-evidence commit, and ordered
+  manifest above.
+- Candidate 25 status is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  ZERO_P1 / ZERO_P2 / ZERO_P3 / UNEXECUTED / EXECUTION_NOT_AUTHORIZED /
+  NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`.
+- Authority is `NO_OFFLINE_EXECUTION_AUTHORITY_GRANTED /
+  NO_AUTHORITY_CONSUMED`. A separate future explicit execution authorization
+  identifying the accepted candidate, review evidence, manifest, bounded
+  command, and scope is required before any Candidate 25 execution.
+- No test, project script, gate, doctor, entry path, behavior harness,
+  coordinator, broker, fake backend, synthetic child, rehearsal lifecycle, or
+  evidence capture ran. No runtime approval or `PASS_SYNTHETIC` evidence exists.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
+  occurred.
