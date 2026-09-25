@@ -77,8 +77,8 @@ FROZEN_CORE_IDENTITIES = {
         "CA00A1BEF7657E23BDE90DF065DC53C277F840CBD7A4099DB180F0AEC914BF7D",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        199737,
-        "CD8AFADC641238F606964B954A5CD5BAF1B6F06C0420D34B50A09A881F221091",
+        199841,
+        "715508B3BC2D6588850AF4BB02C4778C857A6C44B18284D506FDCF7FDDF32F79",
     ),
 }
 
@@ -260,9 +260,89 @@ def _replace_once(source: str, old: str, new: str) -> str:
     return source.replace(old, new, 1)
 
 
-def _candidate26_security_contract_surface_is_exact(security_source: str) -> bool:
+def _runtime_path_guard_contract_is_exact(coordinator_source: str) -> bool:
+    start_marker = "$script:retainedIdentityReuses = 0\n"
+    end_marker = "\nfunction Assert-NoReparseChain {"
+    if coordinator_source.count(start_marker) != 1:
+        return False
+    if coordinator_source.count(end_marker) != 1:
+        return False
+    start = coordinator_source.index(start_marker) + len(start_marker)
+    end = coordinator_source.index(end_marker, start)
+    actual = coordinator_source[start:end]
+    expected = r"""
+if ($projectRoot -cne $expectedRoot) {
+    throw "MRIE root mismatch."
+}
+$expectedWindowsPowerShell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+if (
+    -not [string]::Equals(
+        [System.IO.Path]::GetFullPath($brokerInterpreterPath),
+        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell),
+        [System.StringComparison]::OrdinalIgnoreCase
+    ) -or
+    -not [string]::Equals(
+        [System.IO.Path]::GetFullPath($syntheticChildPath),
+        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell),
+        [System.StringComparison]::OrdinalIgnoreCase
+    )
+) {
+    throw "The Windows PowerShell runtime identity is invalid."
+}
+if (-not [System.IO.File]::Exists($brokerPath)) {
+    throw "The exact IR-S1 broker entry path is unavailable."
+}
+if (-not [System.IO.File]::Exists($brokerInterpreterPath)) {
+    throw "The exact broker interpreter is unavailable."
+}
+if (-not [System.IO.File]::Exists($syntheticChildPath)) {
+    throw "The exact synthetic-child executable is unavailable."
+}
+"""
+    return actual == expected
+
+
+def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
+    try:
+        tree = ast.parse(adversarial_source)
+    except SyntaxError:
+        return False
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    function = functions.get("test_parent_death_terminates_job_then_cleans_exact_fake_state")
+    if function is None:
+        return False
+    top_level_tries = [node for node in function.body if isinstance(node, ast.Try)]
+    if len(top_level_tries) != 1:
+        return False
+    expected = ast.parse(
+        """
+try:
+    pass
+finally:
+    try:
+        try:
+            if process.poll() is None:
+                process.kill()
+        finally:
+            process.wait(timeout=5)
+    finally:
+        try:
+            if process.stdout is not None:
+                process.stdout.close()
+        finally:
+            if process.stderr is not None:
+                process.stderr.close()
+"""
+    ).body[0]
+    assert isinstance(expected, ast.Try)
+    actual_finally = ast.Module(body=top_level_tries[0].finalbody, type_ignores=[])
+    expected_finally = ast.Module(body=expected.finalbody, type_ignores=[])
+    return ast.dump(actual_finally) == ast.dump(expected_finally)
+
+
+def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "C014FA4E4C2A0596FFE04E9D06A04224B7F832FC65E758FC8F7FC421E43D661D"
+        "B19CCA643CC13DB00F4FF3D1FBC1C0A5D414DC3DEB1E06D99C48F522CAD34321"
     ):
         return False
     try:
@@ -270,7 +350,7 @@ def _candidate26_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "44873AD4AADD45ED764BAF962F2A68F5655C84ED99BCC1AF1BB28E44996DD5ED"
+        "6CF94DA402571F1A53D1EC1C93E708F693BB7657DD75AC2ED94E17F8E964E638"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -699,17 +779,80 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
     assert "GuardTreeWithInventory($testsRoot)" in script
     assert "GuardTreeWithInventory($irS1BoundaryBase)" in script
     assert "dynamic or unresolved command invocation" in script
-    runtime_guard = re.search(
-        r"\$expectedWindowsPowerShell = .*?\nif \((?P<body>.*?)\n\) \{\n"
-        r'    throw "The Windows PowerShell runtime identity is invalid\."\n\}',
-        coordinator_source,
-        flags=re.DOTALL,
+    assert _runtime_path_guard_contract_is_exact(coordinator_source)
+    broker_operand = "[System.IO.Path]::GetFullPath($brokerInterpreterPath)"
+    child_operand = "[System.IO.Path]::GetFullPath($syntheticChildPath)"
+    expected_operand = "[System.IO.Path]::GetFullPath($expectedWindowsPowerShell)"
+    guard_open = """if (
+    -not [string]::Equals(
+        [System.IO.Path]::GetFullPath($brokerInterpreterPath),
+        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell),
+        [System.StringComparison]::OrdinalIgnoreCase
+    ) -or
+    -not [string]::Equals(
+        [System.IO.Path]::GetFullPath($syntheticChildPath),
+        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell),
+        [System.StringComparison]::OrdinalIgnoreCase
     )
-    assert runtime_guard is not None
-    runtime_guard_body = runtime_guard.group("body")
-    assert runtime_guard_body.count("[string]::Equals(") == 2
-    assert runtime_guard_body.count("[System.StringComparison]::OrdinalIgnoreCase") == 2
-    assert "-cne" not in runtime_guard_body
+) {
+    throw "The Windows PowerShell runtime identity is invalid."
+}"""
+    indented_guard = "\n".join(f"    {line}" for line in guard_open.splitlines())
+    guard_counterfactuals = {
+        "self_comparison": _replace_once(
+            coordinator_source,
+            f"        {broker_operand},\n        {expected_operand},",
+            f"        {expected_operand},\n        {expected_operand},",
+        ),
+        "duplicated_operand": _replace_once(
+            coordinator_source,
+            f"        {child_operand},\n        {expected_operand},",
+            f"        {broker_operand},\n        {expected_operand},",
+        ),
+        "swapped_operand": _replace_once(
+            coordinator_source,
+            f"        {broker_operand},\n        {expected_operand},",
+            f"        {expected_operand},\n        {broker_operand},",
+        ),
+        "missing_negation": _replace_once(
+            coordinator_source,
+            "    -not [string]::Equals(\n"
+            "        [System.IO.Path]::GetFullPath($brokerInterpreterPath),\n",
+            "    [string]::Equals(\n"
+            "        [System.IO.Path]::GetFullPath($brokerInterpreterPath),\n",
+        ),
+        "and_instead_of_or": _replace_once(
+            coordinator_source,
+            "    ) -or\n"
+            "    -not [string]::Equals(\n"
+            "        [System.IO.Path]::GetFullPath($syntheticChildPath),\n",
+            "    ) -and\n"
+            "    -not [string]::Equals(\n"
+            "        [System.IO.Path]::GetFullPath($syntheticChildPath),\n",
+        ),
+        "unconditional_acceptance": _replace_once(
+            coordinator_source,
+            guard_open,
+            'if ($false) {\n    throw "The Windows PowerShell runtime identity is invalid."\n}',
+        ),
+        "unconditional_rejection": _replace_once(
+            coordinator_source,
+            guard_open,
+            'if ($true) {\n    throw "The Windows PowerShell runtime identity is invalid."\n}',
+        ),
+        "moved_below_top_level": _replace_once(
+            coordinator_source,
+            guard_open,
+            f"if ($true) {{\n{indented_guard}\n}}",
+        ),
+        "unreachable": _replace_once(
+            coordinator_source,
+            guard_open,
+            f"if ($false) {{\n{indented_guard}\n}}",
+        ),
+    }
+    for mutated_coordinator in guard_counterfactuals.values():
+        assert not _runtime_path_guard_contract_is_exact(mutated_coordinator)
     assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 37
     assert set(coordinator_allowlist) == set(coordinator_inventory)
     assert len(broker_allowlist) == len(set(broker_allowlist)) == 76
@@ -1325,7 +1468,7 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
 
-    assert _candidate26_security_contract_surface_is_exact(security_source)
+    assert _candidate27_security_contract_surface_is_exact(security_source)
     exact = _run_entry_contract_harness(
         tmp_path / "exact",
         behavior_contract_function,
@@ -1509,10 +1652,10 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     assert stale.stdout == ""
     assert "Alternate stale catch-all rejection." in stale.stderr
 
-    assert not _candidate26_security_contract_surface_is_exact(
+    assert not _candidate27_security_contract_surface_is_exact(
         security_source.replace("\n        Test-IrS1EntryContracts\n", "\n", 1)
     )
-    assert not _candidate26_security_contract_surface_is_exact(
+    assert not _candidate27_security_contract_surface_is_exact(
         security_source.replace(contract_function, stale_contract_function, 1)
     )
 
@@ -1529,14 +1672,86 @@ def test_ir_s1_candidate23_exact_contracts_are_frozen() -> None:
         functions["test_parent_death_terminates_job_then_cleans_exact_fake_state"],
     )
     assert parent_death_source is not None
-    assert "process.wait(timeout=5)" in parent_death_source
-    assert "process.stdout.close()" in parent_death_source
-    assert "process.stderr.close()" in parent_death_source
-    assert (
-        parent_death_source.index("process.wait(timeout=5)")
-        < parent_death_source.index("process.stdout.close()")
-        < parent_death_source.index("process.stderr.close()")
-    )
+    assert _parent_death_cleanup_contract_is_exact(adversarial_source)
+    cleanup_counterfactuals = {
+        "missing_wait": _replace_once(
+            adversarial_source,
+            "                process.wait(timeout=5)\n",
+            "                pass\n",
+        ),
+        "conditional_wait": _replace_once(
+            adversarial_source,
+            "                process.wait(timeout=5)\n",
+            "                if process.poll() is None:\n"
+            "                    process.wait(timeout=5)\n",
+        ),
+        "already_closed_only": _replace_once(
+            _replace_once(
+                adversarial_source,
+                "                if process.stdout is not None:\n",
+                "                if process.stdout is not None and process.stdout.closed:\n",
+            ),
+            "                if process.stderr is not None:\n",
+            "                if process.stderr is not None and process.stderr.closed:\n",
+        ),
+        "reordered_closes": _replace_once(
+            adversarial_source,
+            """            try:
+                if process.stdout is not None:
+                    process.stdout.close()
+            finally:
+                if process.stderr is not None:
+                    process.stderr.close()
+""",
+            """            try:
+                if process.stderr is not None:
+                    process.stderr.close()
+            finally:
+                if process.stdout is not None:
+                    process.stdout.close()
+""",
+        ),
+        "unreachable_wait": _replace_once(
+            adversarial_source,
+            "                process.wait(timeout=5)\n",
+            "                if False:\n                    process.wait(timeout=5)\n",
+        ),
+        "misnested_wait": _replace_once(
+            adversarial_source,
+            """            try:
+                if process.poll() is None:
+                    process.kill()
+            finally:
+                process.wait(timeout=5)
+""",
+            """            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=5)
+""",
+        ),
+        "misnested_closes": _replace_once(
+            adversarial_source,
+            """            try:
+                if process.stdout is not None:
+                    process.stdout.close()
+            finally:
+                if process.stderr is not None:
+                    process.stderr.close()
+""",
+            """            if process.stdout is not None:
+                process.stdout.close()
+            if process.stderr is not None:
+                process.stderr.close()
+""",
+        ),
+        "missing_stderr_close": _replace_once(
+            adversarial_source,
+            "                process.stderr.close()\n",
+            "                pass\n",
+        ),
+    }
+    for mutated_adversarial in cleanup_counterfactuals.values():
+        assert not _parent_death_cleanup_contract_is_exact(mutated_adversarial)
     assignments = {
         target.id: node.value
         for node in tree.body
@@ -2138,6 +2353,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 26 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_26_rejected = (
+        "Candidate 26 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_27_frozen = (
+        "Candidate 27 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -2148,9 +2370,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_25_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_25_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_26_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_26_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_27_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 26 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 27 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

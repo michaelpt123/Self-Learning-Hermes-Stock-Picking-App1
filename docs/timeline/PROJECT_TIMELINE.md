@@ -2977,3 +2977,41 @@ This file is append-only after its initial creation. Future entries may add veri
   Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
   Exact review evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_26_rejection.md`](../manifests/ir_s1_replacement_full_candidate_26_rejection.md).
+
+## September 25, 2026 — Candidate 27 correction frozen for review
+
+- The user stated exactly: "I explicitly authorize a bounded Candidate 27
+  offline correction for both P2 defects". This authorized only a distinct
+  Tier 3 correction, regression binding, repinning, static/parse checks, freeze
+  record, governance recording, and evidence commit.
+- The unchanged production runtime-path guard is now bound by an exact anchored
+  startup-source contract. Nine negative counterfactuals cover self-comparison,
+  duplicated or swapped operands, missing negation, `-and`, unconditional
+  acceptance or rejection, moved/nested comparison, and unreachable comparison.
+- Parent-death cleanup now uses independently nested `finally` blocks so
+  `wait()` remains attempted after a `kill()` exception and `stderr.close()`
+  remains attempted after a `stdout.close()` exception. An exact AST predicate
+  rejects missing, conditional, already-closed-only, reordered, unreachable, or
+  misnested cleanup operations.
+- The exact ordered nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `E368E6B91DCEEECA7196DA003BF90E9D9432D35D5D86B7566B5C5750D7C6C351`.
+  All affected file identities and static fingerprints were repinned; the
+  production doctor block, coordinator, broker, check script, 68-selector
+  inventory, no-egress surface, coverage floors, and omission policy remain
+  preserved.
+- Static-only verification comprised Python AST, Windows PowerShell parser-only,
+  locked Ruff lint/format, exact hashes and fingerprints, selector and command
+  inventories, Git whitespace, governance, and residue checks. No pytest test,
+  project script, gate, doctor, entry path, behavior harness, coordinator,
+  broker, child, or rehearsal ran. No runtime result or `PASS_SYNTHETIC`
+  evidence exists.
+- Candidate 27 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 26 remains rejected
+  and must never be executed; Candidates 9, 10, 14, 16, 21, 24, and 25 remain
+  retired and must not be rerun.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
+  Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_27_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_27_static_freeze.md).

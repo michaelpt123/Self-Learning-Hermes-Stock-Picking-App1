@@ -141,8 +141,8 @@ function Test-IrS1EntryContracts {
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]199737
-            Sha256 = "CD8AFADC641238F606964B954A5CD5BAF1B6F06C0420D34B50A09A881F221091"
+            ByteCount = [long]199841
+            Sha256 = "715508B3BC2D6588850AF4BB02C4778C857A6C44B18284D506FDCF7FDDF32F79"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
