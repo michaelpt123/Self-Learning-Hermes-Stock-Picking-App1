@@ -2934,3 +2934,46 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
   Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
+
+## September 25, 2026 — Candidate 26 rejected before execution
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reviewed commit `47942af21024b4934dd98de4d719cff0ec8a8206`, parent
+  `106a78487a2e007e393fc0a5c7ec1fff5a9274b2`, and tree
+  `73874b3a574360568d1418e2000c3d86ec3a788d`. The exact nine ordinary Git
+  blobs, worktree bytes, file modes, and ordered manifest reconciled.
+- The ordered compact manifest independently reconstructed to exactly 1,174
+  UTF-8 bytes at SHA-256
+  `A037C6C86326430FE050F591A6BCBE62E7C40A00B0CDEA4ADA827E1DCD0C6A86`.
+  All six static fingerprints, 68 unique selectors, propagated pins, 37/76
+  command inventories, Python AST, Windows PowerShell parser-only, locked Ruff
+  lint/format, coverage/omission, Git whitespace, and governance identities
+  otherwise reconciled.
+- Review returned `REJECT / ZERO_P1 / TWO_P2 / ZERO_P3`. The runtime-path
+  regression counts two equality calls and comparison modes but does not bind
+  their exact operands, negations, or Boolean structure. A self-comparison
+  counterfactual disables the guard while satisfying every current predicate.
+- The parent-death cleanup is not failure-complete: a `kill()` exception skips
+  `wait()`, and a `stdout.close()` exception skips `stderr.close()`. Its static
+  regression checks only textual presence and order. An already-closed-only
+  counterfactual skips both open pipes on early failure while satisfying every
+  current assertion. The exact cleanup weakness and regression gap are counted
+  as one P2.
+- The production doctor-result block remains byte-identical to Candidate 25,
+  and the deterministic Candidate 26 doctor harness binds exact stdout, stderr,
+  bounded identifiers, throw text, and no continuation. That correction receives
+  no finding.
+- Candidate 26 is `REJECTED / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, project script, gate,
+  doctor, entry path, behavior harness, coordinator, broker, fake backend, child,
+  or rehearsal ran. No runtime result or `PASS_SYNTHETIC` evidence exists.
+- Candidate 25's exact failed-attempt evidence, truncation boundary, `INFERRED`
+  path cause, `DATA_INSUFFICIENT` remainder, closed authority, and never-rerun
+  disposition remain unchanged. Candidate 27 correction requires new explicit
+  user direction; this review creates no correction, acceptance, execution, or
+  Tier 1 authority.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
+  Exact review evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_26_rejection.md`](../manifests/ir_s1_replacement_full_candidate_26_rejection.md).
