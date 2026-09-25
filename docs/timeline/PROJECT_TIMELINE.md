@@ -3127,3 +3127,53 @@ This file is append-only after its initial creation. Future entries may add veri
   Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
   Exact review evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_28_rejection.md`](../manifests/ir_s1_replacement_full_candidate_28_rejection.md).
+
+## September 25, 2026 — Candidate 29 correction frozen for review
+
+- The user stated exactly: "I explicitly authorize a bounded Candidate 29
+  offline correction for both P2 defects." This authorized only the distinct
+  Tier 3 regression corrections, negative counterfactual coverage, repinning,
+  static/parse-only checks, governance recording, exact freeze, and evidence
+  commit from clean Candidate 28 rejection-evidence parent
+  `5d8c9312b84b01abe703738b4f89d4f118ddfb87`.
+- The production coordinator and runtime guard remain byte-identical. The
+  runtime regression now constrains the exact root startup topology through the
+  retained-reuse anchor, permits only the reviewed fall-through AST grammar,
+  verifies exact command/binary/member/type/throw surfaces, and enforces
+  definition-before-use. Thirty-four parser-valid counterfactuals include the
+  17 prior cases plus 17 direct-AST same-slot, nested, entry-surface,
+  assignment-target/value, and named-block bypasses.
+- The production parent-death cleanup remains byte-identical. Its regression
+  now pins the complete adversarial-module AST and separately binds the exact
+  pytest import/provider surface, sole parametrize decorator, typed signature
+  and return, exact four-case table and sole table binding, launch prefix,
+  complete cleanup-bearing outer try, failure propagation, and nested
+  finalbody. Five transparent canonical-source chunks bind the full ASTs of the
+  exact 31-function dependency closure; a sixth binds the exact session fixture,
+  66 dependency edges reach all 31 functions, 32 module bindings are protected,
+  and the whole-module Attribute/Subscript write surface is exact. Twenty-five
+  parser-valid counterfactuals include the 12 prior cases plus typed no-op,
+  provider-rebinding, definition-time mutation, direct and fixture-mediated
+  callable-code rebinding, split-module helper-code swap, session-fixture name
+  rebinding, vacuous target/helper, signature-drift, and case-table-drift forms.
+- The exact ordered nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `CD6510FA1A6D44535E35BC8E343905593B9B28533DAEF13EC61182EDD3BF65DC`.
+  The coordinator, broker, adversarial test, check script, and security script
+  remain byte-identical; all affected identities and fingerprints are repinned.
+- Static-only verification comprised Python AST, Windows PowerShell parser-only,
+  locked Ruff lint/format, exact identities and fingerprints, all 59 named
+  counterfactuals, selector and command inventories, coverage and omission
+  policy, Git whitespace, timeline-prefix preservation, governance, and residue
+  checks. No pytest test, project script, gate, doctor, entry path, behavior
+  harness, coordinator, broker, fake backend, synthetic child, or rehearsal ran.
+  No runtime result or `PASS_SYNTHETIC` evidence exists.
+- Candidate 29 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 28 remains rejected
+  and must never be executed; all earlier retired or rejected dispositions
+  remain unchanged.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
+  occurred or was authorized. Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_29_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_29_static_freeze.md).
