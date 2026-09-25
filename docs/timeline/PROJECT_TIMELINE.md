@@ -3090,3 +3090,40 @@ This file is append-only after its initial creation. Future entries may add veri
   Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
   occurred or was authorized. Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_28_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_28_static_freeze.md).
+
+## September 25, 2026 — Candidate 28 rejected before execution
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reviewed commit `38d84c39ace332002ee376619f77dfb9664a026e`, parent
+  `7010ba1751513e5e0fefc9bb28072bd0819d5067`, and tree
+  `ed59556a47d34edef7546f915a87e1526162cef6`. The exact nine ordinary Git
+  blobs, worktree bytes, modes, and ordered manifest reconciled.
+- The ordered compact manifest independently reconstructed to exactly 1,175
+  UTF-8 bytes at SHA-256
+  `E8FDEC060C15BE7AF1565DC4130ABB868A99E1E382F19EF369219E6CD735DA1D`.
+  All twelve documented fingerprints, 68 unique selectors, 29 named
+  counterfactuals, propagated pins, 37/76 command inventories, Python AST,
+  Windows PowerShell parser-only, locked Ruff lint/format, coverage/omission,
+  Git whitespace, and governance identities otherwise reconciled.
+- Review returned `REJECT / ZERO_P1 / TWO_P2 / ZERO_P3`. The runtime AST
+  predicate accepts same-slot pre-anchor `throw`, infinite-loop, and
+  `[Environment]::Exit(0)` replacements while the direct anchor index remains
+  exact; only the separately repinnable startup-prefix digest rejects them.
+- The cleanup predicate and frozen function fingerprint exclude decorators and
+  callable signature. A parser-valid, Ruff-clean typed no-op decorator preserves
+  the four parametrized selectors and exact function-body fingerprint while
+  bypassing launch, the outer try, and every cleanup attempt.
+- Candidate 28 is `REJECTED / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, project script, gate,
+  doctor, entry path, behavior harness, coordinator, broker, fake backend, child,
+  or rehearsal ran. No runtime result or `PASS_SYNTHETIC` evidence exists.
+- The user subsequently stated exactly: "I explicitly authorize a bounded
+  Candidate 29 offline correction for both P2 defects." This grants only the
+  bounded Tier 3 correction, negative counterfactual coverage, repinning,
+  static/parse-only verification, governance, exact freeze, and evidence commit.
+  It creates no acceptance, execution, runtime, or Tier 1 authority.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
+  Exact review evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_28_rejection.md`](../manifests/ir_s1_replacement_full_candidate_28_rejection.md).
