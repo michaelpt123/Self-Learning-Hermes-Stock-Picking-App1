@@ -2831,3 +2831,66 @@ This file is append-only after its initial creation. Future entries may add veri
   raw/private, `M:`, dependency/environment, elevation/UAC, real host-security,
   IR-R1, later-phase, or Tier 1 action occurred; no Tier 1 authority was created
   or consumed.
+
+## September 24, 2026 — Candidate 25 failed its exact focused gate and was retired
+
+- From clean execution-authorization commit
+  `b4d70edc21094c53e126b6a4f35faae47d37f6db`, the exact accepted command ran
+  once at approximately `21:47 EDT`:
+
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`
+
+- The attempt remained bound to Candidate 25 commit
+  `9054ea119d0ed65e57b09e509eb67cbfe8f9eae9`, review-evidence commit
+  `eab23224fb662dccc4e430a2b18e2261c4b880ab`, acceptance-recording commit
+  `3a97749ee0557960522af0254f6c36aaae625fbd`, and the exact 1,174-byte
+  ordered-manifest SHA-256
+  `C71FED6601AAE7369D9D4D23290B48B21EE1D62287E8FEAAEFCC18BBC1580EE9`.
+- Initial security passed and reported `Tracked files: 395; Git history
+  signatures: clear.` `pip check` then reported `No broken requirements found.`
+  The exact 68-selector focused gate returned `50 failed, 18 passed in 112.06s
+  (0:01:52)`. `scripts/check.ps1:161` enforced the mandatory exit-1 stop. The
+  total tool wall duration was 233.6 seconds, with observed failure at
+  approximately `21:51 EDT`.
+- The runner reported `Warning: truncated output (original token count: 10029)`
+  and displayed 623 lines; the underlying tool result reported 1,744 lines and
+  the visible marker `…5029 tokens truncated…`. The first visible failure was
+  `test_ir_s1_security_transports_quoted_multiline_python_via_stdin`. The visible
+  tail included an `ExceptionGroup` with two unclosed `BufferedReader`
+  `ResourceWarning` entries, names `19` and `18`. The missing middle, exact first
+  failed assertion, and complete stream ordering are unavailable and are not
+  reconstructed.
+- The stop was before post-focused security, full pytest/coverage, Ruff, format,
+  mypy, later doctor/warehouse checks, final security, or accepted evidence
+  validation. No runtime approval or `PASS_SYNTHETIC` evidence exists.
+- Mutable pytest-cache reconciliation matched the frozen focused inventory:
+  exactly 50 of the 68 selectors appeared in `lastfailed`, and the remaining 18
+  did not. The cache also contains historical entries outside that focused set
+  and is not a complete transcript.
+- The attempt-created ordinary `reports/ir-s1-boundary` directory had observed
+  creation time `2026-09-24T21:50:04.0678167-04:00`, contained zero children,
+  was removed non-recursively after the run, and was confirmed absent.
+  `.mrie-coverage-check.json` was absent. Git remained clean and all nine exact
+  identities plus the ordered manifest remained unchanged.
+- Narrow post-run process queries found zero surviving MRIE coordinator, broker,
+  pytest, or exact 250-, 2,000-, or 30,000-millisecond synthetic-sleep child
+  indicators. A project-path / `mrie-s1` query observed only Codex workers and
+  the audit shell. No process identifiers persisted, so broader process-by-
+  process proof is `DATA_INSUFFICIENT`.
+- Read-only analysis conservatively records `AT_LEAST_TWO_P1 / ONE_P2 /
+  ZERO_P3`: the mandatory nonzero-doctor diagnostic contract failed but its
+  exact assertion is unavailable; all 49 adversarial runtime selectors share a
+  valid-entry startup blocker whose pre-try case-sensitive Windows path guard is
+  the strongest static mechanism but remains `INFERRED`; and the parent-death
+  harness fails to close or drain captured pipes when marker waiting fails.
+  Additional masked causes remain `DATA_INSUFFICIENT`.
+- Candidate 25 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its candidate-specific one-attempt
+  authority is exercised and closed. No retry, workaround, alternate command,
+  or diagnostic execution may recover the missing output or test the inferred
+  cause.
+- No available evidence indicates network/source contact, live raw/private or
+  `M:` access, dependency/environment change, elevation/UAC, real host-security,
+  IR-R1, later-phase, or Tier 1 action. No Tier 1 authority was created or
+  consumed. Exact bounded evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_25_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_25_execution_outcome.md).
