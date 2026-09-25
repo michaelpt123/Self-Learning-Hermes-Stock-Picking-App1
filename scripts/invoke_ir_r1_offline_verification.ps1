@@ -175,10 +175,16 @@ if ($projectRoot -cne $expectedRoot) {
 }
 $expectedWindowsPowerShell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 if (
-    [System.IO.Path]::GetFullPath($brokerInterpreterPath) -cne
-        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell) -or
-    [System.IO.Path]::GetFullPath($syntheticChildPath) -cne
-        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell)
+    -not [string]::Equals(
+        [System.IO.Path]::GetFullPath($brokerInterpreterPath),
+        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell),
+        [System.StringComparison]::OrdinalIgnoreCase
+    ) -or
+    -not [string]::Equals(
+        [System.IO.Path]::GetFullPath($syntheticChildPath),
+        [System.IO.Path]::GetFullPath($expectedWindowsPowerShell),
+        [System.StringComparison]::OrdinalIgnoreCase
+    )
 ) {
     throw "The Windows PowerShell runtime identity is invalid."
 }

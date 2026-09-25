@@ -4244,9 +4244,15 @@ def test_parent_death_terminates_job_then_cleans_exact_fake_state(
         _wait_for_process_exit(int(broker_started["broker_pid"]))
         _assert_recorded_processes_exited(state_root)
     finally:
-        if process.poll() is None:
-            process.kill()
+        try:
+            if process.poll() is None:
+                process.kill()
             process.wait(timeout=5)
+        finally:
+            if process.stdout is not None:
+                process.stdout.close()
+            if process.stderr is not None:
+                process.stderr.close()
 
 
 def test_terminal_is_semantically_deterministic_for_equivalent_rehearsals() -> None:

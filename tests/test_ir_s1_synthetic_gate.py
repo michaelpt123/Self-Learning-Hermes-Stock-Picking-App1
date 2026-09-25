@@ -69,16 +69,16 @@ EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synt
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
-        207207,
-        "BD47B9E98B3F5BEE38AA57772313182752FBC09D7EEE098589DA52614B1DD83A",
+        207381,
+        "5D9D6866A81DA63822BCB319CDF5FF90876178882B7FA0DAC9B1B101A9C5407D",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
         359237,
         "CA00A1BEF7657E23BDE90DF065DC53C277F840CBD7A4099DB180F0AEC914BF7D",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        199535,
-        "5D47E0FCE79F53B678C46EBE02B14EAACCF588FE917740E2B900E0FC9806080E",
+        199737,
+        "CD8AFADC641238F606964B954A5CD5BAF1B6F06C0420D34B50A09A881F221091",
     ),
 }
 
@@ -260,9 +260,9 @@ def _replace_once(source: str, old: str, new: str) -> str:
     return source.replace(old, new, 1)
 
 
-def _candidate25_security_contract_surface_is_exact(security_source: str) -> bool:
+def _candidate26_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "BFDC07C519EB8A226A5A336EE93FE94A2B6C1C1A9B48B02CCE83E776D34984A9"
+        "C014FA4E4C2A0596FFE04E9D06A04224B7F832FC65E758FC8F7FC421E43D661D"
     ):
         return False
     try:
@@ -270,7 +270,7 @@ def _candidate25_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "C0B2F9E4A583F74CEC31C0840EA5174036EA87A4172E141539847B1C29E19B43"
+        "44873AD4AADD45ED764BAF962F2A68F5655C84ED99BCC1AF1BB28E44996DD5ED"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -563,7 +563,13 @@ exit $result.ExitCode
             f'[Convert]::FromBase64String("{encoded_output}"))\n'
             "    StandardError = [Text.Encoding]::UTF8.GetString("
             f'[Convert]::FromBase64String("{encoded_error}"))\n'
-            "}\n" + result_block + '\n[Console]::Out.Write("CONTINUED-AFTER-NONZERO-DOCTOR")\n'
+            "}\n"
+            "try {\n" + result_block + '\n[Console]::Out.Write("CONTINUED-AFTER-NONZERO-DOCTOR")\n'
+            "}\n"
+            "catch {\n"
+            '    [Console]::Error.Write("HARNESS-THROW:" + $_.Exception.Message + "`r`n")\n'
+            "    exit 23\n"
+            "}\n"
         )
         encoded_command = base64.b64encode(program.encode("utf-16-le")).decode("ascii")
         return subprocess.run(
@@ -617,8 +623,11 @@ exit $result.ExitCode
 
     assert exact_doctor.returncode != 0
     assert exact_doctor.stdout == doctor_stdout.encode("utf-8")
-    assert exact_doctor.stderr.startswith((doctor_stderr + expected_diagnostic).encode("utf-8"))
-    assert b"Doctor failed during security verification." in exact_doctor.stderr
+    assert exact_doctor.stderr == (
+        doctor_stderr
+        + expected_diagnostic
+        + "HARNESS-THROW:Doctor failed during security verification.\r\n"
+    ).encode("utf-8")
     assert b"CONTINUED-AFTER-NONZERO-DOCTOR" not in exact_doctor.stdout
 
     stdout_replay = (
@@ -670,6 +679,7 @@ exit $result.ExitCode
 
 def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
     script = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     coordinator_allowlist = _entry_allowlist(
         script, "scripts/invoke_ir_r1_offline_verification.ps1"
     )
@@ -689,6 +699,17 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
     assert "GuardTreeWithInventory($testsRoot)" in script
     assert "GuardTreeWithInventory($irS1BoundaryBase)" in script
     assert "dynamic or unresolved command invocation" in script
+    runtime_guard = re.search(
+        r"\$expectedWindowsPowerShell = .*?\nif \((?P<body>.*?)\n\) \{\n"
+        r'    throw "The Windows PowerShell runtime identity is invalid\."\n\}',
+        coordinator_source,
+        flags=re.DOTALL,
+    )
+    assert runtime_guard is not None
+    runtime_guard_body = runtime_guard.group("body")
+    assert runtime_guard_body.count("[string]::Equals(") == 2
+    assert runtime_guard_body.count("[System.StringComparison]::OrdinalIgnoreCase") == 2
+    assert "-cne" not in runtime_guard_body
     assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 37
     assert set(coordinator_allowlist) == set(coordinator_inventory)
     assert len(broker_allowlist) == len(set(broker_allowlist)) == 76
@@ -1304,7 +1325,7 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
 
-    assert _candidate25_security_contract_surface_is_exact(security_source)
+    assert _candidate26_security_contract_surface_is_exact(security_source)
     exact = _run_entry_contract_harness(
         tmp_path / "exact",
         behavior_contract_function,
@@ -1488,10 +1509,10 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     assert stale.stdout == ""
     assert "Alternate stale catch-all rejection." in stale.stderr
 
-    assert not _candidate25_security_contract_surface_is_exact(
+    assert not _candidate26_security_contract_surface_is_exact(
         security_source.replace("\n        Test-IrS1EntryContracts\n", "\n", 1)
     )
-    assert not _candidate25_security_contract_surface_is_exact(
+    assert not _candidate26_security_contract_surface_is_exact(
         security_source.replace(contract_function, stale_contract_function, 1)
     )
 
@@ -1502,6 +1523,20 @@ def test_ir_s1_candidate23_exact_contracts_are_frozen() -> None:
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
     tree = ast.parse(adversarial_source)
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    parent_death_source = ast.get_source_segment(
+        adversarial_source,
+        functions["test_parent_death_terminates_job_then_cleans_exact_fake_state"],
+    )
+    assert parent_death_source is not None
+    assert "process.wait(timeout=5)" in parent_death_source
+    assert "process.stdout.close()" in parent_death_source
+    assert "process.stderr.close()" in parent_death_source
+    assert (
+        parent_death_source.index("process.wait(timeout=5)")
+        < parent_death_source.index("process.stdout.close()")
+        < parent_death_source.index("process.stderr.close()")
+    )
     assignments = {
         target.id: node.value
         for node in tree.body
@@ -2096,6 +2131,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 25 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_25_retired = (
+        "Candidate 25 is not runtime approved, is retired, and must not be rerun."
+    )
+    candidate_26_frozen = (
+        "Candidate 26 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -2104,9 +2146,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.count(canonical_candidate_22) == 1
     assert candidate_24_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_25_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_25_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_26_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 25 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 26 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

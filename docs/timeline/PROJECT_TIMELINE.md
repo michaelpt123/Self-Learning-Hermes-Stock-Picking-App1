@@ -2894,3 +2894,43 @@ This file is append-only after its initial creation. Future entries may add veri
   IR-R1, later-phase, or Tier 1 action. No Tier 1 authority was created or
   consumed. Exact bounded evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_25_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_25_execution_outcome.md).
+
+## September 24, 2026 — Candidate 26 bounded offline correction frozen
+
+- The user stated exactly: `I explicitly authorize a bounded Candidate 26
+  offline correction.` The authority is Tier 3 only and covers the distinct
+  correction, regression binding, repinning, static/parse verification, exact
+  freeze, governance recording, and evidence commit. It does not authorize a
+  test, gate, doctor, entry path, harness, coordinator, broker, child, rehearsal,
+  or Tier 1 action.
+- Candidate 26 replaces the pre-try case-sensitive Windows PowerShell runtime
+  path comparison with ordinal-ignore-case comparison while preserving later
+  exact retained-file identity checks. It makes the nonzero-doctor regression
+  harness catch and serialize the production throw deterministically after exact
+  stdout, stderr, and bounded diagnostic replay. It also closes both captured
+  parent-death pipes after process termination, including early marker-wait
+  failure.
+- Static regressions bind the case-insensitive runtime guard, deterministic
+  doctor-harness stream and throw record, and wait-before-pipe-close cleanup
+  order. Coordinator and adversarial identities are repinned in the security
+  contract and synthetic identity map; the resulting security and entry-contract
+  identities are also repinned.
+- The distinct ordered nine-file compact manifest is exactly 1,174 bytes at
+  SHA-256
+  `A037C6C86326430FE050F591A6BCBE62E7C40A00B0CDEA4ADA827E1DCD0C6A86`.
+  Python AST, Windows PowerShell parser-only, locked Ruff lint and format, six
+  static surface fingerprints, the exact 68-selector inventory, byte/hash, and
+  Git whitespace checks passed. No candidate behavior executed.
+- Candidate 25 remains `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. It was not rerun, substituted,
+  worked around, or diagnostically executed; missing output was not
+  reconstructed, its recorded path cause remains historically `INFERRED`, and
+  additional masked causes remain `DATA_INSUFFICIENT`.
+- Candidate 26 is `FROZEN / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW /
+  UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Fresh exact-byte
+  review and new explicit user acceptance are required before a separate future
+  execution-authorization decision. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_26_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_26_static_freeze.md).
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
