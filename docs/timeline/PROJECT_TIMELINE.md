@@ -3015,3 +3015,38 @@ This file is append-only after its initial creation. Future entries may add veri
   Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
   Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_27_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_27_static_freeze.md).
+
+## September 25, 2026 — Candidate 27 rejected before execution
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reviewed commit `ff96ebbf301a912f02b2c50cabae66a6902af11b`, parent
+  `64e9632885fdabe9652dcad3929fa6d4436d0978`, and tree
+  `38ab1276297672a852bcc4f533b6a49ed938463d`. The exact nine ordinary Git
+  blobs, worktree bytes, file modes, and ordered manifest reconciled.
+- The ordered compact manifest independently reconstructed to exactly 1,175
+  UTF-8 bytes at SHA-256
+  `E368E6B91DCEEECA7196DA003BF90E9D9432D35D5D86B7566B5C5750D7C6C351`.
+  All ten fingerprints, 68 unique selectors, 17 named counterfactuals,
+  propagated pins, 37/76 command inventories, Python AST, Windows PowerShell
+  parser-only, locked Ruff lint/format, coverage/omission, Git whitespace, and
+  governance identities otherwise reconciled.
+- Review returned `REJECT / ZERO_P1 / TWO_P2 / ZERO_P3`. The runtime-path
+  predicate compares the exact source only after an internal start anchor. A
+  parser-valid pre-anchor return or surrounding false block leaves the predicate
+  true while making the exact guard unreachable or non-top-level.
+- The current nested parent-death cleanup is failure-complete, but its AST
+  predicate compares only the outer try's `finalbody`. It accepts a post-spawn
+  return before the try and an `except BaseException: pass` handler that swallows
+  the controlling failure. Those two counterexamples are one consolidated P2.
+- Candidate 27 is `REJECTED / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, project script, gate,
+  doctor, entry path, behavior harness, coordinator, broker, fake backend, child,
+  or rehearsal ran. No runtime result or `PASS_SYNTHETIC` evidence exists.
+- Candidate 25's failed-attempt evidence and Candidate 26's rejection remain
+  unchanged. Candidate 28 correction requires new explicit user direction; this
+  review creates no correction, acceptance, execution, or Tier 1 authority.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
+  Exact review evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_27_rejection.md`](../manifests/ir_s1_replacement_full_candidate_27_rejection.md).
