@@ -2782,3 +2782,52 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, live raw/private, `M:`, dependency/environment,
   elevation/UAC, real host-security, IR-R1, later-phase, or Tier 1 action
   occurred.
+
+## September 24, 2026 — Candidate 25 separately authorized for one bounded offline synthetic attempt
+
+- After Candidate 25's exact static approval and acceptance had been recorded
+  with execution expressly withheld, the user stated exactly: "I separately
+  authorize Candidate 25’s exact bounded offline IR-S1 execution."
+- The authorization binds only Candidate 25 commit
+  `9054ea119d0ed65e57b09e509eb67cbfe8f9eae9`, review-evidence commit
+  `eab23224fb662dccc4e430a2b18e2261c4b880ab`, acceptance commit
+  `3a97749ee0557960522af0254f6c36aaae625fbd`, and the exact 1,174-byte
+  ordered-manifest SHA-256
+  `C71FED6601AAE7369D9D4D23290B48B21EE1D62287E8FEAAEFCC18BBC1580EE9`.
+  The static-review verdict remains
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- The only authorized runtime command, after the documentation-only
+  authorization commit is clean `HEAD` and the exact working-directory, Git,
+  nine-file, ordered-manifest, no-residue, dependency, environment, and
+  exclusion preflight passes, is:
+
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`
+
+- Status is `EXPLICITLY_AUTHORIZED_FOR_ONE_BOUNDED_OFFLINE_SYNTHETIC_EXECUTION /
+  UNEXECUTED / TIER_2_3_ONLY / NO_TIER_1_AUTHORITY`. Once PowerShell or project
+  code starts, any terminal result closes the one attempt; failure retires
+  Candidate 25 and no retry, workaround, alternate command, or diagnostic
+  execution is permitted. A runner failure before PowerShell or project code
+  starts is not Candidate 25 runtime evidence and permits only the identical
+  command through an approved non-elevated runner after preflight is repeated.
+- Success requires exit zero, the exact 68-pass focused gate with no skip,
+  xfail, or deselection, every remaining frozen gate, and complete valid
+  `PASS_SYNTHETIC / REHEARSE_TOOL / PROJECT_LOCAL_FAKE` evidence. Any nonzero
+  exit, incomplete output, unexpected mutation or evidence, authority/backend
+  mismatch, missing terminal proof, surviving child, cleanup uncertainty,
+  invalid inventory, or need for an excluded or unclear action stops the
+  attempt. No rerun may reconstruct missing output or evidence.
+- Candidate 24 remains `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its candidate-specific authority
+  is closed and this Candidate 25 decision does not reopen, transfer, retry,
+  diagnose, substitute, or otherwise alter it.
+- Exact authorization, identities, sole command, preflight, one-attempt,
+  runtime-stop, success-evidence, Candidate 24 preservation, exclusions,
+  outcome-recording, and post-execution-review boundaries are in
+  [`../manifests/ir_s1_replacement_full_candidate_25_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_25_execution_authorization.md).
+- No test, project script, gate, doctor, entry path, behavior harness,
+  coordinator, broker, fake backend, synthetic child, rehearsal lifecycle, or
+  evidence capture ran while recording this authority. No network/source, live
+  raw/private, `M:`, dependency/environment, elevation/UAC, real host-security,
+  IR-R1, later-phase, or Tier 1 action occurred; no Tier 1 authority was created
+  or consumed.
