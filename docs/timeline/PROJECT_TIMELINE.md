@@ -3453,3 +3453,29 @@ This file is append-only after its initial creation. Future entries may add veri
   dependency/environment change, elevation/UAC, real host-security action,
   IR-R1 action, Checkpoint 3C, IR-A1, Phase 6–11 action, execution, or Tier 1
   authority creation or consumption occurred or was authorized.
+
+## September 26, 2026 — Candidate 33 exact bounded offline execution authorized
+
+- After Candidate 33's exact independent approval and acceptance were recorded,
+  the user stated exactly: "I authorize Candidate 33’s exact bounded offline
+  IR-S1 execution."
+- The authorization binds exact candidate commit
+  `b52bb02406d579e74da2c7594d5bea9a1ab0d282`, acceptance commit
+  `3d8f972b68e3ae35067858b707b152e5324b7a26`, and the exact 1,175-byte
+  ordered-manifest SHA-256
+  `FD8653C7B783B0C1670E7C43F5C72CF8B9AD225A7259173C81304768BAD0B16A`.
+- Only one invocation from the clean documentation-only authorization commit is
+  permitted: `powershell.exe -NoLogo -NoProfile -NonInteractive
+  -ExecutionPolicy Bypass -File .\scripts\check.ps1
+  -IrS1OfflineVerification`. Any terminal result after command start closes the
+  attempt; no retry, workaround, alternate command, or diagnostic execution is
+  authorized.
+- Candidate 33 remains unexecuted until that exact command starts. The
+  preflight requires clean Git, exact candidate and manifest identities, absent
+  runtime residue, unchanged project-local dependencies, and no excluded or
+  unclear action. Exact authority is recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_33_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_33_execution_authorization.md).
+- This is Tier 2/3 offline authority only. It creates no network/source,
+  protected-data, `M:`, dependency/environment-change, elevation/UAC, real
+  firewall/filter/BFE/service/profile/policy-store, IR-R1, Checkpoint 3C,
+  IR-A1, Phase 6–11, or Tier 1 authority.
