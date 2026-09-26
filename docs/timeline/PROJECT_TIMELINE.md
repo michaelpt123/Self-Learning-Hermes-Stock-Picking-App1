@@ -3479,3 +3479,41 @@ This file is append-only after its initial creation. Future entries may add veri
   protected-data, `M:`, dependency/environment-change, elevation/UAC, real
   firewall/filter/BFE/service/profile/policy-store, IR-R1, Checkpoint 3C,
   IR-A1, Phase 6–11, or Tier 1 authority.
+
+## September 26, 2026 — Candidate 33 exact offline execution failed and retired
+
+- The mandatory preflight passed from clean authorization commit
+  `f1c2e90f464233c9f8d116b96ea37de0052d606e`, and the one exact command ran
+  once: `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy
+  Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`.
+- The command exited 1 after 373.2 seconds. Initial security passed with 413
+  tracked files and clear Git-history signatures, and `pip check` found no
+  broken requirements. The exact 68-selector focused gate then returned
+  `19 passed / 49 failed` in 247.66 seconds and stopped at
+  `scripts/check.ps1:161`; no later gate ran.
+- One mandatory synthetic regression received Windows PowerShell CLIXML rather
+  than the frozen exact raw stderr sequence. The other 48 failed selectors were
+  adversarial entry-path cases in which every coordinator invocation failed
+  closed before broker startup or downstream evidence was consequently absent.
+- The attempt preserved 49 incomplete rehearsal roots, 98 directories, and
+  294 files totaling 596,618 bytes under `reports/ir-s1-boundary`. Their exact
+  64,877-byte ordered compact content manifest has SHA-256
+  `767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77`.
+  Every root records `COORDINATOR_FAIL_CLOSED`, zero active processes, and no
+  authorization, broker start, terminal, evidence inventory, output manifest,
+  or `PASS_SYNTHETIC`.
+- All nine Candidate 33 identities and the 1,175-byte ordered manifest remain
+  exact, Git is clean, coverage/focused residue is absent, and a narrow
+  read-only process query found no surviving exact coordinator, broker,
+  synthetic-sleep, or rehearsal indicator. The material failure evidence was
+  preserved rather than deleted.
+- Candidate 33 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its single-attempt authority is
+  exercised and closed. Exact evidence, the output-truncation boundary, two
+  observed P1-class blockers, and the `DATA_INSUFFICIENT` causal remainder are
+  recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_33_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_33_execution_outcome.md).
+- No network/source, live raw/private, `M:`, dependency/environment change,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, brokerage, order, trade, or Tier 1
+  authority was created or consumed.
