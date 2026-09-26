@@ -3177,3 +3177,84 @@ This file is append-only after its initial creation. Future entries may add veri
   Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
   occurred or was authorized. Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_29_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_29_static_freeze.md).
+
+## September 25, 2026 — Candidate 29 rejected before execution
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reviewed commit `c3d429f91bc437916b012314e474a4957435c2fe`, parent
+  `5d8c9312b84b01abe703738b4f89d4f118ddfb87`, and tree
+  `1ad69eb7a9d1dc93358aec8995683fbc809abf8f`. The exact nine ordinary Git
+  blobs, worktree bytes, modes, and ordered manifest reconciled.
+- The ordered compact manifest independently reconstructed to exactly 1,175
+  UTF-8 bytes at SHA-256
+  `CD6510FA1A6D44535E35BC8E343905593B9B28533DAEF13EC61182EDD3BF65DC`.
+  All seventeen documented fingerprints, 68 unique selectors, 59 named
+  counterfactuals, propagated pins, 37/76 command inventories, Python AST,
+  Windows PowerShell parser-only, locked Ruff lint/format, coverage/omission,
+  Git whitespace, and governance identities otherwise reconciled.
+- Review returned `REJECT / ZERO_P1 / TWO_P2 / ZERO_P3`. The parameter AST
+  contract binds names, types, attribute classes, and defaults but relies on a
+  repinnable ParamBlock length/hash for exact validation values and named
+  `Parameter` flags. A Mode `REHEARSE_TOOL` to `NEVER` mutation becomes `EXACT`
+  after repinning only those two expected identity values.
+- The cleanup structural predicate does not bind the complete module-level
+  namespace or every top-level function body. Selective builtin shadowing and
+  pytest collection-hook substitution can bypass process-exit or case execution
+  after a legitimate outer-module digest repin.
+- Candidate 29 is `REJECTED / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, project script, gate,
+  doctor, entry path, behavior harness, coordinator, broker, fake backend, child,
+  or rehearsal ran. No runtime result or `PASS_SYNTHETIC` evidence exists.
+- After a bounded Candidate 30 convergence correction was proposed, the user
+  directed "please continue." The assistant explicitly constrained that
+  continuation to the bounded Tier 3 offline correction, and the user again
+  directed "please continue." This creates no acceptance, execution, runtime,
+  or Tier 1 authority.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, or Tier 1 action occurred or was authorized.
+  Exact review evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_29_rejection.md`](../manifests/ir_s1_replacement_full_candidate_29_rejection.md).
+
+## September 25, 2026 — Candidate 30 correction frozen for review
+
+- Candidate 30 preserves the coordinator, broker, adversarial test, complete
+  check script, and security script byte-identically. Only doctor status,
+  status-anchor tests, and the synthetic static regressions change among the
+  nine candidate artifacts.
+- The PowerShell AST parser now independently binds the exact ordered parameter
+  attribute counts/classes, named flags and literal `$true` values, type
+  spellings, Mode value, all 46 ordered Scenario values, and RehearsalId pattern.
+  Six counterfactuals neutralize the ParamBlock digest rejection before proving
+  Mode, Scenario, pattern, first-parameter flag, merged-NUL value, and
+  remaining-arguments drift each returns `INEXACT`.
+- The cleanup structural predicate binds exactly 143 distinct module-level names
+  in the reviewed 86-assignment/26-function/two-assignment/29-function order,
+  rejects every Global, Nonlocal, and NamedExpr, and independently exact-AST
+  binds all 55 top-level function bodies: the existing transparent 31-function
+  proof closure, a new transparent 23-function corpus, and the exact session
+  fixture.
+- The cleanup regression contains 31 parser-valid cases. Its six new cases cover
+  selective builtin shadowing, direct and aliased collection hooks, nested
+  global shadowing, named-expression shadowing, and in-place module-namespace
+  mutation. Every case is rejected by both the structural and outer predicates.
+- The exact ordered nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `CA51F36689E9A222C81815992248A8CB7FEE50D2FF4FAAB9D7A8C3D4E29D73E5`.
+  All affected identities and eighteen static fingerprints are repinned.
+- Static-only verification comprised Python AST, Windows PowerShell parser-only,
+  locked Ruff lint/format, exact identities/fingerprints, all 71 named
+  counterfactuals, 68-selector and 37/76-command inventories, coverage and
+  omission policy, Git whitespace, timeline-prefix preservation, governance,
+  and residue checks. No pytest test, project script, gate, doctor, entry path,
+  behavior harness, coordinator, broker, fake backend, synthetic child, or
+  rehearsal ran. No runtime result or `PASS_SYNTHETIC` evidence exists.
+- Candidate 30 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 29 remains rejected
+  and must never be executed; all earlier retired or rejected dispositions
+  remain unchanged.
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
+  occurred or was authorized. Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_30_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_30_static_freeze.md).

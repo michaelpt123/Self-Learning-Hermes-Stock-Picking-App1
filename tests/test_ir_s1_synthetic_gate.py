@@ -117,11 +117,65 @@ else {
         'System.String',
         'System.Object[]'
     )
+    $expectedParameterTypeConstraintNames = @(
+        'string',
+        'string',
+        'string',
+        'object[]'
+    )
     $expectedParameterAttributes = @(
         'Parameter|ValidateSet|string',
         'Parameter|ValidateSet|string',
         'Parameter|ValidatePattern|string',
         'Parameter|object[]'
+    )
+    [string[]]$expectedScenarioValues = @(
+        'success',
+        'mutate_then_throw',
+        'rule_drift',
+        'filter_drift',
+        'service_drift',
+        'profile_drift',
+        'continuous_rule_drift',
+        'continuous_filter_drift',
+        'continuous_service_drift',
+        'continuous_profile_drift',
+        'monitor_overrun',
+        'policy_shape_tamper',
+        'command_timeout',
+        'hung_ordinary_command',
+        'deadline_cadence_collision',
+        'fast_schedule_capacity_boundary',
+        'capacity_cap_plus_one',
+        'completion_handoff_deadline_crossing',
+        'deadline_revalidation_crossing',
+        'delayed_permit_consumption',
+        'deadline_permit_binding_mismatch',
+        'batch_flush_deadline_crossing',
+        'inventory_seal_failure',
+        'parent_death',
+        'parent_death_before_barrier',
+        'parent_death_after_barrier',
+        'parent_death_after_lease',
+        'stale_lease',
+        'replayed_lease',
+        'fingerprint_mismatch',
+        'skipped_revalidation',
+        'duplicate_revalidation',
+        'final_boundary_expiry',
+        'authorization_file_mismatch',
+        'identity_manifest_mismatch',
+        'consumed_record_mismatch',
+        'mutable_backend_replacement',
+        'unexpected_evidence_artifact',
+        'stale_state',
+        'child_before_start',
+        'cleanup_while_active',
+        'command_descriptor_mutation',
+        'child_identity_replay',
+        'next_deadline_transition_pause',
+        'posttermination_observation_failure',
+        'job_reconciliation_nonconvergence'
     )
     if ($parameters.Count -ne $expectedParameterNames.Count) {
         $state = "INEXACT"
@@ -140,6 +194,92 @@ else {
                 $attributeNames -cne $expectedParameterAttributes[$index]
             ) {
                 $state = "INEXACT"
+            }
+            $expectedAttributeCount = if ($index -eq 3) { 2 } else { 3 }
+            if (@($parameter.Attributes).Count -ne $expectedAttributeCount) {
+                $state = "INEXACT"
+                continue
+            }
+            $parameterAttribute = $parameter.Attributes[0]
+            $typeConstraint = $parameter.Attributes[-1]
+            if (
+                $parameterAttribute -isnot
+                    [System.Management.Automation.Language.AttributeAst] -or
+                $parameterAttribute.TypeName.FullName -cne 'Parameter' -or
+                @($parameterAttribute.PositionalArguments).Count -ne 0 -or
+                @($parameterAttribute.NamedArguments).Count -ne 1 -or
+                $parameterAttribute.NamedArguments[0].ExpressionOmitted -or
+                $parameterAttribute.NamedArguments[0].ArgumentName -cne
+                    $(if ($index -eq 3) {
+                        'ValueFromRemainingArguments'
+                    }
+                    else {
+                        'Mandatory'
+                    }) -or
+                $parameterAttribute.NamedArguments[0].Argument -isnot
+                    [System.Management.Automation.Language.VariableExpressionAst] -or
+                $parameterAttribute.NamedArguments[0].Argument.VariablePath.UserPath -cne
+                    'true' -or
+                $typeConstraint -isnot
+                    [System.Management.Automation.Language.TypeConstraintAst] -or
+                $typeConstraint.TypeName.FullName -cne
+                    $expectedParameterTypeConstraintNames[$index]
+            ) {
+                $state = "INEXACT"
+            }
+            if ($index -lt 3) {
+                $validationAttribute = $parameter.Attributes[1]
+                $expectedValidationType = if ($index -lt 2) {
+                    'ValidateSet'
+                }
+                else {
+                    'ValidatePattern'
+                }
+                [string[]]$expectedValidationValues = if ($index -eq 0) {
+                    @('REHEARSE_TOOL')
+                }
+                elseif ($index -eq 1) {
+                    $expectedScenarioValues
+                }
+                else {
+                    @('^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$')
+                }
+                if (
+                    $validationAttribute -isnot
+                        [System.Management.Automation.Language.AttributeAst] -or
+                    $validationAttribute.TypeName.FullName -cne $expectedValidationType -or
+                    @($validationAttribute.NamedArguments).Count -ne 0
+                ) {
+                    $state = "INEXACT"
+                }
+                $actualValidationValues = @(
+                    $validationAttribute.PositionalArguments | ForEach-Object {
+                        if (
+                            $_ -isnot
+                                [System.Management.Automation.Language.StringConstantExpressionAst]
+                        ) {
+                            $state = "INEXACT"
+                        }
+                        $_.Value
+                    }
+                )
+                if ($actualValidationValues.Count -ne $expectedValidationValues.Count) {
+                    $state = "INEXACT"
+                }
+                else {
+                    for (
+                        $valueIndex = 0;
+                        $valueIndex -lt $expectedValidationValues.Count;
+                        $valueIndex++
+                    ) {
+                        if (
+                            $actualValidationValues[$valueIndex] -cne
+                            $expectedValidationValues[$valueIndex]
+                        ) {
+                            $state = "INEXACT"
+                        }
+                    }
+                }
             }
             if ($index -lt 3 -and $null -ne $parameter.DefaultValue) {
                 $state = "INEXACT"
@@ -762,14 +902,18 @@ def _replace_once(source: str, old: str, new: str) -> str:
     return source.replace(old, new, 1)
 
 
-def _powershell_runtime_guard_ast_state(coordinator_source: str) -> str:
+def _powershell_runtime_guard_ast_state(
+    coordinator_source: str,
+    *,
+    parser_program: str = POWERSHELL_RUNTIME_GUARD_AST_PROGRAM,
+) -> str:
     command = (
         str(POWERSHELL),
         "-NoLogo",
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        POWERSHELL_RUNTIME_GUARD_AST_PROGRAM,
+        parser_program,
     )
     if _windows_process_command_line_length(command) > WINDOWS_PROCESS_COMMAND_LINE_LIMIT:
         return "PARSER_FAILURE"
@@ -949,6 +1093,91 @@ import pytest
     ):
         return False
     if len(top_level_assignment_calls) != 7:
+        return False
+    expected_module_binding_surface = re.findall(
+        r"\S+",
+        """
+A:ROOT A:COORDINATOR A:BROKER A:BOUNDARY_BASE A:WINDOWS_ROOT A:POWERSHELL A:COMMAND
+A:GOVERNING_IDENTITY_PATHS A:SCENARIOS A:COMMAND_MAXIMUM_DURATION_MILLISECONDS
+A:FIRST_COMMAND_READINESS_TIMEOUT_MILLISECONDS A:JOB_RECONCILIATION_TIMEOUT_MILLISECONDS
+A:COMMAND_DESCRIPTOR_SCHEMA A:DEADLINE_TRANSITION_PERMIT_SCHEMA A:CHILD_IDENTITY_SCHEME
+A:SHORT_FIXTURE_DEADLINE_MILLISECONDS A:TIMEOUT_SCENARIO_REGISTRY
+A:TIMEOUT_SCENARIO_REGISTRY_SHA256 A:TIMEOUT_SCENARIOS
+A:SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY A:SHORT_FIXTURE_DEADLINE_SCENARIOS
+A:CAPACITY_MAXIMUM_COMMANDS A:CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
+A:CAPACITY_MAXIMUM_SAMPLES_TOTAL A:CAPACITY_SAMPLES_PER_BATCH
+A:CAPACITY_MAXIMUM_BATCHES_PER_COMMAND A:CAPACITY_MAXIMUM_BATCHES_TOTAL
+A:CAPACITY_FIXED_PREINVENTORY_RECORDS A:CAPACITY_MAXIMUM_INVENTORY_MEMBERS
+A:CAPACITY_MAXIMUM_FINAL_JSON_RECORDS A:CAPACITY_HARD_ROOT_ENTRY_CAP
+A:CAPACITY_HARD_EVIDENCE_BYTE_CEILING A:CAPACITY_CALCULATED_EVIDENCE_BYTES
+A:CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX
+A:CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK
+A:CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK
+A:CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY A:CAPACITY_FIXTURE_INVENTORY_MEMBERS
+A:CAPACITY_FIXTURE_FINAL_JSON_RECORDS A:CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND
+A:CAPACITY_MAXIMUM_STATE_ROOT_CHARACTERS A:CAPACITY_MAXIMUM_DERIVED_PATH_CHARACTERS
+A:CAPACITY_HARD_PATH_CHARACTERS A:IMMEDIATE_DRIFT_SCENARIOS A:CONTINUOUS_DRIFT_SCENARIOS
+A:DRIFT_HASH_MISMATCHES A:LEASE_REJECTION_REASONS A:LEASE_TERMINAL_REASONS
+A:LEASE_REJECTION_ORDINALS A:BOUNDED_FAILURE_SCENARIOS A:BOUNDED_FAILURE_DETAILS
+A:PARENT_DEATH_CASES A:AUTHORIZATION_BINDING_KEYS A:AUTHORIZATION_BOUND_RECORD_PATTERNS
+A:RECORD_CONTRACT_SPECIFICATIONS A:LEASE_KEYS A:COMMAND_DEADLINE_KEYS A:COMMAND_DESCRIPTOR_KEYS
+A:CHILD_READY_KEYS A:COMMAND_TIMEOUT_KEYS A:JOB_RECONCILIATION_RECEIPT_KEYS
+A:TIMEOUT_PROPAGATION_KEYS A:PRESTART_KEYS A:BARRIER_KEYS A:FINGERPRINT_COMPONENTS
+A:MONITOR_OVERRUN_KEYS A:DRIFT_INJECTION_KEYS A:INTENDED_OPERATION_KEYS A:RULE_KEYS
+A:RULE_OPERATION_KEYS A:ACTIVE_STORE_RULE_KEYS A:FILTER_COLLECTION_KEYS A:FILTER_RECORD_KEYS
+A:SERVICE_KEYS A:PROFILE_KEYS A:MUTATION_INTENT_KEYS A:RULE_DISPOSITION_KEYS
+A:RULE_FINAL_SUCCESS_KEYS A:FAKE_CLEANUP_KEYS A:EVIDENCE_ITEM_KEYS A:CONSUMED_LEASE_KEYS
+A:OUTPUT_MANIFEST_KEYS A:COMMAND_OUTPUT_RECEIPT_KEYS A:COMMAND_OUTPUT_KEYS
+A:COMMAND_COMPLETE_KEYS A:TERMINAL_KEYS F:_refresh_then_preserve_gate_owned_ir_s1_evidence
+F:_minimal_environment F:_record_contract_manifest F:_matching_record_contracts
+F:_validate_canonical_json F:_canonical_bytes F:_reject_duplicate_object_pairs
+F:_canonical_capacity_sentinel
+F:_assert_canonical_capacity_sentinels_match_every_exact_byte_bound F:_capacity_contract
+F:_governing_identities F:_payload F:_state_root F:_coordinator_command F:_run_coordinator
+F:_run_broker F:_wait_for_path F:_wait_for_process_exit F:_read_json F:_authorization_binding
+F:_assert_authorization_binding F:_assert_present_authorization_bindings F:_hash_bundle
+F:_expected_rule_operation F:_assert_production_operation_shape F:_assert_mutation_ledger
+A:CONTINUOUS_REVALIDATION_BATCH_KEYS A:CONTINUOUS_REVALIDATION_SAMPLE_KEYS
+F:_assert_continuous_revalidation F:_assert_job_reconciliation_receipt
+F:_assert_command_timeout_evidence F:_assert_drift_injection F:_assert_recorded_processes_exited
+F:_assert_local_cleanup_evidence F:_assert_timeout_propagation F:_assert_cleanup_evidence
+F:_assert_bounded_failure F:_assert_record_contract_and_authorization F:_assert_command_deadline
+F:_assert_invariant_specific_lease_rejection F:_assert_lease_chain F:_assert_output_manifest
+F:_assert_evidence_inventory F:_assert_common_terminal F:_assert_output_slot_claims
+F:test_canonical_json_v1_and_candidate23_exact_registries_are_frozen
+F:test_exact_entry_paths_contain_every_rehearsal_scenario
+F:test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence
+F:test_capacity_cap_plus_one_is_rejected_before_state_or_authority
+F:test_invariant_specific_broker_failures_are_bounded
+F:test_parent_death_terminates_job_then_cleans_exact_fake_state
+F:test_terminal_is_semantically_deterministic_for_equivalent_rehearsals
+F:test_create_once_state_and_broker_request_replay_fail_closed
+F:test_broker_rejects_non_derived_and_reparse_request_paths
+F:test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation
+F:test_command_deadline_policy_has_no_optional_or_scenario_only_path
+F:test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state
+""",
+    )
+    actual_module_binding_surface: list[str] = []
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign):
+            if not (
+                len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name)
+                and isinstance(statement.targets[0].ctx, ast.Store)
+            ):
+                return False
+            actual_module_binding_surface.append(f"A:{statement.targets[0].id}")
+        elif isinstance(statement, ast.FunctionDef):
+            actual_module_binding_surface.append(f"F:{statement.name}")
+    if actual_module_binding_surface != expected_module_binding_surface:
+        return False
+    module_binding_names = tuple(
+        item.split(":", maxsplit=1)[1] for item in actual_module_binding_surface
+    )
+    if len(module_binding_names) != 143 or len(set(module_binding_names)) != 143:
+        return False
+    if any(isinstance(node, (ast.Global, ast.Nonlocal, ast.NamedExpr)) for node in ast.walk(tree)):
         return False
     target_name = "test_parent_death_terminates_job_then_cleans_exact_fake_state"
     expected_governed_function_names = (
@@ -1815,6 +2044,1196 @@ def test_parent_death_terminates_job_then_cleans_exact_fake_state(scenario: str,
     if len(expected_governed_name_set) != 31:
         return False
     fixture_name = "_refresh_then_preserve_gate_owned_ir_s1_evidence"
+    expected_remaining_function_names = (
+        "_canonical_capacity_sentinel",
+        "_assert_canonical_capacity_sentinels_match_every_exact_byte_bound",
+        "_run_coordinator",
+        "_run_broker",
+        "_assert_continuous_revalidation",
+        "_assert_command_timeout_evidence",
+        "_assert_drift_injection",
+        "_assert_bounded_failure",
+        "_assert_command_deadline",
+        "_assert_invariant_specific_lease_rejection",
+        "_assert_lease_chain",
+        "_assert_output_manifest",
+        "test_canonical_json_v1_and_candidate23_exact_registries_are_frozen",
+        "test_exact_entry_paths_contain_every_rehearsal_scenario",
+        "test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence",
+        "test_capacity_cap_plus_one_is_rejected_before_state_or_authority",
+        "test_invariant_specific_broker_failures_are_bounded",
+        "test_terminal_is_semantically_deterministic_for_equivalent_rehearsals",
+        "test_create_once_state_and_broker_request_replay_fail_closed",
+        "test_broker_rejects_non_derived_and_reparse_request_paths",
+        "test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation",
+        "test_command_deadline_policy_has_no_optional_or_scenario_only_path",
+        "test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state",
+    )
+    expected_remaining_source_chunks = (
+        r"""def _canonical_capacity_sentinel(schema: str, target_bytes: int) -> bytes:
+    empty = _canonical_bytes({'payload_padding': '', 'schema': schema})
+    assert len(empty) <= target_bytes
+    sentinel = _canonical_bytes({'payload_padding': 'X' * (target_bytes - len(empty)), 'schema': schema})
+    assert len(sentinel) == target_bytes
+    return sentinel
+def _assert_canonical_capacity_sentinels_match_every_exact_byte_bound() -> None:
+    sample = _canonical_capacity_sentinel('mrie.ir_s1_continuous_revalidation_sample.v1', 4096)
+    batch = _canonical_capacity_sentinel('mrie.ir_s1_continuous_revalidation_batch.v2', 2048 + CAPACITY_SAMPLES_PER_BATCH * len(sample) + 10)
+    inventory = _canonical_capacity_sentinel('mrie.ir_s1_evidence_inventory.v3', 1024 + CAPACITY_MAXIMUM_INVENTORY_MEMBERS * 640 + CAPACITY_MAXIMUM_INVENTORY_MEMBERS)
+    timeout_tail = _canonical_capacity_sentinel('mrie.ir_s1_command_timeout_observed.v5', 8192 + 9 * len(sample) + 9)
+    assert tuple(map(len, (sample, batch, inventory, timeout_tail))) == (4096, 43018, 58073, 45065)
+def _run_coordinator(rehearsal_id: str, scenario: str, *, timeout: float=35) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(_coordinator_command(rehearsal_id, scenario), cwd=ROOT, env=_minimal_environment(), stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=timeout)
+def _run_broker(request_path: Path) -> subprocess.CompletedProcess[bytes]:
+    environment = _minimal_environment()
+    process_temp = request_path.parent / 'process-temp'
+    if process_temp.is_dir():
+        environment['TEMP'] = str(process_temp)
+        environment['TMP'] = str(process_temp)
+    return subprocess.run([str(POWERSHELL), '-NoLogo', '-NoProfile', '-NonInteractive', '-File', str(BROKER), '-Mode', 'REHEARSE_TOOL', '-RequestPath', str(request_path)], cwd=ROOT, env=environment, stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=20)
+def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
+    paths = sorted(state_root.glob('continuous-revalidation-batch-*.json'))
+    prior_hash = '0' * 64
+    prior_sequence = 0
+    global_sample_sequence = 0
+    command_batch_counts: dict[int, int] = {}
+    observations: list[dict[str, Any]] = []
+    for global_batch_sequence, path in enumerate(paths, start=1):
+        assert path.name == f'continuous-revalidation-batch-{global_batch_sequence:04d}.json'
+        record = _read_json(path)
+        assert len(path.read_bytes()) <= 43018
+        assert set(record) == CONTINUOUS_REVALIDATION_BATCH_KEYS
+        assert record['schema'] == 'mrie.ir_s1_continuous_revalidation_batch.v2'
+        assert record['global_batch_sequence'] == global_batch_sequence
+        assert record['previous_batch_sequence'] == prior_sequence
+        assert record['previous_batch_sha256'] == prior_hash
+        assert record['capacity_contract_sha256'] == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+        samples = record['samples']
+        assert 1 <= record['sample_count'] == len(samples) <= CAPACITY_SAMPLES_PER_BATCH
+        command_ordinal = record['command_ordinal']
+        assert 1 <= command_ordinal <= CAPACITY_MAXIMUM_COMMANDS
+        command_batch_counts[command_ordinal] = command_batch_counts.get(command_ordinal, 0) + 1
+        assert command_batch_counts[command_ordinal] == record['command_batch_sequence']
+        assert command_batch_counts[command_ordinal] <= CAPACITY_MAXIMUM_BATCHES_PER_COMMAND
+        for sample in samples:
+            global_sample_sequence += 1
+            assert set(sample) == CONTINUOUS_REVALIDATION_SAMPLE_KEYS
+            assert len(_canonical_bytes(sample)) <= 4096
+            assert sample['cadence_sequence'] == global_sample_sequence
+            assert sample['command_ordinal'] == command_ordinal
+            assert 1 <= sample['command_sample_count'] <= CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
+            assert sample['evidence_basis'] == ('SYNTHETIC_CAPACITY_BOUNDARY' if scenario == 'fast_schedule_capacity_boundary' else 'ACTUAL_MONOTONIC_REVALIDATION')
+            observations.append(sample)
+        assert record['first_global_cadence_sequence'] == samples[0]['cadence_sequence']
+        assert record['last_global_cadence_sequence'] == samples[-1]['cadence_sequence']
+        batch_payload = {'authorization_payload_sha256': record['authorization_payload_sha256'], 'capacity_contract_sha256': record['capacity_contract_sha256'], 'command_batch_sequence': record['command_batch_sequence'], 'command_deadline_monotonic_ticks': record['command_deadline_monotonic_ticks'], 'command_deadline_sha256': record['command_deadline_sha256'], 'command_ordinal': record['command_ordinal'], 'first_global_cadence_sequence': record['first_global_cadence_sequence'], 'global_batch_sequence': record['global_batch_sequence'], 'last_global_cadence_sequence': record['last_global_cadence_sequence'], 'previous_batch_sequence': record['previous_batch_sequence'], 'previous_batch_sha256': record['previous_batch_sha256'], 'sample_count': record['sample_count'], 'samples': record['samples']}
+        assert record['batch_sha256'] == hashlib.sha256(_canonical_bytes(batch_payload)).hexdigest().upper()
+        prior_sequence = global_batch_sequence
+        prior_hash = record['batch_sha256']
+    assert len(paths) <= CAPACITY_MAXIMUM_BATCHES_TOTAL
+    assert global_sample_sequence <= CAPACITY_MAXIMUM_SAMPLES_TOTAL
+    prior_observed_ticks = 0
+    for observation in observations:
+        observed_ticks = int(observation['observed_monotonic_ticks'])
+        admitted_ticks = int(observation['admitted_monotonic_ticks'])
+        assert observed_ticks > prior_observed_ticks
+        assert admitted_ticks >= observed_ticks
+        assert observation['previous_observed_monotonic_ticks'] == ('NONE' if prior_observed_ticks == 0 else str(prior_observed_ticks))
+        expected_hashes = _hash_bundle(observation, 'expected')
+        observed_hashes = _hash_bundle(observation, 'observed')
+        mismatches = {component for component in FINGERPRINT_COMPONENTS if expected_hashes[component] != observed_hashes[component]}
+        expected_classification = {('ACTUAL_MONOTONIC_REVALIDATION', 'MATCH'): 'ORDINARY_MONITORING_MATCH', ('ACTUAL_MONOTONIC_REVALIDATION', 'DRIFT'): 'ORDINARY_MONITORING_DRIFT', ('SYNTHETIC_CAPACITY_BOUNDARY', 'MATCH'): 'SYNTHETIC_CAPACITY_MATCH'}.get((observation['evidence_basis'], observation['state']))
+        assert expected_classification is not None
+        assert observation['classification'] == expected_classification
+        if observation['state'] == 'MATCH':
+            assert observation['drift_component'] == 'NONE'
+            assert not mismatches
+        else:
+            assert observation['state'] == 'DRIFT'
+            assert observation['drift_component'] in DRIFT_HASH_MISMATCHES
+            assert mismatches == DRIFT_HASH_MISMATCHES[observation['drift_component']]
+        prior_observed_ticks = observed_ticks
+    drift_observations = [item for item in observations if item['state'] == 'DRIFT']
+    if scenario in CONTINUOUS_DRIFT_SCENARIOS:
+        assert drift_observations
+        assert drift_observations[0]['cadence_sequence'] == 3
+        assert drift_observations[0]['drift_component'] == CONTINUOUS_DRIFT_SCENARIOS[scenario]
+    else:
+        assert not drift_observations
+    if scenario == 'monitor_overrun':
+        assert len(paths) == 1
+        assert global_sample_sequence == CAPACITY_SAMPLES_PER_BATCH
+        assert not (state_root / 'continuous-revalidation-batch-0002.json').exists()
+        overrun_path = state_root / 'monitor-overrun-observed-0001.json'
+        overrun = _read_json(overrun_path)
+        deadline_path = state_root / 'command-deadline-0001.json'
+        deadline = _read_json(deadline_path)
+        cadence_ticks = int(observations[-1]['cadence_ticks'])
+        assert set(overrun) == MONITOR_OVERRUN_KEYS
+        _assert_authorization_binding(state_root, overrun)
+        assert overrun['schema'] == 'mrie.ir_s1_monitor_overrun.v6'
+        assert overrun['capacity_contract_sha256'] == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+        assert overrun['command_ordinal'] == 1
+        assert overrun['command_deadline_sha256'] == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
+        assert overrun['last_admitted_cadence_sequence'] == global_sample_sequence
+        assert overrun['deadline_precedence_checked'] is True
+        assert overrun['active_processes_at_terminal_observation'] == 0
+        assert overrun['fixture_child_terminated'] is True
+        assert overrun['termination_exit_code'] == 409
+        assert overrun['sample_admitted'] is False
+        assert overrun['observed_terminal_signal'] == 'CHILD_EXITED'
+        assert int(overrun['missed_interval_deadline_ticks']) == int(overrun['scheduled_monotonic_ticks']) + cadence_ticks
+        assert int(overrun['observed_monotonic_ticks']) >= int(overrun['missed_interval_deadline_ticks'])
+        assert int(overrun['observed_monotonic_ticks']) < int(deadline['deadline_monotonic_ticks'])
+    else:
+        assert not list(state_root.glob('monitor-overrun-observed-*.json'))
+    if scenario in TIMEOUT_SCENARIOS:
+        _assert_command_timeout_evidence(state_root, scenario, paths)""",
+        r"""def _assert_command_timeout_evidence(state_root: Path, scenario: str, cadence_paths: list[Path]) -> None:
+    batch_records = [_read_json(path) for path in cadence_paths]
+    total_samples = sum((record['sample_count'] for record in batch_records))
+    timeout_path = state_root / 'command-timeout-observed-0001.json'
+    timeout = _read_json(timeout_path)
+    assert len(timeout_path.read_bytes()) <= 8192
+    assert set(timeout) == COMMAND_TIMEOUT_KEYS
+    _assert_authorization_binding(state_root, timeout)
+    assert timeout['schema'] == 'mrie.ir_s1_command_timeout_observed.v5'
+    assert timeout['scenario'] == scenario
+    assert timeout['command_ordinal'] == 1
+    assert timeout['reason'] == 'MAXIMUM_MONOTONIC_DEADLINE_EXPIRED'
+    assert timeout['timeout_expired'] is True
+    assert timeout['post_deadline_sample_admitted'] is False
+    assert timeout['post_deadline_terminal_outcome_admitted'] is False
+    assert timeout['job_stop_requested'] is True
+    reconciliation = timeout['job_reconciliation_receipt']
+    _assert_job_reconciliation_receipt(reconciliation, purpose='COMMAND_DEADLINE_EXPIRY', exit_code=408, first_observation_failed=scenario == 'posttermination_observation_failure')
+    assert timeout['job_reconciliation_receipt_sha256'] == hashlib.sha256(_canonical_bytes(reconciliation)).hexdigest().upper()
+    deadline_path = state_root / 'command-deadline-0001.json'
+    deadline = _read_json(deadline_path)
+    deadline_ticks = int(deadline['deadline_monotonic_ticks'])
+    observed_ticks = int(timeout['observed_monotonic_ticks'])
+    reconciled_ticks = int(reconciliation['completed_monotonic_ticks'])
+    tail_disposition = timeout['uncommitted_tail_disposition']
+    expected_last_sequence = total_samples
+    if tail_disposition == 'PREDEADLINE_UNCOMMITTED_DIAGNOSTIC':
+        expected_last_sequence += timeout['uncommitted_tail_count']
+    assert timeout['command_deadline_sha256'] == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
+    assert timeout['command_deadline_issued_monotonic_ticks'] == deadline['issued_monotonic_ticks']
+    assert timeout['deadline_monotonic_ticks'] == str(deadline_ticks)
+    assert timeout['command_deadline_duration_milliseconds'] == deadline['command_deadline_duration_milliseconds']
+    assert timeout['command_deadline_policy'] == deadline['command_deadline_policy']
+    assert timeout['command_maximum_duration_milliseconds'] == deadline['command_maximum_duration_milliseconds']
+    assert timeout['monotonic_frequency'] == deadline['monotonic_frequency']
+    assert observed_ticks >= deadline_ticks
+    assert reconciled_ticks >= observed_ticks
+    assert timeout['last_admitted_cadence_sequence'] == expected_last_sequence
+    assert timeout['capacity_contract_sha256'] == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+    expected_durable_hash = batch_records[-1]['batch_sha256'] if batch_records else '0' * 64
+    if tail_disposition == 'FLUSH_CROSSED_DEADLINE_NOT_ADMITTED':
+        expected_durable_hash = batch_records[-1]['previous_batch_sha256']
+    assert timeout['durable_batch_chain_sha256'] == expected_durable_hash
+    assert 0 <= timeout['uncommitted_tail_count'] < CAPACITY_SAMPLES_PER_BATCH
+    assert timeout['uncommitted_tail_disposition'] in {'NONE', 'PREDEADLINE_UNCOMMITTED_DIAGNOSTIC', 'FLUSH_CROSSED_DEADLINE_NOT_ADMITTED'}
+    if batch_records and tail_disposition != 'PREDEADLINE_UNCOMMITTED_DIAGNOSTIC':
+        last = batch_records[-1]['samples'][-1]
+        assert timeout['last_admitted_monotonic_ticks'] == last['observed_monotonic_ticks']
+        assert timeout['last_admission_monotonic_ticks'] == last['admitted_monotonic_ticks']
+        assert int(timeout['last_admitted_monotonic_ticks']) < deadline_ticks
+        assert int(timeout['last_admission_monotonic_ticks']) < deadline_ticks
+    elif expected_last_sequence == 0:
+        assert timeout['last_admitted_monotonic_ticks'] == 'NONE'
+        assert timeout['last_admission_monotonic_ticks'] == 'NONE'
+    else:
+        assert 0 < int(timeout['last_admitted_monotonic_ticks']) < deadline_ticks
+        assert 0 < int(timeout['last_admission_monotonic_ticks']) < deadline_ticks
+    sequence_proof = {'command_ordinal': 1, 'deadline_monotonic_ticks': str(deadline_ticks), 'last_admitted_cadence_sequence': expected_last_sequence, 'last_admitted_monotonic_ticks': timeout['last_admitted_monotonic_ticks'], 'last_admission_monotonic_ticks': timeout['last_admission_monotonic_ticks'], 'post_deadline_sample_admitted': False, 'post_deadline_terminal_outcome_admitted': False}
+    assert timeout['no_post_deadline_sequence_proof_sha256'] == hashlib.sha256(_canonical_bytes(sequence_proof)).hexdigest().upper()
+    assert not (state_root / f'continuous-revalidation-batch-{len(cadence_paths) + 1:04d}.json').exists()
+    if scenario in {'command_timeout', 'hung_ordinary_command'}:
+        assert reconciliation['first_posttermination_observation_active_processes'] == 0
+        assert not (state_root / 'command-output-0001.json').exists()
+        assert not (state_root / 'command-complete-0001.json').exists()
+    elif scenario == 'deadline_cadence_collision':
+        assert timeout['precedence_stage'] == 'FORCED_COLLISION_WAKE'
+        assert timeout['competing_terminal_signal'] == 'NOT_OBSERVED_DEADLINE_PRECEDENCE'
+        assert reconciliation['first_posttermination_observation_active_processes'] == 0
+        assert (state_root / 'command-output-0001.json').is_file()
+        assert (state_root / 'command-complete-0001.json').is_file()
+        assert not list(state_root.glob('monitor-overrun-observed-*.json'))
+        assert cadence_paths
+        cadence_ticks = int(batch_records[-1]['samples'][-1]['cadence_ticks'])
+        assert observed_ticks >= int(timeout['scheduled_monotonic_ticks']) + cadence_ticks
+        completed = _read_json(state_root / 'command-complete-0001.json')
+        assert int(completed['admitted_monotonic_ticks']) < deadline_ticks <= observed_ticks
+    elif scenario == 'completion_handoff_deadline_crossing':
+        assert timeout['precedence_stage'] == 'AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF'
+        assert timeout['competing_terminal_signal'] == 'CHILD_EXITED'
+        assert reconciliation['first_posttermination_observation_active_processes'] == 0
+        assert not (state_root / 'command-deadline-0002.json').exists()
+        assert (state_root / 'command-output-0001.json').is_file()
+        assert (state_root / 'command-complete-0001.json').is_file()
+    elif scenario == 'deadline_revalidation_crossing':
+        assert timeout['precedence_stage'].endswith('_AFTER_RETAINED_DEADLINE_REVALIDATION')
+        assert reconciliation['first_posttermination_observation_active_processes'] == 0
+    elif scenario == 'delayed_permit_consumption':
+        assert timeout['precedence_stage'] == 'AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF_PERMIT_CONSUMPTION'
+        assert timeout['competing_terminal_signal'] == 'CHILD_EXITED'
+        assert reconciliation['first_posttermination_observation_active_processes'] == 0
+    elif scenario == 'next_deadline_transition_pause':
+        assert timeout['precedence_stage'] == 'IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE_FINAL_ADJACENT_CONSUMPTION'
+        assert (state_root / 'child-ready-0002.json').is_file()
+        for absent_name in ('command-deadline-0002.json', 'prestart-revalidation-0002.json', 'start-lease-0002.json', 'lease-consumed-0002.json', 'child-running-0002.json', 'command-output-0002.json', 'command-complete-0002.json'):
+            assert not (state_root / absent_name).exists()
+    elif scenario == 'posttermination_observation_failure':
+        assert reconciliation['first_posttermination_observation_outcome'] == 'FAILED'
+        assert reconciliation['first_posttermination_observation_active_processes'] is None
+    else:
+        assert scenario == 'batch_flush_deadline_crossing'
+        assert timeout['precedence_stage'].startswith('AFTER_CONTINUOUS_BATCH_WRITE')
+        assert timeout['uncommitted_tail_disposition'] == 'FLUSH_CROSSED_DEADLINE_NOT_ADMITTED'
+        assert timeout['uncommitted_tail_count'] == 0
+        assert reconciliation['first_posttermination_observation_active_processes'] == 0
+        assert timeout['last_admitted_cadence_sequence'] == CAPACITY_SAMPLES_PER_BATCH
+        assert len(batch_records) == 1
+        assert batch_records[0]['global_batch_sequence'] == 1
+        assert timeout['durable_batch_chain_sha256'] == '0' * 64
+        assert not (state_root / 'continuous-revalidation-batch-0002.json').exists()
+def _assert_drift_injection(state_root: Path, scenario: str) -> None:
+    paths = sorted(state_root.glob('drift-injection-*.json'))
+    drift_scenarios = IMMEDIATE_DRIFT_SCENARIOS | CONTINUOUS_DRIFT_SCENARIOS
+    if scenario not in drift_scenarios:
+        assert not paths
+        return
+    assert [path.name for path in paths] == ['drift-injection-0001.json']
+    injection = _read_json(paths[0])
+    assert set(injection) == DRIFT_INJECTION_KEYS
+    _assert_authorization_binding(state_root, injection)
+    assert injection['schema'] == 'mrie.ir_s1_drift_injection.v1'
+    assert injection['command_ordinal'] == 1
+    assert injection['component'] == drift_scenarios[scenario]
+    assert injection['cadence_sample_admitted'] is False
+    assert int(injection['monotonic_frequency']) > 0
+    assert int(injection['injected_monotonic_ticks']) > 0
+    assert re.fullmatch('[0-9A-F]{64}', injection['expected_pre_backend_sha256'])
+    assert re.fullmatch('[0-9A-F]{64}', injection['intended_post_backend_sha256'])
+    assert injection['expected_pre_backend_sha256'] != injection['intended_post_backend_sha256']
+    assert injection['expected_pre_backend_sha256'] == _read_json(state_root / 'barrier-ready.json')['fake_backend_sha256']
+    if scenario in IMMEDIATE_DRIFT_SCENARIOS:
+        assert injection['classification_mode'] == 'INJECTION_IMMEDIATE'
+        assert injection['classification_performed'] is True
+        assert injection['trigger_after_cadence_sequence'] == 0
+        assert not list(state_root.glob('continuous-revalidation-batch-*.json'))
+    else:
+        assert injection['classification_mode'] == 'ORDINARY_MONITORING_DEFERRED'
+        assert injection['classification_performed'] is False
+        assert injection['trigger_after_cadence_sequence'] == 2
+        observations = [sample for batch_path in sorted(state_root.glob('continuous-revalidation-batch-*.json')) for sample in _read_json(batch_path)['samples']]
+        assert len(observations) >= 3
+        trigger = observations[1]
+        detection = observations[2]
+        assert int(injection['injected_monotonic_ticks']) >= int(trigger['observed_monotonic_ticks'])
+        assert detection['observed_backend_sha256'] == injection['intended_post_backend_sha256']
+def _assert_bounded_failure(state_root: Path, expected_detail: str) -> dict[str, Any]:
+    failure = _read_json(state_root / 'failure.json')
+    assert set(failure) == AUTHORIZATION_BINDING_KEYS | {'detail', 'mode', 'schema', 'status'}
+    _assert_authorization_binding(state_root, failure)
+    assert failure['detail'] == expected_detail
+    assert failure['mode'] == 'REHEARSE_TOOL'
+    assert failure['schema'] == 'mrie.ir_s1_boundary_tool_failure.v1'
+    assert failure['status'] == 'FAIL_SYNTHETIC'
+    assert not (state_root / 'terminal.json').exists()
+    assert not (state_root / 'evidence-inventory.json').exists()
+    assert not (state_root / 'rehearsal-output-manifest.json').exists()
+    _assert_present_authorization_bindings(state_root)
+    return failure""",
+        r"""def _assert_command_deadline(state_root: Path, scenario: str, ordinal: int) -> dict[str, Any]:
+    path = state_root / f'command-deadline-{ordinal:04d}.json'
+    deadline = _read_json(path)
+    child_ready_path = state_root / f'child-ready-{ordinal:04d}.json'
+    child_ready = _read_json(child_ready_path)
+    assert set(child_ready) == CHILD_READY_KEYS
+    assert child_ready['schema'] == 'mrie.ir_s1_suspended_child.v2'
+    assert child_ready['command_ordinal'] == ordinal
+    assert child_ready['job_membership_verified'] is True
+    assert child_ready['sole_job_member_verified'] is True
+    assert child_ready['suspended'] is True
+    assert child_ready['suspended_state_verified'] is True
+    descriptor = child_ready['command_descriptor']
+    assert set(descriptor) == COMMAND_DESCRIPTOR_KEYS
+    assert set(descriptor['environment']) == {'SystemRoot', 'TEMP', 'TMP', 'WINDIR'}
+    assert descriptor['schema'] == COMMAND_DESCRIPTOR_SCHEMA
+    descriptor_sha256 = hashlib.sha256(_canonical_bytes(descriptor)).hexdigest().upper()
+    assert child_ready['command_descriptor_sha256'] == descriptor_sha256
+    assert set(deadline) == COMMAND_DEADLINE_KEYS
+    _assert_authorization_binding(state_root, deadline)
+    assert deadline['schema'] == 'mrie.ir_s1_command_deadline.v5'
+    assert deadline['scenario'] == scenario
+    assert deadline['command_ordinal'] == ordinal
+    child_ready_sha256 = hashlib.sha256(child_ready_path.read_bytes()).hexdigest().upper()
+    expected_binding = {'authorization_payload_sha256': deadline['authorization_payload_sha256'], 'child_process_creation_filetime_utc': child_ready['process_creation_filetime_utc'], 'child_process_id': child_ready['process_id'], 'child_process_image_path': child_ready['process_image_path'], 'child_ready_sha256': child_ready_sha256, 'command_descriptor_sha256': descriptor_sha256, 'command_ordinal': ordinal, 'job_name': descriptor['job_name'], 'scenario': scenario}
+    assert deadline['child_ready_sha256'] == child_ready_sha256
+    assert deadline['command_descriptor_sha256'] == descriptor_sha256
+    assert deadline['child_process_id'] == child_ready['process_id']
+    assert deadline['child_process_creation_filetime_utc'] == child_ready['process_creation_filetime_utc']
+    assert deadline['child_process_image_path'] == child_ready['process_image_path']
+    assert deadline['command_binding_sha256'] == hashlib.sha256(_canonical_bytes(expected_binding)).hexdigest().upper()
+    shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
+    expected_duration = SHORT_FIXTURE_DEADLINE_MILLISECONDS if shorter_fixture else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+    expected_policy = 'AUTHORIZED_SHORTER_FIXTURE' if shorter_fixture else 'UNIVERSAL_MAXIMUM'
+    assert deadline['command_deadline_duration_milliseconds'] == expected_duration
+    assert deadline['command_deadline_policy'] == expected_policy
+    assert deadline['command_maximum_duration_milliseconds'] == COMMAND_MAXIMUM_DURATION_MILLISECONDS
+    issued = int(deadline['issued_monotonic_ticks'])
+    duration_ticks = int(deadline['duration_ticks'])
+    deadline_ticks = int(deadline['deadline_monotonic_ticks'])
+    frequency = int(deadline['monotonic_frequency'])
+    assert issued > 0
+    assert frequency > 0
+    assert duration_ticks == (frequency * expected_duration + 999) // 1000
+    assert deadline_ticks == issued + duration_ticks
+    assert deadline_ticks > issued
+    predecessor_fields = {'predecessor_checked_monotonic_ticks', 'predecessor_command_complete_sha256', 'predecessor_command_deadline_sha256', 'predecessor_command_ordinal', 'predecessor_command_output_sha256', 'predecessor_gate_sequence', 'predecessor_lease_consumed_sha256', 'predecessor_start_lease_sha256', 'predecessor_transition_binding_sha256'}
+    assert predecessor_fields <= set(deadline)
+    if ordinal == 1:
+        assert deadline['predecessor_command_ordinal'] == 0
+        assert deadline['predecessor_gate_sequence'] == 0
+        for field in predecessor_fields - {'predecessor_command_ordinal', 'predecessor_gate_sequence'}:
+            assert deadline[field] == 'NONE'
+    else:
+        predecessor_ordinal = ordinal - 1
+        predecessor_paths = {'deadline': state_root / f'command-deadline-{predecessor_ordinal:04d}.json', 'start_lease': state_root / f'start-lease-{predecessor_ordinal:04d}.json', 'lease_consumed': state_root / f'lease-consumed-{predecessor_ordinal:04d}.json', 'command_output': state_root / f'command-output-{predecessor_ordinal:04d}.json', 'command_complete': state_root / f'command-complete-{predecessor_ordinal:04d}.json'}
+        predecessor_records = {name: _read_json(predecessor_path) for name, predecessor_path in predecessor_paths.items()}
+        predecessor_hashes = {name: hashlib.sha256(predecessor_path.read_bytes()).hexdigest().upper() for name, predecessor_path in predecessor_paths.items()}
+        assert deadline['predecessor_command_ordinal'] == predecessor_ordinal
+        assert 0 < int(deadline['predecessor_checked_monotonic_ticks']) < issued
+        assert deadline['predecessor_gate_sequence'] > 0
+        assert deadline['predecessor_command_deadline_sha256'] == predecessor_hashes['deadline']
+        assert deadline['predecessor_start_lease_sha256'] == predecessor_hashes['start_lease']
+        assert deadline['predecessor_lease_consumed_sha256'] == predecessor_hashes['lease_consumed']
+        assert deadline['predecessor_command_output_sha256'] == predecessor_hashes['command_output']
+        assert deadline['predecessor_command_complete_sha256'] == predecessor_hashes['command_complete']
+        predecessor_deadline = predecessor_records['deadline']
+        transition_binding = {'child_process_creation_filetime_utc': predecessor_deadline['child_process_creation_filetime_utc'], 'child_process_id': predecessor_deadline['child_process_id'], 'child_process_image_path': predecessor_deadline['child_process_image_path'], 'child_ready_sha256': predecessor_deadline['child_ready_sha256'], 'command_complete_sha256': predecessor_hashes['command_complete'], 'command_binding_sha256': predecessor_deadline['command_binding_sha256'], 'command_descriptor_sha256': predecessor_deadline['command_descriptor_sha256'], 'command_output_sha256': predecessor_hashes['command_output'], 'command_ordinal': predecessor_ordinal, 'deadline_sha256': predecessor_hashes['deadline'], 'gate_sequence': deadline['predecessor_gate_sequence'], 'lease_binding_state': 'CONSUMED', 'lease_consumed_sha256': predecessor_hashes['lease_consumed'], 'lease_sha256': predecessor_hashes['start_lease'], 'next_command_binding_sha256': deadline['command_binding_sha256'], 'stage': 'IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE', 'transition': 'ISSUE_NEXT_COMMAND_DEADLINE'}
+        assert deadline['predecessor_transition_binding_sha256'] == hashlib.sha256(_canonical_bytes(transition_binding)).hexdigest().upper()
+    return deadline
+def _assert_invariant_specific_lease_rejection(state_root: Path, scenario: str) -> None:
+    rejected_ordinal = LEASE_REJECTION_ORDINALS[scenario]
+    expected_count = 2 if scenario == 'duplicate_revalidation' else 1
+    barrier = _read_json(state_root / 'barrier-ready.json')
+    assert set(barrier) == BARRIER_KEYS
+    _assert_authorization_binding(state_root, barrier)
+    assert barrier['schema'] == 'mrie.ir_s1_fake_barrier_ready.v1'
+    assert barrier['lease_sequence'] == 0
+    assert barrier['revalidation_sequence'] == 0
+    assert barrier['job_active_processes'] == 0
+    lease_paths = sorted(state_root.glob('start-lease-*.json'))
+    prestart_paths = sorted(state_root.glob('prestart-revalidation-*.json'))
+    assert len(lease_paths) == expected_count
+    assert len(prestart_paths) == expected_count
+    observed_nonces: list[str] = []
+    for ordinal, (lease_path, prestart_path) in enumerate(zip(lease_paths, prestart_paths, strict=True), start=1):
+        suffix = f'{ordinal:04d}'
+        assert lease_path.name == f'start-lease-{suffix}.json'
+        assert prestart_path.name == f'prestart-revalidation-{suffix}.json'
+        lease_bytes = lease_path.read_bytes()
+        prestart_bytes = prestart_path.read_bytes()
+        lease = _read_json(lease_path)
+        prestart = _read_json(prestart_path)
+        deadline = _assert_command_deadline(state_root, scenario, ordinal)
+        assert set(lease) == LEASE_KEYS
+        assert set(prestart) == PRESTART_KEYS
+        _assert_authorization_binding(state_root, lease)
+        _assert_authorization_binding(state_root, prestart)
+        assert lease['schema'] == 'mrie.ir_s1_start_lease.v3'
+        assert prestart['schema'] == 'mrie.ir_s1_fake_prestart_revalidation.v1'
+        assert lease['prestart_revalidation_sha256'] == hashlib.sha256(prestart_bytes).hexdigest().upper()
+        assert lease['command_ordinal'] == ordinal
+        assert lease['command_deadline_sha256'] == hashlib.sha256((state_root / f'command-deadline-{suffix}.json').read_bytes()).hexdigest().upper()
+        assert lease['command_deadline_monotonic_ticks'] == deadline['deadline_monotonic_ticks']
+        assert lease['command_deadline_duration_milliseconds'] == deadline['command_deadline_duration_milliseconds']
+        assert lease['command_deadline_policy'] == deadline['command_deadline_policy']
+        assert lease['command_binding_sha256'] == deadline['command_binding_sha256']
+        assert lease['command_descriptor_sha256'] == deadline['command_descriptor_sha256']
+        assert lease['child_ready_sha256'] == deadline['child_ready_sha256']
+        assert lease['process_id'] == deadline['child_process_id']
+        assert lease['process_creation_filetime_utc'] == deadline['child_process_creation_filetime_utc']
+        assert lease['process_image_path'] == deadline['child_process_image_path']
+        assert lease['command_maximum_duration_milliseconds'] == deadline['command_maximum_duration_milliseconds']
+        assert lease['process_id'] == _read_json(state_root / f'child-ready-{suffix}.json')['process_id']
+        assert lease['job_name'] == barrier['job_name']
+        assert lease['expected_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert lease['observed_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert prestart['expected_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert prestart['observed_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert prestart['expected_rule_filter_fingerprint_sha256'] == barrier['rule_filter_fingerprint_sha256']
+        assert prestart['observed_rule_filter_fingerprint_sha256'] == barrier['rule_filter_fingerprint_sha256']
+        assert prestart['expected_service_profile_fingerprint_sha256'] == barrier['service_profile_fingerprint_sha256']
+        assert prestart['observed_service_profile_fingerprint_sha256'] == barrier['service_profile_fingerprint_sha256']
+        assert prestart['state'] == 'MATCH'
+        assert lease['sequence'] == ordinal
+        assert re.fullmatch('lease-[a-f0-9]{24}-[0-9]{4}', lease['lease_nonce'])
+        observed_nonces.append(lease['lease_nonce'])
+        expected_revalidation = ordinal
+        if scenario == 'skipped_revalidation':
+            expected_revalidation = 2
+        elif scenario == 'duplicate_revalidation' and ordinal == 2:
+            expected_revalidation = 1
+        assert prestart['revalidation_sequence'] == expected_revalidation
+        assert lease['revalidation_sequence'] == expected_revalidation
+        rule_matches = lease['rule_filter_fingerprint_sha256'] == barrier['rule_filter_fingerprint_sha256']
+        service_matches = lease['service_profile_fingerprint_sha256'] == barrier['service_profile_fingerprint_sha256']
+        if scenario == 'fingerprint_mismatch':
+            assert rule_matches is not service_matches
+        else:
+            assert rule_matches
+            assert service_matches
+        issued = int(lease['issued_monotonic_ticks'])
+        expiry = int(lease['expires_monotonic_ticks'])
+        assert issued > 0
+        assert int(lease['monotonic_frequency']) > 0
+        assert expiry > issued
+        if ordinal == rejected_ordinal:
+            rejection = _read_json(state_root / f'lease-rejected-{suffix}.json')
+            assert rejection == {'command_ordinal': ordinal, 'reason': LEASE_REJECTION_REASONS[scenario], 'schema': 'mrie.ir_s1_start_lease_rejection.v1'}
+            assert not (state_root / f'lease-consumed-{suffix}.json').exists()
+            assert not (state_root / f'child-running-{suffix}.json').exists()
+            assert not (state_root / f'command-output-{suffix}.json').exists()
+            assert not (state_root / f'command-complete-{suffix}.json').exists()
+        else:
+            consumed_path = state_root / f'lease-consumed-{suffix}.json'
+            consumed = _read_json(consumed_path)
+            assert set(consumed) == CONSUMED_LEASE_KEYS
+            _assert_authorization_binding(state_root, consumed)
+            assert consumed['lease_sha256'] == hashlib.sha256(lease_bytes).hexdigest().upper()
+            assert consumed['lease_nonce'] == lease['lease_nonce']
+            assert consumed['revalidation_sequence'] == expected_revalidation
+            assert consumed['sequence'] == ordinal
+            assert (state_root / f'child-running-{suffix}.json').is_file()
+            assert (state_root / f'command-complete-{suffix}.json').is_file()
+    assert len(observed_nonces) == len(set(observed_nonces))""",
+        r"""def _assert_lease_chain(state_root: Path, scenario: str) -> None:
+    if scenario in LEASE_REJECTION_REASONS:
+        _assert_invariant_specific_lease_rejection(state_root, scenario)
+        return
+    barrier_path = state_root / 'barrier-ready.json'
+    if scenario in {'mutate_then_throw', 'stale_state'}:
+        assert not barrier_path.exists()
+        assert not list(state_root.glob('prestart-revalidation-*.json'))
+        assert not list(state_root.glob('start-lease-*.json'))
+        return
+    barrier = _read_json(barrier_path)
+    assert set(barrier) == BARRIER_KEYS
+    _assert_authorization_binding(state_root, barrier)
+    assert barrier['schema'] == 'mrie.ir_s1_fake_barrier_ready.v1'
+    assert barrier['lease_sequence'] == 0
+    assert barrier['revalidation_sequence'] == 0
+    assert barrier['job_active_processes'] == 0
+    assert barrier['policy_backend'] == 'PROJECT_LOCAL_FAKE'
+    expected_count = 2 if scenario in {'success', 'replayed_lease', 'fast_schedule_capacity_boundary'} else 1
+    leases = sorted(state_root.glob('start-lease-*.json'))
+    prestarts = sorted(state_root.glob('prestart-revalidation-*.json'))
+    assert len(leases) == expected_count
+    assert len(prestarts) == expected_count
+    first_nonce: str | None = None
+    for ordinal, (lease_path, prestart_path) in enumerate(zip(leases, prestarts, strict=True), start=1):
+        suffix = f'{ordinal:04d}'
+        assert lease_path.name == f'start-lease-{suffix}.json'
+        assert prestart_path.name == f'prestart-revalidation-{suffix}.json'
+        lease_bytes = lease_path.read_bytes()
+        prestart_bytes = prestart_path.read_bytes()
+        lease = _read_json(lease_path)
+        prestart = _read_json(prestart_path)
+        deadline = _assert_command_deadline(state_root, scenario, ordinal)
+        assert set(lease) == LEASE_KEYS
+        assert set(prestart) == PRESTART_KEYS
+        assert lease['schema'] == 'mrie.ir_s1_start_lease.v3'
+        assert prestart['schema'] == 'mrie.ir_s1_fake_prestart_revalidation.v1'
+        assert prestart['state'] == 'MATCH'
+        assert lease['authorization_id'] == barrier['authorization_id']
+        assert lease['authorization_envelope_sha256'] == barrier['authorization_envelope_sha256']
+        assert lease['authorization_payload_sha256'] == barrier['authorization_payload_sha256']
+        assert prestart['authorization_id'] == barrier['authorization_id']
+        assert prestart['authorization_envelope_sha256'] == barrier['authorization_envelope_sha256']
+        assert prestart['authorization_payload_sha256'] == barrier['authorization_payload_sha256']
+        assert lease['expected_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert lease['observed_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert lease['rule_filter_fingerprint_sha256'] == barrier['rule_filter_fingerprint_sha256']
+        assert lease['service_profile_fingerprint_sha256'] == barrier['service_profile_fingerprint_sha256']
+        assert prestart['expected_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert prestart['observed_fake_backend_sha256'] == barrier['fake_backend_sha256']
+        assert prestart['expected_rule_filter_fingerprint_sha256'] == barrier['rule_filter_fingerprint_sha256']
+        assert prestart['observed_rule_filter_fingerprint_sha256'] == barrier['rule_filter_fingerprint_sha256']
+        assert prestart['expected_service_profile_fingerprint_sha256'] == barrier['service_profile_fingerprint_sha256']
+        assert prestart['observed_service_profile_fingerprint_sha256'] == barrier['service_profile_fingerprint_sha256']
+        assert lease['prestart_revalidation_sha256'] == hashlib.sha256(prestart_bytes).hexdigest().upper()
+        assert lease['revalidation_sequence'] == ordinal
+        assert prestart['revalidation_sequence'] == ordinal
+        assert lease['command_ordinal'] == ordinal
+        assert lease['command_deadline_sha256'] == hashlib.sha256((state_root / f'command-deadline-{suffix}.json').read_bytes()).hexdigest().upper()
+        assert lease['command_deadline_monotonic_ticks'] == deadline['deadline_monotonic_ticks']
+        assert lease['command_deadline_duration_milliseconds'] == deadline['command_deadline_duration_milliseconds']
+        assert lease['command_deadline_policy'] == deadline['command_deadline_policy']
+        assert lease['command_maximum_duration_milliseconds'] == deadline['command_maximum_duration_milliseconds']
+        assert int(lease['issued_monotonic_ticks']) > 0
+        assert int(lease['monotonic_frequency']) > 0
+        assert re.fullmatch('lease-[a-f0-9]{24}-[0-9]{4}', lease['lease_nonce'])
+        if ordinal == 1:
+            first_nonce = lease['lease_nonce']
+        if scenario == 'stale_lease':
+            assert lease['expires_monotonic_ticks'] == '0'
+            rejection = _read_json(state_root / f'lease-rejected-{suffix}.json')
+            assert rejection == {'command_ordinal': ordinal, 'reason': 'STALE', 'schema': 'mrie.ir_s1_start_lease_rejection.v1'}
+            assert not (state_root / f'lease-consumed-{suffix}.json').exists()
+            assert not (state_root / f'child-running-{suffix}.json').exists()
+        elif scenario == 'replayed_lease' and ordinal == 2:
+            assert lease['sequence'] == 1
+            assert lease['lease_nonce'] == first_nonce
+            rejection = _read_json(state_root / f'lease-rejected-{suffix}.json')
+            assert rejection == {'command_ordinal': ordinal, 'reason': 'NONCE_REPLAYED', 'schema': 'mrie.ir_s1_start_lease_rejection.v1'}
+            assert not (state_root / f'lease-consumed-{suffix}.json').exists()
+            assert not (state_root / f'child-running-{suffix}.json').exists()
+        else:
+            assert lease['sequence'] == ordinal
+            assert int(lease['expires_monotonic_ticks']) > int(lease['issued_monotonic_ticks'])
+            consumed = _read_json(state_root / f'lease-consumed-{suffix}.json')
+            assert set(consumed) == CONSUMED_LEASE_KEYS
+            assert consumed['schema'] == 'mrie.ir_s1_start_lease_consumed.v2'
+            assert consumed['authorization_id'] == lease['authorization_id']
+            assert consumed['authorization_envelope_sha256'] == lease['authorization_envelope_sha256']
+            assert consumed['authorization_payload_sha256'] == lease['authorization_payload_sha256']
+            assert consumed['command_binding_sha256'] == lease['command_binding_sha256']
+            assert consumed['command_descriptor_sha256'] == lease['command_descriptor_sha256']
+            assert consumed['command_ordinal'] == ordinal
+            assert consumed['lease_nonce'] == lease['lease_nonce']
+            assert consumed['lease_sha256'] == hashlib.sha256(lease_bytes).hexdigest().upper()
+            assert consumed['revalidation_sequence'] == ordinal
+            assert consumed['sequence'] == ordinal
+            running = _read_json(state_root / f'child-running-{suffix}.json')
+            assert running == {'command_binding_sha256': lease['command_binding_sha256'], 'command_descriptor_sha256': lease['command_descriptor_sha256'], 'command_ordinal': ordinal, 'process_creation_filetime_utc': lease['process_creation_filetime_utc'], 'process_id': lease['process_id'], 'process_image_path': lease['process_image_path'], 'schema': 'mrie.ir_s1_child_running.v2', 'start_lease_consumed': True}
+def _assert_output_manifest(state_root: Path, captured_stdout: bytes) -> None:
+    terminal_bytes = (state_root / 'terminal.json').read_bytes()
+    inventory_bytes = (state_root / 'evidence-inventory.json').read_bytes()
+    manifest_path = state_root / 'rehearsal-output-manifest.json'
+    manifest_bytes = manifest_path.read_bytes()
+    manifest = _read_json(manifest_path)
+    authorization = _read_json(state_root / 'authorization.json')
+    request = _read_json(state_root / 'request.json')
+    assert set(manifest) == OUTPUT_MANIFEST_KEYS
+    assert manifest['schema'] == 'mrie.ir_s1_rehearsal_output_manifest.v3'
+    assert manifest['publication_stage'] == 'OUTPUT_WRITTEN'
+    assert manifest['capacity_contract_sha256'] == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
+    assert manifest['total_continuous_batches'] <= CAPACITY_MAXIMUM_BATCHES_TOTAL
+    assert manifest['total_continuous_samples'] <= CAPACITY_MAXIMUM_SAMPLES_TOTAL
+    assert manifest['broker_registry_peak'] <= CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX
+    assert manifest['coordinator_registry_peak'] <= 128
+    assert manifest['aggregate_handle_peak_with_auxiliary'] == manifest['broker_registry_peak'] + manifest['coordinator_registry_peak'] + 32
+    assert manifest['aggregate_handle_peak_with_auxiliary'] <= 288
+    if manifest['capacity_fixture_command_count'] == 2:
+        assert manifest['broker_registry_peak'] == CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK
+        assert manifest['coordinator_registry_peak'] == CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK
+        assert manifest['aggregate_handle_peak_with_auxiliary'] == CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY
+        assert manifest['capacity_fixture_samples_per_command'] == 200
+        assert manifest['capacity_fixture_total_samples'] == 400
+        assert manifest['capacity_fixture_total_batches'] == 40
+        assert len(list(state_root.iterdir())) == CAPACITY_FIXTURE_FINAL_JSON_RECORDS
+        assert sum((path.stat().st_size for path in state_root.iterdir())) <= CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND
+    assert manifest_bytes == _canonical_bytes(manifest)
+    assert captured_stdout == manifest_bytes + b'\n'
+    assert manifest['terminal_byte_count'] == len(terminal_bytes)
+    assert manifest['terminal_sha256'] == hashlib.sha256(terminal_bytes).hexdigest().upper()
+    assert manifest['evidence_inventory_byte_count'] == len(inventory_bytes)
+    assert manifest['evidence_inventory_sha256'] == hashlib.sha256(inventory_bytes).hexdigest().upper()
+    assert manifest['authorization_payload_sha256'] == authorization['authorization_payload_sha256']
+    assert manifest['authorization_id'] == authorization['authorization_payload']['authorization_id']
+    assert manifest['authorization_envelope_sha256'] == request['authorization_envelope_sha256']
+    assert manifest['record_contract_manifest_sha256'] == authorization['authorization_payload']['record_contract_manifest_sha256']
+    empty_sha256 = hashlib.sha256(b'').hexdigest().upper()
+    assert manifest['broker_stdout_byte_count'] == 0
+    assert manifest['broker_stdout_sha256'] == empty_sha256
+    assert manifest['broker_stderr_byte_count'] == 0
+    assert manifest['broker_stderr_sha256'] == empty_sha256
+    command_paths = sorted(state_root.glob('command-output-*.json'))
+    assert manifest['command_output_count'] == len(command_paths)
+    assert len(manifest['command_outputs']) == len(command_paths)
+    for receipt, command_path in zip(manifest['command_outputs'], command_paths, strict=True):
+        command_bytes = command_path.read_bytes()
+        command = _read_json(command_path)
+        assert set(receipt) == COMMAND_OUTPUT_RECEIPT_KEYS
+        assert receipt['command_ordinal'] == command['command_ordinal']
+        assert receipt['record_byte_count'] == len(command_bytes)
+        assert receipt['record_sha256'] == hashlib.sha256(command_bytes).hexdigest().upper()
+        assert receipt['stderr_byte_count'] == command['stderr_byte_count']
+        assert receipt['stderr_sha256'] == command['stderr_sha256']
+        assert receipt['stdout_byte_count'] == command['stdout_byte_count']
+        assert receipt['stdout_sha256'] == command['stdout_sha256']""",
+        r"""def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None:
+    vectors = (({'z': 0, 'm': [{'b': 2, 'a': 1}, 'keep', None, True, False, -7], 'a': {'z': 2, 'a': 1}}, '7B2261223A7B2261223A312C227A223A327D2C226D223A5B7B2261223A312C2262223A327D2C226B656570222C6E756C6C2C747275652C66616C73652C2D375D2C227A223A307D', 'ACAC0830B9848FEC0803EC6952409BF685EACA1414CBCF7D6E235527AF234AA7'), ({'😀': 'grin', '\ue000': 'bmp-private', '𐀀': 'linear-b', 'é': 'precomposed', 'é': 'decomposed', 'A': 'ascii'}, '7B2241223A226173636969222C2265CC81223A226465636F6D706F736564222C22C3A9223A22707265636F6D706F736564222C22EE8080223A22626D702D70726976617465222C22F0908080223A226C696E6561722D62222C22F09F9880223A226772696E227D', 'AFC1DA737C115E68849EFAE90E42153522ABB60916A9F4EFFDAB01964FF9B253'), ({'unicode': '\u2028\u2029', 'text': 'quote" slash/ backslash\\', 'control': '\x00\x08\x0c\n\r\t\x1f'}, '7B22636F6E74726F6C223A225C75303030305C625C665C6E5C725C745C7530303166222C2274657874223A2271756F74655C2220736C6173682F206261636B736C6173685C5C222C22756E69636F6465223A22E280A8E280A9227D', '96226E942AB30B789228669400EA4150F988E573C54B323201DAAC172EEB82F5'), ({'zero': 0, 'max': 2 ** 63 - 1, 'min': -2 ** 63}, '7B226D6178223A393232333337323033363835343737353830372C226D696E223A2D393232333337323033363835343737353830382C227A65726F223A307D', 'F0312149245BC3A9766E8FE6E878016C359B5B8EA0BB65CF054F49ED68900F99'))
+    for value, expected_hex, expected_sha256 in vectors:
+        encoded = _canonical_bytes(value)
+        assert encoded == bytes.fromhex(expected_hex)
+        assert hashlib.sha256(encoded).hexdigest().upper() == expected_sha256
+        reparsed = json.loads(encoded, object_pairs_hook=_reject_duplicate_object_pairs)
+        assert _canonical_bytes(reparsed) == encoded
+    assert _canonical_bytes('é') != _canonical_bytes('é')
+    duplicate = bytes.fromhex('7B2261223A312C2261223A327D')
+    assert len(duplicate) == 13
+    with pytest.raises(ValueError, match='duplicate'):
+        json.loads(duplicate, object_pairs_hook=_reject_duplicate_object_pairs)
+    cyclic: list[Any] = []
+    cyclic.append(cyclic)
+    too_deep: object = None
+    for _ in range(13):
+        too_deep = [too_deep]
+    invalid_values = (1.0, float('nan'), float('inf'), Decimal('1.0'), 2 ** 63, -2 ** 63 - 1, {1: 'non-string-key'}, '\ud800', cyclic, too_deep)
+    for invalid in invalid_values:
+        with pytest.raises((TypeError, ValueError)):
+            _canonical_bytes(invalid)
+    compact_contract = _canonical_bytes([list(specification) for specification in RECORD_CONTRACT_SPECIFICATIONS])
+    assert len(RECORD_CONTRACT_SPECIFICATIONS) == 41
+    assert len(compact_contract) == 5076
+    assert hashlib.sha256(compact_contract).hexdigest().upper() == 'ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082'
+    expanded_contract = _canonical_bytes(_record_contract_manifest())
+    expanded_sha256 = hashlib.sha256(expanded_contract).hexdigest().upper()
+    assert len(expanded_contract) == 10848
+    assert expanded_sha256 == '2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183'
+    assert expanded_sha256 != '0F579F4BEFF6A1D83EAF830851E591AA9C77302ED02BBE50B392927F16B96825'
+    timeout_registry = _canonical_bytes(list(TIMEOUT_SCENARIO_REGISTRY))
+    assert len(timeout_registry) == 276
+    assert hashlib.sha256(timeout_registry).hexdigest().upper() == TIMEOUT_SCENARIO_REGISTRY_SHA256
+    assert hashlib.sha256(_canonical_bytes(sorted(COMMAND_TIMEOUT_KEYS))).hexdigest().upper() == '71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B'
+    assert hashlib.sha256(_canonical_bytes(sorted(JOB_RECONCILIATION_RECEIPT_KEYS))).hexdigest().upper() == '7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498'
+    terminal_registry = _canonical_bytes(sorted(TERMINAL_KEYS))
+    assert len(TERMINAL_KEYS) == 87
+    assert len(terminal_registry) == 2556
+    assert hashlib.sha256(terminal_registry).hexdigest().upper() == '3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0'""",
+        r"""@pytest.mark.parametrize('scenario', SCENARIOS, ids=SCENARIOS)
+def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> None:
+    rehearsal_id = f"ir-s1-test-{scenario.replace('_', '-')}"
+    completed = _run_coordinator(rehearsal_id, scenario)
+    assert completed.returncode == 0, completed.stderr.decode(errors='replace')
+    assert completed.stderr == b''
+    assert completed.stdout.endswith(b'\n')
+    assert completed.stdout.count(b'\n') == 1
+    state_root = _state_root(rehearsal_id, scenario)
+    output_manifest = json.loads(completed.stdout)
+    assert output_manifest == _read_json(state_root / 'rehearsal-output-manifest.json')
+    terminal = _read_json(state_root / 'terminal.json')
+    _assert_common_terminal(state_root, terminal, scenario)
+    _assert_output_slot_claims(state_root, terminal)
+    _assert_record_contract_and_authorization(state_root)
+    _assert_lease_chain(state_root, scenario)
+    _assert_continuous_revalidation(state_root, scenario)
+    _assert_drift_injection(state_root, scenario)
+    _assert_output_manifest(state_root, completed.stdout)
+    conservative_residual = scenario == 'mutate_then_throw' or scenario in IMMEDIATE_DRIFT_SCENARIOS | CONTINUOUS_DRIFT_SCENARIOS
+    assert (state_root / 'fake-policy-backend.json').exists() is conservative_residual
+    _assert_cleanup_evidence(state_root, scenario=scenario, fake_disposition=terminal['fake_cleanup_disposition'], fake_remaining=terminal['fake_instance_count_remaining'], cleanup_writer='COORDINATOR')
+    identities = _read_json(state_root / 'candidate-identities.json')
+    assert set(identities) == AUTHORIZATION_BINDING_KEYS | {'governing_identities', 'governing_identity_count', 'governing_identity_manifest_sha256', 'schema'}
+    _assert_authorization_binding(state_root, identities)
+    assert identities['schema'] == 'mrie.ir_s1_candidate_identities.v2'
+    expected_identities = _governing_identities()
+    assert identities['governing_identities'] == expected_identities
+    assert identities['governing_identity_count'] == len(expected_identities) == 22
+    expected_identity_manifest = {'identities': expected_identities, 'schema': 'mrie.ir_s1_governing_identity_manifest.v1'}
+    assert identities['governing_identity_manifest_sha256'] == hashlib.sha256(_canonical_bytes(expected_identity_manifest)).hexdigest().upper()
+    authorization_payload = _read_json(state_root / 'authorization.json')['authorization_payload']
+    assert authorization_payload['governing_identities'] == expected_identities
+    assert authorization_payload['governing_identity_count'] == 22
+    assert authorization_payload['governing_identity_manifest_sha256'] == identities['governing_identity_manifest_sha256']
+    _assert_evidence_inventory(state_root, terminal)
+    for evidence in state_root.glob('*.json'):
+        _read_json(evidence)
+    empty_sha256 = hashlib.sha256(b'').hexdigest().upper()
+    for output_path in state_root.glob('command-output-*.json'):
+        output = _read_json(output_path)
+        assert set(output) == COMMAND_OUTPUT_KEYS
+        _assert_authorization_binding(state_root, output)
+        assert output['schema'] == 'mrie.ir_s1_bounded_command_output.v3'
+        deadline_path = state_root / f"command-deadline-{output['command_ordinal']:04d}.json"
+        deadline = _read_json(deadline_path)
+        assert output['command_deadline_sha256'] == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
+        assert output['command_binding_sha256'] == deadline['command_binding_sha256']
+        assert output['command_descriptor_sha256'] == deadline['command_descriptor_sha256']
+        assert output['command_deadline_monotonic_ticks'] == deadline['deadline_monotonic_ticks']
+        assert int(output['admitted_monotonic_ticks']) < int(deadline['deadline_monotonic_ticks'])
+        assert output['deadline_expired'] is False
+        assert output['stdout_byte_count'] == 0
+        assert output['stderr_byte_count'] == 0
+        assert output['stdout_sha256'] == empty_sha256
+        assert output['stderr_sha256'] == empty_sha256
+    for complete_path in state_root.glob('command-complete-*.json'):
+        complete = _read_json(complete_path)
+        assert set(complete) == COMMAND_COMPLETE_KEYS
+        _assert_authorization_binding(state_root, complete)
+        assert complete['schema'] == 'mrie.ir_s1_command_complete.v3'
+        deadline_path = state_root / f"command-deadline-{complete['command_ordinal']:04d}.json"
+        deadline = _read_json(deadline_path)
+        assert complete['command_deadline_sha256'] == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
+        assert complete['command_binding_sha256'] == deadline['command_binding_sha256']
+        assert complete['command_descriptor_sha256'] == deadline['command_descriptor_sha256']
+        assert complete['command_deadline_monotonic_ticks'] == deadline['deadline_monotonic_ticks']
+        assert int(complete['admitted_monotonic_ticks']) < int(deadline['deadline_monotonic_ticks'])
+        assert complete['deadline_expired'] is False
+    if scenario == 'success':
+        assert terminal['barrier_ready_observed'] is True
+        assert terminal['suspended_assignment_verified'] is True
+        assert terminal['start_lease_validated'] is True
+        assert terminal['expected_fault_observed'] is False
+        assert terminal['terminal_reason'] == 'COMPLETE'
+        assert len(list(state_root.glob('command-output-*.json'))) == 2
+        assert len(list(state_root.glob('command-complete-*.json'))) == 2
+    elif scenario == 'mutate_then_throw':
+        assert terminal['mutation_intent_recorded'] is True
+        assert terminal['mutate_then_throw_conservative'] is True
+        assert terminal['barrier_ready_observed'] is False
+        assert terminal['terminal_reason'] == 'MUTATE_THEN_THROW_CONTAINED'
+        observed_throw = _read_json(state_root / 'mutate-then-throw-observed.json')
+        assert set(observed_throw) == AUTHORIZATION_BINDING_KEYS | {'exception_type', 'schema', 'sentinel'}
+        _assert_authorization_binding(state_root, observed_throw)
+        assert observed_throw['schema'] == 'mrie.ir_s1_mutate_then_throw_observed.v1'
+        assert observed_throw['sentinel'] == 'EXPECTED_FAKE_MUTATION_SENTINEL'
+        assert observed_throw['exception_type'] == 'MrieIrS1ExpectedFakeMutationException'
+    elif scenario.endswith('_drift'):
+        assert terminal['drift_detected'] is True
+        assert terminal['job_terminated'] is True
+        assert terminal['terminal_reason'] == f'{scenario.upper()}_CONTAINED'
+    elif scenario in TIMEOUT_SCENARIOS:
+        assert terminal['command_timeout_detected'] is True
+        expected_reason = {'command_timeout': 'COMMAND_TIMEOUT_CONTAINED', 'hung_ordinary_command': 'UNIVERSAL_COMMAND_TIMEOUT_CONTAINED', 'deadline_cadence_collision': 'DEADLINE_CADENCE_COLLISION_CONTAINED', 'completion_handoff_deadline_crossing': 'COMPLETION_HANDOFF_DEADLINE_CONTAINED', 'deadline_revalidation_crossing': 'DEADLINE_REVALIDATION_CROSSING_CONTAINED', 'delayed_permit_consumption': 'DELAYED_PERMIT_CONSUMPTION_CONTAINED', 'batch_flush_deadline_crossing': 'BATCH_FLUSH_DEADLINE_CROSSING_CONTAINED', 'next_deadline_transition_pause': 'NEXT_DEADLINE_TRANSITION_PAUSE_CONTAINED', 'posttermination_observation_failure': 'POSTTERMINATION_OBSERVATION_FAILURE_RECOVERED'}[scenario]
+        assert terminal['terminal_reason'] == expected_reason
+        assert terminal['job_terminated'] is True
+        deadline = _read_json(state_root / 'command-deadline-0001.json')
+        timeout_observed = _read_json(state_root / 'command-timeout-observed-0001.json')
+        assert deadline['command_ordinal'] == 1
+        assert deadline['deadline_monotonic_ticks'] == timeout_observed['deadline_monotonic_ticks']
+        assert int(timeout_observed['observed_monotonic_ticks']) >= int(deadline['deadline_monotonic_ticks'])
+        assert timeout_observed['timeout_expired'] is True
+        if scenario == 'posttermination_observation_failure':
+            reconciliation = timeout_observed['job_reconciliation_receipt']
+            assert reconciliation['termination_sequence'] == 1
+            assert reconciliation['observation_sequence_final'] >= 3
+            assert reconciliation['observation_failure_count'] == 1
+            assert reconciliation['active_processes_final'] == 0
+    elif scenario == 'monitor_overrun':
+        assert terminal['monitor_overrun_detected'] is True
+        assert terminal['job_terminated'] is True
+        assert terminal['terminal_reason'] == 'MONITOR_OVERRUN_CONTAINED'
+        overrun = _read_json(state_root / 'monitor-overrun-observed-0001.json')
+        assert overrun['active_processes_at_terminal_observation'] == 0
+        assert overrun['fixture_child_terminated'] is True
+        assert overrun['termination_exit_code'] == 409
+        assert overrun['observed_terminal_signal'] == 'CHILD_EXITED'
+        assert terminal['total_continuous_samples'] == 10
+        assert not any((sample['cadence_sequence'] == 11 for batch in state_root.glob('continuous-revalidation-batch-*.json') for sample in _read_json(batch)['samples']))
+    elif scenario == 'fast_schedule_capacity_boundary':
+        assert terminal['total_continuous_samples'] == 400
+        assert terminal['total_continuous_batches'] == 40
+        assert terminal['evidence_inventory_count'] == CAPACITY_FIXTURE_INVENTORY_MEMBERS
+        assert terminal['broker_registry_peak'] == CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK
+        assert terminal['job_terminated'] is True
+        assert {_read_json(path)['exit_code'] for path in state_root.glob('command-output-*.json')} == {410}
+        assert {_read_json(path)['exit_code'] for path in state_root.glob('command-complete-*.json')} == {410}
+        assert not (state_root / 'continuous-revalidation-batch-0041.json').exists()
+        assert {sample['evidence_basis'] for batch in state_root.glob('continuous-revalidation-batch-*.json') for sample in _read_json(batch)['samples']} == {'SYNTHETIC_CAPACITY_BOUNDARY'}
+    elif scenario == 'deadline_permit_binding_mismatch':
+        assert terminal['deadline_permit_binding_mismatch_rejected'] is True
+        assert terminal['command_timeout_detected'] is False
+        assert terminal['terminal_reason'] == 'DEADLINE_PERMIT_BINDING_MISMATCH_REJECTED'
+    elif scenario == 'policy_shape_tamper':
+        assert terminal['policy_shape_tamper_rejected'] is True
+        assert terminal['terminal_reason'] == 'POLICY_SHAPE_TAMPER_REJECTED'
+        tamper = _read_json(state_root / 'policy-tamper-observed.json')
+        assert set(tamper) == AUTHORIZATION_BINDING_KEYS | {'all_cases_rejected', 'case_count', 'cases', 'schema'}
+        _assert_authorization_binding(state_root, tamper)
+        assert tamper['schema'] == 'mrie.ir_s1_fake_policy_tamper_proof.v1'
+        assert tamper['all_cases_rejected'] is True
+        assert tamper['case_count'] == len(tamper['cases']) == 21
+        assert len(set(tamper['cases'])) == 21
+        assert {'ADDRESS_FILTER_SCHEMA_TAMPER', 'APPLICATION_FILTER_SCHEMA_TAMPER', 'INTERFACE_TYPE_FILTER_SCHEMA_TAMPER', 'PORT_PROTOCOL_FILTER_SCHEMA_TAMPER', 'PROFILE_FILTER_SCHEMA_TAMPER', 'SECURITY_FILTER_SCHEMA_TAMPER', 'SERVICE_FILTER_SCHEMA_TAMPER'} <= set(tamper['cases'])
+    elif scenario in {'stale_lease', 'replayed_lease', 'stale_state'}:
+        assert terminal['stale_or_replayed_lease_rejected'] is True
+        assert 'REJECTED' in terminal['terminal_reason']
+    elif scenario in LEASE_REJECTION_REASONS:
+        rejected_ordinal = LEASE_REJECTION_ORDINALS[scenario]
+        rejection = _read_json(state_root / f'lease-rejected-{rejected_ordinal:04d}.json')
+        assert rejection['reason'] == LEASE_REJECTION_REASONS[scenario]
+        assert terminal['stale_or_replayed_lease_rejected'] is True
+        assert terminal['job_terminated'] is True
+        assert terminal['terminal_reason'] == LEASE_TERMINAL_REASONS[scenario]
+        _assert_recorded_processes_exited(state_root)
+    elif scenario == 'child_before_start':
+        assert terminal['barrier_ready_observed'] is True
+        assert terminal['child_created_before_ready'] is False
+        assert terminal['terminal_reason'] == 'CHILD_BEFORE_START_PREVENTED'
+    elif scenario == 'cleanup_while_active':
+        assert terminal['cleanup_while_active_rejected'] is True
+        assert terminal['job_terminated'] is True
+        assert terminal['terminal_reason'] == 'ACTIVE_CLEANUP_REJECTED'
+def test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence() -> None:
+    rehearsal_id = 'ir-s1-test-inventory-seal-failure'
+    completed = _run_coordinator(rehearsal_id, 'inventory_seal_failure')
+    assert completed.returncode == 0, completed.stderr.decode(errors='replace')
+    assert completed.stdout == b''
+    assert completed.stderr == b''
+    assert not list(BOUNDARY_BASE.glob(f'{rehearsal_id}-*'))
+def test_capacity_cap_plus_one_is_rejected_before_state_or_authority() -> None:
+    rehearsal_id = 'ir-s1-test-capacity-cap-plus-one'
+    completed = _run_coordinator(rehearsal_id, 'capacity_cap_plus_one')
+    assert completed.returncode != 0
+    assert completed.stdout == b''
+    assert b'IR-S1 coordinator failed closed.' in completed.stderr
+    assert b'VariableIsUndefined' not in completed.stderr
+    assert b'PositionalParameterNotFound' not in completed.stderr
+    assert b'PASS_SYNTHETIC' not in completed.stderr
+    assert not list(BOUNDARY_BASE.glob(f'{rehearsal_id}-*'))""",
+        r"""@pytest.mark.parametrize('scenario', BOUNDED_FAILURE_SCENARIOS, ids=BOUNDED_FAILURE_SCENARIOS)
+def test_invariant_specific_broker_failures_are_bounded(scenario: str) -> None:
+    rehearsal_id = 'ir-s1-test-mutable-backend-replacement-000000000' if scenario == 'mutable_backend_replacement' else f"ir-s1-test-{scenario.replace('_', '-')}"
+    completed = _run_coordinator(rehearsal_id, scenario)
+    assert completed.returncode != 0
+    assert b'PASS_SYNTHETIC' not in completed.stdout
+    state_root = _state_root(rehearsal_id, scenario)
+    _assert_bounded_failure(state_root, BOUNDED_FAILURE_DETAILS[scenario])
+    cleanup_writer = 'COORDINATOR' if scenario == 'unexpected_evidence_artifact' else 'COORDINATOR_AFTER_FAILURE'
+    _assert_local_cleanup_evidence(state_root, cleanup_writer)
+    if scenario in {'authorization_file_mismatch', 'identity_manifest_mismatch'}:
+        authorization = _read_json(state_root / 'authorization.json')
+        request = _read_json(state_root / 'request.json')
+        if scenario == 'authorization_file_mismatch':
+            assert authorization != request['authorization']
+            assert hashlib.sha256((state_root / 'authorization.json').read_bytes()).hexdigest().upper() != request['authorization_envelope_sha256']
+        else:
+            identities = _read_json(state_root / 'candidate-identities.json')
+            payload = request['authorization']['authorization_payload']
+            assert identities['governing_identity_manifest_sha256'] == '0' * 64
+            assert identities['governing_identity_manifest_sha256'] != payload['governing_identity_manifest_sha256']
+        assert not (state_root / 'mutation-intent.json').exists()
+        assert not (state_root / 'fake-policy-backend.json').exists()
+        assert not (state_root / 'barrier-ready.json').exists()
+        assert not list(state_root.glob('child-ready-*.json'))
+        assert not list(state_root.glob('start-lease-*.json'))
+    elif scenario == 'consumed_record_mismatch':
+        _assert_mutation_ledger(state_root, scenario)
+        lease_path = state_root / 'start-lease-0001.json'
+        consumed_path = state_root / 'lease-consumed-0001.json'
+        lease = _read_json(lease_path)
+        consumed = _read_json(consumed_path)
+        assert set(lease) == LEASE_KEYS
+        assert set(consumed) == CONSUMED_LEASE_KEYS
+        _assert_authorization_binding(state_root, lease)
+        _assert_authorization_binding(state_root, consumed)
+        assert consumed['lease_sha256'] != hashlib.sha256(lease_path.read_bytes()).hexdigest().upper()
+        assert consumed['lease_nonce'] == lease['lease_nonce']
+        assert consumed['command_ordinal'] == lease['command_ordinal']
+        assert consumed['revalidation_sequence'] == lease['revalidation_sequence']
+        assert consumed['sequence'] == lease['sequence']
+        assert (state_root / 'child-running-0001.json').is_file()
+        assert not (state_root / 'command-complete-0001.json').exists()
+        assert not (state_root / 'fake-policy-backend.json').exists()
+    elif scenario == 'mutable_backend_replacement':
+        assert len(rehearsal_id) == 48
+        assert len(str(state_root)) == CAPACITY_MAXIMUM_STATE_ROOT_CHARACTERS
+        batch_path = state_root / 'continuous-revalidation-batch-0040.json'
+        mutable_path = state_root / 'mutable-backend-swap' / 'retained-original.json'
+        replacement_path = state_root / 'fake-policy-backend.json.replacement'
+        assert len(str(batch_path)) == 224
+        assert len(str(mutable_path)) == CAPACITY_MAXIMUM_DERIVED_PATH_CHARACTERS
+        assert len(str(replacement_path)) < CAPACITY_MAXIMUM_DERIVED_PATH_CHARACTERS
+        assert CAPACITY_HARD_PATH_CHARACTERS - len(str(mutable_path)) == 12
+        _assert_mutation_ledger(state_root, scenario)
+        barrier = _read_json(state_root / 'barrier-ready.json')
+        backend_path = state_root / 'fake-policy-backend.json'
+        assert set(barrier) == BARRIER_KEYS
+        _assert_authorization_binding(state_root, barrier)
+        assert backend_path.is_file()
+        assert hashlib.sha256(backend_path.read_bytes()).hexdigest().upper() == barrier['fake_backend_sha256']
+        assert not list(state_root.glob('start-lease-*.json'))
+        assert not list(state_root.glob('child-running-*.json'))
+    elif scenario == 'unexpected_evidence_artifact':
+        artifact_name = 'uncontracted-safe-name.json'
+        artifact_path = state_root / artifact_name
+        assert artifact_path.is_file()
+        assert re.fullmatch('[a-z0-9][a-z0-9-]*\\.json', artifact_name)
+        assert len(artifact_path.read_bytes()) <= 65536
+        artifact = _read_json(artifact_path)
+        assert set(artifact) == AUTHORIZATION_BINDING_KEYS | {'schema'}
+        _assert_authorization_binding(state_root, artifact)
+        assert artifact['schema'] == 'mrie.ir_s1_uncontracted_fixture.v1'
+        assert artifact_path.read_bytes() == _canonical_bytes(artifact)
+        assert not _matching_record_contracts(artifact_name, _record_contract_manifest())
+        _assert_record_contract_and_authorization(state_root, unadmitted_names=frozenset({artifact_name}))
+        _assert_cleanup_evidence(state_root, scenario=scenario, fake_disposition='EXACT_INSTANCES_REMOVED', fake_remaining=0, cleanup_writer='COORDINATOR')
+        assert not any((path.is_dir() for path in state_root.iterdir()))
+    elif scenario == 'command_descriptor_mutation':
+        _assert_mutation_ledger(state_root, scenario)
+        _assert_record_contract_and_authorization(state_root)
+        child_ready_path = state_root / 'child-ready-0001.json'
+        child_ready = _read_json(child_ready_path)
+        descriptor = child_ready['command_descriptor']
+        assert set(child_ready) == CHILD_READY_KEYS
+        assert set(descriptor) == COMMAND_DESCRIPTOR_KEYS
+        assert descriptor['command_ordinal'] == 1
+        assert descriptor['scenario'] == scenario
+        assert descriptor['arguments'][-1] == '[System.Threading.Thread]::Sleep(251)'
+        assert child_ready['command_descriptor_sha256'] != hashlib.sha256(_canonical_bytes(descriptor)).hexdigest().upper()
+        assert not list(state_root.glob('command-deadline-*.json'))
+        assert not list(state_root.glob('start-lease-*.json'))
+        assert not list(state_root.glob('lease-consumed-*.json'))
+        assert not list(state_root.glob('child-running-*.json'))
+        assert not list(state_root.glob('command-output-*.json'))
+        assert not list(state_root.glob('command-complete-*.json'))
+    elif scenario == 'child_identity_replay':
+        _assert_mutation_ledger(state_root, scenario)
+        _assert_record_contract_and_authorization(state_root)
+        _assert_lease_chain(state_root, scenario)
+        first_child = _read_json(state_root / 'child-ready-0001.json')
+        replayed_child = _read_json(state_root / 'child-ready-0002.json')
+        assert set(first_child) == set(replayed_child) == CHILD_READY_KEYS
+        assert first_child['command_ordinal'] == 1
+        assert replayed_child['command_ordinal'] == 2
+        assert (replayed_child['process_id'], replayed_child['process_creation_filetime_utc'], replayed_child['process_image_path']) == (first_child['process_id'], first_child['process_creation_filetime_utc'], first_child['process_image_path'])
+        assert not (state_root / 'command-deadline-0002.json').exists()
+        assert not (state_root / 'start-lease-0002.json').exists()
+        assert not (state_root / 'lease-consumed-0002.json').exists()
+        assert not (state_root / 'child-running-0002.json').exists()
+    elif scenario == 'job_reconciliation_nonconvergence':
+        _assert_mutation_ledger(state_root, scenario)
+        _assert_record_contract_and_authorization(state_root)
+        _assert_lease_chain(state_root, scenario)
+        assert (state_root / 'command-output-0001.json').is_file()
+        assert (state_root / 'command-complete-0001.json').is_file()
+        assert not (state_root / 'broker-cleanup-ready.json').exists()
+        assert not (state_root / 'fake-policy-cleanup.json').exists()
+    else:
+        raise AssertionError(f'Unhandled bounded failure scenario: {scenario}')
+    _assert_recorded_processes_exited(state_root)
+def test_terminal_is_semantically_deterministic_for_equivalent_rehearsals() -> None:
+    first = _run_coordinator('ir-s1-test-repeat-a', 'success')
+    second = _run_coordinator('ir-s1-test-repeat-b', 'success')
+    assert first.returncode == 0, first.stderr.decode(errors='replace')
+    assert second.returncode == 0, second.stderr.decode(errors='replace')
+    first_state = _state_root('ir-s1-test-repeat-a', 'success')
+    second_state = _state_root('ir-s1-test-repeat-b', 'success')
+    _assert_record_contract_and_authorization(first_state)
+    _assert_record_contract_and_authorization(second_state)
+    _assert_lease_chain(first_state, 'success')
+    _assert_lease_chain(second_state, 'success')
+    _assert_output_manifest(first_state, first.stdout)
+    _assert_output_manifest(second_state, second.stdout)
+    first_terminal = _read_json(first_state / 'terminal.json')
+    second_terminal = _read_json(second_state / 'terminal.json')
+    _assert_common_terminal(first_state, first_terminal, 'success')
+    _assert_common_terminal(second_state, second_terminal, 'success')
+    identity_bound_fields = {'authorization_id', 'authorization_payload_sha256', 'authorization_envelope_sha256', 'bootstrap_retained_identity_digest_sha256', 'evidence_inventory_sha256', 'job_reconciliation_receipt_sha256', 'terminal_slot_token', 'terminal_permit_final_checked_monotonic_ticks', 'terminal_permit_transition_binding_sha256'}
+    timing_derived_fields = {'broker_registry_current_count', 'broker_registry_new_acquisitions', 'broker_registry_peak', 'broker_registry_releases', 'broker_registry_reuses', 'evidence_inventory_count', 'evidence_schema_inventory_sha256', 'final_continuous_batch_sha256', 'terminal_permit_gate_sequence', 'total_continuous_batches', 'total_continuous_samples', 'uncommitted_tail_count', 'uncommitted_tail_disposition'}
+    assert len(identity_bound_fields) == 9
+    assert len(timing_derived_fields) == 13
+    assert identity_bound_fields.isdisjoint(timing_derived_fields)
+    invariant_fields = TERMINAL_KEYS - identity_bound_fields - timing_derived_fields
+    assert len(invariant_fields) == 65
+    assert first_terminal['authorization_id'] == 'ir-s1-test-repeat-a'
+    assert second_terminal['authorization_id'] == 'ir-s1-test-repeat-b'
+    for terminal in (first_terminal, second_terminal):
+        for field in identity_bound_fields - {'authorization_id', 'terminal_slot_token', 'terminal_permit_final_checked_monotonic_ticks'}:
+            assert re.fullmatch('[0-9A-F]{64}', terminal[field])
+        assert re.fullmatch('[0-9a-f]{32}', terminal['terminal_slot_token'])
+        assert int(terminal['terminal_permit_final_checked_monotonic_ticks']) > 0
+    assert all((first_terminal[field] != second_terminal[field] for field in identity_bound_fields))
+    assert {field: first_terminal[field] for field in sorted(invariant_fields)} == {field: second_terminal[field] for field in sorted(invariant_fields)}
+def test_create_once_state_and_broker_request_replay_fail_closed() -> None:
+    rehearsal_id = 'ir-s1-test-replay'
+    completed = _run_coordinator(rehearsal_id, 'success')
+    assert completed.returncode == 0, completed.stderr.decode(errors='replace')
+    state_root = _state_root(rehearsal_id, 'success')
+    repeated_coordinator = _run_coordinator(rehearsal_id, 'success')
+    assert repeated_coordinator.returncode != 0
+    assert b'PASS_SYNTHETIC' not in repeated_coordinator.stdout
+    repeated_broker = _run_broker(state_root / 'request.json')
+    assert repeated_broker.returncode != 0
+    assert b'PASS_SYNTHETIC' not in repeated_broker.stdout
+def test_broker_rejects_non_derived_and_reparse_request_paths() -> None:
+    outside = _run_broker(ROOT / 'pyproject.toml')
+    assert outside.returncode != 0
+    assert b'The broker request is outside the IR-S1 boundary tree.' in outside.stderr
+    assert b'VariableIsUndefined' not in outside.stderr
+    assert b'PositionalParameterNotFound' not in outside.stderr
+    assert b'PASS_SYNTHETIC' not in outside.stdout
+    rehearsal_id = 'ir-s1-test-reparse'
+    completed = _run_coordinator(rehearsal_id, 'success')
+    assert completed.returncode == 0, completed.stderr.decode(errors='replace')
+    state_root = _state_root(rehearsal_id, 'success')
+    linked_state = state_root / 'request-link'
+    linked = subprocess.run([str(COMMAND), '/d', '/c', 'mklink', '/J', str(linked_state), str(state_root)], cwd=ROOT, env=_minimal_environment(), stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=10)
+    assert linked.returncode == 0, linked.stderr.decode(errors='replace')
+    try:
+        rejected = _run_broker(linked_state / 'request.json')
+        assert rejected.returncode != 0
+        assert b'PASS_SYNTHETIC' not in rejected.stdout
+    finally:
+        os.rmdir(linked_state)
+def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -> None:
+    coordinator = COORDINATOR.read_text(encoding='utf-8')
+    broker = BROKER.read_text(encoding='utf-8')
+    combined = coordinator + '\n' + broker
+    assert '[ValidateSet("REHEARSE_TOOL")]' in coordinator
+    assert '[ValidateSet("REHEARSE_TOOL")]' in broker
+    for source in (coordinator, broker):
+        assert '[Parameter(ValueFromRemainingArguments = $true)]' in source
+        assert '[object[]]$UnexpectedArguments = @()' in source
+        assert 'if ($UnexpectedArguments.Count -ne 0)' in source
+        assert '$args' not in source
+    assert 'scripts/ir_r1_no_egress_broker.ps1' in coordinator
+    assert 'reports\\ir-s1-boundary' in combined
+    forbidden = ('Get-NetFirewallRule', 'New-NetFirewallRule', 'Set-NetFirewallRule', 'Remove-NetFirewallRule', 'Get-NetFirewallProfile', 'Set-NetFirewallProfile', 'Get-NetFirewallPortFilter', 'Get-NetFirewallAddressFilter', 'Get-Service', 'Set-Service', 'Start-Service', 'Stop-Service', 'Restart-Service', 'Invoke-WebRequest', 'Invoke-RestMethod', 'Test-NetConnection', 'Resolve-DnsName', 'System.Net.', 'Invoke-Expression', 'ScriptBlock]::Create', '-Verb RunAs', 'query1.finance.yahoo.com', 'query2.finance.yahoo.com', 'data/raw/yahoo', 'data/private', 'M:\\')
+    for value in forbidden:
+        assert value not in combined""",
+        r"""def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None:
+    _assert_canonical_capacity_sentinels_match_every_exact_byte_bound()
+    coordinator = COORDINATOR.read_text(encoding='utf-8')
+    broker = BROKER.read_text(encoding='utf-8')
+    assert re.search('\\$timeoutDeadline\\b', broker) is None
+    assert 'if ($scenario -eq "command_timeout") {' not in broker
+    assert '$commandMaximumDurationMilliseconds = 10000' in coordinator
+    assert '$commandMaximumDurationMilliseconds = 10000' in broker
+    assert '$shortFixtureDeadlineMilliseconds = 1000' in coordinator
+    assert '$shortFixtureDeadlineMilliseconds = 1000' in broker
+    for source in (coordinator, broker):
+        assert '"command_timeout"' in source
+        assert '"deadline_cadence_collision"' in source
+        assert '"completion_handoff_deadline_crossing"' in source
+    assert '"hung_ordinary_command"' in coordinator
+    assert '"hung_ordinary_command"' in broker
+    loop_anchor = 'for ($ordinal = 1; $ordinal -le $commandCount; $ordinal++) {'
+    loop_start = broker.index(loop_anchor, broker.index('if ($barrierReady -and -not $coordinatorLoss)'))
+    readiness_wait = broker.index('$readinessObserved = Wait-ForPathOrLoss', loop_start)
+    binding_acquisition = broker.index('$commandBinding = Get-RetainedCommandBinding', loop_start)
+    deadline_issue = broker.index('$issuedDeadline = Publish-CommandDeadlineForBinding -CommandOrdinal $ordinal', loop_start)
+    assert loop_start < readiness_wait < binding_acquisition < deadline_issue
+    assert '[long]$TimeoutDeadline = 0' not in broker
+    assert 'function Wait-ForCommandPathOrLoss' in broker
+    assert '[Parameter(Mandatory = $true)][long]$CommandDeadlineTicks' in broker
+    for precedence_stage in ('START_LEASE_RESPONSE_WAIT', 'COMMAND_COMPLETION_WAIT'):
+        assert f'-PrecedenceStage "{precedence_stage}"' in broker
+    assert '-TimeoutMilliseconds $firstCommandReadinessTimeoutMilliseconds' in broker
+    assert '-TimeoutMilliseconds $leaseResponseTimeout' not in broker
+    assert 'Wait-ForPathOrLoss -Paths @($completePath, $stopPath)' not in broker
+    for precedence_stage in ('BEFORE_PRESTART_PUBLICATION', 'BEFORE_START_LEASE_PUBLICATION', 'AFTER_MONITOR_RETURN'):
+        assert f'-PrecedenceStage "{precedence_stage}"' in broker
+    assert '$beforeLeaseConsumptionTicks' in coordinator
+    assert '$immediatePreResumeTicks -ge $deadlineTicks' in coordinator
+    coordinator = COORDINATOR.read_text(encoding='utf-8')
+    broker = BROKER.read_text(encoding='utf-8')
+    combined = coordinator + '\n' + broker
+    for literal in ('$capacityMaximumCommands = 2', '$capacityMaximumSamplesPerCommand = 200', '$capacityMaximumSamplesTotal = 400', '$capacitySamplesPerBatch = 10', '$capacityMaximumBatchesPerCommand = 20', '$capacityMaximumBatchesTotal = 40', '$capacityFixedPreInventoryRecords = 49', '$capacityMaximumInventoryMembers = 89', '$capacityMaximumFinalJsonRecords = 92', '$capacityHardRootEntryCap = 96', '$capacityHardEvidenceByteCeiling = 8388608', '$capacityCalculatedEvidenceBytes = 6087389', '$capacityMaximumStateRootCharacters = 184', '$capacityMaximumDerivedPathCharacters = 228', '$capacityHardPathCharacters = 240', '$capacityRetainedIdentityCapPerProcess = 128', '$capacityAuxiliaryHandleCapPerProcess = 16', '$capacityAggregateSupervisoryHandleCap = 288', 'half_open_cadence_formula = "1+floor((D-1)/C)"', 'schema = "mrie.ir_s1_capacity_contract.v3"'):
+        assert combined.count(literal) >= 2
+    assert 'function Resolve-ActiveCommandDeadline' in broker
+    assert 'function Use-DeadlineTransitionPermit' in broker
+    assert 'function Write-ContinuousRevalidationBatch' in broker
+    assert 'schema = "mrie.ir_s1_continuous_revalidation_batch.v2"' in broker
+    assert '"AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF"' in broker
+    assert '"IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE"' in broker
+    assert '"IMMEDIATELY_BEFORE_TERMINAL_ACCEPTANCE"' in broker
+    assert 'FLUSH_CROSSED_DEADLINE_NOT_ADMITTED' in broker
+    assert 'PREDEADLINE_UNCOMMITTED_DIAGNOSTIC' in broker
+    assert 'if ($items.Count -ge $capacityMaximumInventoryMembers)' in broker
+    assert 'if ($scenario -eq "completion_handoff_deadline_crossing")' in broker
+    assert broker.count('public static void Terminate(MrieIrS1BrokerJobHandle job, uint exitCode)') == 1
+    assert 'public static void Stop(' not in broker
+    assert 'private const uint StopAccess' not in broker
+    assert 'private const uint QueryAccess = 0x0004;' in broker
+    assert 'private const uint TerminateAccess = 0x0008;' in broker
+    assert 'TerminateJobObject(job, exitCode)' in broker
+    assert '[MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)' in broker
+    for exit_code in (197, 408, 409, 410):
+        assert f'-ExitCode {exit_code}' in broker
+    permit_start = broker.index('$permit = [pscustomobject]@{')
+    permit_end = broker.index('$script:activeDeadlineTransitionPermit = $permit', permit_start)
+    permit_fields = set(re.findall('(?m)^\\s{8}([A-Z][A-Za-z0-9]+)\\s*=', broker[permit_start:permit_end]))
+    assert permit_fields == {'CheckedMonotonicTicks', 'ChildProcessCreationFileTimeUtc', 'ChildProcessId', 'ChildProcessImagePath', 'ChildReadySha256', 'CommandBindingSha256', 'CommandDescriptorSha256', 'CommandOrdinal', 'CompetingTerminalSignal', 'Consumed', 'DeadlinePolicySha256', 'DeadlineSha256', 'DeadlineTicks', 'GateSequence', 'LeaseBindingState', 'LeaseSha256', 'NextCommandBindingSha256', 'PermitSchema', 'SampleCount', 'Stage', 'Transition', 'TransitionBindingSha256'}
+    for stage, transition in {'AFTER_CONTINUOUS_BATCH_WRITE': 'ADMIT_CONTINUOUS_BATCH', 'IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE': 'ISSUE_NEXT_COMMAND_DEADLINE', 'AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF': 'ACCEPT_COMMAND_COMPLETION', 'IMMEDIATELY_BEFORE_TERMINAL_ACCEPTANCE': 'ACCEPT_SCENARIO_TERMINAL'}.items():
+        assert f'{stage} = "{transition}"' in broker
+    assert '[object]::ReferenceEquals($Permit, $script:activeDeadlineTransitionPermit)' in broker
+    permit_consumer_start = broker.index('function Use-DeadlineTransitionPermit')
+    permit_reread = broker.index('$context.DeadlineIdentity.ReadAllBytes($maxRecordBytes)', permit_consumer_start)
+    permit_binding_check = broker.index('$valid = (', permit_consumer_start)
+    assert permit_consumer_start < permit_reread < permit_binding_check
+    assert '$consumptionDeadlineSha256 -ceq [string]$Permit.DeadlineSha256' in broker
+    assert '($Stage + "_AFTER_RETAINED_DEADLINE_REVALIDATION")' in broker
+    assert '(([string]$Permit.Stage) + "_FINAL_ADJACENT_CONSUMPTION")' in broker
+    assert 'function Invoke-TerminateFirstBoundedJobReconciliation' in broker
+    reconciliation_start = broker.index('function Invoke-TerminateFirstBoundedJobReconciliation')
+    reconciliation_terminate = broker.index('[MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)', reconciliation_start)
+    reconciliation_observation = broker.index('[MrieIrS1BrokerJob]::Active($jobHandle)', reconciliation_start)
+    assert reconciliation_start < reconciliation_terminate < reconciliation_observation
+    assert '$jobReconciliationTimeoutMilliseconds = 5000' in broker
+    observation_start = broker.index('$script:observationState = [pscustomobject]@{')
+    observation_end = broker.index('}', observation_start)
+    observation_fields = set(re.findall('(?m)^\\s{4}([A-Z][A-Za-z0-9]+)\\s*=', broker[observation_start:observation_end]))
+    assert observation_fields == {'BatchBuffer', 'CadenceSequence', 'DurableBatchHash', 'DurableBatchSequence', 'LastAdmissionTicks', 'LastObservedTicks', 'UncommittedTailDisposition'}
+    assert 'SYNTHETIC_CAPACITY_BOUNDARY' in broker
+    assert 'ACTUAL_MONOTONIC_REVALIDATION' in broker
+    assert '$capacityFixtureSamplesPerCommand = 200' in combined
+    assert '$capacityFixtureTotalSamples = 400' in combined
+    assert '$capacityFixtureTotalBatches = 40' in combined
+    assert '$capacityFixtureInventoryMembers = 74' in combined
+    assert '$capacityFixtureFinalJsonRecords = 77' in combined
+    assert '$capacityFixtureFinalPhaseByteBound = 4128474' in combined
+    assert '$capacityFixtureCoordinatorRetainedIdentityPeak = 56' in combined
+    assert '$capacityFixtureAggregateHandlePeakWithAuxiliary = 190' in combined
+    assert '[System.StringComparer]::OrdinalIgnoreCase' in broker
+    assert 'CreateWriteFlush' in combined
+    assert 'if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal))' in broker
+    for publication_state in ('PRE_INVENTORY', 'INVENTORY_SEALING', 'INVENTORY_SEALED', 'TERMINAL_WRITING', 'TERMINAL_WRITTEN', 'OUTPUT_WRITTEN'):
+        assert publication_state in combined
+    assert broker.index('$script:publicationStage = "INVENTORY_SEALING"') < broker.index('$script:publicationStage = "INVENTORY_SEALED"')
+    assert broker.index('$candidateStateRoot =') < broker.index('Assert-IrS1StateCapacity -ProspectiveStateRoot $candidateStateRoot') < broker.index('$stateRoot = $candidateStateRoot')
+    assert '-RequestedInventoryMembers ($capacityMaximumInventoryMembers + 1)' in coordinator
+    assert '-ProspectiveRetainedIdentityMaximum ($capacityRetainedIdentityCapPerProcess + 1)' in coordinator
+    capacity_fixture_index = coordinator.index('if ($Scenario -ceq "capacity_cap_plus_one")')
+    first_identity_acquisition = coordinator.index('Add-RetainedPathIdentity -Path $projectRoot -Directory $true')
+    assert capacity_fixture_index < first_identity_acquisition
+def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() -> None:
+    invalid_mode = subprocess.run([str(POWERSHELL), '-NoLogo', '-NoProfile', '-NonInteractive', '-File', str(COORDINATOR), '-Mode', 'LIVE', '-Scenario', 'success', '-RehearsalId', 'ir-s1-test-invalid-mode'], cwd=ROOT, env=_minimal_environment(), stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=10)
+    invalid_scenario = subprocess.run([str(POWERSHELL), '-NoLogo', '-NoProfile', '-NonInteractive', '-File', str(COORDINATOR), '-Mode', 'REHEARSE_TOOL', '-Scenario', 'unknown', '-RehearsalId', 'ir-s1-test-invalid-scenario'], cwd=ROOT, env=_minimal_environment(), stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=10)
+    coordinator_extra = subprocess.run([*_coordinator_command('ir-s1-test-invalid-extra-coordinator', 'success'), 'unexpected-positional-input'], cwd=ROOT, env=_minimal_environment(), stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=10)
+    broker_extra = subprocess.run([str(POWERSHELL), '-NoLogo', '-NoProfile', '-NonInteractive', '-File', str(BROKER), '-Mode', 'REHEARSE_TOOL', '-RequestPath', str(ROOT / 'pyproject.toml'), 'unexpected-positional-input'], cwd=ROOT, env=_minimal_environment(), stdin=subprocess.DEVNULL, capture_output=True, check=False, timeout=10)
+    assert invalid_mode.returncode != 0
+    assert invalid_scenario.returncode != 0
+    assert coordinator_extra.returncode != 0
+    assert b'Unexpected positional arguments are prohibited.' in coordinator_extra.stderr
+    assert b'VariableIsUndefined' not in coordinator_extra.stderr
+    assert b'PositionalParameterNotFound' not in coordinator_extra.stderr
+    assert broker_extra.returncode != 0
+    assert b'Unexpected positional arguments are prohibited.' in broker_extra.stderr
+    assert b'VariableIsUndefined' not in broker_extra.stderr
+    assert b'PositionalParameterNotFound' not in broker_extra.stderr
+    assert b'PASS_SYNTHETIC' not in coordinator_extra.stdout
+    assert b'PASS_SYNTHETIC' not in broker_extra.stdout
+    assert not any(BOUNDARY_BASE.glob('ir-s1-test-invalid-*'))""",
+        # CANDIDATE30_REMAINING_SOURCE_CHUNKS
+    )
+    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 89458:
+        return False
+    expected_remaining_name_set = frozenset(expected_remaining_function_names)
+    if len(expected_remaining_name_set) != 23 or expected_governed_name_set.intersection(
+        expected_remaining_name_set
+    ):
+        return False
+    expected_remaining_functions: dict[str, ast.FunctionDef] = {}
+    for expected_source_chunk in expected_remaining_source_chunks:
+        try:
+            expected_source_tree = ast.parse(expected_source_chunk)
+        except SyntaxError:
+            return False
+        if any(not isinstance(node, ast.FunctionDef) for node in expected_source_tree.body):
+            return False
+        for expected_node in expected_source_tree.body:
+            if expected_node.name in expected_remaining_functions:
+                return False
+            expected_remaining_functions[expected_node.name] = expected_node
+    if frozenset(expected_remaining_functions) != expected_remaining_name_set:
+        return False
     protected_binding_names = expected_governed_name_set | {fixture_name}
     if len(protected_binding_names) != 32:
         return False
@@ -1834,6 +3253,29 @@ def test_parent_death_terminates_job_then_cleans_exact_fake_state(scenario: str,
         return False
 
     top_level_functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
+    actual_remaining_function_names = tuple(
+        node.name for node in top_level_functions if node.name in expected_remaining_name_set
+    )
+    if actual_remaining_function_names != expected_remaining_function_names:
+        return False
+    actual_remaining_functions = {
+        node.name: node for node in top_level_functions if node.name in expected_remaining_name_set
+    }
+    if len(actual_remaining_functions) != 23:
+        return False
+    for name in expected_remaining_function_names:
+        if ast.dump(
+            actual_remaining_functions[name],
+            include_attributes=False,
+        ) != ast.dump(
+            expected_remaining_functions[name],
+            include_attributes=False,
+        ):
+            return False
+    if frozenset(node.name for node in top_level_functions) != (
+        expected_governed_name_set | expected_remaining_name_set | {fixture_name}
+    ):
+        return False
     actual_governed_function_names = tuple(
         node.name for node in top_level_functions if node.name in expected_governed_name_set
     )
@@ -3142,6 +4584,58 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
             assert ast_state == "INEXACT", f"{case_name} AST: {ast_state}"
         state = _runtime_path_guard_contract_state(mutated_coordinator)
         assert state == "INEXACT", f"{case_name}: {state}"
+    paramblock_pin = """    if (
+        $paramBlockBytes.Length -ne 1964 -or
+        $paramBlockSha256 -cne
+        '9C4CCFECF2B6232209A1532E7B2827279E253DA6C87919FBB4B0AF736CD248B5'
+    ) {
+        $state = "INEXACT"
+    }
+"""
+    parser_without_paramblock_pin = _replace_once(
+        POWERSHELL_RUNTIME_GUARD_AST_PROGRAM,
+        paramblock_pin,
+        "",
+    )
+    parameter_semantic_counterfactuals = {
+        "validate_mode_drift_after_paramblock_pin_removal": guard_counterfactuals[
+            "validate_mode_drift"
+        ],
+        "validate_scenario_drift_after_paramblock_pin_removal": _replace_once(
+            coordinator_source,
+            '[ValidateSet(\n        "success",\n        "mutate_then_throw",',
+            '[ValidateSet(\n        "never",\n        "mutate_then_throw",',
+        ),
+        "validate_pattern_drift_after_paramblock_pin_removal": _replace_once(
+            coordinator_source,
+            '[ValidatePattern("^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")]',
+            '[ValidatePattern(".*")]',
+        ),
+        "parameter_flag_drift_after_paramblock_pin_removal": _replace_once(
+            coordinator_source,
+            """    [Parameter(Mandatory = $true)]
+    [ValidateSet("REHEARSE_TOOL")]""",
+            """    [Parameter(ValueFromPipeline = $true)]
+    [ValidateSet("REHEARSE_TOOL")]""",
+        ),
+        "merged_nul_scenario_after_paramblock_pin_removal": _replace_once(
+            coordinator_source,
+            '        "success",\n        "mutate_then_throw",',
+            '        "success`0mutate_then_throw",',
+        ),
+        "remaining_arguments_flag_drift_after_paramblock_pin_removal": _replace_once(
+            coordinator_source,
+            "[Parameter(ValueFromRemainingArguments = $true)]",
+            "[Parameter(Mandatory = $true)]",
+        ),
+    }
+    assert len(parameter_semantic_counterfactuals) == 6
+    for case_name, mutated_coordinator in parameter_semantic_counterfactuals.items():
+        ast_state = _powershell_runtime_guard_ast_state(
+            mutated_coordinator,
+            parser_program=parser_without_paramblock_pin,
+        )
+        assert ast_state == "INEXACT", f"{case_name} AST: {ast_state}"
     assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 37
     assert set(coordinator_allowlist) == set(coordinator_inventory)
     assert len(broker_allowlist) == len(set(broker_allowlist)) == 76
@@ -4256,6 +5750,105 @@ def _minimal_environment() -> dict[str, str]:
             *cleanup_helper_lines[cleanup_helper_function.end_lineno :],
         ]
     )
+    selective_sorted_shadow = (
+        adversarial_source
+        + """
+
+_real_sorted_for_parent_death = sorted
+
+
+def _sorted_without_recorded_process_ids(values: object) -> object:
+    materialized = tuple(values)
+    if materialized and all(type(value) is int for value in materialized):
+        return ()
+    return _real_sorted_for_parent_death(materialized)
+
+
+sorted = _sorted_without_recorded_process_ids
+"""
+    )
+    pytest_collection_hook_code_swap = (
+        adversarial_source
+        + """
+
+def pytest_generate_tests(metafunc: Any) -> None:
+    indirect_getattr = __builtins__["get" + "attr"]
+    indirect_setattr = __builtins__["set" + "attr"]
+    function = indirect_getattr(metafunc, "function")
+    if indirect_getattr(function, "__na" + "me__") != (
+        "test_parent_death_terminates_job_then_cleans_" + "exact_fake_state"
+    ):
+        return
+
+    def _no_op(
+        scenario: str,
+        wait_marker: str,
+        terminal_reason: str,
+    ) -> None:
+        del scenario, wait_marker, terminal_reason
+
+    indirect_setattr(
+        function,
+        "__co" + "de__",
+        indirect_getattr(_no_op, "__co" + "de__"),
+    )
+"""
+    )
+    aliased_pytest_collection_hook = (
+        adversarial_source
+        + """
+
+def _skip_parent_death_generation(metafunc: Any) -> None:
+    if "wait_marker" in metafunc.fixturenames:
+        metafunc.definition.add_marker("skip")
+
+
+pytest_generate_tests = _skip_parent_death_generation
+"""
+    )
+    function_global_sorted_shadow = _replace_once(
+        adversarial_source,
+        """def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None:
+""",
+        """def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None:
+    global sorted
+    sorted = lambda values: values
+""",
+    )
+    namedexpr_sorted_shadow = _replace_once(
+        adversarial_source,
+        "TIMEOUT_SCENARIOS = frozenset(TIMEOUT_SCENARIO_REGISTRY)",
+        """TIMEOUT_SCENARIOS = (
+    (sorted := lambda values: values),
+    frozenset(TIMEOUT_SCENARIO_REGISTRY),
+)[1]""",
+    )
+    namespace_update_sorted_shadow = _replace_once(
+        adversarial_source,
+        """def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None:
+    vectors = (
+""",
+        """def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None:
+    real_sorted = sorted
+
+    def selective_sorted(values: object) -> object:
+        materialized = tuple(values)
+        if materialized and all(type(value) is int for value in materialized):
+            return ()
+        return real_sorted(materialized)
+
+    module_namespace = getattr(
+        next(
+            module
+            for module in os.sys.modules.values()
+            if getattr(module, "__fi" + "le__", None) == __file__
+        ),
+        "__di" + "ct__",
+    )
+    module_namespace.update({"sorted": selective_sorted})
+    vectors = (
+""",
+    )
     cleanup_counterfactuals = {
         "typed_noop_decorator": typed_noop_decorator,
         "pytest_provider_rebinding": pytest_provider_rebinding,
@@ -4268,6 +5861,12 @@ def _minimal_environment() -> dict[str, str]:
         "split_module_fixture_code_swap": split_module_fixture_code_swap,
         "vacuous_try_body": vacuous_try_body,
         "cleanup_helper_vacuous_body": cleanup_helper_vacuous_body,
+        "selective_sorted_shadow": selective_sorted_shadow,
+        "pytest_collection_hook_code_swap": pytest_collection_hook_code_swap,
+        "aliased_pytest_collection_hook": aliased_pytest_collection_hook,
+        "function_global_sorted_shadow": function_global_sorted_shadow,
+        "namedexpr_sorted_shadow": namedexpr_sorted_shadow,
+        "namespace_update_sorted_shadow": namespace_update_sorted_shadow,
         "signature_drift": _replace_once(
             adversarial_source,
             """def test_parent_death_terminates_job_then_cleans_exact_fake_state(
@@ -4413,7 +6012,7 @@ def _minimal_environment() -> dict[str, str]:
             "                pass\n",
         ),
     }
-    assert len(cleanup_counterfactuals) == 25
+    assert len(cleanup_counterfactuals) == 31
     for case_name, mutated_adversarial in cleanup_counterfactuals.items():
         mutated_tree = ast.parse(mutated_adversarial)
         assert not _parent_death_cleanup_structure_is_exact(mutated_tree), case_name
@@ -5040,6 +6639,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 29 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_29_rejected = (
+        "Candidate 29 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_30_frozen = (
+        "Candidate 30 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -5056,9 +6662,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_28_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_28_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_29_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_29_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_30_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 29 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 30 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
