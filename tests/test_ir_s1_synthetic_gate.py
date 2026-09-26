@@ -91,6 +91,18 @@ if (
 ) {
     $state = "INEXACT"
 }
+$typeDefinitions = @(
+    $tree.FindAll(
+        {
+            param($node)
+            $node -is [System.Management.Automation.Language.TypeDefinitionAst]
+        },
+        $true
+    )
+)
+if ($typeDefinitions.Count -ne 0) {
+    $state = "INEXACT"
+}
 
 $paramBlock = $tree.ParamBlock
 if ($null -eq $paramBlock) {
@@ -98,9 +110,18 @@ if ($null -eq $paramBlock) {
 }
 else {
     $paramAttributes = @($paramBlock.Attributes)
+    $cmdletBindingReflectionType = if ($paramAttributes.Count -eq 1) {
+        $paramAttributes[0].TypeName.GetReflectionType()
+    }
+    else {
+        $null
+    }
     if (
         $paramAttributes.Count -ne 1 -or
-        $paramAttributes[0].Extent.Text -cne '[CmdletBinding()]'
+        $paramAttributes[0].Extent.Text -cne '[CmdletBinding()]' -or
+        $null -eq $cmdletBindingReflectionType -or
+        $cmdletBindingReflectionType.FullName -cne
+            'System.Management.Automation.CmdletBindingAttribute'
     ) {
         $state = "INEXACT"
     }
@@ -202,10 +223,15 @@ else {
             }
             $parameterAttribute = $parameter.Attributes[0]
             $typeConstraint = $parameter.Attributes[-1]
+            $parameterAttributeReflectionType =
+                $parameterAttribute.TypeName.GetReflectionType()
             if (
                 $parameterAttribute -isnot
                     [System.Management.Automation.Language.AttributeAst] -or
                 $parameterAttribute.TypeName.FullName -cne 'Parameter' -or
+                $null -eq $parameterAttributeReflectionType -or
+                $parameterAttributeReflectionType.FullName -cne
+                    'System.Management.Automation.ParameterAttribute' -or
                 @($parameterAttribute.PositionalArguments).Count -ne 0 -or
                 @($parameterAttribute.NamedArguments).Count -ne 1 -or
                 $parameterAttribute.NamedArguments[0].ExpressionOmitted -or
@@ -235,6 +261,14 @@ else {
                 else {
                     'ValidatePattern'
                 }
+                $expectedValidationReflectionType = if ($index -lt 2) {
+                    'System.Management.Automation.ValidateSetAttribute'
+                }
+                else {
+                    'System.Management.Automation.ValidatePatternAttribute'
+                }
+                $validationAttributeReflectionType =
+                    $validationAttribute.TypeName.GetReflectionType()
                 [string[]]$expectedValidationValues = if ($index -eq 0) {
                     @('REHEARSE_TOOL')
                 }
@@ -248,6 +282,9 @@ else {
                     $validationAttribute -isnot
                         [System.Management.Automation.Language.AttributeAst] -or
                     $validationAttribute.TypeName.FullName -cne $expectedValidationType -or
+                    $null -eq $validationAttributeReflectionType -or
+                    $validationAttributeReflectionType.FullName -cne
+                        $expectedValidationReflectionType -or
                     @($validationAttribute.NamedArguments).Count -ne 0
                 ) {
                     $state = "INEXACT"
@@ -4628,8 +4665,15 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
             "[Parameter(ValueFromRemainingArguments = $true)]",
             "[Parameter(Mandatory = $true)]",
         ),
+        "validate_pattern_type_shadow_after_paramblock_pin_removal": coordinator_source
+        + "\nclass ValidatePattern : System.Attribute { "
+        "ValidatePattern([string] $value) {} }\n",
+        "parameter_type_shadow_after_paramblock_pin_removal": coordinator_source
+        + "\nclass Parameter : System.Attribute { [bool] $Mandatory }\n",
+        "cmdlet_binding_type_shadow_after_paramblock_pin_removal": coordinator_source
+        + "\nclass CmdletBinding : System.Attribute {}\n",
     }
-    assert len(parameter_semantic_counterfactuals) == 6
+    assert len(parameter_semantic_counterfactuals) == 9
     for case_name, mutated_coordinator in parameter_semantic_counterfactuals.items():
         ast_state = _powershell_runtime_guard_ast_state(
             mutated_coordinator,
@@ -6646,6 +6690,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 30 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_30_rejected = (
+        "Candidate 30 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_31_frozen = (
+        "Candidate 31 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6664,9 +6715,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_29_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_29_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_30_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_30_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_31_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 30 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 31 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

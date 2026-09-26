@@ -3258,3 +3258,60 @@ This file is append-only after its initial creation. Future entries may add veri
   Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
   occurred or was authorized. Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_30_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_30_static_freeze.md).
+
+## September 25, 2026 — Candidate 30 rejected before execution
+
+- A fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review plus root
+  reviewed commit `6449eb21f506cbef20aec8f6763433c0ecabca1f`, parent
+  `c3d429f91bc437916b012314e474a4957435c2fe`, and tree
+  `ab4b778ee82128f1637ff578ad2d1e6e669ca890`. The nine ordinary Git blobs,
+  worktree bytes, modes, and exact 1,175-byte ordered manifest at SHA-256
+  `CA51F36689E9A222C81815992248A8CB7FEE50D2FF4FAAB9D7A8C3D4E29D73E5`
+  reconciled.
+- Review returned `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`. A later parser-valid
+  class named `ValidatePattern`, `Parameter`, or `CmdletBinding` can shadow the
+  intended built-in PowerShell attribute while leaving the exact ParamBlock
+  unchanged; Candidate 30's static predicate checks the short spelling and
+  arguments but not the resolved built-in identity.
+- Candidate 30's complete 143-name/55-function cleanup closure, all 31 cleanup
+  counterfactuals, all six parameter value/flag cases, 68 selectors, 37/76
+  command inventories, fingerprints, coverage floors, and no-omit boundary
+  otherwise reconciled.
+- Candidate 30 is `REJECTED / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, project script, gate,
+  doctor, entry path, harness, coordinator, broker, child, or rehearsal ran.
+  Exact review evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_30_rejection.md`](../manifests/ir_s1_replacement_full_candidate_30_rejection.md).
+
+## September 25, 2026 — Candidate 31 correction frozen for review
+
+- The user explicitly authorized recording Candidate 30's rejection and a
+  narrowly bounded Candidate 31 Tier 3 offline correction. No acceptance,
+  execution, runtime, or Tier 1 authority was created.
+- Candidate 31 preserves the coordinator, broker, adversarial test, complete
+  check script, security script, ParamBlock, production runtime guard, and
+  Candidate 30 cleanup closure byte-identically.
+- The static PowerShell predicate now rejects every `TypeDefinitionAst` and
+  requires exact non-null resolved built-in identities for `CmdletBinding`,
+  `Parameter`, `ValidateSet`, and `ValidatePattern`. Three parser-valid
+  short-name shadow cases join the six preserved pin-neutralized parameter
+  cases; the exact coordinator returns `EXACT` and all nine mutations return
+  `INEXACT` under parser-only evaluation.
+- The exact ordered nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `CAF09915F13CF7D06E47D621B1F3EDF21D60403BAA45F03A7D1F9D820F9D4F65`.
+  Candidate 31 contains 43 runtime and 31 cleanup counterfactuals, 74 total.
+- Static-only verification comprised Python AST, Windows PowerShell parser-only,
+  locked Ruff lint/format, exact identities/fingerprints, selector and command
+  inventories, coverage and omission policy, Git whitespace, append-only
+  timeline, governance, and residue checks. No pytest test, project script,
+  gate, doctor, entry path, behavior harness, coordinator, broker, fake backend,
+  synthetic child, or rehearsal ran.
+- Candidate 31 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 30 remains rejected
+  and must never be executed. Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_31_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_31_static_freeze.md).
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
+  occurred or was authorized.
