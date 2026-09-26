@@ -6727,6 +6727,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 32 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_32_rejected = (
+        "Candidate 32 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_33_frozen = (
+        "Candidate 33 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6749,9 +6756,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_31_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_31_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_32_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_32_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_33_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 32 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 33 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

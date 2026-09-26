@@ -3376,3 +3376,53 @@ This file is append-only after its initial creation. Future entries may add veri
   elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
   Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
   occurred or was authorized.
+
+## September 26, 2026 — Candidate 32 rejected before execution
+
+- A fresh independent GPT-5.6 Sol / Ultra exact-byte static review reconciled
+  commit `50b37fab6fe0120569bfff2f86f5b41344797de2`, sole parent
+  `ffacf94902b4c38d81bffdf094e36fc1bbb5ff1c`, tree
+  `9ec0f82ba130011c53a551503612b746e2c0b7fa`, all nine ordinary Git blobs and
+  worktree files, all nineteen declared fingerprints, 78 counterfactuals,
+  inventories, and the exact 1,175-byte ordered-manifest SHA-256
+  `3523DBBF74A122ED27B8CF2E618A7295F3FC994967EB14FD741303F4D8E66399`.
+- Review returned `REJECT / ONE_P1 / ZERO_P2 / ONE_P3`. The P1 is a stale
+  doctor `phase.current` failure explanation that still identifies Candidate 31
+  while the mandatory test requires Candidate 32; the exact full gate therefore
+  cannot pass. The P3 is the September 25 project-memory heading above September
+  26 Candidate 32 state.
+- Candidate 32 is `REJECTED / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, project script, gate,
+  doctor, entry path, harness, coordinator, broker, child, or rehearsal ran.
+  Exact review evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_32_rejection.md`](../manifests/ir_s1_replacement_full_candidate_32_rejection.md).
+
+## September 26, 2026 — Candidate 33 correction frozen for review
+
+- The user explicitly authorized recording Candidate 32's rejection and a
+  narrowly bounded Candidate 33 Tier 3 offline correction for the stale doctor
+  diagnostic and project-memory date. No acceptance, execution, runtime, or
+  Tier 1 authority was created.
+- Candidate 33 updates only the current doctor status, Candidate 32 rejection
+  and Candidate 33 freeze anchors, doctor failure diagnostic, matching static
+  assertions, and governance date/state. Both PowerShell entry paths, the
+  adversarial module, check/security scripts, all nineteen fingerprints, all 78
+  counterfactuals, inventories, coverage/omit policy, and security/no-egress
+  behavior remain unchanged.
+- The exact ordered nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `FD8653C7B783B0C1670E7C43F5C72CF8B9AD225A7259173C81304768BAD0B16A`.
+- Static-only verification comprised Python AST, Windows PowerShell parser-only,
+  locked Ruff lint/format, exact identities/fingerprints, selector and command
+  inventories, coverage and omission policy, Git whitespace, append-only
+  timeline, governance, and residue checks. No pytest test, project script,
+  gate, doctor, entry path, behavior harness, coordinator, broker, fake backend,
+  synthetic child, or rehearsal ran.
+- Candidate 33 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 32 remains rejected
+  and must never be executed. Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_33_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_33_static_freeze.md).
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
+  occurred or was authorized.
