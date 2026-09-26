@@ -3946,7 +3946,7 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "B19CCA643CC13DB00F4FF3D1FBC1C0A5D414DC3DEB1E06D99C48F522CAD34321"
+        "0213F121FE9B25665AD30E5D0F0D11DEEE55B24C8BA39A00400B24B0E7EE82C2"
     ):
         return False
     try:
@@ -3954,7 +3954,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "6CF94DA402571F1A53D1EC1C93E708F693BB7657DD75AC2ED94E17F8E964E638"
+        "3D070E63BD037AE9667A527636FD1061A0A416DDEAABF8816456138A248450FE"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -5456,6 +5456,29 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
         assert completed.stdout == ""
         assert expected_error in completed.stderr
 
+    broker_attribute_shadow_mutations = {
+        "broker_cmdlet_binding_type_shadow": broker_source
+        + "\nclass CmdletBinding : System.Attribute {}\n",
+        "broker_parameter_type_shadow": broker_source
+        + "\nclass Parameter : System.Attribute { [bool] $Mandatory }\n",
+        "broker_validate_set_type_shadow": broker_source
+        + "\nclass ValidateSet : System.Attribute { "
+        "ValidateSet([string] $value) {} }\n",
+        "broker_validate_not_null_or_empty_type_shadow": broker_source
+        + "\nclass ValidateNotNullOrEmpty : System.Attribute {}\n",
+    }
+    assert len(broker_attribute_shadow_mutations) == 4
+    for case_name, mutated_broker in broker_attribute_shadow_mutations.items():
+        completed = _run_entry_contract_harness(
+            tmp_path / case_name,
+            behavior_contract_function,
+            coordinator_source,
+            mutated_broker,
+        )
+        assert completed.returncode == 17
+        assert completed.stdout == ""
+        assert "may not define PowerShell types" in completed.stderr
+
     stale_predicate = (
         "        $entryText = [System.IO.File]::ReadAllText($entryPath, "
         "[System.Text.Encoding]::UTF8)\n"
@@ -6697,6 +6720,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 31 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_31_rejected = (
+        "Candidate 31 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_32_frozen = (
+        "Candidate 32 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6717,9 +6747,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_30_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_30_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_31_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_31_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_32_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 31 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 32 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

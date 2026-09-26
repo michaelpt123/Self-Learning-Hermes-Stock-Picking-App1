@@ -56,7 +56,7 @@ CURRENT_PHASE_SUBSTRING: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
 )
 CURRENT_CANDIDATE_STATUS: Final[str] = (
-    "IR-S1 Replacement Full Candidate 31 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+    "IR-S1 Replacement Full Candidate 32 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
     "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
 )
 CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
@@ -90,6 +90,8 @@ CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 30 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
     "Candidate 30 is rejected, unexecuted, not accepted, and must never be executed.",
     "Candidate 31 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
+    "Candidate 31 is rejected, unexecuted, not accepted, and must never be executed.",
+    "Candidate 32 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
 )
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")

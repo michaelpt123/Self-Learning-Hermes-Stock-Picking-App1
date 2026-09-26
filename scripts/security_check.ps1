@@ -342,6 +342,38 @@ function Test-IrS1EntryContracts {
         if ($null -ne $entryAst.DynamicParamBlock) {
             throw "IR-S1 exact entry path may not define dynamic parameters."
         }
+        $typeDefinitions = @(
+            $entryAst.FindAll(
+                {
+                    param($node)
+                    $node -is [System.Management.Automation.Language.TypeDefinitionAst]
+                },
+                $true
+            )
+        )
+        if ($typeDefinitions.Count -ne 0) {
+            throw "IR-S1 exact entry path may not define PowerShell types."
+        }
+        $paramBlockAttributes = @($entryAst.ParamBlock.Attributes)
+        $cmdletBindingReflectionType = if ($paramBlockAttributes.Count -eq 1) {
+            $paramBlockAttributes[0].TypeName.GetReflectionType()
+        }
+        else {
+            $null
+        }
+        if (
+            $paramBlockAttributes.Count -ne 1 -or
+            $paramBlockAttributes[0] -isnot
+                [System.Management.Automation.Language.AttributeAst] -or
+            $paramBlockAttributes[0].TypeName.FullName -cne "CmdletBinding" -or
+            $paramBlockAttributes[0].Extent.Text -cne '[CmdletBinding()]' -or
+            -not [object]::ReferenceEquals(
+                $cmdletBindingReflectionType,
+                [System.Management.Automation.CmdletBindingAttribute]
+            )
+        ) {
+            throw "IR-S1 exact entry path CmdletBinding identity differs from the built-in contract."
+        }
         $parameterAsts = @($entryAst.ParamBlock.Parameters)
         $actualParameters = @(
             $parameterAsts | ForEach-Object { $_.Name.VariablePath.UserPath }
@@ -405,6 +437,37 @@ function Test-IrS1EntryContracts {
                 $parameterAst.Attributes |
                     Where-Object { $_ -is [System.Management.Automation.Language.AttributeAst] }
             )) {
+                $expectedAttributeReflectionType = switch -CaseSensitive (
+                    $attributeAst.TypeName.FullName
+                ) {
+                    "Alias" {
+                        [System.Management.Automation.AliasAttribute]
+                    }
+                    "Parameter" {
+                        [System.Management.Automation.ParameterAttribute]
+                    }
+                    "ValidateSet" {
+                        [System.Management.Automation.ValidateSetAttribute]
+                    }
+                    "ValidatePattern" {
+                        [System.Management.Automation.ValidatePatternAttribute]
+                    }
+                    "ValidateNotNullOrEmpty" {
+                        [System.Management.Automation.ValidateNotNullOrEmptyAttribute]
+                    }
+                    default {
+                        $null
+                    }
+                }
+                if (
+                    $null -eq $expectedAttributeReflectionType -or
+                    -not [object]::ReferenceEquals(
+                        $attributeAst.TypeName.GetReflectionType(),
+                        $expectedAttributeReflectionType
+                    )
+                ) {
+                    throw "IR-S1 exact entry path attribute identity differs from the built-in contract."
+                }
                 if (
                     [regex]::IsMatch(
                         $attributeAst.TypeName.FullName,

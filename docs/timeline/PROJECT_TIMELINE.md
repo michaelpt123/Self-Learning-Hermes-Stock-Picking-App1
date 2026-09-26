@@ -3315,3 +3315,64 @@ This file is append-only after its initial creation. Future entries may add veri
   elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
   Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
   occurred or was authorized.
+
+## September 26, 2026 — Candidate 31 rejected before execution
+
+- A fresh independent GPT-5.6 Sol / Ultra exact-byte static review reconciled
+  commit `ffacf94902b4c38d81bffdf094e36fc1bbb5ff1c`, sole parent
+  `6449eb21f506cbef20aec8f6763433c0ecabca1f`, tree
+  `73fa03747960b8e7cf64b3e455f02fd07b37b826`, all nine ordinary Git blobs and
+  worktree files, all declared fingerprints and inventories, and the exact
+  1,175-byte ordered manifest SHA-256
+  `CAF09915F13CF7D06E47D621B1F3EDF21D60403BAA45F03A7D1F9D820F9D4F65`.
+- Review returned `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`. Candidate 31's
+  coordinator proof rejects type definitions and binds exact resolved built-in
+  attribute identities, but the shared `Test-IrS1EntryContracts` predicate does
+  not extend those protections to the broker.
+- A parser-valid broker `ValidateSet` class shadow leaves the normalized
+  285-byte ParamBlock SHA-256 `93DAD67F…`, parameter names, and 76-command
+  inventory unchanged while its reflection identity becomes unresolved. Full
+  file pins protect the exact frozen broker today, so the finding is P2 rather
+  than P1.
+- Candidate 31 is `REJECTED / UNEXECUTED / NOT_ACCEPTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, project script, gate,
+  doctor, entry path, harness, coordinator, broker, child, or rehearsal ran.
+  Exact review evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_31_rejection.md`](../manifests/ir_s1_replacement_full_candidate_31_rejection.md).
+
+## September 26, 2026 — Candidate 32 correction frozen for review
+
+- The user explicitly authorized recording Candidate 31's rejection and a
+  narrowly bounded Candidate 32 Tier 3 offline correction extending the same
+  type-definition and resolved-built-in protection and regression coverage to
+  the broker. No acceptance, execution, runtime, or Tier 1 authority was
+  created.
+- Candidate 32 preserves the coordinator, broker, adversarial test, check
+  script, runtime guard, ParamBlocks, and parent-death cleanup behavior
+  byte-identically. Only the shared static security predicate, regression proof,
+  doctor/governance anchors, and evidence records are repinned.
+- The shared entry-contract predicate now rejects every recursive
+  `TypeDefinitionAst` for both entry paths and requires object identity with the
+  intended built-in `CmdletBinding`, `Parameter`, `ValidateSet`,
+  `ValidatePattern`, and `ValidateNotNullOrEmpty` attribute types.
+- Four parser-valid broker short-name shadows cover `CmdletBinding`,
+  `Parameter`, `ValidateSet`, and broker-only `ValidateNotNullOrEmpty`.
+  Candidate 32 preserves 43 coordinator runtime and 31 cleanup
+  counterfactuals, for 78 named static cases in total.
+- The exact ordered nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `3523DBBF74A122ED27B8CF2E618A7295F3FC994967EB14FD741303F4D8E66399`.
+- Static-only verification comprised Python AST, Windows PowerShell parser-only,
+  locked Ruff lint/format, exact identities/fingerprints, selector and command
+  inventories, coverage and omission policy, Git whitespace, append-only
+  timeline, governance, and residue checks. No pytest test, project script,
+  gate, doctor, entry path, behavior harness, coordinator, broker, fake backend,
+  synthetic child, or rehearsal ran.
+- Candidate 32 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 31 remains rejected
+  and must never be executed. Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_32_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_32_static_freeze.md).
+- No network/source, live raw/private, `M:`, dependency/environment,
+  elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
+  Checkpoint 3C, IR-A1, Phase 6–11, acceptance, execution, or Tier 1 action
+  occurred or was authorized.
