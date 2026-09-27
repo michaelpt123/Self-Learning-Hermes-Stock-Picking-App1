@@ -3582,3 +3582,30 @@ This file is append-only after its initial creation. Future entries may add veri
   STATIC_ONLY`. Acceptance grants no offline execution, runtime, live, external,
   host-security, or Tier 1 authority and creates no `PASS_SYNTHETIC` evidence.
   Candidate 33 remains retired and must not be rerun. No authority was consumed.
+
+## September 27, 2026 — Candidate 34 exact bounded offline execution authorized
+
+- After Candidate 34's exact static approval and acceptance were recorded with
+  execution withheld, the user separately authorized Candidate 34's exact
+  bounded offline IR-S1 execution.
+- The one-attempt authority binds exact candidate commit
+  `23235686c229a2c9468b71d6bfe6f8ca54200cff`, acceptance commit
+  `1cf7a94e6d45f0d2db7e3b50beb863becb2bf964`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `A74D7825D0A7456EE551B32127100692BDD4553759ABF1B8A550662596504D01`.
+- Only one invocation from the clean documentation-only authorization commit is
+  permitted: `powershell.exe -NoLogo -NoProfile -NonInteractive
+  -ExecutionPolicy Bypass -File .\scripts\check.ps1
+  -IrS1OfflineVerification`. Any terminal result after command start closes the
+  attempt; no retry, workaround, alternate command, or diagnostic execution is
+  authorized.
+- Candidate 34 remains unexecuted until that exact command starts. The preflight
+  requires clean Git, exact candidate and manifest identities, absent coverage
+  residue, Candidate 33's exact preserved 49-root evidence aggregate, unchanged
+  project-local dependencies, and no excluded or unclear action. Exact authority
+  is recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_34_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_34_execution_authorization.md).
+- This is Tier 2/3 offline authority only. It creates no network/source,
+  protected-data, `M:`, dependency/environment-change, elevation/UAC, real
+  firewall/filter/BFE/service/profile/policy-store, IR-R1, Checkpoint 3C,
+  IR-A1, Phase 6–11, or Tier 1 authority.
