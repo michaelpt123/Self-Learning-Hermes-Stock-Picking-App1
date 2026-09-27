@@ -3550,3 +3550,35 @@ This file is append-only after its initial creation. Future entries may add veri
   and must not be rerun. No test, gate, doctor, entry path, harness,
   coordinator, broker, child, rehearsal, Tier 1 authority, or prohibited
   action ran or was authorized.
+
+## September 26, 2026 — Candidate 34 independently approved and explicitly accepted
+
+- Fresh independent GPT-5.6 Sol / Ultra exact-byte static review used three
+  independent tracks plus root reconciliation and returned `APPROVE / ZERO_P1 /
+  ZERO_P2 / ZERO_P3` for exact commit
+  `23235686c229a2c9468b71d6bfe6f8ca54200cff`, parent
+  `8f206af1a52956a34bed4846e8ddf15306210c9e`, and tree
+  `2faedda4cf66cf269e22334c4df0a9c9efc685a6`.
+- The review reconciled the nine ordinary Git blobs and worktree files, exact
+  1,175-byte ordered-manifest SHA-256
+  `A74D7825D0A7456EE551B32127100692BDD4553759ABF1B8A550662596504D01`,
+  all nineteen static fingerprints, 78 counterfactuals, 68 selectors with the
+  15/53 split, 38/76 command inventories, protected governance, Candidate 33
+  preserved failure evidence, and the security/no-egress boundaries.
+- It confirmed raw UTF-8 stderr transport without CLIXML, required
+  `FILE_READ_ATTRIBUTES` access in both retained directory-handle copies,
+  durable bounded coordinator diagnostics before cleanup, strict broker
+  validation, and exact fail-closed admission of Candidate 33's preserved
+  49-root evidence aggregate.
+- Only static/read-only checks ran. No test, gate, doctor, entry path, harness,
+  coordinator, broker, child, rehearsal, network/source, protected-data,
+  host-security, or Tier 1 action ran.
+- Immediately after receiving the exact verdict and the stated next step to
+  record the approval and accept the exact commit and manifest, the user
+  directed `continue`. In that direct context, the exact Candidate 34 commit
+  and manifest are explicitly accepted. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_34_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_34_acceptance.md).
+- Candidate 34 remains `UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE /
+  STATIC_ONLY`. Acceptance grants no offline execution, runtime, live, external,
+  host-security, or Tier 1 authority and creates no `PASS_SYNTHETIC` evidence.
+  Candidate 33 remains retired and must not be rerun. No authority was consumed.
