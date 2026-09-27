@@ -3480,6 +3480,52 @@ This file is append-only after its initial creation. Future entries may add veri
   firewall/filter/BFE/service/profile/policy-store, IR-R1, Checkpoint 3C,
   IR-A1, Phase 6–11, or Tier 1 authority.
 
+## September 27, 2026 — Candidate 34 exact offline execution failed and retired
+
+- The mandatory preflight passed from clean authorization commit
+  `b1f20bdd77b6ef7cb59f9c0f5c2482198bc7585e`, and the one exact command ran
+  once: `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy
+  Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`.
+- The command exited 1 after 321.9 seconds. Initial security passed with 417
+  tracked files and clear Git-history signatures, and `pip check` found no
+  broken requirements. The exact 68-selector focused gate then returned
+  `17 passed / 51 failed` in 195.01 seconds and stopped at
+  `scripts/check.ps1:161`; no later gate ran.
+- Three synthetic regressions failed: Windows PowerShell CLIXML remained instead
+  of the exact raw doctor stderr sequence, the runtime-path exact-contract
+  predicate returned false, and the strict-UTF8 regression expected one
+  `$utf8.GetBytes` occurrence but found three. The other 48 failures were
+  adversarial entry-path cases in which every coordinator invocation failed
+  closed or downstream evidence was absent.
+- Candidate 34 preserved 49 new v2 incomplete roots, 98 directories, and 294
+  files totaling 622,248 bytes. Their exact 64,877-byte ordered compact content
+  manifest has SHA-256
+  `D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8`.
+  Every root records `COORDINATOR_FAIL_CLOSED`, zero active processes, and no
+  authorization, broker start, terminal, evidence inventory, output manifest,
+  or `PASS_SYNTHETIC`.
+- All 49 v2 durable diagnostics identify stage
+  `RETAIN_SYNTHETIC_DESTINATION`, exception type
+  `System.Management.Automation.MethodInvocationException`, HRESULT
+  `-2146233087`, and the same `Revalidate()` sharing-violation message at full-
+  message SHA-256
+  `7B0960156F9A2A2CDCD1C17F3602E09DF9C7E0491D162C3429428807D73DD77F`.
+- Candidate 33's original 49-root / 294-file / 596,618-byte aggregate remains
+  exact at manifest SHA-256
+  `767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77`.
+  All nine Candidate 34 identities and its 1,175-byte ordered manifest remain
+  exact, Git is clean, coverage/focused residue is absent, and a narrow read-
+  only process query found no surviving relevant process.
+- Candidate 34 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its single-attempt authority is
+  exercised and closed. Exact evidence, output-truncation boundary, at least
+  four P1-class blockers, and `DATA_INSUFFICIENT` remainder are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_34_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_34_execution_outcome.md).
+- No Candidate 35 correction is authorized. No network/source, live raw/private,
+  `M:`, dependency/environment change, elevation/UAC, real firewall/filter/BFE/
+  service/profile/policy-store, IR-R1, Checkpoint 3C, IR-A1, Phase 6–11,
+  brokerage, order, trade, or Tier 1 authority was created or consumed.
+
 ## September 26, 2026 — Candidate 33 exact offline execution failed and retired
 
 - The mandatory preflight passed from clean authorization commit
