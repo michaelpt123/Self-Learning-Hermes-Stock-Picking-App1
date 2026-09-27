@@ -106,7 +106,9 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         "Candidate 32 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
         "Candidate 32 is rejected, unexecuted, not accepted, and must never be executed.\n"
         "Candidate 33 is not runtime approved, is retired, and must not be rerun.\n"
-        "Candidate 34 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n",
+        "Candidate 34 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
+        "Candidate 34 is not runtime approved, is retired, and must not be rerun.\n"
+        "Candidate 35 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -158,7 +160,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_34_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_35_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -171,10 +173,10 @@ def test_doctor_rejects_phase_without_candidate_34_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 34" in checks["phase.current"].explanation
+    assert "Candidate 35" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_34_anchors_match_committed_current_phase() -> None:
+def test_doctor_candidate_35_anchors_match_committed_current_phase() -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
     canonical_candidate_22 = (
         "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
@@ -250,6 +252,14 @@ def test_doctor_candidate_34_anchors_match_committed_current_phase() -> None:
     )
     assert (
         "Candidate 34 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
+    )
+    assert (
+        "Candidate 34 is not runtime approved, is retired, and must not be rerun."
+        in CURRENT_CANDIDATE_PHASE_ANCHORS
+    )
+    assert (
+        "Candidate 35 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
     )
     assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)

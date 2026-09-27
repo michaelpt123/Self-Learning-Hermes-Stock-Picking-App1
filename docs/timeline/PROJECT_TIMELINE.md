@@ -3655,3 +3655,41 @@ This file is append-only after its initial creation. Future entries may add veri
   protected-data, `M:`, dependency/environment-change, elevation/UAC, real
   firewall/filter/BFE/service/profile/policy-store, IR-R1, Checkpoint 3C,
   IR-A1, Phase 6–11, or Tier 1 authority.
+
+## September 27, 2026 — Candidate 35 bounded four-blocker correction frozen for review
+
+- After Candidate 34's exact bounded offline attempt failed and was retired, the
+  user explicitly authorized a bounded Candidate 35 offline diagnosis and
+  correction for the four recorded P1 blockers while preserving both exact
+  failure-evidence aggregates.
+- Static diagnosis reconciled the blockers to: Windows PowerShell CLIXML caused
+  by the extracted regression's `-EncodedCommand` transport; one startup AST
+  grammar pin that omitted Candidate 34's coordinator-stage assignment; a stale
+  one-occurrence strict-UTF8 assertion despite three intentional call sites; and
+  the retained-path second identity-check handle unnecessarily requesting a
+  second delete capability.
+- Candidate 35 uses the production-shaped `-File` transport for the extracted
+  raw-stderr regression; binds the 73-statement/72-assignment startup grammar;
+  freezes the three named UTF-8 byte-conversion sites; and separates the
+  second-open read capability from delete capability while retaining compatible
+  delete sharing in both the coordinator and broker retained-path copies.
+- The clean-state guard and adversarial fixture now classify the identical
+  legacy topology by exact stop-request schema and independently require both
+  aggregates. Candidate 33 v1 remains 49 roots / 294 files / 596,618 bytes /
+  64,877-byte manifest SHA-256
+  `767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77`.
+  Candidate 34 v2 remains 49 roots / 294 files / 622,248 bytes / 64,877-byte
+  manifest SHA-256
+  `D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8`.
+- The exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `D0BF405A5D9176CB5EBB68246738AC66A9BF1ED5C7A6F30B1A001793FA9F83F6`.
+  Exact identities, nineteen static fingerprints, diagnosis, and boundaries are
+  recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_35_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_35_static_freeze.md).
+- Candidate 35 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Only static/parse/read-only
+  checks ran. No pytest, gate, doctor, entry path, behavior harness,
+  coordinator, broker, child, rehearsal, network/source, protected-data,
+  `M:`, dependency/environment, host-security, or Tier 1 action ran or was
+  authorized.

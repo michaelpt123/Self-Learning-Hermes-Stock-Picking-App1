@@ -1371,10 +1371,25 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool requireSingleLink,
         bool allowDelete)
     {
+        return OpenWithCapabilities(
+            path,
+            isDirectory,
+            requireSingleLink,
+            allowDelete,
+            allowDelete);
+    }
+
+    private static MrieIrS1RetainedPath OpenWithCapabilities(
+        string path,
+        bool isDirectory,
+        bool requireSingleLink,
+        bool allowDelete,
+        bool shareDelete)
+    {
         uint access =
             (allowDelete ? DeleteAccess : 0) |
             (isDirectory ? FileReadAttributes : GenericRead);
-        uint sharing = ShareRead | (isDirectory ? ShareWrite : 0) | (allowDelete ? ShareDelete : 0);
+        uint sharing = ShareRead | (isDirectory ? ShareWrite : 0) | (shareDelete ? ShareDelete : 0);
         uint flags = OpenReparsePoint | (isDirectory ? BackupSemantics : 0);
         SafeFileHandle handle = CreateFile(
             path,
@@ -1422,10 +1437,11 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             !Same(snapshot, current, directory) ||
             !String.Equals(expectedPath, FinalPath(retained), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Retained path identity drifted.");
-        using (MrieIrS1RetainedPath second = Open(
+        using (MrieIrS1RetainedPath second = OpenWithCapabilities(
             expectedPath,
             directory,
             singleLinkRequired,
+            false,
             deleteAllowed))
         {
             if (!Same(snapshot, second.snapshot, directory))

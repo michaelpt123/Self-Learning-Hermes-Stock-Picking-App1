@@ -1118,9 +1118,12 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         for candidate in BOUNDARY_BASE.iterdir()
         if candidate.name.startswith("ir-s1-test-")
     )
-    candidate_33_failure_namespaces: list[Path] = []
+    preserved_failure_namespaces: dict[str, list[Path]] = {
+        "mrie.ir_s1_stop_request.v1": [],
+        "mrie.ir_s1_stop_request.v2": [],
+    }
     prior_namespaces: list[Path] = []
-    candidate_33_failure_file_names = (
+    preserved_failure_file_names = (
         "process-temp-cleanup.json",
         "record-contracts.json",
         "state-root-reservation.json",
@@ -1148,11 +1151,32 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             else:
                 assert stat.S_ISDIR(child_stat.st_mode)
                 child_directories.append(child)
-        if tuple(child.name for child in child_files) == candidate_33_failure_file_names and tuple(
+        if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
         ) == ("synthetic-destination",):
             assert not list(child_directories[0].iterdir())
-            candidate_33_failure_namespaces.append(candidate)
+            stop_request = _read_json(candidate / "stop-request.json")
+            stop_request_schema = stop_request["schema"]
+            assert stop_request_schema in preserved_failure_namespaces
+            if stop_request_schema == "mrie.ir_s1_stop_request.v1":
+                assert set(stop_request) == {
+                    "authorization_payload_sha256",
+                    "reason",
+                    "schema",
+                    "slot_token",
+                }
+            else:
+                assert set(stop_request) == {
+                    "authorization_payload_sha256",
+                    "failure_diagnostic",
+                    "reason",
+                    "schema",
+                    "slot_token",
+                }
+                assert stop_request["failure_diagnostic"]["schema"] == (
+                    "mrie.ir_s1_coordinator_failure_diagnostic.v1"
+                )
+            preserved_failure_namespaces[stop_request_schema].append(candidate)
             continue
         assert not child_directories
         for child in child_files:
@@ -1210,30 +1234,39 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                 if key in record:
                     _wait_for_process_exit(int(record[key]), timeout=0)
 
-    assert candidate_33_failure_namespaces
-    if candidate_33_failure_namespaces:
-        candidate_33_manifest = []
-        for candidate in sorted(candidate_33_failure_namespaces):
+    aggregate_contracts = {
+        "mrie.ir_s1_stop_request.v1": (
+            596_618,
+            "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77",
+        ),
+        "mrie.ir_s1_stop_request.v2": (
+            622_248,
+            "D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8",
+        ),
+    }
+    for stop_request_schema, (expected_bytes, expected_sha256) in aggregate_contracts.items():
+        failure_namespaces = preserved_failure_namespaces[stop_request_schema]
+        assert failure_namespaces
+        failure_manifest = []
+        for candidate in sorted(failure_namespaces):
             for evidence_path in sorted(candidate.glob("*.json")):
                 evidence_bytes = evidence_path.read_bytes()
-                candidate_33_manifest.append(
+                failure_manifest.append(
                     {
                         "path": f"{candidate.name}/{evidence_path.name}",
                         "bytes": len(evidence_bytes),
                         "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
                     }
                 )
-        candidate_33_manifest_bytes = json.dumps(
-            candidate_33_manifest,
+        failure_manifest_bytes = json.dumps(
+            failure_manifest,
             separators=(",", ":"),
         ).encode("utf-8")
-        assert len(candidate_33_failure_namespaces) == 49
-        assert len(candidate_33_manifest) == 294
-        assert sum(item["bytes"] for item in candidate_33_manifest) == 596_618
-        assert len(candidate_33_manifest_bytes) == 64_877
-        assert hashlib.sha256(candidate_33_manifest_bytes).hexdigest().upper() == (
-            "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77"
-        )
+        assert len(failure_namespaces) == 49
+        assert len(failure_manifest) == 294
+        assert sum(item["bytes"] for item in failure_manifest) == expected_bytes
+        assert len(failure_manifest_bytes) == 64_877
+        assert hashlib.sha256(failure_manifest_bytes).hexdigest().upper() == expected_sha256
 
     for candidate in prior_namespaces:
         for child in sorted(candidate.iterdir()):
@@ -4662,6 +4695,10 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     for source in (coordinator, broker):
         assert "private const uint FileReadAttributes = 0x00000080;" in source
         assert "(isDirectory ? FileReadAttributes : GenericRead)" in source
+        assert "private static MrieIrS1RetainedPath OpenWithCapabilities(" in source
+        assert "(shareDelete ? ShareDelete : 0)" in source
+        assert "allowDelete,\n            allowDelete);" in source
+        assert "singleLinkRequired,\n            false,\n            deleteAllowed))" in source
         assert '"mrie.ir_s1_stop_request.v2"' in source
     assert "function New-CoordinatorFailureDiagnostic" in coordinator
     assert "failure_diagnostic = $coordinatorFailureDiagnostic" in coordinator

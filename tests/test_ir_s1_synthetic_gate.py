@@ -412,7 +412,7 @@ $expectedTypes = @(
     "IfStatementAst",
     "IfStatementAst"
 )
-if ($anchorIndex -ne 72 -or ($anchorIndex + 7) -ge $statements.Count) {
+if ($anchorIndex -ne 73 -or ($anchorIndex + 7) -ge $statements.Count) {
     $state = "INEXACT"
 }
 else {
@@ -474,7 +474,7 @@ else {
         '$stateRoot|$jobHandle|$brokerProcess|$currentChild|$ownsStateRoot|' +
         '$terminalSlotToken|$stopSlotToken|$temporaryDirectory|' +
         '$temporaryDirectoryIdentity|$syntheticDestination|' +
-        '$syntheticDestinationIdentity|$pathIdentityRegistry|' +
+        '$syntheticDestinationIdentity|$coordinatorStage|$pathIdentityRegistry|' +
         '$script:retainedIdentityPeak|$script:retainedIdentityNewAcquisitions|' +
         '$script:retainedIdentityReleases|$script:retainedIdentityReuses'
     )
@@ -573,7 +573,7 @@ $definedVariables = @(
     "true",
     "null"
 )
-if ($anchorIndex -eq 72) {
+if ($anchorIndex -eq 73) {
     for ($index = 0; $index -le $anchorIndex; $index++) {
         $statement = $statements[$index]
         $statementNodes = @(
@@ -615,7 +615,7 @@ $assignmentNodes = @(
             $_ -is [System.Management.Automation.Language.AssignmentStatementAst]
         }
 )
-if ($assignmentNodes.Count -ne 71) {
+if ($assignmentNodes.Count -ne 72) {
     $state = "INEXACT"
 }
 
@@ -748,16 +748,16 @@ EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synt
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
-        210795,
-        "2BADCF70467C0BD0F96C9C100E3CAD8C796DCE06FA63AF5BDB11EB66F1AF3166",
+        211198,
+        "C3F2CB844A151E51C5DE60F66DCF55798F92195FBF9609620B4C10AC3ABE2A22",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        361346,
-        "0A399A60F2AABF79B697ABDEF04E43AFF7AFA81C6737D434673719050872BA1F",
+        361749,
+        "E155B1FF92BB340A9A189279CCB70DD921D8887AB4DC6E33CEB399093CBEFD8A",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        203011,
-        "B6C0E5779481C637D613DBE561F187D49BFD28024F161995E6286F7387CF9C17",
+        204661,
+        "FB11735E27BF5BD5925545703FE0C035289B095CFF856FC1C4B1A2B7219250C7",
     ),
 }
 
@@ -1035,10 +1035,10 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     except SyntaxError:
         return False
     module_ast_bytes = ast.dump(tree).encode("utf-8")
-    if len(module_ast_bytes) != 558142:
+    if len(module_ast_bytes) != 561481:
         return False
     if hashlib.sha256(module_ast_bytes).hexdigest().upper() != (
-        "637ECC5D5DF1634BE2D921683120EFA77B4111D7BC866149B5BB8CCDC75DC479"
+        "57CCFF6827A7A8C69E3FF87A1D45F967951D938B4904156C35C19BD5AB85FE0F"
     ):
         return False
     return _parent_death_cleanup_structure_is_exact(tree)
@@ -3223,6 +3223,10 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
     for source in (coordinator, broker):
         assert 'private const uint FileReadAttributes = 0x00000080;' in source
         assert '(isDirectory ? FileReadAttributes : GenericRead)' in source
+        assert 'private static MrieIrS1RetainedPath OpenWithCapabilities(' in source
+        assert '(shareDelete ? ShareDelete : 0)' in source
+        assert 'allowDelete,\n            allowDelete);' in source
+        assert 'singleLinkRequired,\n            false,\n            deleteAllowed))' in source
         assert '"mrie.ir_s1_stop_request.v2"' in source
     assert 'function New-CoordinatorFailureDiagnostic' in coordinator
     assert 'failure_diagnostic = $coordinatorFailureDiagnostic' in coordinator
@@ -3264,7 +3268,7 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     assert not any(BOUNDARY_BASE.glob('ir-s1-test-invalid-*'))""",
         # CANDIDATE30_REMAINING_SOURCE_CHUNKS
     )
-    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 90387:
+    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 90694:
         return False
     expected_remaining_name_set = frozenset(expected_remaining_function_names)
     if len(expected_remaining_name_set) != 23 or expected_governed_name_set.intersection(
@@ -3545,9 +3549,9 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     assert not BOUNDARY_BASE.is_junction()
     assert not getattr(boundary_stat, 'st_file_attributes', 0) & 1024
     all_prior_namespaces = sorted((candidate for candidate in BOUNDARY_BASE.iterdir() if candidate.name.startswith('ir-s1-test-')))
-    candidate_33_failure_namespaces: list[Path] = []
+    preserved_failure_namespaces: dict[str, list[Path]] = {'mrie.ir_s1_stop_request.v1': [], 'mrie.ir_s1_stop_request.v2': []}
     prior_namespaces: list[Path] = []
-    candidate_33_failure_file_names = ('process-temp-cleanup.json', 'record-contracts.json', 'state-root-reservation.json', 'stop-request.json', 'stop-slot-claim.json', 'terminal-slot-claim.json')
+    preserved_failure_file_names = ('process-temp-cleanup.json', 'record-contracts.json', 'state-root-reservation.json', 'stop-request.json', 'stop-slot-claim.json', 'terminal-slot-claim.json')
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
         assert not candidate.is_symlink()
@@ -3568,9 +3572,17 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             else:
                 assert stat.S_ISDIR(child_stat.st_mode)
                 child_directories.append(child)
-        if tuple((child.name for child in child_files)) == candidate_33_failure_file_names and tuple((child.name for child in child_directories)) == ('synthetic-destination',):
+        if tuple((child.name for child in child_files)) == preserved_failure_file_names and tuple((child.name for child in child_directories)) == ('synthetic-destination',):
             assert not list(child_directories[0].iterdir())
-            candidate_33_failure_namespaces.append(candidate)
+            stop_request = _read_json(candidate / 'stop-request.json')
+            stop_request_schema = stop_request['schema']
+            assert stop_request_schema in preserved_failure_namespaces
+            if stop_request_schema == 'mrie.ir_s1_stop_request.v1':
+                assert set(stop_request) == {'authorization_payload_sha256', 'reason', 'schema', 'slot_token'}
+            else:
+                assert set(stop_request) == {'authorization_payload_sha256', 'failure_diagnostic', 'reason', 'schema', 'slot_token'}
+                assert stop_request['failure_diagnostic']['schema'] == 'mrie.ir_s1_coordinator_failure_diagnostic.v1'
+            preserved_failure_namespaces[stop_request_schema].append(candidate)
             continue
         assert not child_directories
         for child in child_files:
@@ -3608,25 +3620,27 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             for key in ('broker_pid', 'coordinator_pid', 'process_id'):
                 if key in record:
                     _wait_for_process_exit(int(record[key]), timeout=0)
-    assert candidate_33_failure_namespaces
-    if candidate_33_failure_namespaces:
-        candidate_33_manifest = []
-        for candidate in sorted(candidate_33_failure_namespaces):
+    aggregate_contracts = {'mrie.ir_s1_stop_request.v1': (596618, '767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77'), 'mrie.ir_s1_stop_request.v2': (622248, 'D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8')}
+    for stop_request_schema, (expected_bytes, expected_sha256) in aggregate_contracts.items():
+        failure_namespaces = preserved_failure_namespaces[stop_request_schema]
+        assert failure_namespaces
+        failure_manifest = []
+        for candidate in sorted(failure_namespaces):
             for evidence_path in sorted(candidate.glob('*.json')):
                 evidence_bytes = evidence_path.read_bytes()
-                candidate_33_manifest.append({'path': f'{candidate.name}/{evidence_path.name}', 'bytes': len(evidence_bytes), 'sha256': hashlib.sha256(evidence_bytes).hexdigest().upper()})
-        candidate_33_manifest_bytes = json.dumps(candidate_33_manifest, separators=(',', ':')).encode('utf-8')
-        assert len(candidate_33_failure_namespaces) == 49
-        assert len(candidate_33_manifest) == 294
-        assert sum((item['bytes'] for item in candidate_33_manifest)) == 596618
-        assert len(candidate_33_manifest_bytes) == 64877
-        assert hashlib.sha256(candidate_33_manifest_bytes).hexdigest().upper() == '767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77'
+                failure_manifest.append({'path': f'{candidate.name}/{evidence_path.name}', 'bytes': len(evidence_bytes), 'sha256': hashlib.sha256(evidence_bytes).hexdigest().upper()})
+        failure_manifest_bytes = json.dumps(failure_manifest, separators=(',', ':')).encode('utf-8')
+        assert len(failure_namespaces) == 49
+        assert len(failure_manifest) == 294
+        assert sum((item['bytes'] for item in failure_manifest)) == expected_bytes
+        assert len(failure_manifest_bytes) == 64877
+        assert hashlib.sha256(failure_manifest_bytes).hexdigest().upper() == expected_sha256
     for candidate in prior_namespaces:
         for child in sorted(candidate.iterdir()):
             child.unlink()
         candidate.rmdir()
     yield"""
-    if len(expected_fixture_source.encode("utf-8")) != 6121:
+    if len(expected_fixture_source.encode("utf-8")) != 7113:
         return False
     try:
         expected_fixture_tree = ast.parse(expected_fixture_source)
@@ -3989,7 +4003,7 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "0D52080635DEE69C246108689F9761B0C327ACDB16078DCD163B7948495986ED"
+        "AC0279E0D6BFF48260D747578EFCFF942ABC56902CE067726FF0C97D13C8367E"
     ):
         return False
     try:
@@ -3997,7 +4011,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "B227F0EFCA34D46510E1333C939A84FC7B2D42D1925C2DBC34F92242E6DF3B76"
+        "D09BCEAAF48DA7CA2D86EA36414E377FD5544740E4839A5FEE7884724FCAAA36"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -4130,7 +4144,7 @@ def test_ir_s1_powershell_inventory_transports_space_path_via_stdin() -> None:
     assert "Set-StrictMode" in inventory
 
 
-def test_ir_s1_security_transports_quoted_multiline_python_via_stdin() -> None:
+def test_ir_s1_security_transports_quoted_multiline_python_via_stdin(tmp_path: Path) -> None:
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     bootstrap_match = re.search(
         r"\$pythonEnvelopeBootstrap = @'\n(?P<program>.*?)\n'@",
@@ -4310,16 +4324,12 @@ exit $result.ExitCode
             "    exit 23\n"
             "}\n"
         )
-        encoded_command = base64.b64encode(program.encode("utf-16-le")).decode("ascii")
+        harness_path = tmp_path / "doctor-result-harness.ps1"
+        harness_path.write_bytes(program.replace("\n", "\r\n").encode("ascii"))
+        command = _windows_powershell_file_command(harness_path)
+        assert _windows_process_command_line_length(command) <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
         return subprocess.run(
-            [
-                str(POWERSHELL),
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-EncodedCommand",
-                encoded_command,
-            ],
+            command,
             cwd=ROOT,
             env=WINDOWS_POWERSHELL_ENV,
             stdin=subprocess.DEVNULL,
@@ -4843,18 +4853,29 @@ def test_ir_s1_security_initializes_strict_utf8_before_canonical_use() -> None:
     initialization = "$utf8 = New-Object System.Text.UTF8Encoding($false, $true)"
 
     assert source.count(initialization) == 1
-    assert source.count("$utf8.GetBytes") == 1
+    assert source.count("$utf8.GetBytes") == 3
     assert source.count("Assert-IrS1CanonicalJsonKnownAnswers") == 2
 
     strict_mode = source.index("Set-StrictMode -Version Latest")
     utf8_initialization = source.index(initialization)
-    canonical_byte_use = source.index("$utf8.GetBytes")
+    stderr_byte_use = source.index("$bytes = $utf8.GetBytes($Text)")
+    canonical_byte_use = source.index(
+        "return $utf8.GetBytes((ConvertTo-IrS1CanonicalJson -Value $Value))"
+    )
+    preserved_manifest_byte_use = source.index("$manifestBytes = $utf8.GetBytes(")
     known_answer_evaluation = source.index(
         "\n        Assert-IrS1CanonicalJsonKnownAnswers\n",
         canonical_byte_use,
     )
 
-    assert strict_mode < utf8_initialization < canonical_byte_use < known_answer_evaluation
+    assert (
+        strict_mode
+        < utf8_initialization
+        < stderr_byte_use
+        < canonical_byte_use
+        < known_answer_evaluation
+        < preserved_manifest_byte_use
+    )
 
 
 def test_ir_s1_security_preserves_distinct_unicode_keys_and_all_serializers_use_exclusive_escapes() -> (
@@ -6793,6 +6814,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 34 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_34_retired = (
+        "Candidate 34 is not runtime approved, is retired, and must not be rerun."
+    )
+    candidate_35_frozen = (
+        "Candidate 35 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6818,24 +6846,32 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_32_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_33_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_34_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_34_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_35_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 34 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 35 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
     assert "security_check.ps1" in script
     assert "-IrS1OfflineVerification" in script
     assert "-RequireClean" in script
-    assert "function Get-IrS1PreservedCandidate33FailureStates" in security
-    assert 'throw "Candidate 33 preserved failure evidence boundary is required."' in security
-    assert 'throw "Candidate 33 preserved failure evidence is required."' in security
-    assert "$preservedStatePaths.Count -ne 49" in security
-    assert "$manifestFragments.Count -ne 294" in security
-    assert "$totalEvidenceBytes -ne 596618" in security
-    assert "$manifestBytes.Length -ne 64877" in security
+    assert "function Get-IrS1PreservedFailureStates" in security
+    assert (
+        'throw "Candidate 33 and Candidate 34 preserved failure evidence boundary is required."'
+        in security
+    )
+    assert "Candidate = 33" in security
+    assert "Candidate = 34" in security
+    assert 'Schema = "mrie.ir_s1_stop_request.v1"' in security
+    assert 'Schema = "mrie.ir_s1_stop_request.v2"' in security
+    assert "TotalEvidenceBytes = 596618" in security
+    assert "TotalEvidenceBytes = 622248" in security
+    assert "ManifestBytes = 64877" in security
     assert "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77" in security
-    assert "$preservedCandidate33FailureStates.Contains($stateDirectory)" in security
+    assert "D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8" in security
+    assert "$preservedFailureStates.Contains($stateDirectory)" in security
     assert '$expectedCheckpoint = "IR-S1 " + [char]0x2014 +' in script
     assert '" Safe Rehearsal Boundary Offline Design and Synthetic Proof"' in script
     assert "$moduleDoctor.current_checkpoint -cne $expectedCheckpoint" in script
