@@ -483,7 +483,7 @@ RECORD_CONTRACT_SPECIFICATIONS = (
     ),
     (
         "stop-request.json",
-        "mrie.ir_s1_stop_request.v1",
+        "mrie.ir_s1_stop_request.v2",
         "COORDINATOR",
         "CREATE_ONCE_ON_COORDINATOR_FAILURE",
     ),
@@ -1113,12 +1113,22 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     assert not BOUNDARY_BASE.is_junction()
     assert not getattr(boundary_stat, "st_file_attributes", 0) & 0x400
 
-    prior_namespaces = sorted(
+    all_prior_namespaces = sorted(
         candidate
         for candidate in BOUNDARY_BASE.iterdir()
         if candidate.name.startswith("ir-s1-test-")
     )
-    for candidate in prior_namespaces:
+    candidate_33_failure_namespaces: list[Path] = []
+    prior_namespaces: list[Path] = []
+    candidate_33_failure_file_names = (
+        "process-temp-cleanup.json",
+        "record-contracts.json",
+        "state-root-reservation.json",
+        "stop-request.json",
+        "stop-slot-claim.json",
+        "terminal-slot-claim.json",
+    )
+    for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
         assert not candidate.is_symlink()
         assert not candidate.is_junction()
@@ -1126,14 +1136,29 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         assert stat.S_ISDIR(candidate_stat.st_mode)
         assert candidate.resolve(strict=True).parent == BOUNDARY_BASE.resolve(strict=True)
         children = sorted(candidate.iterdir())
+        child_files: list[Path] = []
+        child_directories: list[Path] = []
         for child in children:
             child_stat = child.lstat()
             assert not child.is_symlink()
             assert not child.is_junction()
             assert not getattr(child_stat, "st_file_attributes", 0) & 0x400
-            assert stat.S_ISREG(child_stat.st_mode)
+            if stat.S_ISREG(child_stat.st_mode):
+                child_files.append(child)
+            else:
+                assert stat.S_ISDIR(child_stat.st_mode)
+                child_directories.append(child)
+        if tuple(child.name for child in child_files) == candidate_33_failure_file_names and tuple(
+            child.name for child in child_directories
+        ) == ("synthetic-destination",):
+            assert not list(child_directories[0].iterdir())
+            candidate_33_failure_namespaces.append(candidate)
+            continue
+        assert not child_directories
+        for child in child_files:
             assert child.suffix == ".json"
             assert child.name == child.name.lower()
+        prior_namespaces.append(candidate)
         request = _read_json(candidate / "request.json")
         payload = request["authorization"]["authorization_payload"]
         rehearsal_id = payload["authorization_id"]
@@ -1184,6 +1209,31 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             for key in ("broker_pid", "coordinator_pid", "process_id"):
                 if key in record:
                     _wait_for_process_exit(int(record[key]), timeout=0)
+
+    assert candidate_33_failure_namespaces
+    if candidate_33_failure_namespaces:
+        candidate_33_manifest = []
+        for candidate in sorted(candidate_33_failure_namespaces):
+            for evidence_path in sorted(candidate.glob("*.json")):
+                evidence_bytes = evidence_path.read_bytes()
+                candidate_33_manifest.append(
+                    {
+                        "path": f"{candidate.name}/{evidence_path.name}",
+                        "bytes": len(evidence_bytes),
+                        "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                    }
+                )
+        candidate_33_manifest_bytes = json.dumps(
+            candidate_33_manifest,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        assert len(candidate_33_failure_namespaces) == 49
+        assert len(candidate_33_manifest) == 294
+        assert sum(item["bytes"] for item in candidate_33_manifest) == 596_618
+        assert len(candidate_33_manifest_bytes) == 64_877
+        assert hashlib.sha256(candidate_33_manifest_bytes).hexdigest().upper() == (
+            "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77"
+        )
 
     for candidate in prior_namespaces:
         for child in sorted(candidate.iterdir()):
@@ -3720,12 +3770,12 @@ def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None
     assert len(RECORD_CONTRACT_SPECIFICATIONS) == 41
     assert len(compact_contract) == 5_076
     assert hashlib.sha256(compact_contract).hexdigest().upper() == (
-        "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
+        "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E"
     )
     expanded_contract = _canonical_bytes(_record_contract_manifest())
     expanded_sha256 = hashlib.sha256(expanded_contract).hexdigest().upper()
     assert len(expanded_contract) == 10_848
-    assert expanded_sha256 == "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183"
+    assert expanded_sha256 == "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9"
     assert expanded_sha256 != "0F579F4BEFF6A1D83EAF830851E591AA9C77302ED02BBE50B392927F16B96825"
 
     timeout_registry = _canonical_bytes(list(TIMEOUT_SCENARIO_REGISTRY))
@@ -3993,7 +4043,7 @@ def test_inventory_seal_failure_is_nonterminal_and_leaves_no_postseal_evidence()
     assert completed.returncode == 0, completed.stderr.decode(errors="replace")
     assert completed.stdout == b""
     assert completed.stderr == b""
-    assert not list(BOUNDARY_BASE.glob(f"{rehearsal_id}-*"))
+    assert not _state_root(rehearsal_id, "inventory_seal_failure").exists()
 
 
 def test_capacity_cap_plus_one_is_rejected_before_state_or_authority() -> None:
@@ -4005,7 +4055,7 @@ def test_capacity_cap_plus_one_is_rejected_before_state_or_authority() -> None:
     assert b"VariableIsUndefined" not in completed.stderr
     assert b"PositionalParameterNotFound" not in completed.stderr
     assert b"PASS_SYNTHETIC" not in completed.stderr
-    assert not list(BOUNDARY_BASE.glob(f"{rehearsal_id}-*"))
+    assert not _state_root(rehearsal_id, "capacity_cap_plus_one").exists()
 
 
 @pytest.mark.parametrize(
@@ -4609,6 +4659,20 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert "$capacityFixtureAggregateHandlePeakWithAuxiliary = 190" in combined
     assert "[System.StringComparer]::OrdinalIgnoreCase" in broker
     assert "CreateWriteFlush" in combined
+    for source in (coordinator, broker):
+        assert "private const uint FileReadAttributes = 0x00000080;" in source
+        assert "(isDirectory ? FileReadAttributes : GenericRead)" in source
+        assert '"mrie.ir_s1_stop_request.v2"' in source
+    assert "function New-CoordinatorFailureDiagnostic" in coordinator
+    assert "failure_diagnostic = $coordinatorFailureDiagnostic" in coordinator
+    assert 'schema = "mrie.ir_s1_coordinator_failure_diagnostic.v1"' in coordinator
+    assert '$coordinatorStage = "RETAIN_SYNTHETIC_DESTINATION"' in coordinator
+    assert "'[\\p{Cc}]'" in coordinator
+    assert "[char]::IsHighSurrogate" in coordinator
+    assert "$utf8.GetBytes($originalMessage)" in coordinator
+    assert "$diagnostic.exception_message_prefix -cmatch '[\\p{Cc}]'" in broker
+    assert '"exception_message_sha256"' in broker
+    assert '"exception_message_truncated"' in broker
     assert 'if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal))' in broker
     for publication_state in (
         "PRE_INVENTORY",

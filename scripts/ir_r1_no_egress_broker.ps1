@@ -660,7 +660,7 @@ function Get-IrS1RecordContractManifest {
         @("rule-final-success-ipv6.json", "mrie.ir_s1_fake_rule_final_success.v1", "BROKER", "CREATE_ONCE_AFTER_FAKE_IPV6_MUTATION_VALIDATION"),
         @("start-lease-{ordinal4}.json", "mrie.ir_s1_start_lease.v3", "BROKER", "CREATE_ONCE_AFTER_MONOTONIC_REVALIDATION_AND_BOUND_DEADLINE"),
         @("state-root-reservation.json", "mrie.ir_s1_state_root_reservation.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_CREATION"),
-        @("stop-request.json", "mrie.ir_s1_stop_request.v1", "COORDINATOR", "CREATE_ONCE_ON_COORDINATOR_FAILURE"),
+        @("stop-request.json", "mrie.ir_s1_stop_request.v2", "COORDINATOR", "CREATE_ONCE_ON_COORDINATOR_FAILURE"),
         @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
         @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
         @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
@@ -672,7 +672,7 @@ function Get-IrS1RecordContractManifest {
         $specifications.Count -ne 41 -or
         $compactRecordContractBytes.Length -ne 5076 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
+            "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E"
     ) {
         throw "The compact Candidate 10 record-contract tuple registry identity is invalid."
     }
@@ -1151,6 +1151,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
     private const uint GenericRead = 0x80000000;
     private const uint GenericWrite = 0x40000000;
     private const uint DeleteAccess = 0x00010000;
+    private const uint FileReadAttributes = 0x00000080;
     private const uint ShareRead = 0x00000001;
     private const uint ShareWrite = 0x00000002;
     private const uint ShareDelete = 0x00000004;
@@ -1370,7 +1371,9 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool requireSingleLink,
         bool allowDelete)
     {
-        uint access = (allowDelete ? DeleteAccess : 0) | (isDirectory ? 0 : GenericRead);
+        uint access =
+            (allowDelete ? DeleteAccess : 0) |
+            (isDirectory ? FileReadAttributes : GenericRead);
         uint sharing = ShareRead | (isDirectory ? ShareWrite : 0) | (allowDelete ? ShareDelete : 0);
         uint flags = OpenReparsePoint | (isDirectory ? BackupSemantics : 0);
         SafeFileHandle handle = CreateFile(
@@ -2118,7 +2121,7 @@ $expectedRecordContractBytes = ConvertTo-CanonicalBytes -Value $expectedRecordCo
 if (
     $expectedRecordContractBytes.Length -ne 10848 -or
     (Get-Sha256Hex -Bytes $expectedRecordContractBytes) -cne
-        "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183"
+        "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9"
 ) {
         throw "The expanded Candidate 10 record-contract manifest identity is invalid."
 }
@@ -4963,15 +4966,60 @@ function Assert-ValidStopRequest {
     $stop = Read-StrictJson -Path $Path
     Assert-ExactProperties -Value $stop -Expected @(
         "authorization_payload_sha256",
+        "failure_diagnostic",
         "reason",
         "schema",
         "slot_token"
     ) -Label "stop request"
+    Assert-ExactProperties -Value $stop.failure_diagnostic -Expected @(
+        "exception_hresult",
+        "exception_message_prefix",
+        "exception_message_sha256",
+        "exception_message_truncated",
+        "exception_type",
+        "schema",
+        "stage"
+    ) -Label "coordinator failure diagnostic"
+    $diagnostic = $stop.failure_diagnostic
     if (
-        $stop.schema -cne "mrie.ir_s1_stop_request.v1" -or
+        $stop.schema -cne "mrie.ir_s1_stop_request.v2" -or
         $stop.authorization_payload_sha256 -cne $payloadSha256 -or
         $stop.reason -cne "COORDINATOR_FAIL_CLOSED" -or
-        $stop.slot_token -cne [string]$request.stop_slot_token
+        $stop.slot_token -cne [string]$request.stop_slot_token -or
+        $diagnostic.schema -cne "mrie.ir_s1_coordinator_failure_diagnostic.v1" -or
+        $diagnostic.stage -cnotin @(
+            "PREFLIGHT",
+            "BOOTSTRAP_RETAINED_TYPES",
+            "PREPARE_BOUNDARY_BASE",
+            "CREATE_STATE_ROOT",
+            "WRITE_BOOTSTRAP_RECORDS",
+            "RETAIN_SYNTHETIC_DESTINATION",
+            "RETAIN_PROCESS_TEMP",
+            "WRITE_SYNTHETIC_FIXTURE",
+            "WRITE_AUTHORIZATION_RECORDS",
+            "CREATE_COORDINATOR_JOB",
+            "START_BROKER",
+            "ORCHESTRATE_REHEARSAL",
+            "VERIFY_TERMINAL",
+            "PUBLISH_OUTPUT"
+        ) -or
+        (
+            $diagnostic.exception_hresult -isnot [int] -and
+            $diagnostic.exception_hresult -isnot [long]
+        ) -or
+        [long]$diagnostic.exception_hresult -lt [int]::MinValue -or
+        [long]$diagnostic.exception_hresult -gt [int]::MaxValue -or
+        $diagnostic.exception_type -isnot [string] -or
+        $diagnostic.exception_type.Length -lt 1 -or
+        $diagnostic.exception_type.Length -gt 256 -or
+        $diagnostic.exception_type -cnotmatch '\A[A-Za-z_][A-Za-z0-9_.+`]*\z' -or
+        $diagnostic.exception_message_prefix -isnot [string] -or
+        $diagnostic.exception_message_prefix.Length -lt 1 -or
+        $diagnostic.exception_message_prefix.Length -gt 1024 -or
+        $diagnostic.exception_message_prefix -cmatch '[\p{Cc}]' -or
+        $diagnostic.exception_message_sha256 -isnot [string] -or
+        $diagnostic.exception_message_sha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
+        $diagnostic.exception_message_truncated -isnot [bool]
     ) {
         throw "The stop-request slot ownership contract is invalid."
     }

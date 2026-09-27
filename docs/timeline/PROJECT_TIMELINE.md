@@ -3517,3 +3517,36 @@ This file is append-only after its initial creation. Future entries may add veri
   elevation/UAC, real firewall/filter/BFE/service/profile/policy-store, IR-R1,
   Checkpoint 3C, IR-A1, Phase 6–11, brokerage, order, trade, or Tier 1
   authority was created or consumed.
+
+## September 26, 2026 — Candidate 34 bounded correction frozen for review
+
+- The user explicitly authorized a bounded Candidate 34 offline diagnosis and
+  correction for Candidate 33's CLIXML stderr mismatch and universal
+  pre-authorization coordinator failure, including durable exception
+  diagnostics.
+- Static source/evidence reconciliation localized the coordinator defect to the
+  first deletable directory retained handle: it requested `DELETE` without
+  `FILE_READ_ATTRIBUTES` before the immediate final-path query. Candidate 34
+  adds that metadata access to both duplicated retained-handle implementations.
+- Security diagnostic replay now writes exact UTF-8 bytes through the raw
+  standard-error stream. `stop-request.json` v2 now durably records a bounded,
+  redacted lifecycle stage, exception type, HRESULT, message prefix/truncation,
+  and full raw-message SHA-256; the broker validates the exact diagnostic.
+- Static reconciliation also found that the initial security pass would reject
+  Candidate 33's required preserved incomplete roots before reaching either
+  correction. Candidate 34 narrowly admits only their exact 49-root / 294-file /
+  596,618-byte aggregate and exact 64,877-byte manifest SHA-256
+  `767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77`;
+  an absent boundary, zero matching roots, or any variance fails closed, all
+  other roots retain generic validation, and the adversarial fixture requires
+  and leaves the preserved aggregate untouched.
+- The exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `A74D7825D0A7456EE551B32127100692BDD4553759ABF1B8A550662596504D01`.
+  Exact identities, nineteen static fingerprints, and scope are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_34_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_34_static_freeze.md).
+- Candidate 34 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Candidate 33 remains retired
+  and must not be rerun. No test, gate, doctor, entry path, harness,
+  coordinator, broker, child, rehearsal, Tier 1 authority, or prohibited
+  action ran or was authorized.

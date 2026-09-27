@@ -123,6 +123,22 @@ function Invoke-PythonInvocationEnvelope {
     }
 }
 
+function Write-Utf8StandardError {
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$Text
+    )
+
+    if ($Text.Length -eq 0) {
+        return
+    }
+    $bytes = $utf8.GetBytes($Text)
+    $stream = [Console]::OpenStandardError()
+    $stream.Write($bytes, 0, $bytes.Length)
+    $stream.Flush()
+}
+
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch. Expected '$expectedRoot'; resolved '$projectRoot'."
 }
@@ -131,18 +147,18 @@ function Test-IrS1EntryContracts {
     $irS1FrozenFileContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ByteCount = [long]207381
-            Sha256 = "5D9D6866A81DA63822BCB319CDF5FF90876178882B7FA0DAC9B1B101A9C5407D"
+            ByteCount = [long]210795
+            Sha256 = "2BADCF70467C0BD0F96C9C100E3CAD8C796DCE06FA63AF5BDB11EB66F1AF3166"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]359237
-            Sha256 = "CA00A1BEF7657E23BDE90DF065DC53C277F840CBD7A4099DB180F0AEC914BF7D"
+            ByteCount = [long]361346
+            Sha256 = "0A399A60F2AABF79B697ABDEF04E43AFF7AFA81C6737D434673719050872BA1F"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]199841
-            Sha256 = "715508B3BC2D6588850AF4BB02C4778C857A6C44B18284D506FDCF7FDDF32F79"
+            ByteCount = [long]203011
+            Sha256 = "B6C0E5779481C637D613DBE561F187D49BFD28024F161995E6286F7387CF9C17"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -190,6 +206,7 @@ function Test-IrS1EntryContracts {
                 "Get-Sha256Hex",
                 "Join-Path",
                 "Measure-Object",
+                "New-CoordinatorFailureDiagnostic",
                 "New-GoverningIdentityRecord",
                 "New-IrS1CommandDescriptor",
                 "New-IrS1CanonicalCapacitySentinel",
@@ -1304,20 +1321,124 @@ function Assert-IrS1TimeoutPropagation {
     }
 }
 
+function Get-IrS1PreservedCandidate33FailureStates {
+    param(
+        [Parameter(Mandatory = $true)][string]$BoundaryBase,
+        [Parameter(Mandatory = $true)][string[]]$StateDirectories
+    )
+
+    $expectedFileNames = [string[]]@(
+        "process-temp-cleanup.json",
+        "record-contracts.json",
+        "state-root-reservation.json",
+        "stop-request.json",
+        "stop-slot-claim.json",
+        "terminal-slot-claim.json"
+    )
+    $preservedStatePaths = [System.Collections.Generic.List[string]]::new()
+    $preservedStateNames = [System.Collections.Generic.List[string]]::new()
+    foreach ($stateDirectory in $StateDirectories) {
+        $stateName = [System.IO.Path]::GetFileName($stateDirectory)
+        if ($stateName -notmatch '^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?-[a-f0-9]{64}$') {
+            throw "IR-S1 boundary root contains an invalid state namespace."
+        }
+        $filePaths = [string[]]@([System.IO.Directory]::EnumerateFiles($stateDirectory))
+        $directoryPaths = [string[]]@(
+            [System.IO.Directory]::EnumerateDirectories($stateDirectory)
+        )
+        $fileNames = [string[]]@(
+            $filePaths | ForEach-Object { [System.IO.Path]::GetFileName($_) }
+        )
+        $directoryNames = [string[]]@(
+            $directoryPaths | ForEach-Object { [System.IO.Path]::GetFileName($_) }
+        )
+        [System.Array]::Sort($fileNames, [System.StringComparer]::Ordinal)
+        [System.Array]::Sort($directoryNames, [System.StringComparer]::Ordinal)
+        if (
+            ($fileNames -join "`n") -ceq ($expectedFileNames -join "`n") -and
+            $directoryNames.Count -eq 1 -and
+            $directoryNames[0] -ceq "synthetic-destination"
+        ) {
+            if (
+                @(
+                    [System.IO.Directory]::EnumerateFileSystemEntries(
+                        $directoryPaths[0]
+                    )
+                ).Count -ne 0
+            ) {
+                throw "Candidate 33 preserved failure evidence topology differs from its recorded identity."
+            }
+            [void]$preservedStatePaths.Add($stateDirectory)
+            [void]$preservedStateNames.Add($stateName)
+        }
+    }
+
+    $preservedStates = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+    if ($preservedStatePaths.Count -eq 0) {
+        throw "Candidate 33 preserved failure evidence is required."
+    }
+    if ($preservedStatePaths.Count -ne 49) {
+        throw "Candidate 33 preserved failure evidence root count differs from its recorded identity."
+    }
+
+    $orderedStateNames = [string[]]$preservedStateNames.ToArray()
+    [System.Array]::Sort($orderedStateNames, [System.StringComparer]::Ordinal)
+    $manifestFragments = [System.Collections.Generic.List[string]]::new()
+    $totalEvidenceBytes = [long]0
+    foreach ($stateName in $orderedStateNames) {
+        $stateDirectory = Join-Path $BoundaryBase $stateName
+        [void]$preservedStates.Add($stateDirectory)
+        foreach ($fileName in $expectedFileNames) {
+            $evidencePath = Join-Path $stateDirectory $fileName
+            $evidenceFile = [System.IO.FileInfo]$evidencePath
+            $totalEvidenceBytes += $evidenceFile.Length
+            $relativePath = $stateName + "/" + $fileName
+            $fileSha256 = (
+                Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256
+            ).Hash.ToUpperInvariant()
+            [void]$manifestFragments.Add(
+                '{"path":"' + $relativePath + '","bytes":' +
+                $evidenceFile.Length.ToString(
+                    [System.Globalization.CultureInfo]::InvariantCulture
+                ) + ',"sha256":"' + $fileSha256 + '"}'
+            )
+        }
+    }
+    $manifestBytes = $utf8.GetBytes(
+        "[" + [string]::Join(",", $manifestFragments.ToArray()) + "]"
+    )
+    if (
+        $preservedStates.Count -ne 49 -or
+        $manifestFragments.Count -ne 294 -or
+        $totalEvidenceBytes -ne 596618 -or
+        $manifestBytes.Length -ne 64877 -or
+        (Get-IrS1Sha256 -Bytes $manifestBytes) -cne
+            "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77"
+    ) {
+        throw "Candidate 33 preserved failure evidence differs from its recorded exact aggregate."
+    }
+    return ,$preservedStates
+}
+
 function Test-IrS1CleanState {
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
-        return
+        throw "Candidate 33 preserved failure evidence boundary is required."
     }
 
     $stateDirectories = @([System.IO.Directory]::EnumerateDirectories($boundaryBase))
     if (@([System.IO.Directory]::EnumerateFiles($boundaryBase)).Count -ne 0) {
         throw "IR-S1 boundary root contains an unexpected top-level file."
     }
+    $preservedCandidate33FailureStates = Get-IrS1PreservedCandidate33FailureStates `
+        -BoundaryBase $boundaryBase `
+        -StateDirectories $stateDirectories
     foreach ($stateDirectory in $stateDirectories) {
         $stateName = [System.IO.Path]::GetFileName($stateDirectory)
-        if ($stateName -notmatch '^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?-[a-f0-9]{64}$') {
-            throw "IR-S1 boundary root contains an invalid state namespace."
+        if ($preservedCandidate33FailureStates.Contains($stateDirectory)) {
+            continue
         }
         $terminalPath = Join-Path $stateDirectory "terminal.json"
         $failurePath = Join-Path $stateDirectory "failure.json"
@@ -1499,7 +1620,7 @@ function Test-IrS1CleanState {
             @($contractRecords.name_template | Sort-Object -Unique).Count -ne 41 -or
             $expandedRecordContractBytes.Length -ne 10848 -or
             (Get-IrS1Sha256 -Bytes $expandedRecordContractBytes) -cne
-                "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183" -or
+                "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9" -or
             $payload.record_contract_manifest_sha256 -cne (
                 Get-FileHash -LiteralPath $recordContractsPath -Algorithm SHA256
             ).Hash.ToUpperInvariant()
@@ -1542,7 +1663,7 @@ function Test-IrS1CleanState {
             @("rule-final-success-ipv6.json", "mrie.ir_s1_fake_rule_final_success.v1", "BROKER", "CREATE_ONCE_AFTER_FAKE_IPV6_MUTATION_VALIDATION"),
             @("start-lease-{ordinal4}.json", "mrie.ir_s1_start_lease.v3", "BROKER", "CREATE_ONCE_AFTER_MONOTONIC_REVALIDATION_AND_BOUND_DEADLINE"),
             @("state-root-reservation.json", "mrie.ir_s1_state_root_reservation.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_CREATION"),
-            @("stop-request.json", "mrie.ir_s1_stop_request.v1", "COORDINATOR", "CREATE_ONCE_ON_COORDINATOR_FAILURE"),
+            @("stop-request.json", "mrie.ir_s1_stop_request.v2", "COORDINATOR", "CREATE_ONCE_ON_COORDINATOR_FAILURE"),
             @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
             @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
             @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
@@ -1558,7 +1679,7 @@ function Test-IrS1CleanState {
         if (
             $compactRecordContractBytes.Length -ne 5076 -or
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
-                "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
+                "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E"
         ) {
         throw "IR-S1 compact Candidate 23 record-contract registry identity is invalid."
         }
@@ -4540,7 +4661,7 @@ exec(compile(program, "<mrie-security-check>", "exec"), {"__name__": "__main__"}
         [Console]::Out.Write($trackedInvocation.StandardOutput)
     }
     if ($trackedInvocation.StandardError) {
-        [Console]::Error.Write($trackedInvocation.StandardError)
+        Write-Utf8StandardError -Text $trackedInvocation.StandardError
     }
     if ($trackedInvocation.ExitCode -ne 0) {
         throw "Tracked-file containment, lock, or secret verification failed."
@@ -4746,7 +4867,7 @@ raise SystemExit(1 if failed else 0)
         [Console]::Out.Write($networkInvocation.StandardOutput)
     }
     if ($networkInvocation.StandardError) {
-        [Console]::Error.Write($networkInvocation.StandardError)
+        Write-Utf8StandardError -Text $networkInvocation.StandardError
     }
     if ($networkInvocation.ExitCode -ne 0) {
         throw "An unauthorized external-network or brokerage import exists in runtime source."
@@ -4775,7 +4896,7 @@ runpy.run_module("mrie.__main__", run_name="__main__")
         -Bootstrap $pythonEnvelopeBootstrap `
         -InvocationBase64 $warehouseInvocationBase64
     if ($warehouseInvocation.StandardError) {
-        [Console]::Error.Write($warehouseInvocation.StandardError)
+        Write-Utf8StandardError -Text $warehouseInvocation.StandardError
     }
     if ($warehouseInvocation.ExitCode -ne 0) {
         throw "Warehouse status failed during security verification."
@@ -4800,7 +4921,7 @@ runpy.run_module("mrie.__main__", run_name="__main__")
             [Console]::Out.Write($doctorInvocation.StandardOutput)
         }
         if ($doctorInvocation.StandardError) {
-            [Console]::Error.Write($doctorInvocation.StandardError)
+            Write-Utf8StandardError -Text $doctorInvocation.StandardError
         }
         $doctorFailureDiagnostic = "Doctor failing-check diagnostics unavailable or invalid."
         try {
@@ -4854,11 +4975,11 @@ runpy.run_module("mrie.__main__", run_name="__main__")
         catch {
             $doctorFailureDiagnostic = "Doctor failing-check diagnostics unavailable or invalid."
         }
-        [Console]::Error.Write("`r`n" + $doctorFailureDiagnostic + "`r`n")
+        Write-Utf8StandardError -Text ("`r`n" + $doctorFailureDiagnostic + "`r`n")
         throw "Doctor failed during security verification."
     }
     if ($doctorInvocation.StandardError) {
-        [Console]::Error.Write($doctorInvocation.StandardError)
+        Write-Utf8StandardError -Text $doctorInvocation.StandardError
     }
     $doctorJson = $doctorInvocation.StandardOutput
     $doctor = $doctorJson | ConvertFrom-Json

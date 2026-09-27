@@ -164,6 +164,7 @@ $temporaryDirectory = $null
 $temporaryDirectoryIdentity = $null
 $syntheticDestination = $null
 $syntheticDestinationIdentity = $null
+$coordinatorStage = "PREFLIGHT"
 $pathIdentityRegistry = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
 $script:retainedIdentityPeak = 0
 $script:retainedIdentityNewAcquisitions = 0
@@ -741,7 +742,7 @@ function Get-IrS1RecordContractManifest {
         @("rule-final-success-ipv6.json", "mrie.ir_s1_fake_rule_final_success.v1", "BROKER", "CREATE_ONCE_AFTER_FAKE_IPV6_MUTATION_VALIDATION"),
         @("start-lease-{ordinal4}.json", "mrie.ir_s1_start_lease.v3", "BROKER", "CREATE_ONCE_AFTER_MONOTONIC_REVALIDATION_AND_BOUND_DEADLINE"),
         @("state-root-reservation.json", "mrie.ir_s1_state_root_reservation.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_CREATION"),
-        @("stop-request.json", "mrie.ir_s1_stop_request.v1", "COORDINATOR", "CREATE_ONCE_ON_COORDINATOR_FAILURE"),
+        @("stop-request.json", "mrie.ir_s1_stop_request.v2", "COORDINATOR", "CREATE_ONCE_ON_COORDINATOR_FAILURE"),
         @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
         @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
         @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
@@ -753,7 +754,7 @@ function Get-IrS1RecordContractManifest {
         $specifications.Count -ne 41 -or
         $compactRecordContractBytes.Length -ne 5076 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "ED8114A7A43AD5A7DF731A032BB16A374BBA5B86C7CBE219F41F7F4A3762C082"
+            "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E"
     ) {
         throw "The compact Candidate 10 record-contract tuple registry identity is invalid."
     }
@@ -1024,6 +1025,76 @@ function Read-StrictJson {
     return $value
 }
 
+function New-CoordinatorFailureDiagnostic {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Management.Automation.ErrorRecord]$ErrorRecord,
+        [Parameter(Mandatory = $true)]
+        [ValidateSet(
+            "PREFLIGHT",
+            "BOOTSTRAP_RETAINED_TYPES",
+            "PREPARE_BOUNDARY_BASE",
+            "CREATE_STATE_ROOT",
+            "WRITE_BOOTSTRAP_RECORDS",
+            "RETAIN_SYNTHETIC_DESTINATION",
+            "RETAIN_PROCESS_TEMP",
+            "WRITE_SYNTHETIC_FIXTURE",
+            "WRITE_AUTHORIZATION_RECORDS",
+            "CREATE_COORDINATOR_JOB",
+            "START_BROKER",
+            "ORCHESTRATE_REHEARSAL",
+            "VERIFY_TERMINAL",
+            "PUBLISH_OUTPUT"
+        )]
+        [string]$Stage
+    )
+
+    $exception = $ErrorRecord.Exception
+    $originalMessage = [string]$exception.Message
+    $rawMessage = $originalMessage
+    if ($rawMessage.Length -eq 0) {
+        $rawMessage = "Exception message was empty."
+    }
+    $redactedMessage = $rawMessage
+    if ($null -ne $stateRoot -and $stateRoot.Length -gt 0) {
+        $redactedMessage = $redactedMessage.Replace($stateRoot, "<STATE_ROOT>")
+    }
+    $redactedMessage = $redactedMessage.Replace($projectRoot, "<PROJECT_ROOT>")
+    $redactedMessage = [regex]::Replace(
+        $redactedMessage,
+        '[\p{Cc}]',
+        "?"
+    )
+    $messageTruncated = $redactedMessage.Length -gt 1024
+    if ($messageTruncated) {
+        $prefixLength = 1024
+        if (
+            [char]::IsHighSurrogate($redactedMessage[$prefixLength - 1]) -and
+            [char]::IsLowSurrogate($redactedMessage[$prefixLength])
+        ) {
+            $prefixLength--
+        }
+        $redactedMessage = $redactedMessage.Substring(0, $prefixLength)
+    }
+    $exceptionType = $exception.GetType().FullName
+    if (
+        $exceptionType.Length -lt 1 -or
+        $exceptionType.Length -gt 256 -or
+        $exceptionType -cnotmatch '\A[A-Za-z_][A-Za-z0-9_.+`]*\z'
+    ) {
+        $exceptionType = "System.Exception"
+    }
+    return [ordered]@{
+        exception_hresult = [int]$exception.HResult
+        exception_message_prefix = $redactedMessage
+        exception_message_sha256 = Get-Sha256Hex -Bytes $utf8.GetBytes($originalMessage)
+        exception_message_truncated = $messageTruncated
+        exception_type = $exceptionType
+        schema = "mrie.ir_s1_coordinator_failure_diagnostic.v1"
+        stage = $Stage
+    }
+}
+
 function Assert-ExactProperties {
     param(
         [Parameter(Mandatory = $true)][object]$Value,
@@ -1118,6 +1189,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
     private const uint GenericRead = 0x80000000;
     private const uint GenericWrite = 0x40000000;
     private const uint DeleteAccess = 0x00010000;
+    private const uint FileReadAttributes = 0x00000080;
     private const uint ShareRead = 0x00000001;
     private const uint ShareWrite = 0x00000002;
     private const uint ShareDelete = 0x00000004;
@@ -1337,7 +1409,9 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool requireSingleLink,
         bool allowDelete)
     {
-        uint access = (allowDelete ? DeleteAccess : 0) | (isDirectory ? 0 : GenericRead);
+        uint access =
+            (allowDelete ? DeleteAccess : 0) |
+            (isDirectory ? FileReadAttributes : GenericRead);
         uint sharing = ShareRead | (isDirectory ? ShareWrite : 0) | (allowDelete ? ShareDelete : 0);
         uint flags = OpenReparsePoint | (isDirectory ? BackupSemantics : 0);
         SafeFileHandle handle = CreateFile(
@@ -2030,6 +2104,7 @@ try {
     $bootstrapEntries = @([System.IO.Directory]::GetFileSystemEntries($reportsPath) | Sort-Object)
     $env:TEMP = $reportsPath
     $env:TMP = $reportsPath
+    $coordinatorStage = "BOOTSTRAP_RETAINED_TYPES"
     Add-Type -TypeDefinition $jobTypeSource -Language CSharp
     $postBootstrapEntries = @([System.IO.Directory]::GetFileSystemEntries($reportsPath) | Sort-Object)
     if ($null -ne (Compare-Object -ReferenceObject $bootstrapEntries -DifferenceObject $postBootstrapEntries)) {
@@ -2089,6 +2164,7 @@ try {
         ConvertTo-CanonicalBytes -Value $governingIdentityManifest
     )
     Assert-RetainedPathIdentities
+    $coordinatorStage = "PREPARE_BOUNDARY_BASE"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
         [System.IO.Directory]::CreateDirectory($boundaryBase) | Out-Null
     }
@@ -2102,7 +2178,7 @@ try {
     if (
         $recordContractBytes.Length -ne 10848 -or
         $recordContractSha256 -cne
-            "2C42DC06254BF21E7F2B2DD4AA585BFC0E8E27BB371C7B433345FD8052E6D183"
+            "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9"
     ) {
         throw "The expanded Candidate 10 record-contract manifest identity is invalid."
     }
@@ -2135,6 +2211,7 @@ try {
     $payloadSha256 = Get-Sha256Hex -Bytes (ConvertTo-CanonicalBytes -Value $payload)
     $relativeStateRoot = "reports/ir-s1-boundary/$RehearsalId-$($payloadSha256.ToLowerInvariant())"
     $stateRoot = [System.IO.Path]::GetFullPath((Join-Path $projectRoot ($relativeStateRoot.Replace("/", "\"))))
+    $coordinatorStage = "CREATE_STATE_ROOT"
     $stateCapacity = Assert-IrS1StateCapacity -ProspectiveStateRoot $stateRoot
     if ([System.IO.Directory]::Exists($stateRoot) -or [System.IO.File]::Exists($stateRoot)) {
         throw "The create-once rehearsal state root already exists."
@@ -2163,6 +2240,7 @@ try {
         slot_name = "stop-request.json"
         token_schema = "mrie.ir_s1_output_slot_token.v1"
     }))).Substring(0, 32).ToLowerInvariant()
+    $coordinatorStage = "WRITE_BOOTSTRAP_RECORDS"
     Write-CreateOnceJson -Path (Join-Path $stateRoot "state-root-reservation.json") -Value ([ordered]@{
         authorization_payload_sha256 = $payloadSha256
         coordinator_pid = $PID
@@ -2187,6 +2265,7 @@ try {
     })
     Write-CreateOnceJson -Path (Join-Path $stateRoot "record-contracts.json") -Value $recordContractManifest
 
+    $coordinatorStage = "RETAIN_SYNTHETIC_DESTINATION"
     $syntheticDestination = Join-Path $stateRoot "synthetic-destination"
     $temporaryDirectory = Join-Path $stateRoot "process-temp"
     [System.IO.Directory]::CreateDirectory($syntheticDestination) | Out-Null
@@ -2197,6 +2276,7 @@ try {
         -Deletable `
         -PassThru
     Assert-RetainedPathIdentities
+    $coordinatorStage = "RETAIN_PROCESS_TEMP"
     [System.IO.Directory]::CreateDirectory($temporaryDirectory) | Out-Null
     Assert-NoReparseChain -Path $temporaryDirectory -LeafIsFile $false | Out-Null
     $temporaryDirectoryIdentity = Add-RetainedPathIdentity `
@@ -2207,11 +2287,13 @@ try {
     Assert-RetainedPathIdentities
     $env:TEMP = $temporaryDirectory
     $env:TMP = $temporaryDirectory
+    $coordinatorStage = "WRITE_SYNTHETIC_FIXTURE"
     [System.IO.File]::WriteAllBytes(
         (Join-Path $syntheticDestination "fixture.bin"),
         [byte[]](70, 65, 75, 69)
     )
 
+    $coordinatorStage = "WRITE_AUTHORIZATION_RECORDS"
     $authorizationRecord = $authorization
     if ($Scenario -eq "authorization_file_mismatch") {
         $authorizationRecord = [ordered]@{
@@ -2240,6 +2322,7 @@ try {
         schema = "mrie.ir_s1_candidate_identities.v2"
     })
 
+    $coordinatorStage = "CREATE_COORDINATOR_JOB"
     $jobName = "Local\MRIE-IR-S1-$($payloadSha256.Substring(0, 24))"
     $jobHandle = [MrieIrS1CoordinatorJob]::Create($jobName)
     if ([MrieIrS1CoordinatorJob]::Active($jobHandle) -ne 0) {
@@ -2275,6 +2358,7 @@ try {
         })
     }
 
+    $coordinatorStage = "START_BROKER"
     $brokerStart = New-Object System.Diagnostics.ProcessStartInfo
     $brokerStart.FileName = $brokerInterpreterPath
     $brokerStart.Arguments = @(
@@ -2309,6 +2393,7 @@ try {
     }
     $brokerProcess.StandardInput.Close()
 
+    $coordinatorStage = "ORCHESTRATE_REHEARSAL"
     $barrierPath = Join-Path $stateRoot "barrier-ready.json"
     $terminalPath = Join-Path $stateRoot "terminal.json"
     $failurePath = Join-Path $stateRoot "failure.json"
@@ -3527,6 +3612,7 @@ try {
         $ownsStateRoot = $false
         exit 0
     }
+    $coordinatorStage = "VERIFY_TERMINAL"
     if ($observed -cne $terminalPath) {
         throw "The fake broker did not publish a valid terminal record."
     }
@@ -4058,6 +4144,7 @@ try {
         [int]$script:retainedIdentityPeak,
         ([int]$script:pathIdentityRegistry.Count + 1)
     )
+    $coordinatorStage = "PUBLISH_OUTPUT"
     $outputManifest = [ordered]@{
         aggregate_handle_peak_with_auxiliary = ([int]$terminal.broker_registry_peak + $projectedCoordinatorRegistryPeak + (2 * $capacityAuxiliaryHandleCapPerProcess))
         authorization_envelope_sha256 = $authorizationEnvelopeSha256
@@ -4114,6 +4201,10 @@ try {
     exit 0
 }
 catch {
+    $coordinatorFailure = $_
+    $coordinatorFailureDiagnostic = New-CoordinatorFailureDiagnostic `
+        -ErrorRecord $coordinatorFailure `
+        -Stage $coordinatorStage
     if ($null -ne $currentChild) {
         try { $currentChild.Dispose() } catch { }
         $currentChild = $null
@@ -4143,8 +4234,9 @@ catch {
             if (-not [System.IO.File]::Exists($stopPath)) {
                 Write-CreateOnceJson -Path $stopPath -Value ([ordered]@{
                     authorization_payload_sha256 = $payloadSha256
+                    failure_diagnostic = $coordinatorFailureDiagnostic
                     reason = "COORDINATOR_FAIL_CLOSED"
-                    schema = "mrie.ir_s1_stop_request.v1"
+                    schema = "mrie.ir_s1_stop_request.v2"
                     slot_token = $stopSlotToken
                 })
             }
