@@ -3834,3 +3834,34 @@ This file is append-only after its initial creation. Future entries may add veri
   exercised and closed. No Tier 1 authority was created or consumed. Exact
   evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_36_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_36_execution_outcome.md).
+
+## September 28, 2026 — Candidate 37 lifecycle-aware offline correction frozen
+
+- The user explicitly authorized a bounded Candidate 37 offline diagnosis and
+  correction for the stale doctor/CLI lifecycle anchors, including regression
+  coverage for the required post-review acceptance and authorization states.
+- The correction separates immutable historical candidate boundaries from one
+  explicit Candidate 37 lifecycle marker. The doctor accepts exactly one of
+  three governed states: pending fresh review, independently approved and
+  explicitly accepted without execution authority, or separately authorized
+  for one exact bounded offline execution. Missing, duplicate, unknown, or
+  ambiguous markers fail closed.
+- Doctor, CLI, and synthetic-gate regressions bind the current pending state,
+  both required post-review transitions, and ambiguity rejection. Candidate 36
+  is now represented by its terminal retired/must-not-rerun anchor rather than
+  its obsolete pre-review sentence.
+- Candidate 37's exact nine-file ordered compact manifest is
+  1,175 bytes at SHA-256
+  `44D96941B41B6CB77D0FBD2354FD9B9262F606B01E4C074CA5697A379CD88F38`.
+  Exact evidence is
+  in
+  [`../manifests/ir_s1_replacement_full_candidate_37_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_37_static_freeze.md).
+- Only static/read-only verification ran. No pytest test, project gate, doctor,
+  entry path, behavior harness, coordinator, broker, child, rehearsal,
+  network/source access, protected-data access, `M:` access, dependency or
+  environment change, elevation, real host-security access, IR-R1 action,
+  later checkpoint, or Tier 1 action ran or became authorized.
+- Candidate 37 is `FROZEN / UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE /
+  STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
+  36 remains retired and must not be rerun. Both preserved failure-evidence
+  aggregates remain unchanged.

@@ -56,8 +56,8 @@ CURRENT_PHASE_SUBSTRING: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
 )
 CURRENT_CANDIDATE_STATUS: Final[str] = (
-    "IR-S1 Replacement Full Candidate 36 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
-    "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
+    "IR-S1 Replacement Full Candidate 37 — OFFLINE / GOVERNED_LIFECYCLE / "
+    "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
 )
 CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 9 also must not be rerun.",
@@ -98,7 +98,25 @@ CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 34 is not runtime approved, is retired, and must not be rerun.",
     "Candidate 35 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
     "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed.",
-    "Candidate 36 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
+    "Candidate 36 is retired and must not be rerun.",
+)
+CURRENT_CANDIDATE_LIFECYCLE_ANCHORS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "PENDING_FRESH_INDEPENDENT_REVIEW",
+        "**Candidate 37 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
+        "NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`.",
+    ),
+    (
+        "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
+        "**Candidate 37 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`.",
+    ),
+    (
+        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
+        "**Candidate 37 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / "
+        "EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`.",
+    ),
 )
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
@@ -223,6 +241,19 @@ def _result(identifier: str, condition: bool, passed: str, failed: str) -> Docto
         CheckStatus.PASS if condition else CheckStatus.FAIL,
         passed if condition else failed,
     )
+
+
+def _current_candidate_lifecycle_state(current_phase_text: str) -> str | None:
+    """Return the sole governed Candidate 37 lifecycle state, if it is unambiguous."""
+    matches = [
+        state
+        for state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
+        if current_phase_text.count(anchor) == 1
+    ]
+    marker_count = current_phase_text.count("**Candidate 37 lifecycle:**")
+    if len(matches) != 1 or marker_count != 1:
+        return None
+    return matches[0]
 
 
 def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -1012,20 +1043,24 @@ def collect_checks(
 
     try:
         current_phase_text = safe_read_text(root / "docs/CURRENT_PHASE.md", root)
-        phase_current = CURRENT_PHASE_SUBSTRING in current_phase_text and all(
-            anchor in current_phase_text for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS
+        candidate_lifecycle_state = _current_candidate_lifecycle_state(current_phase_text)
+        phase_current = (
+            CURRENT_PHASE_SUBSTRING in current_phase_text
+            and all(anchor in current_phase_text for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
+            and candidate_lifecycle_state is not None
         )
         phase_failure = (
             "CURRENT_PHASE.md does not preserve the active checkpoint, Candidate 9 and "
             "Candidates 10, 14, 16, and 21 retired, Candidates 11 through 13, 15, and "
             "17 through 20 and 22 through 23 rejected execution boundaries, Candidate 24 "
             "retired, Candidate 25 retired, Candidates 26 through 32 rejected, Candidate 33 "
-            "retired, Candidate 34 retired, Candidate 35 rejected, and Candidate 36 "
-            "offline/"
-            "unexecuted/pending-review/not-accepted/not-executable governance anchors."
+            "retired, Candidate 34 retired, Candidate 35 rejected, Candidate 36 retired, "
+            "and exactly one governed Candidate 37 pending-review, accepted, or separately "
+            "authorized lifecycle anchor."
         )
     except GovernedFileError:
         phase_current = False
+        candidate_lifecycle_state = None
         phase_failure = "CURRENT_PHASE.md could not be read safely."
     checks.append(
         _result(
@@ -1033,7 +1068,8 @@ def collect_checks(
             phase_current,
             (
                 f"CURRENT_PHASE.md identifies {CURRENT_PHASE_SUBSTRING}; "
-                f"candidate status: {CURRENT_CANDIDATE_STATUS}."
+                f"candidate status: {CURRENT_CANDIDATE_STATUS}; "
+                f"lifecycle state: {candidate_lifecycle_state}."
             ),
             phase_failure,
         )

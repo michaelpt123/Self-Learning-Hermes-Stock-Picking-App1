@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from mrie.doctor import (
+    CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CheckStatus,
@@ -24,6 +25,7 @@ from mrie.doctor import (
     DoctorCheck,
     ProjectScan,
     _configuration_has_external_path,
+    _current_candidate_lifecycle_state,
     _manifest_lock_hash,
     _scan_import_tree_for_reparse,
     build_report,
@@ -110,7 +112,8 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         "Candidate 34 is not runtime approved, is retired, and must not be rerun.\n"
         "Candidate 35 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
         "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 36 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n",
+        "Candidate 36 is retired and must not be rerun.\n"
+        f"{dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)['PENDING_FRESH_INDEPENDENT_REVIEW']}\n",
         encoding="utf-8",
     )
     mapping_path = root / "config/sources/yfinance.v1.yaml"
@@ -162,7 +165,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_36_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_37_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -175,10 +178,10 @@ def test_doctor_rejects_phase_without_candidate_36_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 36" in checks["phase.current"].explanation
+    assert "Candidate 37" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_36_anchors_match_committed_current_phase() -> None:
+def test_doctor_candidate_37_anchors_match_committed_current_phase() -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
     canonical_candidate_22 = (
         "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
@@ -268,11 +271,57 @@ def test_doctor_candidate_36_anchors_match_committed_current_phase() -> None:
         "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed."
         in CURRENT_CANDIDATE_PHASE_ANCHORS
     )
-    assert (
-        "Candidate 36 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
+    assert "Candidate 36 is retired and must not be rerun." in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
+    assert _current_candidate_lifecycle_state(current_phase) == ("PENDING_FRESH_INDEPENDENT_REVIEW")
+
+
+@pytest.mark.parametrize(
+    "lifecycle_state",
+    (
+        "PENDING_FRESH_INDEPENDENT_REVIEW",
+        "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
+        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
+    ),
+)
+def test_doctor_accepts_each_governed_candidate_37_lifecycle_state(
+    tmp_path: Path,
+    lifecycle_state: str,
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    current_phase_path = root / "docs/CURRENT_PHASE.md"
+    lifecycle_anchors = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)
+    pending_anchor = lifecycle_anchors["PENDING_FRESH_INDEPENDENT_REVIEW"]
+    target_anchor = lifecycle_anchors[lifecycle_state]
+    current_phase = current_phase_path.read_text(encoding="utf-8")
+    current_phase_path.write_text(
+        current_phase.replace(pending_anchor, target_anchor),
+        encoding="utf-8",
+    )
+
+    checks = {check.identifier: check for check in collect_checks(root)}
+
+    assert checks["phase.current"].status is CheckStatus.PASS
+    assert f"lifecycle state: {lifecycle_state}." in checks["phase.current"].explanation
+
+
+def test_doctor_rejects_ambiguous_candidate_37_lifecycle_states(tmp_path: Path) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    current_phase_path = root / "docs/CURRENT_PHASE.md"
+    current_phase = current_phase_path.read_text(encoding="utf-8")
+    current_phase_path.write_text(
+        current_phase
+        + dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["INDEPENDENTLY_APPROVED_AND_ACCEPTED"]
+        + "\n",
+        encoding="utf-8",
+    )
+
+    checks = {check.identifier: check for check in collect_checks(root)}
+
+    assert checks["phase.current"].status is CheckStatus.FAIL
+    assert (
+        _current_candidate_lifecycle_state(current_phase_path.read_text(encoding="utf-8")) is None
+    )
 
 
 def test_doctor_rejects_stale_candidate_22_short_anchor(tmp_path: Path) -> None:

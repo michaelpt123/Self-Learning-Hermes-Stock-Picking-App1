@@ -14,10 +14,12 @@ from unittest import mock
 
 from mrie import __version__
 from mrie.doctor import (
+    CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CURRENT_CHECKPOINT,
     CURRENT_PHASE_SUBSTRING,
+    _current_candidate_lifecycle_state,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -6846,10 +6848,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     candidate_35_rejected = (
         "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed."
     )
-    candidate_36_frozen = (
-        "Candidate 36 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
+    candidate_36_retired = "Candidate 36 is retired and must not be rerun."
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6878,11 +6877,17 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_34_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_35_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_35_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_36_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_36_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
+    assert {state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS} == {
+        "PENDING_FRESH_INDEPENDENT_REVIEW",
+        "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
+        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
+    }
+    assert _current_candidate_lifecycle_state(phase) == "PENDING_FRESH_INDEPENDENT_REVIEW"
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 36 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
-        "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
+        "IR-S1 Replacement Full Candidate 37 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
     assert "security_check.ps1" in script
