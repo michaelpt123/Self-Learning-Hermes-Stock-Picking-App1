@@ -3924,3 +3924,66 @@ This file is append-only after its initial creation. Future entries may add veri
   STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
   37 remains rejected and must never execute; Candidate 36 remains retired and
   must not be rerun. Both preserved failure-evidence aggregates remain exact.
+
+## September 28, 2026 — Candidate 38 rejected before execution
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review of commit
+  `cf49590a1e94694fdec07948730a177ad970845f`, parent
+  `17c6c006e1a5353f43b2432cee1f92f221bb4b1d`, tree
+  `60540e142e7f8dc477a1b73344532afcf9b7866a`, and exact 1,175-byte ordered
+  manifest SHA-256
+  `0F37A27B92B5FBB6511D64D487AE4A6498FA0BF6E32269751ED814A931ADCB0D`
+  returned `REJECT / TWO_P1 / ZERO_P2 / ZERO_P3`.
+- The first P1 is a mandatory-entry governance false pass: changing only the
+  promised sole lifecycle line to accepted or authorized left two real
+  present-tense pending/not-accepted/not-executable statements in the complete
+  canonical phase document, while the doctor returned success. The reduced
+  transition fixture omitted those statements.
+- The second P1 is an independently bypassable active-checkpoint guard: the
+  helper used a checkpoint substring, one token, and two literal blacklist
+  phrases rather than requiring one exact active-checkpoint line. Alternate
+  contradictory wording or a differently worded duplicate header still
+  returned authorized.
+- Candidate 38 remains unexecuted, not accepted, rejected, and prohibited from
+  execution. No review outcome was executed; no Tier 1 authority was created
+  or consumed. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_38_rejection.md`](../manifests/ir_s1_replacement_full_candidate_38_rejection.md).
+
+## September 28, 2026 — Candidate 39 exact governance correction frozen
+
+- The user explicitly authorized recording Candidate 38's rejection and a
+  narrowly bounded Candidate 39 offline correction that makes all
+  non-lifecycle statements state-neutral, enforces an exact active-checkpoint
+  contract, and tests transitions against the complete canonical phase
+  document.
+- Candidate 39 requires one exact whole-line current-candidate anchor, one
+  exact whole-line active-checkpoint anchor, one exact historical correction-
+  authority record, exactly one whole-line lifecycle marker, exactly one active
+  token, and no additional Candidate 39 line in the canonical phase document.
+  The prior phrase blacklist is removed.
+- The synthetic doctor root now copies the complete canonical
+  `docs/CURRENT_PHASE.md`. Each pending, accepted-but-not-authorized, and
+  separately-authorized counterfactual changes only the lifecycle line and
+  preserves every non-lifecycle line byte-for-byte. Negative definitions cover
+  alternate active wording, duplicate active headers, extra Candidate 39 body
+  prose, control duplication, and lifecycle suffixes.
+- Candidate 39's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `E0D187B39E083541575BCD60AE4442573611E482829D8BCB9A19BFE2BA123D72`.
+  Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_39_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_39_static_freeze.md).
+- Static-only verification passed: five Python AST parses, four Windows
+  PowerShell parser-only checks, locked Ruff lint/format checks, exact
+  lifecycle/control/helper/regression fingerprints, complete-document
+  counterfactual reconciliation, unchanged inventories, both preserved
+  aggregate reconstructions, and Git whitespace checks. No pytest test,
+  project gate, doctor, entry path, harness, coordinator, broker, child,
+  rehearsal, network/source, protected-data, `M:`, dependency/environment,
+  elevation, real host-security, later-checkpoint, or Tier 1 action ran or
+  became authorized.
+- At freeze preparation the sole lifecycle line contained the pending-review
+  marker. That is a historical preparation fact, not a second current-state
+  authority; only the sole lifecycle line in `CURRENT_PHASE.md` governs current
+  state. Candidates 37 and 38 remain rejected and must never execute; Candidate
+  36 remains retired and must not be rerun. Both preserved failure-evidence
+  aggregates remain exact.

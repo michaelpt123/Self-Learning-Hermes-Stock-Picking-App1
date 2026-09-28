@@ -17,7 +17,9 @@ from types import SimpleNamespace
 import pytest
 
 from mrie.doctor import (
+    CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
+    CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
     CURRENT_CANDIDATE_CONTROL_ANCHOR,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
@@ -73,55 +75,8 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         f"**Lockfile SHA-256:** `{lock_hash}`\n",
         encoding="utf-8",
     )
-    (root / "docs/CURRENT_PHASE.md").write_text(
-        f"{CURRENT_CANDIDATE_CONTROL_ANCHOR}\n"
-        "**Active checkpoint:** "
-        "`IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof` — "
-        f"`ACTIVE / {CURRENT_CANDIDATE_ACTIVE_TOKEN}`. Candidate 38's sole lifecycle "
-        "marker below controls its current review, acceptance, and authorization state.\n"
-        "Candidate 9 also must not be rerun.\n"
-        "Candidate 10 is retired and must not be rerun.\n"
-        "Candidate 11 is rejected and must never be executed.\n"
-        "Candidate 12 is rejected and must never be executed.\n"
-        "Candidate 13 is rejected and must never be executed.\n"
-        "Candidate 14 is retired and must not be rerun.\n"
-        "Candidate 15 is rejected and must never be executed.\n"
-        "Candidate 16 is not runtime approved, is retired, and must not be rerun.\n"
-        "Candidate 17 is rejected and must never be executed.\n"
-        "Candidate 18 is rejected and must never be executed.\n"
-        "Candidate 19 is rejected and must never be executed.\n"
-        "Candidate 20 is rejected and must never be executed.\n"
-        "Candidate 21 is retired from execution and must not be rerun.\n"
-        "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 23 is rejected and must never be executed.\n"
-        "Candidate 24 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 24 is not runtime approved, is retired, and must not be rerun.\n"
-        "Candidate 25 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 25 is not runtime approved, is retired, and must not be rerun.\n"
-        "Candidate 26 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 26 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 27 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 27 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 28 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 28 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 29 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 29 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 30 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 30 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 31 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 31 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 32 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 32 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 33 is not runtime approved, is retired, and must not be rerun.\n"
-        "Candidate 34 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 34 is not runtime approved, is retired, and must not be rerun.\n"
-        "Candidate 35 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
-        "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        "Candidate 36 is retired and must not be rerun.\n"
-        "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed.\n"
-        f"{dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)['PENDING_FRESH_INDEPENDENT_REVIEW']}\n",
-        encoding="utf-8",
-    )
+    # Exercise the exact complete canonical phase document, not a reduced approximation.
+    (root / "docs/CURRENT_PHASE.md").write_bytes((ROOT / "docs/CURRENT_PHASE.md").read_bytes())
     mapping_path = root / "config/sources/yfinance.v1.yaml"
     mapping_path.parent.mkdir(parents=True)
     mapping_path.write_bytes((ROOT / "config/sources/yfinance.v1.yaml").read_bytes())
@@ -132,6 +87,19 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
     database.parent.mkdir()
     migrate_database(database, root)
     return root
+
+
+def _replace_candidate_39_lifecycle_state(
+    current_phase: str,
+    target_anchor: str,
+) -> str:
+    lifecycle_anchors = {anchor for _state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS}
+    current_anchors = [
+        anchor for anchor in lifecycle_anchors if current_phase.splitlines().count(anchor) == 1
+    ]
+    assert len(current_anchors) == 1
+    assert target_anchor in lifecycle_anchors
+    return current_phase.replace(current_anchors[0], target_anchor, 1)
 
 
 def test_doctor_success_and_json_schema() -> None:
@@ -171,7 +139,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_38_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_39_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -184,10 +152,10 @@ def test_doctor_rejects_phase_without_candidate_38_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 38" in checks["phase.current"].explanation
+    assert "Candidate 39" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_38_anchors_match_committed_current_phase() -> None:
+def test_doctor_candidate_39_anchors_match_committed_current_phase() -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
     canonical_candidate_22 = (
         "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
@@ -282,7 +250,20 @@ def test_doctor_candidate_38_anchors_match_committed_current_phase() -> None:
         "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed."
         in CURRENT_CANDIDATE_PHASE_ANCHORS
     )
+    assert (
+        "Candidate 38 is rejected, unexecuted, not accepted, and must never be executed."
+        in CURRENT_CANDIDATE_PHASE_ANCHORS
+    )
     assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
+    assert current_phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
+    assert "Candidate 39 is unexecuted" not in current_phase
+    assert "Candidate 39 remains" not in current_phase
+    assert "Candidate 39 is pending" not in current_phase
+    assert "Candidate 39 is not accepted" not in current_phase
+    assert "Candidate 39 is not executable" not in current_phase
     assert _current_candidate_lifecycle_state(current_phase) in {
         state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
     }
@@ -296,18 +277,23 @@ def test_doctor_candidate_38_anchors_match_committed_current_phase() -> None:
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
     ),
 )
-def test_doctor_accepts_each_governed_candidate_38_lifecycle_state(
+def test_doctor_accepts_each_governed_candidate_39_lifecycle_state(
     tmp_path: Path,
     lifecycle_state: str,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     lifecycle_anchors = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)
-    pending_anchor = lifecycle_anchors["PENDING_FRESH_INDEPENDENT_REVIEW"]
     target_anchor = lifecycle_anchors[lifecycle_state]
     current_phase = current_phase_path.read_text(encoding="utf-8")
+    assert current_phase == (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
+    transitioned_phase = _replace_candidate_39_lifecycle_state(current_phase, target_anchor)
+    lifecycle_lines = set(lifecycle_anchors.values())
+    assert [line for line in current_phase.splitlines() if line not in lifecycle_lines] == [
+        line for line in transitioned_phase.splitlines() if line not in lifecycle_lines
+    ]
     current_phase_path.write_text(
-        current_phase.replace(pending_anchor, target_anchor),
+        transitioned_phase,
         encoding="utf-8",
     )
 
@@ -317,7 +303,7 @@ def test_doctor_accepts_each_governed_candidate_38_lifecycle_state(
     assert f"lifecycle state: {lifecycle_state}." in checks["phase.current"].explanation
 
 
-def test_doctor_rejects_ambiguous_candidate_38_lifecycle_states(tmp_path: Path) -> None:
+def test_doctor_rejects_ambiguous_candidate_39_lifecycle_states(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
@@ -336,15 +322,23 @@ def test_doctor_rejects_ambiguous_candidate_38_lifecycle_states(tmp_path: Path) 
     )
 
 
-def test_doctor_rejects_candidate_38_lifecycle_marker_with_trailing_text(
+def test_doctor_rejects_candidate_39_lifecycle_marker_with_trailing_text(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
-    pending_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["PENDING_FRESH_INDEPENDENT_REVIEW"]
+    lifecycle_anchor = next(
+        anchor
+        for _state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
+        if current_phase.splitlines().count(anchor) == 1
+    )
     current_phase_path.write_text(
-        current_phase.replace(pending_anchor, f"{pending_anchor} Contradictory trailing text."),
+        current_phase.replace(
+            lifecycle_anchor,
+            f"{lifecycle_anchor} Contradictory trailing text.",
+            1,
+        ),
         encoding="utf-8",
     )
 
@@ -359,15 +353,23 @@ def test_doctor_rejects_candidate_38_lifecycle_marker_with_trailing_text(
 @pytest.mark.parametrize(
     ("target", "contradictory_text"),
     (
-        ("control_suffix", " Candidate 38 is pending and not executable."),
-        ("active_suffix", " No execution-authorized candidate exists."),
+        ("control_suffix", " Candidate 39 is pending and not executable."),
+        ("active_suffix", " Candidate 39 remains pending and not executable."),
+        (
+            "active_duplicate",
+            "\n**Active checkpoint:** conflicting Candidate 39 checkpoint.",
+        ),
+        (
+            "body_duplicate",
+            "\nCandidate 39 remains pending and not executable.",
+        ),
         (
             "control_duplicate",
-            "\n**Current correction candidate:** Candidate 38 is pending and not executable.",
+            "\n**Current correction candidate:** Candidate 39 is pending and not executable.",
         ),
     ),
 )
-def test_doctor_rejects_candidate_38_contradictory_control_headers(
+def test_doctor_rejects_candidate_39_contradictory_control_headers(
     tmp_path: Path,
     target: str,
     contradictory_text: str,
@@ -375,12 +377,13 @@ def test_doctor_rejects_candidate_38_contradictory_control_headers(
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
-    if target == "active_suffix":
+    if target in {"active_suffix", "active_duplicate"}:
         current_phase = current_phase.replace(
-            "marker below controls its current review, acceptance, and authorization state.",
-            "marker below controls its current review, acceptance, and authorization state."
-            f"{contradictory_text}",
+            CURRENT_CANDIDATE_ACTIVE_ANCHOR,
+            f"{CURRENT_CANDIDATE_ACTIVE_ANCHOR}{contradictory_text}",
         )
+    elif target == "body_duplicate":
+        current_phase = f"{current_phase.rstrip()}{contradictory_text}\n"
     else:
         current_phase = current_phase.replace(
             CURRENT_CANDIDATE_CONTROL_ANCHOR,

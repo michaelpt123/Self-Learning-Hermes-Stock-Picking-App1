@@ -14,7 +14,9 @@ from unittest import mock
 
 from mrie import __version__
 from mrie.doctor import (
+    CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
+    CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
     CURRENT_CANDIDATE_CONTROL_ANCHOR,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
@@ -6893,9 +6895,12 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     }
     assert _current_candidate_lifecycle_state(phase) in lifecycle_states
     assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
+    assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 38 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 39 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
