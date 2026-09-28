@@ -4696,9 +4696,31 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         assert "private const uint FileReadAttributes = 0x00000080;" in source
         assert "(isDirectory ? FileReadAttributes : GenericRead)" in source
         assert "private static MrieIrS1RetainedPath OpenWithCapabilities(" in source
+        assert source.count("private readonly bool writeAccessRetained;") == 1
+        assert source.count("writeAccessRetained = retainWriteAccess;") == 1
+        assert source.count("(shareWrite ? ShareWrite : 0)") == 1
+        assert "(isDirectory ? ShareWrite : 0)" not in source
         assert "(shareDelete ? ShareDelete : 0)" in source
-        assert "allowDelete,\n            allowDelete);" in source
-        assert "singleLinkRequired,\n            false,\n            deleteAllowed))" in source
+        assert "allowDelete,\n            isDirectory,\n            allowDelete);" in source
+        assert (
+            source.count("handle, path, false, requireSingleLink, allowDelete, true, information")
+            == 1
+        )
+        assert (
+            source.count(
+                "handle,\n                expected,\n                isDirectory,\n"
+                "                requireSingleLink,\n                allowDelete,\n"
+                "                false,\n                information"
+            )
+            == 1
+        )
+        assert (
+            source.count(
+                "singleLinkRequired,\n            false,\n"
+                "            directory || writeAccessRetained,\n            deleteAllowed))"
+            )
+            == 1
+        )
         assert '"mrie.ir_s1_stop_request.v2"' in source
     assert "function New-CoordinatorFailureDiagnostic" in coordinator
     assert "failure_diagnostic = $coordinatorFailureDiagnostic" in coordinator

@@ -1228,6 +1228,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
     private readonly bool directory;
     private readonly bool singleLinkRequired;
     private readonly bool deleteAllowed;
+    private readonly bool writeAccessRetained;
     private readonly FileInformation snapshot;
 
     private MrieIrS1RetainedPath(
@@ -1236,6 +1237,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool isDirectory,
         bool requireSingleLink,
         bool allowDelete,
+        bool retainWriteAccess,
         FileInformation information)
     {
         retained = handle;
@@ -1243,6 +1245,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         directory = isDirectory;
         singleLinkRequired = requireSingleLink;
         deleteAllowed = allowDelete;
+        writeAccessRetained = retainWriteAccess;
         snapshot = information;
     }
 
@@ -1394,7 +1397,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
                 !String.Equals(Normalize(path), FinalPath(handle), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Created retained path identity is invalid.");
             return new MrieIrS1RetainedPath(
-                handle, path, false, requireSingleLink, allowDelete, information);
+                handle, path, false, requireSingleLink, allowDelete, true, information);
         }
         catch
         {
@@ -1414,6 +1417,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             isDirectory,
             requireSingleLink,
             allowDelete,
+            isDirectory,
             allowDelete);
     }
 
@@ -1422,12 +1426,13 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool isDirectory,
         bool requireSingleLink,
         bool allowDelete,
+        bool shareWrite,
         bool shareDelete)
     {
         uint access =
             (allowDelete ? DeleteAccess : 0) |
             (isDirectory ? FileReadAttributes : GenericRead);
-        uint sharing = ShareRead | (isDirectory ? ShareWrite : 0) | (shareDelete ? ShareDelete : 0);
+        uint sharing = ShareRead | (shareWrite ? ShareWrite : 0) | (shareDelete ? ShareDelete : 0);
         uint flags = OpenReparsePoint | (isDirectory ? BackupSemantics : 0);
         SafeFileHandle handle = CreateFile(
             path,
@@ -1457,6 +1462,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
                 isDirectory,
                 requireSingleLink,
                 allowDelete,
+                false,
                 information);
         }
         catch
@@ -1480,6 +1486,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             directory,
             singleLinkRequired,
             false,
+            directory || writeAccessRetained,
             deleteAllowed))
         {
             if (!Same(snapshot, second.snapshot, directory))

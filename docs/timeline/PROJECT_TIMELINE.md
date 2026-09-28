@@ -3693,3 +3693,52 @@ This file is append-only after its initial creation. Future entries may add veri
   coordinator, broker, child, rehearsal, network/source, protected-data,
   `M:`, dependency/environment, host-security, or Tier 1 action ran or was
   authorized.
+
+## September 27, 2026 — Candidate 35 rejected before execution
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review plus root
+  reconciliation examined exact commit
+  `4b3d386c190f92a5172a4eeb5df1c8b12dd1b61d`, parent
+  `41931110e6588e8fd8355f42e035fac616dd3fcc`, tree
+  `48d1e7de14814c9794691092ab36b1f0e591e81e`, and exact 1,175-byte
+  ordered-manifest SHA-256
+  `D0BF405A5D9176CB5EBB68246738AC66A9BF1ED5C7A6F30B1A001793FA9F83F6`.
+- The verdict was `REJECT / ONE_P1 / ONE_P2 / ONE_P3`. Retained create/write
+  files still rejected their second identity open because its share mask
+  omitted write sharing; the freeze recorded a false parent-death cleanup-
+  predicate digest; and project-memory item 19 was duplicated.
+- The remaining eighteen fingerprints, all nine candidate identities, the
+  68-selector and 38/76-command inventories, and both exact failure-evidence
+  aggregates reconciled. Exact review evidence is
+  [`../manifests/ir_s1_replacement_full_candidate_35_rejection.md`](../manifests/ir_s1_replacement_full_candidate_35_rejection.md).
+- Candidate 35 is unexecuted, not accepted, and must never execute. No test,
+  gate, doctor, entry path, behavior harness, coordinator, broker, child, or
+  rehearsal ran; no authority was consumed.
+
+## September 27, 2026 — Candidate 36 bounded three-finding correction frozen for review
+
+- The user explicitly authorized recording Candidate 35's rejection and a
+  bounded Candidate 36 offline correction for all three findings.
+- Both duplicated retained-path implementations now retain whether their first
+  handle has write access. `Revalidate()` adds write sharing only when opening a
+  second identity handle against that retained create/write handle (or for a
+  directory), while ordinary file opens remain restrictive and existing
+  directory/delete sharing remains unchanged. The two exact 13,813-byte class
+  surfaces are byte-identical at SHA-256
+  `E2EA82CE0741531841A363F8865C1CD35C0F743425C83208DAFF0770F50D9C70`.
+- Candidate 36 corrects and repins the false static fingerprint and all affected
+  proof surfaces. It also renumbers the maintained handoff items 19, 20, and 21
+  without removing content. Candidate 33 v1 and Candidate 34 v2 failure-
+  evidence aggregates remain independently exact and unchanged.
+- The exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `376A449074469864495B8DB5A385DA25C8AFF329147BD8EE9A378986FA0A8C48`.
+  Exact identities, nineteen static fingerprints, correction scope, and
+  boundaries are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_36_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_36_static_freeze.md).
+- Candidate 36 is `FROZEN /
+  PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Only static/parse/read-only
+  checks ran. No pytest, gate, doctor, entry path, behavior harness,
+  coordinator, broker, child, rehearsal, network/source, protected-data,
+  `M:`, dependency/environment, host-security, or Tier 1 action ran or was
+  authorized.

@@ -748,16 +748,16 @@ EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synt
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
-        211198,
-        "C3F2CB844A151E51C5DE60F66DCF55798F92195FBF9609620B4C10AC3ABE2A22",
+        211450,
+        "8438506CB4238C621CA2E884C972819BC73941204FC613D3473E473B68529900",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        361749,
-        "E155B1FF92BB340A9A189279CCB70DD921D8887AB4DC6E33CEB399093CBEFD8A",
+        362001,
+        "9C454877DB7FB2DE37039EE7AC4DFAC760B2A1634277592E83E2A6B661929DC6",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        204661,
-        "FB11735E27BF5BD5925545703FE0C035289B095CFF856FC1C4B1A2B7219250C7",
+        205579,
+        "870EA009CDCF8C70DD4F1BBA5F7AEC12948F58AEC8D0BAEF0EFFB8A28D149CD0",
     ),
 }
 
@@ -1035,10 +1035,10 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     except SyntaxError:
         return False
     module_ast_bytes = ast.dump(tree).encode("utf-8")
-    if len(module_ast_bytes) != 561481:
+    if len(module_ast_bytes) != 563133:
         return False
     if hashlib.sha256(module_ast_bytes).hexdigest().upper() != (
-        "57CCFF6827A7A8C69E3FF87A1D45F967951D938B4904156C35C19BD5AB85FE0F"
+        "8C29DBABFA3F872A8E8F99FED65E7E23001C7D2D1A58FE61A17B9DFC04EED1C0"
     ):
         return False
     return _parent_death_cleanup_structure_is_exact(tree)
@@ -3224,9 +3224,31 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         assert 'private const uint FileReadAttributes = 0x00000080;' in source
         assert '(isDirectory ? FileReadAttributes : GenericRead)' in source
         assert 'private static MrieIrS1RetainedPath OpenWithCapabilities(' in source
+        assert source.count('private readonly bool writeAccessRetained;') == 1
+        assert source.count('writeAccessRetained = retainWriteAccess;') == 1
+        assert source.count('(shareWrite ? ShareWrite : 0)') == 1
+        assert '(isDirectory ? ShareWrite : 0)' not in source
         assert '(shareDelete ? ShareDelete : 0)' in source
-        assert 'allowDelete,\n            allowDelete);' in source
-        assert 'singleLinkRequired,\n            false,\n            deleteAllowed))' in source
+        assert 'allowDelete,\n            isDirectory,\n            allowDelete);' in source
+        assert (
+            source.count('handle, path, false, requireSingleLink, allowDelete, true, information')
+            == 1
+        )
+        assert (
+            source.count(
+                'handle,\n                expected,\n                isDirectory,\n'
+                '                requireSingleLink,\n                allowDelete,\n'
+                '                false,\n                information'
+            )
+            == 1
+        )
+        assert (
+            source.count(
+                'singleLinkRequired,\n            false,\n'
+                '            directory || writeAccessRetained,\n            deleteAllowed))'
+            )
+            == 1
+        )
         assert '"mrie.ir_s1_stop_request.v2"' in source
     assert 'function New-CoordinatorFailureDiagnostic' in coordinator
     assert 'failure_diagnostic = $coordinatorFailureDiagnostic' in coordinator
@@ -3268,7 +3290,7 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     assert not any(BOUNDARY_BASE.glob('ir-s1-test-invalid-*'))""",
         # CANDIDATE30_REMAINING_SOURCE_CHUNKS
     )
-    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 90694:
+    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 91612:
         return False
     expected_remaining_name_set = frozenset(expected_remaining_function_names)
     if len(expected_remaining_name_set) != 23 or expected_governed_name_set.intersection(
@@ -4003,7 +4025,7 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "AC0279E0D6BFF48260D747578EFCFF942ABC56902CE067726FF0C97D13C8367E"
+        "193F535EA78E50CFDB232E7C3547C2472CE3B43B1C08C44289735B30BA5DC7E0"
     ):
         return False
     try:
@@ -4011,7 +4033,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "D09BCEAAF48DA7CA2D86EA36414E377FD5544740E4839A5FEE7884724FCAAA36"
+        "CCF108675F933D1FA7F0D67521E0342EDD975DCEB7DEBB408CC70474B02E9F1B"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -6821,6 +6843,13 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 35 is frozen for fresh independent exact-byte static review only and "
         "remains unexecuted, not accepted, and not executable."
     )
+    candidate_35_rejected = (
+        "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_36_frozen = (
+        "Candidate 36 is frozen for fresh independent exact-byte static review only and "
+        "remains unexecuted, not accepted, and not executable."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6848,9 +6877,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_34_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_34_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_35_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_35_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_36_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 35 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
+        "IR-S1 Replacement Full Candidate 36 — OFFLINE / UNEXECUTED / STATIC_CANDIDATE / "
         "PENDING_FRESH_INDEPENDENT_REVIEW / NOT_ACCEPTED / NOT_EXECUTABLE"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
