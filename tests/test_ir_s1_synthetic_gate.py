@@ -14,12 +14,17 @@ from unittest import mock
 
 from mrie import __version__
 from mrie.doctor import (
+    CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR,
+    CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR,
+    CURRENT_CANDIDATE_40_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
     CURRENT_CANDIDATE_CONTROL_ANCHOR,
+    CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
+    CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CURRENT_CHECKPOINT,
@@ -27,6 +32,7 @@ from mrie.doctor import (
     CURRENT_PHASE_TEMPLATE_BYTES,
     CURRENT_PHASE_TEMPLATE_SHA256,
     _current_candidate_lifecycle_state,
+    _current_candidate_semantics_are_consistent,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -6859,6 +6865,15 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     candidate_37_rejected = (
         "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed."
     )
+    candidate_38_rejected = (
+        "Candidate 38 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_39_rejected = (
+        "Candidate 39 is rejected, unexecuted, not accepted, and must never be executed."
+    )
+    candidate_40_rejected = (
+        "Candidate 40 is rejected, unexecuted, not accepted, and must never be executed."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6889,6 +6904,9 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_35_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_36_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_37_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_38_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_39_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_40_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     lifecycle_states = {state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS}
     assert lifecycle_states == {
@@ -6907,13 +6925,36 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     ).encode("utf-8")
     assert len(normalized_phase) == CURRENT_PHASE_TEMPLATE_BYTES
     assert hashlib.sha256(normalized_phase).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
+    assert _current_candidate_semantics_are_consistent(phase, lifecycle_anchor)
+    assert all(label not in phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS)
+    for target_state, target_anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS:
+        transitioned_phase = phase.replace(lifecycle_anchor, target_anchor, 1)
+        assert _current_candidate_lifecycle_state(transitioned_phase) == target_state
+        assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
+        assert all(
+            label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
+        )
+    accepted_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
+        "INDEPENDENTLY_APPROVED_AND_ACCEPTED"
+    ]
+    authorized_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
+        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION"
+    ]
+    assert "EXECUTION_NOT_AUTHORIZED" in accepted_anchor
+    assert "SEPARATELY_AUTHORIZED" not in accepted_anchor
+    assert "SEPARATELY_AUTHORIZED" in authorized_anchor
+    assert "EXECUTABLE_ONCE" in authorized_anchor
     assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_40_REJECTION_ANCHOR) == 1
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 40 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 41 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

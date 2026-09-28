@@ -17,12 +17,17 @@ from types import SimpleNamespace
 import pytest
 
 from mrie.doctor import (
+    CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR,
+    CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR,
+    CURRENT_CANDIDATE_40_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
     CURRENT_CANDIDATE_CONTROL_ANCHOR,
+    CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
+    CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CURRENT_PHASE_TEMPLATE_BYTES,
@@ -33,6 +38,7 @@ from mrie.doctor import (
     ProjectScan,
     _configuration_has_external_path,
     _current_candidate_lifecycle_state,
+    _current_candidate_semantics_are_consistent,
     _manifest_lock_hash,
     _scan_import_tree_for_reparse,
     build_report,
@@ -92,7 +98,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
     return root
 
 
-def _replace_candidate_40_lifecycle_state(
+def _replace_candidate_41_lifecycle_state(
     current_phase: str,
     target_anchor: str,
 ) -> str:
@@ -142,7 +148,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_40_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_41_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -155,10 +161,10 @@ def test_doctor_rejects_phase_without_candidate_40_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 40" in checks["phase.current"].explanation
+    assert "Candidate 41" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_40_template_matches_committed_current_phase() -> None:
+def test_doctor_candidate_41_template_matches_committed_current_phase() -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
     canonical_candidate_22 = (
         "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
@@ -261,10 +267,19 @@ def test_doctor_candidate_40_template_matches_committed_current_phase() -> None:
         "Candidate 39 is rejected, unexecuted, not accepted, and must never be executed."
         in CURRENT_CANDIDATE_PHASE_ANCHORS
     )
+    assert (
+        "Candidate 40 is rejected, unexecuted, not accepted, and must never be executed."
+        in CURRENT_CANDIDATE_PHASE_ANCHORS
+    )
     assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_40_REJECTION_ANCHOR) == 1
+    assert all(label not in current_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS)
     assert current_phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     lifecycle_state = _current_candidate_lifecycle_state(current_phase)
     assert lifecycle_state is not None
@@ -286,7 +301,7 @@ def test_doctor_candidate_40_template_matches_committed_current_phase() -> None:
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
     ),
 )
-def test_doctor_accepts_each_governed_candidate_40_lifecycle_state(
+def test_doctor_accepts_each_governed_candidate_41_lifecycle_state(
     tmp_path: Path,
     lifecycle_state: str,
 ) -> None:
@@ -296,7 +311,7 @@ def test_doctor_accepts_each_governed_candidate_40_lifecycle_state(
     target_anchor = lifecycle_anchors[lifecycle_state]
     current_phase = current_phase_path.read_bytes().decode("utf-8")
     assert current_phase == (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
-    transitioned_phase = _replace_candidate_40_lifecycle_state(current_phase, target_anchor)
+    transitioned_phase = _replace_candidate_41_lifecycle_state(current_phase, target_anchor)
     lifecycle_lines = set(lifecycle_anchors.values())
     assert [line for line in current_phase.splitlines() if line not in lifecycle_lines] == [
         line for line in transitioned_phase.splitlines() if line not in lifecycle_lines
@@ -308,6 +323,20 @@ def test_doctor_accepts_each_governed_candidate_40_lifecycle_state(
     ).encode("utf-8")
     assert len(normalized_bytes) == CURRENT_PHASE_TEMPLATE_BYTES
     assert hashlib.sha256(normalized_bytes).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
+    assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
+    assert all(
+        label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
+    )
+    candidate_41_lines = [
+        line for line in transitioned_phase.splitlines() if "Candidate 41" in line
+    ]
+    assert candidate_41_lines == [
+        CURRENT_CANDIDATE_CONTROL_ANCHOR,
+        CURRENT_CANDIDATE_ACTIVE_ANCHOR,
+        target_anchor,
+        CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
+        CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
+    ]
     current_phase_path.write_bytes(transitioned_phase.encode("utf-8"))
 
     checks = {check.identifier: check for check in collect_checks(root)}
@@ -316,7 +345,52 @@ def test_doctor_accepts_each_governed_candidate_40_lifecycle_state(
     assert f"lifecycle state: {lifecycle_state}." in checks["phase.current"].explanation
 
 
-def test_doctor_rejects_ambiguous_candidate_40_lifecycle_states(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("lifecycle_state", "required_tokens", "forbidden_tokens"),
+    (
+        (
+            "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
+            ("EXPLICITLY_ACCEPTED", "EXECUTION_NOT_AUTHORIZED", "NOT_EXECUTABLE"),
+            ("PENDING_FRESH_INDEPENDENT_REVIEW", "SEPARATELY_AUTHORIZED", "EXECUTABLE_ONCE"),
+        ),
+        (
+            "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
+            ("EXPLICITLY_ACCEPTED", "SEPARATELY_AUTHORIZED", "EXECUTABLE_ONCE"),
+            ("PENDING_FRESH_INDEPENDENT_REVIEW", "EXECUTION_NOT_AUTHORIZED"),
+        ),
+    ),
+)
+def test_doctor_candidate_41_complete_document_transition_semantics(
+    lifecycle_state: str,
+    required_tokens: tuple[str, ...],
+    forbidden_tokens: tuple[str, ...],
+) -> None:
+    current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
+    target_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
+    transitioned_phase = _replace_candidate_41_lifecycle_state(current_phase, target_anchor)
+    candidate_41_lines = [
+        line for line in transitioned_phase.splitlines() if "Candidate 41" in line
+    ]
+    lifecycle_lines = [
+        line for line in candidate_41_lines if line.startswith("**Candidate 41 lifecycle:**")
+    ]
+
+    assert lifecycle_lines == [target_anchor]
+    assert all(token in target_anchor for token in required_tokens)
+    assert all(token not in target_anchor for token in forbidden_tokens)
+    assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
+    assert _current_candidate_lifecycle_state(transitioned_phase) == lifecycle_state
+    assert all(
+        label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
+    )
+    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR) == 1
+    assert (
+        transitioned_phase.splitlines().count(CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR) == 1
+    )
+    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_40_REJECTION_ANCHOR) == 1
+
+
+def test_doctor_rejects_ambiguous_candidate_41_lifecycle_states(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
@@ -336,7 +410,7 @@ def test_doctor_rejects_ambiguous_candidate_40_lifecycle_states(tmp_path: Path) 
     )
 
 
-def test_doctor_rejects_candidate_40_lifecycle_marker_with_trailing_text(
+def test_doctor_rejects_candidate_41_lifecycle_marker_with_trailing_text(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -366,17 +440,17 @@ def test_doctor_rejects_candidate_40_lifecycle_marker_with_trailing_text(
 @pytest.mark.parametrize(
     ("mutation", "value"),
     (
-        ("append", "candidate 40 remains pending and not executable."),
-        ("append", "**Active Checkpoint:** conflicting Candidate 40 checkpoint."),
-        ("append", "Candidate\u00a040 remains pending and not executable."),
+        ("append", "candidate 41 remains pending and not executable."),
+        ("append", "**Active Checkpoint:** conflicting Candidate 41 checkpoint."),
+        ("append", "Candidate\u00a041 remains pending and not executable."),
         ("append", "The current correction candidate remains pending and not executable."),
-        ("append", "**Current correction candidate:** Candidate 40 is pending."),
-        ("control_suffix", " Candidate 40 is pending and not executable."),
-        ("active_suffix", " Candidate 40 remains pending and not executable."),
+        ("append", "**Current correction candidate:** Candidate 41 is pending."),
+        ("control_suffix", " Candidate 41 is pending and not executable."),
+        ("active_suffix", " Candidate 41 remains pending and not executable."),
         ("heading", "# MRIE Current Operational Authority"),
     ),
 )
-def test_doctor_rejects_candidate_40_non_lifecycle_template_mutations(
+def test_doctor_rejects_candidate_41_non_lifecycle_template_mutations(
     tmp_path: Path,
     mutation: str,
     value: str,

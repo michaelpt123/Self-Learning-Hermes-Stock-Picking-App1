@@ -4041,3 +4041,57 @@ This file is append-only after its initial creation. Future entries may add veri
   STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
   39 remains rejected and must never execute; Candidate 36 remains retired and
   must not be rerun. Both preserved failure-evidence aggregates remain exact.
+
+## September 28, 2026 — Candidate 40 rejected before execution
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review of commit
+  `c3149a636dd2b6655eb6eba52b628e7c323bce6c`, parent
+  `6333a80024e1619378215258c2cc99aba9b3300b`, tree
+  `d6e34db935afeb2905f682513707eda924ed1140`, and exact 1,175-byte ordered
+  manifest SHA-256
+  `E0DD71F2E947F0DB2266248DA5FCE34C8A190ED174FDED6109A708886655EA7B`
+  returned `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`.
+- Candidate 40's normalized whole-document digest froze the dynamic `Latest
+  reviewed candidate` and `Latest static-review outcome` labels. Accepted or
+  separately-authorized lifecycle-only transitions still passed while those
+  canonical facts necessarily became stale, creating a mandatory-entry false
+  pass over an internally inconsistent authority document.
+- Candidate 40 remains unexecuted, not accepted, rejected, and prohibited from
+  execution. No candidate behavior ran and no Tier 1 authority was created or
+  consumed. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_40_rejection.md`](../manifests/ir_s1_replacement_full_candidate_40_rejection.md).
+
+## September 28, 2026 — Candidate 41 fixed-history lifecycle correction frozen
+
+- In direct context of the review handoff and proposed narrow correction, the
+  user stated exactly `ok let's continue`. This authorized only the bounded
+  Tier 3 Candidate 40 rejection record, fixed-history correction,
+  complete-document semantic assertions, repinning, static verification,
+  Candidate 41 freeze, governance recording, and evidence commit.
+- Candidate 41 replaces the two stale dynamic review labels with fixed
+  Candidate-40-relative historical facts and separately records Candidate
+  40's rejection. The production helper requires the exact whole-document
+  digest, exact fixed anchors, absence of both obsolete labels, and the exact
+  Candidate 41 current-state line inventory.
+- The mandatory focused static contract models pending, accepted, and
+  separately-authorized complete documents. Accepted state retains
+  `EXECUTION_NOT_AUTHORIZED`; authorized state requires
+  `SEPARATELY_AUTHORIZED` and `EXECUTABLE_ONCE`.
+- Candidate 41's lifecycle-normalized canonical phase template is exactly
+  172,166 bytes at SHA-256
+  `8EDBFCDA7D39B6F788012F22451CA8F17B47E46E99E395E176C5164B4D8CB9EC`.
+  Its exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `98A146C56B5CB6070FA93C67C86A204DED0A9B1E2DEE9960B7E756DF39CED14F`.
+- Static-only verification passed: five Python AST parses, four Windows
+  PowerShell parser-only checks, locked Ruff lint/format checks, exact
+  lifecycle/semantic/helper/regression fingerprints, three-state and
+  22-mutation isolated modeling, 68-selector and 38/76 command inventories,
+  and both preserved aggregate reconstructions. No pytest test, project gate,
+  doctor, entry path, harness, coordinator, broker, child, rehearsal,
+  network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, or Tier 1 action ran or became
+  authorized.
+- Candidate 41 is `FROZEN / UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE /
+  STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
+  40 remains rejected and must never execute; Candidate 36 remains retired and
+  must not be rerun. Both preserved failure-evidence aggregates remain exact.
