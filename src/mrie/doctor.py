@@ -56,9 +56,15 @@ CURRENT_PHASE_SUBSTRING: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
 )
 CURRENT_CANDIDATE_STATUS: Final[str] = (
-    "IR-S1 Replacement Full Candidate 37 — OFFLINE / GOVERNED_LIFECYCLE / "
+    "IR-S1 Replacement Full Candidate 38 — OFFLINE / GOVERNED_LIFECYCLE / "
     "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
 )
+CURRENT_CANDIDATE_CONTROL_ANCHOR: Final[str] = (
+    "**Current correction candidate:** Candidate 38 is governed exclusively by the sole "
+    "lifecycle marker below. Candidate 37 is rejected, unexecuted, not accepted, and must "
+    "never be executed. No Tier 1 authority exists."
+)
+CURRENT_CANDIDATE_ACTIVE_TOKEN: Final[str] = "CANDIDATE_38_GOVERNED_LIFECYCLE"
 CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 9 also must not be rerun.",
     "Candidate 10 is retired and must not be rerun.",
@@ -99,21 +105,22 @@ CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 35 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.",
     "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed.",
     "Candidate 36 is retired and must not be rerun.",
+    "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed.",
 )
 CURRENT_CANDIDATE_LIFECYCLE_ANCHORS: Final[tuple[tuple[str, str], ...]] = (
     (
         "PENDING_FRESH_INDEPENDENT_REVIEW",
-        "**Candidate 37 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
+        "**Candidate 38 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
         "NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`.",
     ),
     (
         "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
-        "**Candidate 37 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "**Candidate 38 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
         "UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`.",
     ),
     (
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
-        "**Candidate 37 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "**Candidate 38 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
         "SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / "
         "EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`.",
     ),
@@ -244,16 +251,32 @@ def _result(identifier: str, condition: bool, passed: str, failed: str) -> Docto
 
 
 def _current_candidate_lifecycle_state(current_phase_text: str) -> str | None:
-    """Return the sole governed Candidate 37 lifecycle state, if it is unambiguous."""
-    matches = [
-        state
-        for state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
-        if current_phase_text.count(anchor) == 1
-    ]
-    marker_count = current_phase_text.count("**Candidate 37 lifecycle:**")
-    if len(matches) != 1 or marker_count != 1:
+    """Return the exact governed Candidate 38 lifecycle state, if it is consistent."""
+    lines = current_phase_text.splitlines()
+    control_lines = [line for line in lines if "**Current correction candidate:**" in line]
+    if control_lines != [CURRENT_CANDIDATE_CONTROL_ANCHOR]:
         return None
-    return matches[0]
+    active_lines = [line for line in lines if CURRENT_PHASE_SUBSTRING in line]
+    if (
+        len(active_lines) != 1
+        or not active_lines[0].startswith(CURRENT_PHASE_SUBSTRING)
+        or active_lines[0].count(CURRENT_CANDIDATE_ACTIVE_TOKEN) != 1
+        or "Candidate 38 is " in active_lines[0]
+        or "No execution-authorized candidate exists." in active_lines[0]
+    ):
+        return None
+    lifecycle_lines = [line for line in lines if "**Candidate 38 lifecycle:**" in line]
+    if len(lifecycle_lines) != 1:
+        return None
+    lifecycle_line = lifecycle_lines[0]
+    return next(
+        (
+            state
+            for state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
+            if lifecycle_line == anchor
+        ),
+        None,
+    )
 
 
 def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -1055,8 +1078,9 @@ def collect_checks(
             "17 through 20 and 22 through 23 rejected execution boundaries, Candidate 24 "
             "retired, Candidate 25 retired, Candidates 26 through 32 rejected, Candidate 33 "
             "retired, Candidate 34 retired, Candidate 35 rejected, Candidate 36 retired, "
-            "and exactly one governed Candidate 37 pending-review, accepted, or separately "
-            "authorized lifecycle anchor."
+            "Candidate 37 rejected, one exact state-neutral Candidate 38 control header, and "
+            "exactly one governed Candidate 38 pending-review, accepted, or separately "
+            "authorized lifecycle line."
         )
     except GovernedFileError:
         phase_current = False

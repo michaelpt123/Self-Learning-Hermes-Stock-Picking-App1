@@ -13,7 +13,13 @@ import typer
 from typer.testing import CliRunner
 
 from mrie.cli import app
-from mrie.doctor import CURRENT_CANDIDATE_STATUS, CheckStatus, DoctorCheck, build_report
+from mrie.doctor import (
+    CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
+    CURRENT_CANDIDATE_STATUS,
+    CheckStatus,
+    DoctorCheck,
+    build_report,
+)
 from mrie.errors import DoctorError, SourceAccessNotAuthorizedError, WarehouseError
 from tests.support import create_governed_root
 
@@ -214,7 +220,7 @@ def test_console_script(arguments: list[str], expected: str) -> None:
 
 def test_cli_doctor_human_output() -> None:
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 37 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 38 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     result = RUNNER.invoke(app, ["doctor", "--offline-no-protected-data"])
@@ -222,7 +228,11 @@ def test_cli_doctor_human_output() -> None:
     assert "Overall: PASS" in result.stdout
     assert "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof" in result.stdout
     assert CURRENT_CANDIDATE_STATUS in result.stdout
-    assert "lifecycle state: PENDING_FRESH_INDEPENDENT_REVIEW" in result.stdout
+    lifecycle_reports = [
+        f"lifecycle state: {state}" in result.stdout
+        for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
+    ]
+    assert lifecycle_reports.count(True) == 1
     assert "Raw inventory was deliberately not opened" in result.stdout
 
 
@@ -238,10 +248,11 @@ def test_cli_doctor_json_output() -> None:
     checks = {check["identifier"]: check for check in payload["checks"]}
     assert checks["phase.current"]["status"] == "PASS"
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
-    assert (
-        "lifecycle state: PENDING_FRESH_INDEPENDENT_REVIEW"
-        in checks["phase.current"]["explanation"]
-    )
+    lifecycle_reports = [
+        f"lifecycle state: {state}" in checks["phase.current"]["explanation"]
+        for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
+    ]
+    assert lifecycle_reports.count(True) == 1
     assert checks["raw.inventory"]["status"] == "INFO"
     assert checks["data.scope"]["status"] == "INFO"
 

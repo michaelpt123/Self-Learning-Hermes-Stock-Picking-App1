@@ -3865,3 +3865,62 @@ This file is append-only after its initial creation. Future entries may add veri
   STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
   36 remains retired and must not be rerun. Both preserved failure-evidence
   aggregates remain unchanged.
+
+## September 28, 2026 — Candidate 37 rejected before execution
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review of commit
+  `17c6c006e1a5353f43b2432cee1f92f221bb4b1d`, parent
+  `8197a468e0cdf1e38f29693b2138c4d0e8fcf48a`, tree
+  `0484f51b33a8bd240ed04b98b8570feb2e9c242d`, and exact 1,175-byte ordered
+  manifest SHA-256
+  `44D96941B41B6CB77D0FBD2354FD9B9262F606B01E4C074CA5697A379CD88F38`
+  returned `REJECT / TWO_P1 / ZERO_P2 / ONE_P3`.
+- The first P1 is a deterministic mandatory-gate failure: the focused
+  synthetic selector and later CLI/doctor regressions still require pending
+  status after the workflow must change the committed lifecycle line to
+  separately authorized.
+- The second P1 is a mandatory-entry false pass: substring lifecycle matching
+  accepts a known marker with trailing text and does not reconcile the
+  separate current-candidate and active-checkpoint headers, so contradictory
+  authorization state can pass `phase.current`.
+- The P3 is inherited chronology: the Candidate 36 outcome claimed a
+  `07:47:00` recording time, while its first containing commit has author and
+  committer timestamp `07:43:13`.
+- Candidate 37 remains unexecuted, not accepted, rejected, and prohibited from
+  execution. No review outcome was executed; no Tier 1 authority was created
+  or consumed. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_37_rejection.md`](../manifests/ir_s1_replacement_full_candidate_37_rejection.md).
+
+## September 28, 2026 — Candidate 38 exact lifecycle correction frozen
+
+- The user explicitly authorized recording Candidate 37's rejection and a
+  narrowly bounded Candidate 38 offline correction for all three findings.
+- Candidate 38 makes one exact state-neutral current-candidate header and one
+  stable active-checkpoint token mandatory. Only one exact whole-line Candidate
+  38 lifecycle marker can carry pending, accepted-but-not-authorized, or
+  separately-authorized state.
+- The mandatory synthetic, CLI, and doctor regressions now accept and report
+  whichever one of those three states is committed instead of hard-coding
+  pending. New definitions reject trailing lifecycle text and contradictory
+  current-candidate or active-checkpoint claims.
+- The Candidate 36 outcome transparently preserves its original mistaken
+  `07:47:00` value as superseded and records the authoritative first-containing
+  Git timestamp `2026-09-28T07:43:13-04:00`. No execution fact, evidence
+  identity, or authority disposition changed.
+- Candidate 38's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `0F37A27B92B5FBB6511D64D487AE4A6498FA0BF6E32269751ED814A931ADCB0D`.
+  Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_38_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_38_static_freeze.md).
+- Static-only verification passed: five Python AST parses, four Windows
+  PowerShell parser-only checks, locked Ruff lint/format checks, exact
+  lifecycle/control/helper/regression fingerprints, both preserved aggregate
+  reconstructions, and Git whitespace checks. No pytest test, project gate,
+  doctor, entry path, harness, coordinator, broker, child, rehearsal,
+  network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, or Tier 1 action ran or became
+  authorized.
+- Candidate 38 is `FROZEN / UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE /
+  STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
+  37 remains rejected and must never execute; Candidate 36 remains retired and
+  must not be rerun. Both preserved failure-evidence aggregates remain exact.

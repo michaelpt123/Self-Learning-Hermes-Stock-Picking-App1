@@ -1,7 +1,8 @@
 # IR-S1 Replacement Full Candidate 36 — Bounded Offline Execution Outcome
 
 **Attempt date:** `2026-09-28`
-**Outcome recording timestamp:** `2026-09-28T07:47:00-04:00`
+**Originally claimed outcome recording timestamp (superseded):** `2026-09-28T07:47:00-04:00`
+**Authoritative first-recorded Git timestamp:** `2026-09-28T07:43:13-04:00`
 **Checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`
 **Accepted candidate commit:** `f887cd02ee78cdc5483de515d36010fd3661629d`
 **Acceptance commit:** `afc1d405c0061ae4795024a58bd736ae24fd9e8b`
@@ -14,6 +15,17 @@
 **Observed severity:** `AT_LEAST_ONE_P1 / ZERO_OBSERVED_P2 / ZERO_OBSERVED_P3 / REMAINDER_DATA_INSUFFICIENT`
 **Outcome:** `EXECUTION_FAILED / NOT_RUNTIME_APPROVED / RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`
 **Authority disposition:** `ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY_CREATED / NO_TIER_1_AUTHORITY_CONSUMED`
+
+## Chronology amendment
+
+The original outcome header claimed `2026-09-28T07:47:00-04:00`, but the first
+Git commit containing this record,
+`8197a468e0cdf1e38f29693b2138c4d0e8fcf48a`, has both author and committer
+timestamp `2026-09-28T07:43:13-04:00`. The later claimed time is therefore not a
+valid recording timestamp and is preserved above only as superseded historical
+text. The exact first-containing Git timestamp controls. This amendment changes
+no command, output, finding, failure-evidence identity, authority disposition,
+or retired/never-rerun boundary.
 
 ## Exact authorized command
 

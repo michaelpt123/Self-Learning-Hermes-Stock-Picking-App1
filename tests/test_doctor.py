@@ -17,6 +17,8 @@ from types import SimpleNamespace
 import pytest
 
 from mrie.doctor import (
+    CURRENT_CANDIDATE_ACTIVE_TOKEN,
+    CURRENT_CANDIDATE_CONTROL_ANCHOR,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
@@ -72,8 +74,11 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         encoding="utf-8",
     )
     (root / "docs/CURRENT_PHASE.md").write_text(
+        f"{CURRENT_CANDIDATE_CONTROL_ANCHOR}\n"
         "**Active checkpoint:** "
-        "`IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`.\n"
+        "`IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof` — "
+        f"`ACTIVE / {CURRENT_CANDIDATE_ACTIVE_TOKEN}`. Candidate 38's sole lifecycle "
+        "marker below controls its current review, acceptance, and authorization state.\n"
         "Candidate 9 also must not be rerun.\n"
         "Candidate 10 is retired and must not be rerun.\n"
         "Candidate 11 is rejected and must never be executed.\n"
@@ -113,6 +118,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
         "Candidate 35 is frozen for fresh independent exact-byte static review only and remains unexecuted, not accepted, and not executable.\n"
         "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed.\n"
         "Candidate 36 is retired and must not be rerun.\n"
+        "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed.\n"
         f"{dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)['PENDING_FRESH_INDEPENDENT_REVIEW']}\n",
         encoding="utf-8",
     )
@@ -165,7 +171,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_37_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_38_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -178,10 +184,10 @@ def test_doctor_rejects_phase_without_candidate_37_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 37" in checks["phase.current"].explanation
+    assert "Candidate 38" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_37_anchors_match_committed_current_phase() -> None:
+def test_doctor_candidate_38_anchors_match_committed_current_phase() -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
     canonical_candidate_22 = (
         "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
@@ -272,8 +278,14 @@ def test_doctor_candidate_37_anchors_match_committed_current_phase() -> None:
         in CURRENT_CANDIDATE_PHASE_ANCHORS
     )
     assert "Candidate 36 is retired and must not be rerun." in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert (
+        "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed."
+        in CURRENT_CANDIDATE_PHASE_ANCHORS
+    )
     assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
-    assert _current_candidate_lifecycle_state(current_phase) == ("PENDING_FRESH_INDEPENDENT_REVIEW")
+    assert _current_candidate_lifecycle_state(current_phase) in {
+        state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
+    }
 
 
 @pytest.mark.parametrize(
@@ -284,7 +296,7 @@ def test_doctor_candidate_37_anchors_match_committed_current_phase() -> None:
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
     ),
 )
-def test_doctor_accepts_each_governed_candidate_37_lifecycle_state(
+def test_doctor_accepts_each_governed_candidate_38_lifecycle_state(
     tmp_path: Path,
     lifecycle_state: str,
 ) -> None:
@@ -305,7 +317,7 @@ def test_doctor_accepts_each_governed_candidate_37_lifecycle_state(
     assert f"lifecycle state: {lifecycle_state}." in checks["phase.current"].explanation
 
 
-def test_doctor_rejects_ambiguous_candidate_37_lifecycle_states(tmp_path: Path) -> None:
+def test_doctor_rejects_ambiguous_candidate_38_lifecycle_states(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
@@ -315,6 +327,66 @@ def test_doctor_rejects_ambiguous_candidate_37_lifecycle_states(tmp_path: Path) 
         + "\n",
         encoding="utf-8",
     )
+
+    checks = {check.identifier: check for check in collect_checks(root)}
+
+    assert checks["phase.current"].status is CheckStatus.FAIL
+    assert (
+        _current_candidate_lifecycle_state(current_phase_path.read_text(encoding="utf-8")) is None
+    )
+
+
+def test_doctor_rejects_candidate_38_lifecycle_marker_with_trailing_text(
+    tmp_path: Path,
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    current_phase_path = root / "docs/CURRENT_PHASE.md"
+    current_phase = current_phase_path.read_text(encoding="utf-8")
+    pending_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["PENDING_FRESH_INDEPENDENT_REVIEW"]
+    current_phase_path.write_text(
+        current_phase.replace(pending_anchor, f"{pending_anchor} Contradictory trailing text."),
+        encoding="utf-8",
+    )
+
+    checks = {check.identifier: check for check in collect_checks(root)}
+
+    assert checks["phase.current"].status is CheckStatus.FAIL
+    assert (
+        _current_candidate_lifecycle_state(current_phase_path.read_text(encoding="utf-8")) is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("target", "contradictory_text"),
+    (
+        ("control_suffix", " Candidate 38 is pending and not executable."),
+        ("active_suffix", " No execution-authorized candidate exists."),
+        (
+            "control_duplicate",
+            "\n**Current correction candidate:** Candidate 38 is pending and not executable.",
+        ),
+    ),
+)
+def test_doctor_rejects_candidate_38_contradictory_control_headers(
+    tmp_path: Path,
+    target: str,
+    contradictory_text: str,
+) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    current_phase_path = root / "docs/CURRENT_PHASE.md"
+    current_phase = current_phase_path.read_text(encoding="utf-8")
+    if target == "active_suffix":
+        current_phase = current_phase.replace(
+            "marker below controls its current review, acceptance, and authorization state.",
+            "marker below controls its current review, acceptance, and authorization state."
+            f"{contradictory_text}",
+        )
+    else:
+        current_phase = current_phase.replace(
+            CURRENT_CANDIDATE_CONTROL_ANCHOR,
+            f"{CURRENT_CANDIDATE_CONTROL_ANCHOR}{contradictory_text}",
+        )
+    current_phase_path.write_text(current_phase, encoding="utf-8")
 
     checks = {check.identifier: check for check in collect_checks(root)}
 

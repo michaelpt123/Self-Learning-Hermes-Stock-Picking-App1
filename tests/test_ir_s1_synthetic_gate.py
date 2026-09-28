@@ -14,6 +14,8 @@ from unittest import mock
 
 from mrie import __version__
 from mrie.doctor import (
+    CURRENT_CANDIDATE_ACTIVE_TOKEN,
+    CURRENT_CANDIDATE_CONTROL_ANCHOR,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
@@ -6849,6 +6851,9 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed."
     )
     candidate_36_retired = "Candidate 36 is retired and must not be rerun."
+    candidate_37_rejected = (
+        "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed."
+    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
@@ -6878,15 +6883,19 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert candidate_35_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_35_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert candidate_36_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
+    assert candidate_37_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
     assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
-    assert {state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS} == {
+    lifecycle_states = {state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS}
+    assert lifecycle_states == {
         "PENDING_FRESH_INDEPENDENT_REVIEW",
         "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
     }
-    assert _current_candidate_lifecycle_state(phase) == "PENDING_FRESH_INDEPENDENT_REVIEW"
+    assert _current_candidate_lifecycle_state(phase) in lifecycle_states
+    assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
+    assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 37 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 38 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
