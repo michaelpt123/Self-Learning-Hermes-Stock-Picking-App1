@@ -22,8 +22,11 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
     CURRENT_CANDIDATE_CONTROL_ANCHOR,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
+    CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
+    CURRENT_PHASE_TEMPLATE_BYTES,
+    CURRENT_PHASE_TEMPLATE_SHA256,
     CheckStatus,
     DoctorAccessMode,
     DoctorCheck,
@@ -89,7 +92,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
     return root
 
 
-def _replace_candidate_39_lifecycle_state(
+def _replace_candidate_40_lifecycle_state(
     current_phase: str,
     target_anchor: str,
 ) -> str:
@@ -139,7 +142,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_39_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_40_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -152,11 +155,11 @@ def test_doctor_rejects_phase_without_candidate_39_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 39" in checks["phase.current"].explanation
+    assert "Candidate 40" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_39_anchors_match_committed_current_phase() -> None:
-    current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
+def test_doctor_candidate_40_template_matches_committed_current_phase() -> None:
+    current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
     canonical_candidate_22 = (
         "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
     )
@@ -254,19 +257,25 @@ def test_doctor_candidate_39_anchors_match_committed_current_phase() -> None:
         "Candidate 38 is rejected, unexecuted, not accepted, and must never be executed."
         in CURRENT_CANDIDATE_PHASE_ANCHORS
     )
+    assert (
+        "Candidate 39 is rejected, unexecuted, not accepted, and must never be executed."
+        in CURRENT_CANDIDATE_PHASE_ANCHORS
+    )
     assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert current_phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
-    assert "Candidate 39 is unexecuted" not in current_phase
-    assert "Candidate 39 remains" not in current_phase
-    assert "Candidate 39 is pending" not in current_phase
-    assert "Candidate 39 is not accepted" not in current_phase
-    assert "Candidate 39 is not executable" not in current_phase
-    assert _current_candidate_lifecycle_state(current_phase) in {
-        state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
-    }
+    lifecycle_state = _current_candidate_lifecycle_state(current_phase)
+    assert lifecycle_state is not None
+    lifecycle_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
+    normalized_bytes = current_phase.replace(
+        lifecycle_anchor,
+        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
+        1,
+    ).encode("utf-8")
+    assert len(normalized_bytes) == CURRENT_PHASE_TEMPLATE_BYTES
+    assert hashlib.sha256(normalized_bytes).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
 
 
 @pytest.mark.parametrize(
@@ -277,7 +286,7 @@ def test_doctor_candidate_39_anchors_match_committed_current_phase() -> None:
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
     ),
 )
-def test_doctor_accepts_each_governed_candidate_39_lifecycle_state(
+def test_doctor_accepts_each_governed_candidate_40_lifecycle_state(
     tmp_path: Path,
     lifecycle_state: str,
 ) -> None:
@@ -285,17 +294,21 @@ def test_doctor_accepts_each_governed_candidate_39_lifecycle_state(
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     lifecycle_anchors = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)
     target_anchor = lifecycle_anchors[lifecycle_state]
-    current_phase = current_phase_path.read_text(encoding="utf-8")
-    assert current_phase == (ROOT / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
-    transitioned_phase = _replace_candidate_39_lifecycle_state(current_phase, target_anchor)
+    current_phase = current_phase_path.read_bytes().decode("utf-8")
+    assert current_phase == (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
+    transitioned_phase = _replace_candidate_40_lifecycle_state(current_phase, target_anchor)
     lifecycle_lines = set(lifecycle_anchors.values())
     assert [line for line in current_phase.splitlines() if line not in lifecycle_lines] == [
         line for line in transitioned_phase.splitlines() if line not in lifecycle_lines
     ]
-    current_phase_path.write_text(
-        transitioned_phase,
-        encoding="utf-8",
-    )
+    normalized_bytes = transitioned_phase.replace(
+        target_anchor,
+        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
+        1,
+    ).encode("utf-8")
+    assert len(normalized_bytes) == CURRENT_PHASE_TEMPLATE_BYTES
+    assert hashlib.sha256(normalized_bytes).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
+    current_phase_path.write_bytes(transitioned_phase.encode("utf-8"))
 
     checks = {check.identifier: check for check in collect_checks(root)}
 
@@ -303,15 +316,16 @@ def test_doctor_accepts_each_governed_candidate_39_lifecycle_state(
     assert f"lifecycle state: {lifecycle_state}." in checks["phase.current"].explanation
 
 
-def test_doctor_rejects_ambiguous_candidate_39_lifecycle_states(tmp_path: Path) -> None:
+def test_doctor_rejects_ambiguous_candidate_40_lifecycle_states(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
-    current_phase_path.write_text(
-        current_phase
-        + dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["INDEPENDENTLY_APPROVED_AND_ACCEPTED"]
-        + "\n",
-        encoding="utf-8",
+    current_phase_path.write_bytes(
+        (
+            current_phase
+            + dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["INDEPENDENTLY_APPROVED_AND_ACCEPTED"]
+            + "\n"
+        ).encode("utf-8")
     )
 
     checks = {check.identifier: check for check in collect_checks(root)}
@@ -322,7 +336,7 @@ def test_doctor_rejects_ambiguous_candidate_39_lifecycle_states(tmp_path: Path) 
     )
 
 
-def test_doctor_rejects_candidate_39_lifecycle_marker_with_trailing_text(
+def test_doctor_rejects_candidate_40_lifecycle_marker_with_trailing_text(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -333,13 +347,12 @@ def test_doctor_rejects_candidate_39_lifecycle_marker_with_trailing_text(
         for _state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
         if current_phase.splitlines().count(anchor) == 1
     )
-    current_phase_path.write_text(
+    current_phase_path.write_bytes(
         current_phase.replace(
             lifecycle_anchor,
             f"{lifecycle_anchor} Contradictory trailing text.",
             1,
-        ),
-        encoding="utf-8",
+        ).encode("utf-8")
     )
 
     checks = {check.identifier: check for check in collect_checks(root)}
@@ -351,45 +364,48 @@ def test_doctor_rejects_candidate_39_lifecycle_marker_with_trailing_text(
 
 
 @pytest.mark.parametrize(
-    ("target", "contradictory_text"),
+    ("mutation", "value"),
     (
-        ("control_suffix", " Candidate 39 is pending and not executable."),
-        ("active_suffix", " Candidate 39 remains pending and not executable."),
-        (
-            "active_duplicate",
-            "\n**Active checkpoint:** conflicting Candidate 39 checkpoint.",
-        ),
-        (
-            "body_duplicate",
-            "\nCandidate 39 remains pending and not executable.",
-        ),
-        (
-            "control_duplicate",
-            "\n**Current correction candidate:** Candidate 39 is pending and not executable.",
-        ),
+        ("append", "candidate 40 remains pending and not executable."),
+        ("append", "**Active Checkpoint:** conflicting Candidate 40 checkpoint."),
+        ("append", "Candidate\u00a040 remains pending and not executable."),
+        ("append", "The current correction candidate remains pending and not executable."),
+        ("append", "**Current correction candidate:** Candidate 40 is pending."),
+        ("control_suffix", " Candidate 40 is pending and not executable."),
+        ("active_suffix", " Candidate 40 remains pending and not executable."),
+        ("heading", "# MRIE Current Operational Authority"),
     ),
 )
-def test_doctor_rejects_candidate_39_contradictory_control_headers(
+def test_doctor_rejects_candidate_40_non_lifecycle_template_mutations(
     tmp_path: Path,
-    target: str,
-    contradictory_text: str,
+    mutation: str,
+    value: str,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
-    if target in {"active_suffix", "active_duplicate"}:
+    if mutation == "append":
+        current_phase = f"{current_phase.rstrip()}\n{value}\n"
+    elif mutation == "active_suffix":
         current_phase = current_phase.replace(
             CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-            f"{CURRENT_CANDIDATE_ACTIVE_ANCHOR}{contradictory_text}",
+            f"{CURRENT_CANDIDATE_ACTIVE_ANCHOR}{value}",
+            1,
         )
-    elif target == "body_duplicate":
-        current_phase = f"{current_phase.rstrip()}{contradictory_text}\n"
-    else:
+    elif mutation == "control_suffix":
         current_phase = current_phase.replace(
             CURRENT_CANDIDATE_CONTROL_ANCHOR,
-            f"{CURRENT_CANDIDATE_CONTROL_ANCHOR}{contradictory_text}",
+            f"{CURRENT_CANDIDATE_CONTROL_ANCHOR}{value}",
+            1,
         )
-    current_phase_path.write_text(current_phase, encoding="utf-8")
+    else:
+        assert mutation == "heading"
+        current_phase = current_phase.replace(
+            "# MRIE Current Operational Authorization",
+            value,
+            1,
+        )
+    current_phase_path.write_bytes(current_phase.encode("utf-8"))
 
     checks = {check.identifier: check for check in collect_checks(root)}
 

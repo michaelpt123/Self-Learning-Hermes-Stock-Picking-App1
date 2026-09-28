@@ -3987,3 +3987,57 @@ This file is append-only after its initial creation. Future entries may add veri
   state. Candidates 37 and 38 remain rejected and must never execute; Candidate
   36 remains retired and must not be rerun. Both preserved failure-evidence
   aggregates remain exact.
+
+## September 28, 2026 — Candidate 39 rejected before execution
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review of commit
+  `6333a80024e1619378215258c2cc99aba9b3300b`, parent
+  `cf49590a1e94694fdec07948730a177ad970845f`, tree
+  `84e0f8a3d78b83943e1ed0a7ef00fbb764b54d5b`, and exact 1,175-byte ordered
+  manifest SHA-256
+  `E0D187B39E083541575BCD60AE4442573611E482829D8BCB9A19BFE2BA123D72`
+  returned `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`.
+- The P1 is a mandatory-entry false pass. The claimed complete governance
+  inventory recognized only exact-cased labels and lines containing literal
+  `Candidate 39`. Lowercase, a case-varied active-checkpoint label, Unicode
+  spacing, or a pronoun contradiction could leave the helper reporting the
+  separately-authorized state.
+- Candidate 39 remains unexecuted, not accepted, rejected, and prohibited from
+  execution. No review outcome was executed; no Tier 1 authority was created
+  or consumed. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_39_rejection.md`](../manifests/ir_s1_replacement_full_candidate_39_rejection.md).
+
+## September 28, 2026 — Candidate 40 whole-document lifecycle correction frozen
+
+- The user explicitly authorized recording Candidate 39's rejection and a
+  narrowly bounded Candidate 40 offline correction binding the entire
+  non-lifecycle canonical phase document, with regressions for aliases, case
+  changes, Unicode spacing, pronoun contradictions, and arbitrary mutations.
+- Candidate 40 recognizes exactly one of three complete lifecycle anchors,
+  replaces it with one fixed placeholder, and requires the complete resulting
+  170,075 UTF-8 bytes to hash to
+  `4E61502685D98562741EC510D4A3C366C2C1FE2171B6EFF0345E46A6FE1F929F`.
+  Every other byte, including ordering, whitespace, line endings, Unicode, and
+  unrelated historical prose, is frozen.
+- Complete-document static counterfactual modeling accepted all three exact
+  lifecycle substitutions and rejected lowercase alias, case-varied label,
+  non-breaking-space, pronoun, unrelated heading, lifecycle suffix, duplicate
+  lifecycle, and CRLF-rewrite mutations.
+- Candidate 40's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `E0DD71F2E947F0DB2266248DA5FCE34C8A190ED174FDED6109A708886655EA7B`.
+  Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_40_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_40_static_freeze.md).
+- Static-only verification passed: five Python AST parses, four Windows
+  PowerShell parser-only checks, locked Ruff lint/format checks, exact
+  lifecycle/template/helper/regression fingerprints, 68-selector and 38/76
+  command inventories, both preserved aggregate reconstructions, unchanged
+  implementation-file identities, and residue checks. No pytest test, project
+  gate, doctor, entry path, harness, coordinator, broker, child, rehearsal,
+  network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, or Tier 1 action ran or became
+  authorized.
+- Candidate 40 is `FROZEN / UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE /
+  STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
+  39 remains rejected and must never execute; Candidate 36 remains retired and
+  must not be rerun. Both preserved failure-evidence aggregates remain exact.

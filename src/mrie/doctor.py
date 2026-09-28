@@ -56,30 +56,41 @@ CURRENT_PHASE_SUBSTRING: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
 )
 CURRENT_CANDIDATE_STATUS: Final[str] = (
-    "IR-S1 Replacement Full Candidate 39 — OFFLINE / GOVERNED_LIFECYCLE / "
+    "IR-S1 Replacement Full Candidate 40 — OFFLINE / GOVERNED_LIFECYCLE / "
     "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
 )
 CURRENT_CANDIDATE_CONTROL_ANCHOR: Final[str] = (
-    "**Current correction candidate:** Candidate 39 is governed exclusively by the sole "
-    "lifecycle marker below. Candidate 38 is rejected, unexecuted, not accepted, and must "
+    "**Current correction candidate:** Candidate 40 is governed exclusively by the sole "
+    "lifecycle marker below. Candidate 39 is rejected, unexecuted, not accepted, and must "
     "never be executed. No Tier 1 authority exists."
 )
-CURRENT_CANDIDATE_ACTIVE_TOKEN: Final[str] = "CANDIDATE_39_GOVERNED_LIFECYCLE"
+CURRENT_CANDIDATE_ACTIVE_TOKEN: Final[str] = "CANDIDATE_40_GOVERNED_LIFECYCLE"
 CURRENT_CANDIDATE_ACTIVE_ANCHOR: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic "
-    "Proof` — `ACTIVE / CANDIDATE_39_GOVERNED_LIFECYCLE`. Historical candidate "
-    "dispositions are preserved in the checkpoint record below. Candidate 39's current "
+    "Proof` — `ACTIVE / CANDIDATE_40_GOVERNED_LIFECYCLE`. Historical candidate "
+    "dispositions are preserved in the checkpoint record below. Candidate 40's current "
     "review, acceptance, and authorization state is carried only by the sole lifecycle line "
     "below. This checkpoint creates no live-egress, real-firewall, elevation, host-security, "
     "or Tier 1 authority."
 )
 CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR: Final[str] = (
-    "**Candidate 39 bounded offline correction authorization (historical decision):** On "
-    "September 28, 2026, the user authorized recording Candidate 38's rejection and a "
-    "narrowly bounded Candidate 39 offline correction for the two P1 findings. That decision "
-    "authorized only Tier 3 static governance, parser, regression, exact-freeze, and evidence-"
-    "commit work. It created no acceptance, execution, or Tier 1 authority; the sole lifecycle "
-    "line above governs current state."
+    "**Candidate 40 bounded offline correction authorization (historical decision):** On "
+    'September 28, 2026, the user stated exactly: "explicitly authorize recording this '
+    "rejection and a narrowly bounded Candidate 40 offline correction that binds the entire "
+    "non-lifecycle CURRENT_PHASE.md template or digest, allowing only the single lifecycle "
+    "line to transition, with regressions for aliases, case changes, Unicode spacing, pronoun "
+    'contradictions, and arbitrary non-lifecycle mutations." This authorizes only the bounded '
+    "Tier 3 rejection record, exact whole-document lifecycle-template correction, focused "
+    "regression updates, repinning, static/parse-only verification, exact freeze, governance "
+    "recording, and evidence commit. It creates no acceptance, execution, or Tier 1 authority; "
+    "the sole lifecycle line above governs current state."
+)
+CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER: Final[str] = (
+    "**Candidate 40 lifecycle:** `<GOVERNED_CANDIDATE_40_LIFECYCLE_PLACEHOLDER>`."
+)
+CURRENT_PHASE_TEMPLATE_BYTES: Final[int] = 170_075
+CURRENT_PHASE_TEMPLATE_SHA256: Final[str] = (
+    "4E61502685D98562741EC510D4A3C366C2C1FE2171B6EFF0345E46A6FE1F929F"
 )
 CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 9 also must not be rerun.",
@@ -123,21 +134,22 @@ CURRENT_CANDIDATE_PHASE_ANCHORS: Final[tuple[str, ...]] = (
     "Candidate 36 is retired and must not be rerun.",
     "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed.",
     "Candidate 38 is rejected, unexecuted, not accepted, and must never be executed.",
+    "Candidate 39 is rejected, unexecuted, not accepted, and must never be executed.",
 )
 CURRENT_CANDIDATE_LIFECYCLE_ANCHORS: Final[tuple[tuple[str, str], ...]] = (
     (
         "PENDING_FRESH_INDEPENDENT_REVIEW",
-        "**Candidate 39 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
+        "**Candidate 40 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
         "NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`.",
     ),
     (
         "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
-        "**Candidate 39 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "**Candidate 40 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
         "UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`.",
     ),
     (
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
-        "**Candidate 39 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "**Candidate 40 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
         "SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / "
         "EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`.",
     ),
@@ -268,41 +280,26 @@ def _result(identifier: str, condition: bool, passed: str, failed: str) -> Docto
 
 
 def _current_candidate_lifecycle_state(current_phase_text: str) -> str | None:
-    """Return the exact governed Candidate 39 lifecycle state, if it is consistent."""
-    lines = current_phase_text.splitlines()
-    control_lines = [line for line in lines if "**Current correction candidate:**" in line]
-    if control_lines != [CURRENT_CANDIDATE_CONTROL_ANCHOR]:
-        return None
-    active_lines = [line for line in lines if "**Active checkpoint:**" in line]
-    if active_lines != [CURRENT_CANDIDATE_ACTIVE_ANCHOR]:
-        return None
-    if current_phase_text.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) != 1:
-        return None
-    authorization_lines = [
-        line for line in lines if "**Candidate 39 bounded offline correction authorization" in line
+    """Return the Candidate 40 state only for the exact lifecycle-normalized phase bytes."""
+    matched = [
+        (state, anchor)
+        for state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
+        if current_phase_text.count(anchor) == 1
     ]
-    if authorization_lines != [CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR]:
+    if len(matched) != 1:
         return None
-    lifecycle_lines = [line for line in lines if "**Candidate 39 lifecycle:**" in line]
-    if len(lifecycle_lines) != 1:
-        return None
-    lifecycle_line = lifecycle_lines[0]
-    candidate_lines = [line for line in lines if "Candidate 39" in line]
-    if candidate_lines != [
-        CURRENT_CANDIDATE_CONTROL_ANCHOR,
-        CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-        lifecycle_line,
-        CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
-    ]:
-        return None
-    return next(
-        (
-            state
-            for state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
-            if lifecycle_line == anchor
-        ),
-        None,
+    state, lifecycle_anchor = matched[0]
+    normalized_phase = current_phase_text.replace(
+        lifecycle_anchor,
+        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
+        1,
     )
+    normalized_bytes = normalized_phase.encode("utf-8")
+    if len(normalized_bytes) != CURRENT_PHASE_TEMPLATE_BYTES:
+        return None
+    if hashlib.sha256(normalized_bytes).hexdigest().upper() != CURRENT_PHASE_TEMPLATE_SHA256:
+        return None
+    return state
 
 
 def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -1104,9 +1101,8 @@ def collect_checks(
             "17 through 20 and 22 through 23 rejected execution boundaries, Candidate 24 "
             "retired, Candidate 25 retired, Candidates 26 through 32 rejected, Candidate 33 "
             "retired, Candidate 34 retired, Candidate 35 rejected, Candidate 36 retired, "
-            "Candidates 37 and 38 rejected, exact state-neutral Candidate 39 control and "
-            "active-checkpoint headers, one exact historical Candidate 39 correction-authority "
-            "record, and exactly one governed Candidate 39 pending-review, accepted, or separately "
+            "Candidates 37 through 39 rejected, and the exact Candidate 40 whole-document "
+            "lifecycle-normalized template with one pending-review, accepted, or separately "
             "authorized lifecycle line."
         )
     except GovernedFileError:

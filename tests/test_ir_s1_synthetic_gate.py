@@ -19,10 +19,13 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
     CURRENT_CANDIDATE_CONTROL_ANCHOR,
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
+    CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
     CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CURRENT_CHECKPOINT,
     CURRENT_PHASE_SUBSTRING,
+    CURRENT_PHASE_TEMPLATE_BYTES,
+    CURRENT_PHASE_TEMPLATE_SHA256,
     _current_candidate_lifecycle_state,
 )
 
@@ -6771,7 +6774,7 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
 def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     script = CHECK_SCRIPT.read_text(encoding="utf-8")
     security = SECURITY_SCRIPT.read_text(encoding="utf-8")
-    phase = CURRENT_PHASE.read_text(encoding="utf-8")
+    phase = CURRENT_PHASE.read_bytes().decode("utf-8")
     canonical_candidate_22 = (
         "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
     )
@@ -6893,14 +6896,24 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
     }
-    assert _current_candidate_lifecycle_state(phase) in lifecycle_states
+    lifecycle_state = _current_candidate_lifecycle_state(phase)
+    assert lifecycle_state is not None
+    assert lifecycle_state in lifecycle_states
+    lifecycle_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
+    normalized_phase = phase.replace(
+        lifecycle_anchor,
+        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
+        1,
+    ).encode("utf-8")
+    assert len(normalized_phase) == CURRENT_PHASE_TEMPLATE_BYTES
+    assert hashlib.sha256(normalized_phase).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
     assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 39 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 40 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
