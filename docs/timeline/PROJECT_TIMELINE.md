@@ -3742,3 +3742,38 @@ This file is append-only after its initial creation. Future entries may add veri
   coordinator, broker, child, rehearsal, network/source, protected-data,
   `M:`, dependency/environment, host-security, or Tier 1 action ran or was
   authorized.
+
+## September 28, 2026 — Candidate 36 independently approved and explicitly accepted
+
+- Fresh independent GPT-5.6 Sol / Ultra exact-byte static review used three
+  independent tracks plus root reconciliation and returned `APPROVE / ZERO_P1 /
+  ZERO_P2 / ZERO_P3` for exact commit
+  `f887cd02ee78cdc5483de515d36010fd3661629d`, parent
+  `4b3d386c190f92a5172a4eeb5df1c8b12dd1b61d`, and tree
+  `b2401ab7ebba6f25a9041ba1d0346e059f0868b6`.
+- The review reconciled the nine ordinary Git blobs and worktree files, exact
+  1,175-byte ordered-manifest SHA-256
+  `376A449074469864495B8DB5A385DA25C8AFF329147BD8EE9A378986FA0A8C48`,
+  all nineteen static fingerprints, the transparent AST corpus and dependency
+  edges, 68 selectors with the 15/53 split, 38/76 command inventories, both
+  preserved failure-evidence aggregates, governance, and security/no-egress
+  boundaries.
+- Both 13,813-byte retained-path class copies reconcile at SHA-256
+  `E2EA82CE0741531841A363F8865C1CD35C0F743425C83208DAFF0770F50D9C70`.
+  The corrected retained-write state, symmetric second-open write sharing,
+  ordinary-file restriction, directory/delete sharing, identity checks, and
+  disposal paths received no finding.
+- Only static/read-only checks ran. No test, gate, doctor, entry path, harness,
+  coordinator, broker, child, rehearsal, network/source, protected-data,
+  host-security, or Tier 1 action ran.
+- Immediately after receiving the exact verdict and the stated next step to
+  record the approval and accept the exact commit and manifest, the user stated
+  exactly: "explicitly authorize recording this approval and accept the exact
+  commit and manifest above." The exact Candidate 36 commit and manifest are
+  explicitly accepted. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_36_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_36_acceptance.md).
+- Candidate 36 remains `UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE /
+  STATIC_ONLY`. Acceptance grants no offline execution, runtime, live, external,
+  host-security, or Tier 1 authority and creates no `PASS_SYNTHETIC` evidence.
+  Candidate 35 remains rejected and must never execute; Candidates 33 and 34
+  remain retired and must not be rerun. No authority was consumed.
