@@ -3804,3 +3804,33 @@ This file is append-only after its initial creation. Future entries may add veri
   protected-data, `M:`, dependency/environment-change, elevation/UAC, real
   firewall/filter/BFE/service/profile/policy-store, IR-R1, Checkpoint 3C,
   IR-A1, Phase 6–11, or Tier 1 authority.
+
+## September 28, 2026 — Candidate 36 exact offline execution failed during initial security
+
+- Mandatory preflight passed from clean authorization commit
+  `6022ee9ff2c50080098862b8b5240d81d857afcd`: exact project root and `HEAD`,
+  exact nine-file 1,175-byte manifest SHA-256
+  `376A449074469864495B8DB5A385DA25C8AFF329147BD8EE9A378986FA0A8C48`,
+  absent focused residue, and both exact preserved failure aggregates.
+- The one exact authorized command started once and exited 1 after 120.5
+  seconds during initial security. The offline doctor returned 31 pass, one
+  fail, and four info checks; only `phase.current` failed.
+- The frozen doctor still requires Candidate 36's pre-review
+  pending-review/not-accepted/not-executable anchors after the governed workflow
+  necessarily recorded exact approval, acceptance, and one-attempt execution
+  authority. This is at least one P1 mandatory-entry blocker. The unexecuted
+  remainder is `DATA_INSUFFICIENT`; no P2 or P3 was observed.
+- `pip check`, the 68-selector focused gate, later gates, coordinator, broker,
+  and synthetic child never started. No Candidate 36 rehearsal root or
+  `PASS_SYNTHETIC` evidence was created.
+- Post-attempt reconstruction confirms unchanged Candidate 33 v1 and Candidate
+  34 v2 aggregates: each remains 49 roots / 294 files / 64,877 manifest bytes
+  at SHA-256 `767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77`
+  and `D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8`,
+  respectively. Git and all nine candidate identities remained exact; focused
+  residue is absent.
+- Candidate 36 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its one-attempt authority is
+  exercised and closed. No Tier 1 authority was created or consumed. Exact
+  evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_36_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_36_execution_outcome.md).
