@@ -15,6 +15,8 @@ from unittest import mock
 from mrie import __version__
 from mrie.doctor import (
     CURRENT_CANDIDATE_41_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR,
+    CURRENT_CANDIDATE_42_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -6809,6 +6811,14 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         transitioned_phase = phase.replace(lifecycle_anchor, target_anchor, 1)
         assert _current_candidate_lifecycle_state(transitioned_phase) == target_state
         assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR) == 1
+        assert "**Status date:**" not in transitioned_phase
+        revived_status_date = transitioned_phase.replace(
+            CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR,
+            "**Status date:** September 30, 2026",
+            1,
+        )
+        assert _current_candidate_lifecycle_state(revived_status_date) is None
         assert all(
             label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
         )
@@ -6845,11 +6855,14 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_42_REJECTION_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
+    assert "**Status date:**" not in phase
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 42 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 43 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

@@ -4207,3 +4207,58 @@ This file is append-only after its initial creation. Future entries may add veri
   network/source, protected-data, `M:`, dependency/environment, elevation,
   real host-security, later-checkpoint, or Tier 1 action ran or became
   authorized.
+
+## September 29, 2026 — Candidate 42 rejected before execution
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review used three
+  independent tracks plus root reconciliation of exact commit
+  `9ca589f8c36e71c6903e88ee19c71147d7e254dc`, parent
+  `3a349331574a164434132e19466df8e4242f8235`, tree
+  `75a808db6394c4149b45ed2fe89ac6a143889e5c`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `F617E89C21AEC1105BB1F4B835847825E97E42D13A62AB5D392AAA4D4268A354`.
+  The final verdict was `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`.
+- Candidate 42's normalized whole-document template froze the dynamic `Status
+  date: September 29, 2026`. A later accepted lifecycle-only document with
+  that stale date passed, while truthfully advancing only the date to
+  September 30 made the lifecycle helper return `None`. The truthful-date
+  normalized document was 174,123 bytes at SHA-256
+  `3051EC3DA153823EA6961CADA2F4E04ACFFEA997405F1EF864377C9C7CA73AB0`.
+- Candidate 42 remains unexecuted, not accepted, rejected, and prohibited from
+  execution. No candidate behavior ran and no Tier 1 authority was created or
+  consumed. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_42_rejection.md`](../manifests/ir_s1_replacement_full_candidate_42_rejection.md).
+
+## September 29, 2026 — Candidate 43 fixed-date lifecycle correction frozen
+
+- After the exact Candidate 42 rejection and the next bounded correction were
+  stated, the user said exactly `please continue`. Under the user's
+  context-bound `continue` convention, this authorized only the bounded Tier 3
+  rejection record, fixed-date correction, later-date regressions, repinning,
+  static verification, Candidate 43 freeze, governance recording, and evidence
+  commit.
+- Candidate 43 records Candidate 42's exact rejection, replaces the dynamic
+  status date with a fixed Candidate-42-relative freeze-preparation fact,
+  rejects all four obsolete dynamic labels including `Status date`, and
+  requires the fixed historical date in each of seven lifecycle states.
+  Reintroducing `Status date: September 30, 2026` fails closed.
+- The pending canonical phase document is exactly 176,166 bytes at SHA-256
+  `B26A799B3E1FA4065AD31B15D6683BFB5EDE7DB558E2A7DD621BF136393CB095`;
+  its lifecycle-normalized template is exactly 176,120 bytes at SHA-256
+  `4124CE70AC963824ECF3F5F5D253D6ECEA7B765F599C41933A5EDA862AB157A2`.
+  Candidate 43's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `FBD311E81B023FA0EFED96ED19FE139759B562C289B768ABE7A6B0FC13D90BF9`.
+- Static-only verification passed: five Python AST parses, four Windows
+  PowerShell parser-only checks, locked Ruff lint/format, seven isolated
+  lifecycle substitutions, nine fail-closed whole-document mutations, exact
+  source and contract fingerprints, 68-selector and 38/76 command inventories,
+  coverage/no-omit policy, both preserved failure aggregates, and absence of
+  additional boundary roots. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_43_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_43_static_freeze.md).
+- Candidate 43 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. No test, project script, gate,
+  doctor, entry path, harness, coordinator, broker, child, rehearsal,
+  network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, or Tier 1 action ran or became
+  authorized.
