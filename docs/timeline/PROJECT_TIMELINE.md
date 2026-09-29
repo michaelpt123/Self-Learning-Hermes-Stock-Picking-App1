@@ -4095,3 +4095,32 @@ This file is append-only after its initial creation. Future entries may add veri
   STATIC_ONLY / PENDING_FRESH_INDEPENDENT_EXACT_BYTE_STATIC_REVIEW`. Candidate
   40 remains rejected and must never execute; Candidate 36 remains retired and
   must not be rerun. Both preserved failure-evidence aggregates remain exact.
+
+## September 29, 2026 — Candidate 41 independently approved and explicitly accepted
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review used three
+  independent tracks plus root reconciliation and returned `APPROVE /
+  ZERO_P1 / ZERO_P2 / ZERO_P3` for exact commit
+  `9e3ef8e5fc0f341447a713d9d22bdec982616eb0`, parent
+  `c3149a636dd2b6655eb6eba52b628e7c323bce6c`, tree
+  `2e8b9e3ccab7a751116559c0bc01e6448be7f0ea`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `98A146C56B5CB6070FA93C67C86A204DED0A9B1E2DEE9960B7E756DF39CED14F`.
+- The review reconciled all nine ordinary Git blobs and worktree bytes, the
+  exact 172,166-byte normalized canonical phase template at SHA-256
+  `8EDBFCDA7D39B6F788012F22451CA8F17B47E46E99E395E176C5164B4D8CB9EC`,
+  all declared fingerprints, all three lifecycle transitions, 22 negative
+  mutations, static parser and Ruff checks, selector and command inventories,
+  coverage/no-omit policy, both preserved failure-evidence aggregates,
+  timeline append-only history, runtime-residue absence, and a clean checkout.
+- The user then stated exactly: "authorize recording this approval and
+  accepting the exact reviewed commit and manifest". This accepts only the
+  exact reviewed Candidate 41 commit and ordered manifest. Exact evidence is
+  in
+  [`../manifests/ir_s1_replacement_full_candidate_41_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_41_acceptance.md).
+- Candidate 41 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / UNEXECUTED /
+  EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`. No test, project
+  script, gate, doctor, entry path, harness, coordinator, broker, child,
+  rehearsal, network/source, protected-data, `M:`, dependency/environment,
+  elevation, real host-security, later-checkpoint, or Tier 1 action ran or
+  became authorized. No authority was consumed.
