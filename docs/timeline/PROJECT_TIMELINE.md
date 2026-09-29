@@ -4171,3 +4171,39 @@ This file is append-only after its initial creation. Future entries may add veri
   RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its one-attempt authority is
   exercised and closed. No Tier 1 authority was created or consumed. Candidate
   42 is not authorized.
+
+## September 29, 2026 — Candidate 42 whole-document terminal-lifecycle correction frozen
+
+- After the exact Candidate 41 failure and a stated context-bound `continue`
+  convention, the user said: `please continue. Also, let me know after each
+  candidate what we have left left to do and why the previous candidate didn't
+  work`. This authorized only the bounded Candidate 42 static correction,
+  repinning, governance recording, freeze, and evidence commit.
+- Candidate 41 failed because a redundant `CURRENT_CANDIDATE_PHASE_ANCHORS`
+  tuple required four exact historical sentences absent from the canonical
+  phase document, even though the whole-document lifecycle helper passed. Its
+  three-state helper also could not represent a terminal consumed attempt.
+- Candidate 42 removes that redundant tuple, makes the whole-document
+  lifecycle helper the sole `phase.current` predicate, records Candidate 41's
+  fixed failed/retired outcome, rejects all three obsolete dynamic `Latest`
+  labels, and recognizes seven exact pre-execution and terminal states.
+- The pending canonical phase document is exactly 174,169 bytes at SHA-256
+  `58BF0CC7E5B7BDFED2473DDB556BB4CDCAE0F8DABE2A22A51AA573B05F6F236F`;
+  its lifecycle-normalized template is exactly 174,123 bytes at SHA-256
+  `49946B18AFA9F333230B3C61F911C3FF47F8170F79400FBD095CCE9E207CAB9D`.
+  Candidate 42's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `F617E89C21AEC1105BB1F4B835847825E97E42D13A62AB5D392AAA4D4268A354`.
+- Static-only verification passed: five Python AST parses, four Windows
+  PowerShell parser-only checks, locked Ruff lint/format, seven isolated
+  lifecycle substitutions, eight fail-closed whole-document mutations, exact
+  source and contract fingerprints, 68-selector and 38/76 command inventories,
+  coverage/no-omit policy, both preserved failure aggregates, and absence of
+  additional boundary roots. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_42_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_42_static_freeze.md).
+- Candidate 42 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. No test, project script, gate,
+  doctor, entry path, harness, coordinator, broker, child, rehearsal,
+  network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, or Tier 1 action ran or became
+  authorized.

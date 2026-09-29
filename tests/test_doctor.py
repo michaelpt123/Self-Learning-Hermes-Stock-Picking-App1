@@ -17,9 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from mrie.doctor import (
-    CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR,
-    CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR,
-    CURRENT_CANDIDATE_40_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_41_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -28,7 +26,6 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
     CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
-    CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CURRENT_PHASE_TEMPLATE_BYTES,
     CURRENT_PHASE_TEMPLATE_SHA256,
@@ -98,7 +95,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
     return root
 
 
-def _replace_candidate_41_lifecycle_state(
+def _replace_candidate_42_lifecycle_state(
     current_phase: str,
     target_anchor: str,
 ) -> str:
@@ -148,7 +145,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_41_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_42_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -161,124 +158,16 @@ def test_doctor_rejects_phase_without_candidate_41_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 41" in checks["phase.current"].explanation
+    assert "Candidate 42" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_41_template_matches_committed_current_phase() -> None:
+def test_doctor_candidate_42_template_matches_committed_current_phase() -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
-    canonical_candidate_22 = (
-        "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    stale_candidate_22 = "Candidate 22 is rejected and must never be executed."
-
-    assert canonical_candidate_22 in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert stale_candidate_22 not in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert current_phase.count(canonical_candidate_22) == 1
-    assert (
-        "Candidate 25 is not runtime approved, is retired, and must not be rerun."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 26 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 26 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 27 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 27 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 28 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 28 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 29 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 29 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 30 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 30 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 31 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 31 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 32 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 32 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 33 is not runtime approved, is retired, and must not be rerun."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 34 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 34 is not runtime approved, is retired, and must not be rerun."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 35 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert "Candidate 36 is retired and must not be rerun." in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert (
-        "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 38 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 39 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert (
-        "Candidate 40 is rejected, unexecuted, not accepted, and must never be executed."
-        in CURRENT_CANDIDATE_PHASE_ANCHORS
-    )
-    assert all(anchor in current_phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_40_REJECTION_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
     assert all(label not in current_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS)
     assert current_phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     lifecycle_state = _current_candidate_lifecycle_state(current_phase)
@@ -299,9 +188,13 @@ def test_doctor_candidate_41_template_matches_committed_current_phase() -> None:
         "PENDING_FRESH_INDEPENDENT_REVIEW",
         "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
+        "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
+        "EXECUTION_FAILED_RETIRED",
+        "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
+        "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
     ),
 )
-def test_doctor_accepts_each_governed_candidate_41_lifecycle_state(
+def test_doctor_accepts_each_governed_candidate_42_lifecycle_state(
     tmp_path: Path,
     lifecycle_state: str,
 ) -> None:
@@ -311,7 +204,7 @@ def test_doctor_accepts_each_governed_candidate_41_lifecycle_state(
     target_anchor = lifecycle_anchors[lifecycle_state]
     current_phase = current_phase_path.read_bytes().decode("utf-8")
     assert current_phase == (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
-    transitioned_phase = _replace_candidate_41_lifecycle_state(current_phase, target_anchor)
+    transitioned_phase = _replace_candidate_42_lifecycle_state(current_phase, target_anchor)
     lifecycle_lines = set(lifecycle_anchors.values())
     assert [line for line in current_phase.splitlines() if line not in lifecycle_lines] == [
         line for line in transitioned_phase.splitlines() if line not in lifecycle_lines
@@ -327,10 +220,10 @@ def test_doctor_accepts_each_governed_candidate_41_lifecycle_state(
     assert all(
         label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
     )
-    candidate_41_lines = [
-        line for line in transitioned_phase.splitlines() if "Candidate 41" in line
+    candidate_42_lines = [
+        line for line in transitioned_phase.splitlines() if "Candidate 42" in line
     ]
-    assert candidate_41_lines == [
+    assert candidate_42_lines == [
         CURRENT_CANDIDATE_CONTROL_ANCHOR,
         CURRENT_CANDIDATE_ACTIVE_ANCHOR,
         target_anchor,
@@ -351,28 +244,88 @@ def test_doctor_accepts_each_governed_candidate_41_lifecycle_state(
         (
             "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
             ("EXPLICITLY_ACCEPTED", "EXECUTION_NOT_AUTHORIZED", "NOT_EXECUTABLE"),
-            ("PENDING_FRESH_INDEPENDENT_REVIEW", "SEPARATELY_AUTHORIZED", "EXECUTABLE_ONCE"),
+            (
+                "PENDING_FRESH_INDEPENDENT_REVIEW",
+                "SEPARATELY_AUTHORIZED",
+                "EXECUTABLE_ONCE",
+                "EXECUTION_SUCCEEDED",
+                "EXECUTION_FAILED",
+            ),
         ),
         (
             "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
             ("EXPLICITLY_ACCEPTED", "SEPARATELY_AUTHORIZED", "EXECUTABLE_ONCE"),
-            ("PENDING_FRESH_INDEPENDENT_REVIEW", "EXECUTION_NOT_AUTHORIZED"),
+            (
+                "PENDING_FRESH_INDEPENDENT_REVIEW",
+                "EXECUTION_NOT_AUTHORIZED",
+                "EXECUTION_SUCCEEDED",
+                "EXECUTION_FAILED",
+            ),
+        ),
+        (
+            "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
+            (
+                "EXECUTION_SUCCEEDED",
+                "RUNTIME_PROOF_PENDING_FRESH_INDEPENDENT_REVIEW",
+                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
+                "NOT_EXECUTABLE",
+            ),
+            ("EXECUTABLE_ONCE", "EXECUTION_FAILED", "RUNTIME_PROOF_REJECTED"),
+        ),
+        (
+            "EXECUTION_FAILED_RETIRED",
+            (
+                "EXECUTION_FAILED",
+                "NOT_RUNTIME_APPROVED",
+                "RETIRED_FROM_EXECUTION",
+                "MUST_NOT_BE_RERUN",
+                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
+            ),
+            ("EXECUTABLE_ONCE", "EXECUTION_SUCCEEDED", "OFFLINE_PROOF_COMPLETE"),
+        ),
+        (
+            "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
+            (
+                "EXECUTION_SUCCEEDED",
+                "RUNTIME_PROOF_REJECTED",
+                "NOT_RUNTIME_APPROVED",
+                "RETIRED_FROM_EXECUTION",
+                "MUST_NOT_BE_RERUN",
+                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
+            ),
+            (
+                "EXECUTABLE_ONCE",
+                "RUNTIME_PROOF_PENDING_FRESH_INDEPENDENT_REVIEW",
+                "OFFLINE_PROOF_COMPLETE",
+            ),
+        ),
+        (
+            "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
+            (
+                "EXECUTION_SUCCEEDED",
+                "RUNTIME_PROOF_INDEPENDENTLY_APPROVED",
+                "EXPLICITLY_ACCEPTED",
+                "OFFLINE_PROOF_COMPLETE",
+                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
+                "NOT_EXECUTABLE",
+            ),
+            ("EXECUTABLE_ONCE", "NOT_RUNTIME_APPROVED", "RUNTIME_PROOF_REJECTED"),
         ),
     ),
 )
-def test_doctor_candidate_41_complete_document_transition_semantics(
+def test_doctor_candidate_42_complete_document_transition_semantics(
     lifecycle_state: str,
     required_tokens: tuple[str, ...],
     forbidden_tokens: tuple[str, ...],
 ) -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
     target_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
-    transitioned_phase = _replace_candidate_41_lifecycle_state(current_phase, target_anchor)
-    candidate_41_lines = [
-        line for line in transitioned_phase.splitlines() if "Candidate 41" in line
+    transitioned_phase = _replace_candidate_42_lifecycle_state(current_phase, target_anchor)
+    candidate_42_lines = [
+        line for line in transitioned_phase.splitlines() if "Candidate 42" in line
     ]
     lifecycle_lines = [
-        line for line in candidate_41_lines if line.startswith("**Candidate 41 lifecycle:**")
+        line for line in candidate_42_lines if line.startswith("**Candidate 42 lifecycle:**")
     ]
 
     assert lifecycle_lines == [target_anchor]
@@ -383,14 +336,10 @@ def test_doctor_candidate_41_complete_document_transition_semantics(
     assert all(
         label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
     )
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR) == 1
-    assert (
-        transitioned_phase.splitlines().count(CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR) == 1
-    )
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_40_REJECTION_ANCHOR) == 1
+    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
 
 
-def test_doctor_rejects_ambiguous_candidate_41_lifecycle_states(tmp_path: Path) -> None:
+def test_doctor_rejects_ambiguous_candidate_42_lifecycle_states(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
@@ -410,7 +359,7 @@ def test_doctor_rejects_ambiguous_candidate_41_lifecycle_states(tmp_path: Path) 
     )
 
 
-def test_doctor_rejects_candidate_41_lifecycle_marker_with_trailing_text(
+def test_doctor_rejects_candidate_42_lifecycle_marker_with_trailing_text(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -440,17 +389,17 @@ def test_doctor_rejects_candidate_41_lifecycle_marker_with_trailing_text(
 @pytest.mark.parametrize(
     ("mutation", "value"),
     (
-        ("append", "candidate 41 remains pending and not executable."),
-        ("append", "**Active Checkpoint:** conflicting Candidate 41 checkpoint."),
-        ("append", "Candidate\u00a041 remains pending and not executable."),
+        ("append", "candidate 42 remains pending and not executable."),
+        ("append", "**Active Checkpoint:** conflicting Candidate 42 checkpoint."),
+        ("append", "Candidate\u00a042 remains pending and not executable."),
         ("append", "The current correction candidate remains pending and not executable."),
-        ("append", "**Current correction candidate:** Candidate 41 is pending."),
-        ("control_suffix", " Candidate 41 is pending and not executable."),
-        ("active_suffix", " Candidate 41 remains pending and not executable."),
+        ("append", "**Current correction candidate:** Candidate 42 is pending."),
+        ("control_suffix", " Candidate 42 is pending and not executable."),
+        ("active_suffix", " Candidate 42 remains pending and not executable."),
         ("heading", "# MRIE Current Operational Authority"),
     ),
 )
-def test_doctor_rejects_candidate_41_non_lifecycle_template_mutations(
+def test_doctor_rejects_candidate_42_non_lifecycle_template_mutations(
     tmp_path: Path,
     mutation: str,
     value: str,

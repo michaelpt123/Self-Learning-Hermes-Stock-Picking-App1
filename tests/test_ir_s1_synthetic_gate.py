@@ -14,9 +14,7 @@ from unittest import mock
 
 from mrie import __version__
 from mrie.doctor import (
-    CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR,
-    CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR,
-    CURRENT_CANDIDATE_40_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_41_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -25,7 +23,6 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
     CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
     CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
-    CURRENT_CANDIDATE_PHASE_ANCHORS,
     CURRENT_CANDIDATE_STATUS,
     CURRENT_CHECKPOINT,
     CURRENT_PHASE_SUBSTRING,
@@ -6780,139 +6777,20 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
 def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     script = CHECK_SCRIPT.read_text(encoding="utf-8")
     security = SECURITY_SCRIPT.read_text(encoding="utf-8")
+    doctor_source = (ROOT / "src/mrie/doctor.py").read_text(encoding="utf-8")
     phase = CURRENT_PHASE.read_bytes().decode("utf-8")
-    canonical_candidate_22 = (
-        "Candidate 22 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    stale_candidate_22 = "Candidate 22 is rejected and must never be executed."
-    candidate_24_retired = (
-        "Candidate 24 is not runtime approved, is retired, and must not be rerun."
-    )
-    candidate_25_frozen = (
-        "Candidate 25 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_25_retired = (
-        "Candidate 25 is not runtime approved, is retired, and must not be rerun."
-    )
-    candidate_26_frozen = (
-        "Candidate 26 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_26_rejected = (
-        "Candidate 26 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_27_frozen = (
-        "Candidate 27 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_27_rejected = (
-        "Candidate 27 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_28_frozen = (
-        "Candidate 28 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_28_rejected = (
-        "Candidate 28 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_29_frozen = (
-        "Candidate 29 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_29_rejected = (
-        "Candidate 29 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_30_frozen = (
-        "Candidate 30 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_30_rejected = (
-        "Candidate 30 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_31_frozen = (
-        "Candidate 31 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_31_rejected = (
-        "Candidate 31 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_32_frozen = (
-        "Candidate 32 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_32_rejected = (
-        "Candidate 32 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_33_retired = (
-        "Candidate 33 is not runtime approved, is retired, and must not be rerun."
-    )
-    candidate_34_frozen = (
-        "Candidate 34 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_34_retired = (
-        "Candidate 34 is not runtime approved, is retired, and must not be rerun."
-    )
-    candidate_35_frozen = (
-        "Candidate 35 is frozen for fresh independent exact-byte static review only and "
-        "remains unexecuted, not accepted, and not executable."
-    )
-    candidate_35_rejected = (
-        "Candidate 35 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_36_retired = "Candidate 36 is retired and must not be rerun."
-    candidate_37_rejected = (
-        "Candidate 37 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_38_rejected = (
-        "Candidate 38 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_39_rejected = (
-        "Candidate 39 is rejected, unexecuted, not accepted, and must never be executed."
-    )
-    candidate_40_rejected = (
-        "Candidate 40 is rejected, unexecuted, not accepted, and must never be executed."
-    )
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
     assert CURRENT_PHASE_SUBSTRING in phase
-    assert canonical_candidate_22 in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert stale_candidate_22 not in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert phase.count(canonical_candidate_22) == 1
-    assert candidate_24_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_25_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_25_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_26_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_26_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_27_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_27_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_28_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_28_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_29_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_29_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_30_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_30_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_31_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_31_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_32_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_32_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_33_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_34_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_34_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_35_frozen in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_35_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_36_retired in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_37_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_38_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_39_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert candidate_40_rejected in CURRENT_CANDIDATE_PHASE_ANCHORS
-    assert all(anchor in phase for anchor in CURRENT_CANDIDATE_PHASE_ANCHORS)
     lifecycle_states = {state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS}
     assert lifecycle_states == {
         "PENDING_FRESH_INDEPENDENT_REVIEW",
         "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
+        "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
+        "EXECUTION_FAILED_RETIRED",
+        "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
+        "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
     }
     lifecycle_state = _current_candidate_lifecycle_state(phase)
     assert lifecycle_state is not None
@@ -6944,17 +6822,34 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "SEPARATELY_AUTHORIZED" not in accepted_anchor
     assert "SEPARATELY_AUTHORIZED" in authorized_anchor
     assert "EXECUTABLE_ONCE" in authorized_anchor
+    succeeded_pending_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
+        "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW"
+    ]
+    failed_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["EXECUTION_FAILED_RETIRED"]
+    review_rejected_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
+        "EXECUTION_SUCCEEDED_REVIEW_REJECTED"
+    ]
+    review_accepted_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
+        "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED"
+    ]
+    assert "RUNTIME_PROOF_PENDING_FRESH_INDEPENDENT_REVIEW" in succeeded_pending_anchor
+    assert "EXECUTION_FAILED" in failed_anchor
+    assert "MUST_NOT_BE_RERUN" in failed_anchor
+    assert "RUNTIME_PROOF_REJECTED" in review_rejected_anchor
+    assert "MUST_NOT_BE_RERUN" in review_rejected_anchor
+    assert "RUNTIME_PROOF_INDEPENDENTLY_APPROVED" in review_accepted_anchor
+    assert "OFFLINE_PROOF_COMPLETE" in review_accepted_anchor
+    assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
+    assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_40_ACCEPTED_BASELINE_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_40_PREDECESSOR_REVIEW_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_40_REJECTION_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 41 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 42 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
