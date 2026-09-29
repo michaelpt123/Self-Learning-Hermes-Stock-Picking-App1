@@ -4124,3 +4124,23 @@ This file is append-only after its initial creation. Future entries may add veri
   rehearsal, network/source, protected-data, `M:`, dependency/environment,
   elevation, real host-security, later-checkpoint, or Tier 1 action ran or
   became authorized. No authority was consumed.
+
+## September 29, 2026 — Candidate 41 exact bounded offline execution authorized
+
+- The user separately authorized one exact bounded offline Candidate 41
+  invocation of `powershell.exe -NoLogo -NoProfile -NonInteractive
+  -ExecutionPolicy Bypass -File .\scripts\check.ps1
+  -IrS1OfflineVerification` against accepted commit
+  `9e3ef8e5fc0f341447a713d9d22bdec982616eb0`, acceptance commit
+  `9e2b2063eebef070a54eca4fd6ca2e6253c632ad`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `98A146C56B5CB6070FA93C67C86A204DED0A9B1E2DEE9960B7E756DF39CED14F`.
+- The exact authorization, mandatory preflight, one-attempt semantics, required
+  success evidence, and exclusions are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_41_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_41_execution_authorization.md).
+- Candidate 41 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. The attempt closes when Windows
+  PowerShell or project code begins, regardless of outcome. No network/source,
+  protected-data, `M:`, dependency/environment, elevation, real host-security,
+  later-checkpoint, or Tier 1 authority is created or consumed.
