@@ -4144,3 +4144,30 @@ This file is append-only after its initial creation. Future entries may add veri
   PowerShell or project code begins, regardless of outcome. No network/source,
   protected-data, `M:`, dependency/environment, elevation, real host-security,
   later-checkpoint, or Tier 1 authority is created or consumed.
+
+## September 29, 2026 — Candidate 41 exact execution failed during initial security
+
+- The one exact command ran once from clean authorization commit
+  `a4cb0584ef29a65d49335b0360b4dc05d847ae41` and exited 1 after 126.5
+  seconds. Initial security invoked the offline doctor, which returned 31 pass,
+  one fail, and four info checks. Only `phase.current` failed.
+- The stop occurred before `pip check`, the 68-selector focused gate,
+  post-focused security, full pytest/coverage, Ruff, mypy, coordinator, broker,
+  synthetic child, rehearsal, or evidence validation. No Candidate 41 root or
+  `PASS_SYNTHETIC` evidence was created.
+- Static post-stop reconciliation proved that Candidate 41's exact lifecycle,
+  normalized-template digest, seven semantic anchors, forbidden-label checks,
+  active token, and exact five-line current-candidate inventory all pass. The
+  separate historical-anchor tuple nevertheless requires four exact sentences
+  absent from the canonical document: Candidate 36's retired sentence and
+  Candidates 37–39's rejected sentences. This is at least one P1 mandatory-
+  entry blocker; the unexecuted remainder is `DATA_INSUFFICIENT`.
+- Git remained clean at the authorization commit; all nine identities and the
+  exact manifest remained unchanged; both preserved 49-root aggregates
+  reconciled exactly; and focused/coverage residue remained absent. Exact
+  evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_41_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_41_execution_outcome.md).
+- Candidate 41 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN`. Its one-attempt authority is
+  exercised and closed. No Tier 1 authority was created or consumed. Candidate
+  42 is not authorized.
