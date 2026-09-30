@@ -4262,3 +4262,36 @@ This file is append-only after its initial creation. Future entries may add veri
   network/source, protected-data, `M:`, dependency/environment, elevation,
   real host-security, later-checkpoint, or Tier 1 action ran or became
   authorized.
+
+## September 29, 2026 — Candidate 43 independently approved and explicitly accepted
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review used three
+  independent tracks plus root reconciliation and returned `APPROVE /
+  ZERO_P1 / ZERO_P2 / ZERO_P3` for exact commit
+  `04b46c5df056edf50095b460c57d514ba20c12cd`, parent
+  `9ca589f8c36e71c6903e88ee19c71147d7e254dc`, tree
+  `d10a20b531fb41d12b8edb6cb3c69d1fe72f33ae`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `FBD311E81B023FA0EFED96ED19FE139759B562C289B768ABE7A6B0FC13D90BF9`.
+- The review reconciled all nine ordinary Git blobs and worktree bytes, the
+  exact 176,120-byte normalized canonical phase template at SHA-256
+  `4124CE70AC963824ECF3F5F5D253D6ECEA7B765F599C41933A5EDA862AB157A2`,
+  all four declared fingerprints, all seven lifecycle transitions, the nine
+  declared mutations plus expanded contradiction challenges, static parser
+  and Ruff checks, selector and command inventories, coverage/no-omit policy,
+  both preserved failure-evidence aggregates, append-only history, residue
+  absence, and a clean checkout.
+- After the exact approval verdict and the statement that the next context-
+  bound `continue` would authorize only recording approval and accepting the
+  exact reviewed commit and manifest, the user asked whether Phase 3 could
+  realistically be completed. The response again identified recording and
+  accepting Candidate 43 as the first remaining step, after which the user
+  stated exactly: `please continue`. Under that established convention, this
+  accepts only the exact Candidate 43 commit and ordered manifest. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_43_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_43_acceptance.md).
+- Candidate 43 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / UNEXECUTED /
+  EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`. Acceptance creates
+  no test, project script, gate, doctor, entry path, harness, coordinator,
+  broker, child, rehearsal, network/source, protected-data, `M:`, dependency/
+  environment, elevation, real host-security, later-checkpoint, or Tier 1
+  authority. No authority was consumed.
