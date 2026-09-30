@@ -4330,3 +4330,48 @@ This file is append-only after its initial creation. Future entries may add veri
   data, `M:`, dependency/environment, elevation, real host-security, later-
   checkpoint, live, external, destructive, brokerage, or Tier 1 authority was
   created or consumed.
+
+## September 30, 2026 — Candidate 43 exact execution failed and retired
+
+- After the exact command, identities, and one-attempt boundary were stated,
+  the user said exactly `continue`. The mandatory read-only preflight passed
+  after one pre-start recorder-only byte-sum correction. The exact authorized
+  command then ran once from clean authorization commit
+  `94c946c5c48bc4d74831c8f660ec1df8b69c684d`:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The command exited 1 after 437.6 seconds. Initial security and secret checks
+  passed, Git-history signatures were clear, and `pip check` reported no broken
+  requirements. The exact 68-selector focused gate returned `19 passed / 49
+  failed` in 305.71 seconds and stopped the sequence at `scripts/check.ps1:161`.
+  Later security, full pytest/coverage, Ruff, mypy, doctor/warehouse, final
+  security, and accepted rehearsal-evidence validation never started.
+- One failed selector found an invalid strict-UTF8/known-answer source-order
+  assertion. The other 48 failed selectors encountered universal coordinator
+  fail-closed behavior before fake-broker readiness. All 49 Candidate 43 roots
+  recorded `ORCHESTRATE_REHEARSAL`,
+  `System.Management.Automation.RuntimeException`, signed HRESULT
+  `-2146233087`, message prefix `The fake broker did not establish a valid
+  readiness or contained terminal state.`, and complete-message SHA-256
+  `DD8E5497F2F33F5FF7474D3C076324B457D8C87753AE1F70C2FBE38A63E56C4C`.
+  The deeper readiness cause remains `DATA_INSUFFICIENT`.
+- Candidate 43's distinct preserved failure aggregate is 49 roots / 491 files /
+  1,640,880 bytes / 107,813-byte manifest SHA-256
+  `0B7FD662E77581B6A11034CD10B30D5961909711514F741870EE11830EA0C2CA`.
+  All process and synthetic cleanup records report zero active processes and no
+  remaining synthetic destination. No Candidate 43 process survived. Candidate
+  33's and Candidate 34's exact aggregates remain unchanged.
+- All nine Candidate 43 identities and its exact 1,175-byte ordered-manifest
+  SHA-256
+  `FBD311E81B023FA0EFED96ED19FE139759B562C289B768ABE7A6B0FC13D90BF9`
+  remained exact; Git was clean; focused and coverage residue was absent. Exact
+  evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_43_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_43_execution_outcome.md).
+- Candidate 43 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED
+  / NO_TIER_1_AUTHORITY`. No network/source, protected-data, `M:`, dependency/
+  environment, elevation, real host-security, later-checkpoint, brokerage, or
+  Tier 1 authority was created or consumed.
