@@ -4295,3 +4295,38 @@ This file is append-only after its initial creation. Future entries may add veri
   broker, child, rehearsal, network/source, protected-data, `M:`, dependency/
   environment, elevation, real host-security, later-checkpoint, or Tier 1
   authority. No authority was consumed.
+
+## September 30, 2026 — Candidate 43 exact bounded offline execution authorized
+
+- After the exact command and its controlling candidate, acceptance, and
+  ordered-manifest identities were stated with execution expressly deferred,
+  the user stated exactly: `continue please`. Under the user's context-bound
+  convention, this separately authorizes only one exact bounded offline
+  invocation of:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The authorization is bound to accepted Candidate 43 commit
+  `04b46c5df056edf50095b460c57d514ba20c12cd`, acceptance commit
+  `9f67b99126adcf63a0e1af860a4f796ee3d2ee04`, exact 1,175-byte ordered-
+  manifest SHA-256
+  `FBD311E81B023FA0EFED96ED19FE139759B562C289B768ABE7A6B0FC13D90BF9`,
+  and exact 176,120-byte normalized phase-template SHA-256
+  `4124CE70AC963824ECF3F5F5D253D6ECEA7B765F599C41933A5EDA862AB157A2`.
+- Candidate 43 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. Its one attempt closes once Windows
+  PowerShell or project code begins, regardless of terminal outcome. No retry,
+  workaround, alternate invocation, or diagnostic execution is authorized.
+- Exact scope, mandatory preflight, success evidence, one-attempt semantics,
+  preserved Candidate 33/34 aggregate identities, and exclusions are recorded
+  in
+  [`../manifests/ir_s1_replacement_full_candidate_43_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_43_execution_authorization.md).
+- No Candidate 43 execution, test, doctor, project script, gate, entry path,
+  harness, coordinator, broker, child, or rehearsal ran while this
+  documentation-only authorization was recorded. No network/source, protected-
+  data, `M:`, dependency/environment, elevation, real host-security, later-
+  checkpoint, live, external, destructive, brokerage, or Tier 1 authority was
+  created or consumed.
