@@ -1122,6 +1122,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "mrie.ir_s1_stop_request.v1": [],
         "mrie.ir_s1_stop_request.v2": [],
     }
+    candidate_43_failure_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1130,6 +1131,22 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "stop-request.json",
         "stop-slot-claim.json",
         "terminal-slot-claim.json",
+    )
+    candidate_43_common_file_names = (
+        "authorization.json",
+        "candidate-identities.json",
+        "process-temp-cleanup.json",
+        "record-contracts.json",
+        "request.json",
+        "state-root-reservation.json",
+        "stop-request.json",
+        "stop-slot-claim.json",
+        "synthetic-cleanup.json",
+        "terminal-slot-claim.json",
+    )
+    candidate_43_stale_file_names = (
+        *candidate_43_common_file_names,
+        "unexpected-state.json",
     )
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
@@ -1177,6 +1194,20 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                     "mrie.ir_s1_coordinator_failure_diagnostic.v1"
                 )
             preserved_failure_namespaces[stop_request_schema].append(candidate)
+            continue
+        candidate_file_names = tuple(child.name for child in child_files)
+        if not child_directories and candidate_file_names in {
+            candidate_43_common_file_names,
+            candidate_43_stale_file_names,
+        }:
+            stop_request = _read_json(candidate / "stop-request.json")
+            assert stop_request["schema"] == "mrie.ir_s1_stop_request.v2"
+            request = _read_json(candidate / "request.json")
+            scenario = request["authorization"]["authorization_payload"]["scenario"]
+            assert (candidate_file_names == candidate_43_stale_file_names) is (
+                scenario == "stale_state"
+            )
+            candidate_43_failure_namespaces.append(candidate)
             continue
         assert not child_directories
         for child in child_files:
@@ -1267,6 +1298,40 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         assert sum(item["bytes"] for item in failure_manifest) == expected_bytes
         assert len(failure_manifest_bytes) == 64_877
         assert hashlib.sha256(failure_manifest_bytes).hexdigest().upper() == expected_sha256
+
+    candidate_43_manifest = []
+    candidate_43_common_roots = 0
+    candidate_43_stale_roots = 0
+    for candidate in sorted(candidate_43_failure_namespaces):
+        evidence_paths = sorted(candidate.glob("*.json"))
+        evidence_names = tuple(path.name for path in evidence_paths)
+        if evidence_names == candidate_43_common_file_names:
+            candidate_43_common_roots += 1
+        else:
+            assert evidence_names == candidate_43_stale_file_names
+            candidate_43_stale_roots += 1
+        for evidence_path in evidence_paths:
+            evidence_bytes = evidence_path.read_bytes()
+            candidate_43_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_43_manifest_bytes = json.dumps(
+        candidate_43_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_43_failure_namespaces) == 49
+    assert candidate_43_common_roots == 48
+    assert candidate_43_stale_roots == 1
+    assert len(candidate_43_manifest) == 491
+    assert sum(item["bytes"] for item in candidate_43_manifest) == 1_640_880
+    assert len(candidate_43_manifest_bytes) == 107_813
+    assert hashlib.sha256(candidate_43_manifest_bytes).hexdigest().upper() == (
+        "0B7FD662E77581B6A11034CD10B30D5961909711514F741870EE11830EA0C2CA"
+    )
 
     for candidate in prior_namespaces:
         for child in sorted(candidate.iterdir()):
@@ -4696,18 +4761,39 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         assert "private const uint FileReadAttributes = 0x00000080;" in source
         assert "(isDirectory ? FileReadAttributes : GenericRead)" in source
         assert "private static MrieIrS1RetainedPath OpenWithCapabilities(" in source
+        shared_writer_signature = (
+            "private static MrieIrS1RetainedPath OpenWithCapabilities(\n"
+            "        string path,\n"
+            "        bool isDirectory,\n"
+            "        bool requireSingleLink,\n"
+            "        bool allowDelete,\n"
+            "        bool shareWrite,\n"
+            "        bool shareDelete,\n"
+            "        bool expectSharedWriter)"
+        )
+        assert source.count(shared_writer_signature) == 1
+        assert source.count("OpenWithCapabilities(") == 3
         assert source.count("private readonly bool writeAccessRetained;") == 1
         assert source.count("writeAccessRetained = retainWriteAccess;") == 1
         assert source.count("private readonly bool sharedWriterExpected;") == 1
         assert source.count("sharedWriterExpected = expectSharedWriter;") == 1
-        assert source.count("SharedWriterExpected = $sharedWriterExpected") == 1
-        assert '$canonicalPath.StartsWith(\n            $boundaryBase + "\\",' in source
+        assert source.count("[switch]$SharedWriterExpected") == 2
+        assert source.count("SharedWriterExpected = $sharedWriterExpectedValue") == 1
+        assert source.count("SharedWriterExpected = $false") == 1
+        assert '$canonicalPath.StartsWith(\n            $boundaryBase + "\\",' not in source
+        assert '"SharedWriterExpected"\n    )' in source
+        assert (
+            "A retained identity and shared-writer expectation cannot be supplied together."
+            in source
+        )
+        assert "expectSharedWriter && (isDirectory || allowDelete)" in source
+        assert "expectSharedWriter && (isDirectory || allowDelete || !shareWrite)" in source
         assert source.count("(shareWrite ? ShareWrite : 0)") == 1
         assert "(isDirectory ? ShareWrite : 0)" not in source
         assert "(shareDelete ? ShareDelete : 0)" in source
         assert (
             "allowDelete,\n            isDirectory || expectSharedWriter,\n"
-            "            allowDelete);"
+            "            allowDelete,\n            expectSharedWriter);"
         ) in source
         assert (
             source.count(
@@ -4728,11 +4814,85 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             source.count(
                 "singleLinkRequired,\n            false,\n"
                 "            directory || writeAccessRetained || sharedWriterExpected,\n"
-                "            deleteAllowed))"
+                "            deleteAllowed,\n            sharedWriterExpected))"
             )
             == 1
         )
         assert '"mrie.ir_s1_stop_request.v2"' in source
+    assert coordinator.count("-SharedWriterExpected") == 8
+    assert broker.count("-SharedWriterExpected") == 15
+    for peer_path in (
+        "$barrierPath",
+        "$predecessorTimeoutPath",
+        "$leasePath",
+        "$deadlinePath",
+        "$prestartPath",
+        "$cleanupReadyPath",
+        "$timeoutPath",
+    ):
+        assert re.search(
+            rf"(?:Read-StrictJson|Add-RetainedPathIdentity)[\s\S]{{0,300}}"
+            rf"-Path {re.escape(peer_path)}[\s\S]{{0,300}}-SharedWriterExpected",
+            coordinator,
+        )
+    for peer_path in (
+        "$requestFull",
+        "$authorizationPath",
+        "$recordContractPath",
+        "$candidateIdentityPath",
+        "$bootstrapPath",
+        "$ChildReadyPath",
+        "$consumedPath",
+        "$runningPath",
+    ):
+        assert re.search(
+            rf"(?:Read-StrictJson|Add-RetainedPathIdentity)[\s\S]{{0,300}}"
+            rf"-Path {re.escape(peer_path)}[\s\S]{{0,300}}-SharedWriterExpected",
+            broker,
+        )
+    for shared_writer_snippet in (
+        "$stop = Read-StrictJson -Path $Path -SharedWriterExpected",
+        "$processTempCleanup = Read-StrictJson `\n"
+        "            -Path $cleanupPath `\n"
+        "            -SharedWriterExpected",
+        "$output = Read-StrictJson `\n"
+        "                -Path $outputPath `\n"
+        "                -SharedWriterExpected",
+        "$complete = Read-StrictJson `\n"
+        "                -Path $completePath `\n"
+        "                -SharedWriterExpected",
+        "$rejection = Read-StrictJson `\n"
+        "                    -Path $rejectedPath `\n"
+        "                    -SharedWriterExpected",
+        "$syntheticCleanup = Read-StrictJson `\n"
+        "            -Path $syntheticCleanupPath `\n"
+        "            -SharedWriterExpected",
+    ):
+        assert shared_writer_snippet in broker
+    assert "-not $cleanupPublishedLocally -and" in broker
+    assert "$processTempCleanup = Read-StrictJson -Path $cleanupPath" in broker
+    assert "if ($syntheticCleanupPublishedLocally)" in broker
+    assert "$syntheticCleanup = Read-StrictJson -Path $syntheticCleanupPath" in broker
+    replace_start = broker.index("function Write-ReplaceJson")
+    replace_end = broker.index("function Test-ProcessIdentityAlive", replace_start)
+    assert "-SharedWriterExpected" not in broker[replace_start:replace_end]
+    strict_fake_backend_snippets = (
+        "return Add-RetainedPathIdentity `\n"
+        "        -Path $Path `\n"
+        "        -Directory $false `\n"
+        "        -Deletable `\n"
+        "        -PassThru",
+        "$retainedOriginalIdentity = Add-RetainedPathIdentity `\n"
+        "                    -Path $retainedOriginalPath `\n"
+        "                    -Directory $false `\n"
+        "                    -Deletable `\n"
+        "                    -PassThru",
+        "$replacementResidualIdentity = Add-RetainedPathIdentity `\n"
+        "                    -Path $fakeBackendPath `\n"
+        "                    -Directory $false `\n"
+        "                    -PassThru",
+    )
+    assert all(snippet in broker for snippet in strict_fake_backend_snippets)
     assert "function New-CoordinatorFailureDiagnostic" in coordinator
     assert "failure_diagnostic = $coordinatorFailureDiagnostic" in coordinator
     assert 'schema = "mrie.ir_s1_coordinator_failure_diagnostic.v1"' in coordinator

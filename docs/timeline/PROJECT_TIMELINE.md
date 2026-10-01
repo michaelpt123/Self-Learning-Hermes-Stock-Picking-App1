@@ -4415,3 +4415,65 @@ This file is append-only after its initial creation. Future entries may add veri
   NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or Tier 1 authority
   exists. Exact evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_44_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_44_static_freeze.md).
+
+## October 1, 2026 — Candidate 44 exact static review rejected
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review used three
+  independent tracks plus root reconciliation of exact commit
+  `ce8c3faf869d155f8de717e4d00a9ade4c2cfbb8`, parent
+  `e5e5b9189db842bd1aab1f6cf0f2d5287da990d9`, tree
+  `54c0e9124608eda11fae4f14838fc3457c438863`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `854A55528BDB823FD7C67D88E28BA9C79B9C28170D88A69E189B24637F2A6707`.
+- The root-reconciled verdict was `REJECT / FIVE_P1 / ONE_P2 / ZERO_P3`.
+  Mandatory frozen-core byte counts were stale; create-once registry entries
+  omitted `SharedWriterExpected`; both embedded C# helpers referenced undefined
+  `expectSharedWriter`; mandatory clean-state security omitted Candidate 43's
+  exact 49-root aggregate; and path-derived boundary-wide `ShareWrite`
+  weakened the nonpublisher retained fake-backend TOCTOU boundary. The P2 was
+  the contradictory stale next-task handoff in `PROJECT_MEMORY.md`.
+- All nine reviewed blobs, lifecycle/template fingerprints, parser and Ruff
+  checks, selector and command inventories, coverage policy, timeline,
+  residue, and the Candidate 33, 34, and 43 aggregates otherwise reconciled.
+  Positive evidence did not offset the findings.
+- Candidate 44 is `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`. No test, doctor, project script,
+  gate, entry path, harness, coordinator, broker, child, rehearsal, or
+  candidate behavior ran. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_44_rejection.md`](../manifests/ir_s1_replacement_full_candidate_44_rejection.md).
+
+## October 1, 2026 — Candidate 45 bounded static correction frozen
+
+- After Candidate 44's root-reconciled rejection and the exact bounded next
+  action were stated, the user said exactly `continue`. Under the user's
+  standing context-bound convention, this authorized only recording the
+  rejection; correcting all five P1 findings and the stale memory P2;
+  matching static regressions and repins; preserving all three aggregates;
+  static/parse-only verification; Candidate 45 freeze; governance recording;
+  and the evidence commit.
+- Candidate 45 replaces path-derived sharing with an explicit caller-supplied
+  live-publisher capability limited to exact reciprocal create-once reads. It
+  completes both registry shapes, threads `expectSharedWriter` separately
+  through both embedded C# helpers, leaves fake-backend and replacement paths
+  strict, admits Candidate 43's exact topology and aggregate in mandatory
+  clean-state security, and corrects the continuity handoff.
+- The exact nine-file compact manifest is 1,175 bytes at SHA-256
+  `DB6424AE449ADCE317466EA1FA6D484C9F2D270993FE966D01520D4187F6A0F8`.
+  The pending `CURRENT_PHASE.md` is 180,986 bytes at SHA-256
+  `02ECE1068B9EB018E5EA9F8FF00EFEA0EAB013431AADF4C3E13ABCA752DDA8C9`;
+  its 180,940-byte lifecycle-normalized template hashes to
+  `0FCE34809A4C0DC94380CDECD5F82E38ED81D1E8A6874B30E7B0F88CE4EE9D27`.
+- Python AST and all four Windows PowerShell parser-only checks passed. Locked
+  Ruff lint and format checks passed. The 68-selector 15/53 split, 38/76
+  command inventories, 90% branch/statement and no-omit coverage policy, all
+  lifecycle/source fingerprints, and exact core pins reconciled.
+- Read-only reconstruction classified exactly 147 preserved roots and no
+  additional boundary root: Candidate 33 at `767686FD...`, Candidate 34 at
+  `D8B79445...`, and Candidate 43 at `0B7FD662...` with 48 common roots and one
+  stale root. None is successful synthetic proof.
+- No embedded C# compiler, pytest test, doctor, project script, security or
+  quality gate, entry path, harness, coordinator, broker, child, or rehearsal
+  ran. Candidate 45 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or
+  Tier 1 authority exists. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_45_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_45_static_freeze.md).

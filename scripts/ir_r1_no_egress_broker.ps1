@@ -724,24 +724,28 @@ function Add-RetainedPathIdentity {
         [Parameter(Mandatory = $true)][bool]$Directory,
         [bool]$RequireSingleLink = $true,
         [switch]$Deletable,
+        [switch]$SharedWriterExpected,
         [switch]$PassThru
     )
 
     $canonicalPath = [System.IO.Path]::GetFullPath($Path).TrimEnd("\")
-    $sharedWriterExpected = (
-        -not $Directory -and
-        $canonicalPath.StartsWith(
-            $boundaryBase + "\",
-            [System.StringComparison]::OrdinalIgnoreCase
-        )
+    $sharedWriterCapabilitySpecified = $PSBoundParameters.ContainsKey(
+        "SharedWriterExpected"
     )
+    $sharedWriterExpectedValue = [bool]$SharedWriterExpected
+    if ($sharedWriterExpectedValue -and ($Directory -or [bool]$Deletable)) {
+        throw "A shared-writer expectation is invalid for this retained-path capability."
+    }
     if ($script:pathIdentityRegistry.ContainsKey($canonicalPath)) {
         $entry = $script:pathIdentityRegistry[$canonicalPath]
         if (
             [bool]$entry.Directory -ne $Directory -or
             [bool]$entry.RequireSingleLink -ne $RequireSingleLink -or
             [bool]$entry.Deletable -ne [bool]$Deletable -or
-            [bool]$entry.SharedWriterExpected -ne $sharedWriterExpected
+            (
+                $sharedWriterCapabilitySpecified -and
+                [bool]$entry.SharedWriterExpected -ne $sharedWriterExpectedValue
+            )
         ) {
             throw "A retained-path capability mismatch was rejected."
         }
@@ -758,7 +762,7 @@ function Add-RetainedPathIdentity {
         $Directory,
         $RequireSingleLink,
         [bool]$Deletable,
-        $sharedWriterExpected
+        $sharedWriterExpectedValue
     )
     $script:pathIdentityRegistry.Add($canonicalPath, [pscustomobject]@{
         CanonicalPath = $canonicalPath
@@ -766,7 +770,7 @@ function Add-RetainedPathIdentity {
         Directory = $Directory
         Identity = $identity
         RequireSingleLink = $RequireSingleLink
-        SharedWriterExpected = $sharedWriterExpected
+        SharedWriterExpected = $sharedWriterExpectedValue
     })
     $script:retainedIdentityNewAcquisitions++
     $script:retainedIdentityPeak = [System.Math]::Max(
@@ -854,13 +858,32 @@ function Read-StrictBytes {
 function Read-StrictJson {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [object]$Identity = $null
+        [object]$Identity = $null,
+        [switch]$SharedWriterExpected
     )
 
+    $sharedWriterCapabilitySpecified = $PSBoundParameters.ContainsKey(
+        "SharedWriterExpected"
+    )
+    if ($null -ne $Identity -and $sharedWriterCapabilitySpecified) {
+        throw "A retained identity and shared-writer expectation cannot be supplied together."
+    }
     if ($null -eq $Identity) {
         $retainedType = "MrieIrS1RetainedPath" -as [type]
         if ($null -ne $retainedType) {
-            $Identity = Add-RetainedPathIdentity -Path $Path -Directory $false -PassThru
+            if ($sharedWriterCapabilitySpecified) {
+                $Identity = Add-RetainedPathIdentity `
+                    -Path $Path `
+                    -Directory $false `
+                    -SharedWriterExpected:$SharedWriterExpected `
+                    -PassThru
+            }
+            else {
+                $Identity = Add-RetainedPathIdentity `
+                    -Path $Path `
+                    -Directory $false `
+                    -PassThru
+            }
         }
     }
     $bytes = Read-StrictBytes -Path $Path -Maximum $maxRecordBytes -Identity $Identity
@@ -983,6 +1006,7 @@ function Write-CreateOnceJson {
         $script:pathIdentityRegistry.Add($canonicalPath, [pscustomobject]@{
             CanonicalPath = $canonicalPath; Deletable = $false; Directory = $false
             Identity = $createdIdentity; RequireSingleLink = $true
+            SharedWriterExpected = $false
         })
         $script:retainedIdentityNewAcquisitions++
         $script:retainedIdentityPeak = [System.Math]::Max(
@@ -1388,13 +1412,16 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool allowDelete,
         bool expectSharedWriter)
     {
+        if (expectSharedWriter && (isDirectory || allowDelete))
+            throw new InvalidOperationException("A shared-writer expectation has invalid capabilities.");
         return OpenWithCapabilities(
             path,
             isDirectory,
             requireSingleLink,
             allowDelete,
             isDirectory || expectSharedWriter,
-            allowDelete);
+            allowDelete,
+            expectSharedWriter);
     }
 
     private static MrieIrS1RetainedPath OpenWithCapabilities(
@@ -1403,8 +1430,11 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool requireSingleLink,
         bool allowDelete,
         bool shareWrite,
-        bool shareDelete)
+        bool shareDelete,
+        bool expectSharedWriter)
     {
+        if (expectSharedWriter && (isDirectory || allowDelete || !shareWrite))
+            throw new InvalidOperationException("A shared-writer expectation is inconsistent.");
         uint access =
             (allowDelete ? DeleteAccess : 0) |
             (isDirectory ? FileReadAttributes : GenericRead);
@@ -1464,7 +1494,8 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             singleLinkRequired,
             false,
             directory || writeAccessRetained || sharedWriterExpected,
-            deleteAllowed))
+            deleteAllowed,
+            sharedWriterExpected))
         {
             if (!Same(snapshot, second.snapshot, directory))
                 throw new InvalidOperationException("Second-open path identity disagrees.");
@@ -1734,7 +1765,11 @@ Add-RetainedPathIdentity -Path $reportsPath -Directory $true
 Add-RetainedPathIdentity -Path $boundaryBase -Directory $true
 Add-RetainedPathIdentity -Path $requestParent -Directory $true
 Add-RetainedPathIdentity -Path $brokerScriptPath -Directory $false
-$requestIdentity = Add-RetainedPathIdentity -Path $requestFull -Directory $false -PassThru
+$requestIdentity = Add-RetainedPathIdentity `
+    -Path $requestFull `
+    -Directory $false `
+    -SharedWriterExpected `
+    -PassThru
 $requestBytes = $requestIdentity.ReadAllBytes($maxRecordBytes)
 $request = Read-StrictJson -Path $requestFull -Identity $requestIdentity
 
@@ -2117,7 +2152,11 @@ if (
     throw "The output-slot tokens are not bound to the authorization envelope."
 }
 $authorizationPath = Join-Path $stateRoot "authorization.json"
-$authorizationIdentity = Add-RetainedPathIdentity -Path $authorizationPath -Directory $false -PassThru
+$authorizationIdentity = Add-RetainedPathIdentity `
+    -Path $authorizationPath `
+    -Directory $false `
+    -SharedWriterExpected `
+    -PassThru
 $authorizationBytes = $authorizationIdentity.ReadAllBytes($maxRecordBytes)
 $authorizationRecord = Read-StrictJson -Path $authorizationPath -Identity $authorizationIdentity
 if (
@@ -2170,7 +2209,11 @@ if (
     throw "The authorization payload record-contract binding is invalid."
 }
 $recordContractPath = Join-Path $stateRoot "record-contracts.json"
-$recordContractIdentity = Add-RetainedPathIdentity -Path $recordContractPath -Directory $false -PassThru
+$recordContractIdentity = Add-RetainedPathIdentity `
+    -Path $recordContractPath `
+    -Directory $false `
+    -SharedWriterExpected `
+    -PassThru
 $recordContractBytes = $recordContractIdentity.ReadAllBytes($maxRecordBytes)
 $recordContract = Read-StrictJson -Path $recordContractPath -Identity $recordContractIdentity
 Assert-ExactProperties -Value $recordContract -Expected @("records", "schema") -Label "record-contract manifest"
@@ -2189,6 +2232,7 @@ $candidateIdentityPath = Join-Path $stateRoot "candidate-identities.json"
 $candidateIdentityRetained = Add-RetainedPathIdentity `
     -Path $candidateIdentityPath `
     -Directory $false `
+    -SharedWriterExpected `
     -PassThru
 $candidateIdentityBytes = $candidateIdentityRetained.ReadAllBytes($maxRecordBytes)
 $candidateIdentityRecord = Read-StrictJson `
@@ -2269,6 +2313,7 @@ foreach ($bootstrapName in $coordinatorBootstrapRecords) {
         -Directory $false `
         -RequireSingleLink $true `
         -Deletable:$false `
+        -SharedWriterExpected `
         -PassThru
     $bootstrapRecord = Read-StrictJson -Path $bootstrapPath -Identity $bootstrapIdentity
     if ($bootstrapName -ceq "state-root-reservation.json") {
@@ -3564,7 +3609,11 @@ function Get-RetainedCommandBinding {
         [Parameter(Mandatory = $true)][string]$ChildReadyPath
     )
 
-    $childReadyIdentity = Add-RetainedPathIdentity -Path $ChildReadyPath -Directory $false -PassThru
+    $childReadyIdentity = Add-RetainedPathIdentity `
+        -Path $ChildReadyPath `
+        -Directory $false `
+        -SharedWriterExpected `
+        -PassThru
     $childReadyBytes = $childReadyIdentity.ReadAllBytes($maxRecordBytes)
     $childReadySha256 = Get-Sha256Hex -Bytes $childReadyBytes
     $childReady = Read-StrictJson -Path $ChildReadyPath -Identity $childReadyIdentity
@@ -5001,7 +5050,7 @@ function Invoke-ContinuousChildMonitoring {
 function Assert-ValidStopRequest {
     param([Parameter(Mandatory = $true)][string]$Path)
 
-    $stop = Read-StrictJson -Path $Path
+    $stop = Read-StrictJson -Path $Path -SharedWriterExpected
     Assert-ExactProperties -Value $stop -Expected @(
         "authorization_payload_sha256",
         "failure_diagnostic",
@@ -5645,6 +5694,7 @@ function Ensure-ProcessTempCleanup {
     }
     $processTempPath = Join-Path $stateRoot "process-temp"
     $cleanupPath = Join-Path $stateRoot "process-temp-cleanup.json"
+    $cleanupPublishedLocally = $false
     if ([System.IO.Directory]::Exists($processTempPath)) {
         Assert-NoReparseChain -Path $processTempPath -LeafIsFile $false | Out-Null
         $processTempIdentity = Add-RetainedPathIdentity `
@@ -5671,8 +5721,21 @@ function Ensure-ProcessTempCleanup {
             process_temp_remaining = $false
             schema = "mrie.ir_s1_process_temp_cleanup.v1"
         })
+        $cleanupPublishedLocally = $true
     }
-    $processTempCleanup = Read-StrictJson -Path $cleanupPath
+    if (
+        -not $cleanupPublishedLocally -and
+        (Test-ProcessIdentityAlive `
+            -Process $script:coordinatorProcess `
+            -StartTicks $script:coordinatorStartTicks)
+    ) {
+        $processTempCleanup = Read-StrictJson `
+            -Path $cleanupPath `
+            -SharedWriterExpected
+    }
+    else {
+        $processTempCleanup = Read-StrictJson -Path $cleanupPath
+    }
     Assert-ExactProperties -Value $processTempCleanup -Expected @(
         "active_processes_before_cleanup",
         "authorization_envelope_sha256",
@@ -5770,7 +5833,9 @@ function Add-CoordinatorCommandEvidence {
         }
         $output = $null
         if ([System.IO.File]::Exists($outputPath)) {
-            $output = Read-StrictJson -Path $outputPath
+            $output = Read-StrictJson `
+                -Path $outputPath `
+                -SharedWriterExpected
             Assert-ExactProperties -Value $output -Expected @(
                 "admitted_monotonic_ticks",
                 "authorization_envelope_sha256",
@@ -5823,7 +5888,9 @@ function Add-CoordinatorCommandEvidence {
             Add-EvidenceProvenance -Path $outputPath -Writer "COORDINATOR"
         }
         if ([System.IO.File]::Exists($completePath)) {
-            $complete = Read-StrictJson -Path $completePath
+            $complete = Read-StrictJson `
+                -Path $completePath `
+                -SharedWriterExpected
             Assert-ExactProperties -Value $complete -Expected @(
                 "active_processes",
                 "admitted_monotonic_ticks",
@@ -6753,7 +6820,9 @@ try {
             }
             $observed = [string]$commandWait.Path
             if ($observed -ceq $rejectedPath) {
-                $rejection = Read-StrictJson -Path $rejectedPath
+                $rejection = Read-StrictJson `
+                    -Path $rejectedPath `
+                    -SharedWriterExpected
                 Assert-ExactProperties -Value $rejection -Expected @(
                     "command_ordinal",
                     "reason",
@@ -6797,6 +6866,7 @@ try {
             $consumedIdentity = Add-RetainedPathIdentity `
                 -Path $consumedPath `
                 -Directory $false `
+                -SharedWriterExpected `
                 -PassThru
             $consumed = Read-StrictJson -Path $consumedPath -Identity $consumedIdentity
             $consumedSha256 = Get-FileSha256 -Path $consumedPath -Identity $consumedIdentity
@@ -6831,7 +6901,9 @@ try {
             Add-EvidenceProvenance -Path $consumedPath -Writer "COORDINATOR"
             $script:activeCommandDeadlineContext.LeaseBindingState = "CONSUMED"
             $script:activeCommandDeadlineContext.LeaseConsumedSha256 = $consumedSha256
-            $running = Read-StrictJson -Path $runningPath
+            $running = Read-StrictJson `
+                -Path $runningPath `
+                -SharedWriterExpected
             Assert-ExactProperties -Value $running -Expected @(
                 "command_binding_sha256",
                 "command_descriptor_sha256",
@@ -7343,6 +7415,7 @@ try {
     })
 
     $syntheticCleanupPath = Join-Path $stateRoot "synthetic-cleanup.json"
+    $syntheticCleanupPublishedLocally = $false
     $cleanupObserved = Wait-ForPathOrLoss -Paths @($syntheticCleanupPath) -TimeoutMilliseconds 3000
     if ($cleanupObserved -eq "COORDINATOR_LOST") {
         $coordinatorLoss = $true
@@ -7357,11 +7430,19 @@ try {
             schema = "mrie.ir_s1_synthetic_cleanup.v2"
             synthetic_destination_remaining = $false
         })
+        $syntheticCleanupPublishedLocally = $true
     }
     elseif ($cleanupObserved -eq "TIMEOUT") {
         throw "Synthetic-destination cleanup was not attested."
     }
-    $syntheticCleanup = Read-StrictJson -Path $syntheticCleanupPath
+    if ($syntheticCleanupPublishedLocally) {
+        $syntheticCleanup = Read-StrictJson -Path $syntheticCleanupPath
+    }
+    else {
+        $syntheticCleanup = Read-StrictJson `
+            -Path $syntheticCleanupPath `
+            -SharedWriterExpected
+    }
     Assert-ExactProperties -Value $syntheticCleanup -Expected @(
         "active_processes_before_cleanup",
         "authorization_envelope_sha256",
