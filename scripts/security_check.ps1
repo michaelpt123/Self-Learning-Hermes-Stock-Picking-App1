@@ -148,17 +148,17 @@ function Test-IrS1EntryContracts {
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
             ByteCount = [long]211450
-            Sha256 = "8438506CB4238C621CA2E884C972819BC73941204FC613D3473E473B68529900"
+            Sha256 = "C4A9C4DE39149BFE4C8FB6A4B4370B2E72AC1BDDD1933474589E79DCF2862C62"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
             ByteCount = [long]362001
-            Sha256 = "9C454877DB7FB2DE37039EE7AC4DFAC760B2A1634277592E83E2A6B661929DC6"
+            Sha256 = "9AF1A8CBED4428CCC036268F644A0D4A9B223B4A57A3A4AEC4CFC15AD8434EFA"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]205579
-            Sha256 = "870EA009CDCF8C70DD4F1BBA5F7AEC12948F58AEC8D0BAEF0EFFB8A28D149CD0"
+            Sha256 = "39A4134591526C1DA008296DD4AB741248C49F5350D7C1B913671DC409921D17"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {

@@ -4375,3 +4375,43 @@ This file is append-only after its initial creation. Future entries may add veri
   / NO_TIER_1_AUTHORITY`. No network/source, protected-data, `M:`, dependency/
   environment, elevation, real host-security, later-checkpoint, brokerage, or
   Tier 1 authority was created or consumed.
+
+## September 30, 2026 — Candidate 44 bounded static correction frozen
+
+- After Candidate 43's failed execution and the exact next bounded action were
+  stated, the user said exactly `continue`. Under the user's context-bound
+  convention, this authorized only offline static diagnosis and correction of
+  the cross-process retained state-evidence handle conflict and invalid UTF-8
+  source-order regression; matching regression updates; preservation of all
+  three failure aggregates; repinning; static/parse-only verification;
+  Candidate 44 freeze; governance recording; and the evidence commit.
+- Static diagnosis established that each publisher retained a state-evidence
+  file with read/write access and `ShareRead`, while the other process's first
+  read open also advertised only `ShareRead`. Windows share compatibility is
+  symmetric, so the new reader had to permit the existing writer. The broker
+  therefore failed on `request.json` before readiness, and the reciprocal
+  coordinator read would have failed on broker-created evidence. The separate
+  UTF-8 failure was an invalid comparison between a runtime invocation and a
+  statement's textual position inside an earlier dormant function body.
+- Candidate 44 adds a retained `sharedWriterExpected` capability only for
+  ordinary files strictly below `reports\ir-s1-boundary`. It permits
+  `ShareWrite` on initial and second read opens without granting write access;
+  directories, governing scripts, and other project files keep the stricter
+  sharing rule. The UTF-8 regression now binds actual runtime ordering through
+  canonical known-answer evaluation before entry-contract evaluation.
+- The exact nine-file compact manifest is 1,175 bytes at SHA-256
+  `854A55528BDB823FD7C67D88E28BA9C79B9C28170D88A69E189B24637F2A6707`.
+  The pending `CURRENT_PHASE.md` is 178,090 bytes at SHA-256
+  `1B251B9D806CDC251AA9B180BE1C5DC297338B9C42705561B6ACF0237A7076A6`;
+  its 178,044-byte lifecycle-normalized template hashes to
+  `EF383DEA3C4C099E3D22D9CA3C9FF8D150943BB4EC1CC510970B15CBC10DFF4D`.
+- Python AST and Windows PowerShell parser-only checks passed. Locked Ruff lint
+  and format checks passed. All three preserved aggregates reconstructed
+  exactly: Candidate 33 at `767686FD...`, Candidate 34 at `D8B79445...`, and
+  Candidate 43 at `0B7FD662...`. No additional boundary root exists.
+- No pytest test, doctor, project script, security or quality gate, entry path,
+  harness, coordinator, broker, child, or rehearsal ran. Candidate 44 is
+  `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or Tier 1 authority
+  exists. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_44_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_44_static_freeze.md).

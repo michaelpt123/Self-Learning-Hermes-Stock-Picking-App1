@@ -728,12 +728,20 @@ function Add-RetainedPathIdentity {
     )
 
     $canonicalPath = [System.IO.Path]::GetFullPath($Path).TrimEnd("\")
+    $sharedWriterExpected = (
+        -not $Directory -and
+        $canonicalPath.StartsWith(
+            $boundaryBase + "\",
+            [System.StringComparison]::OrdinalIgnoreCase
+        )
+    )
     if ($script:pathIdentityRegistry.ContainsKey($canonicalPath)) {
         $entry = $script:pathIdentityRegistry[$canonicalPath]
         if (
             [bool]$entry.Directory -ne $Directory -or
             [bool]$entry.RequireSingleLink -ne $RequireSingleLink -or
-            [bool]$entry.Deletable -ne [bool]$Deletable
+            [bool]$entry.Deletable -ne [bool]$Deletable -or
+            [bool]$entry.SharedWriterExpected -ne $sharedWriterExpected
         ) {
             throw "A retained-path capability mismatch was rejected."
         }
@@ -749,7 +757,8 @@ function Add-RetainedPathIdentity {
         $canonicalPath,
         $Directory,
         $RequireSingleLink,
-        [bool]$Deletable
+        [bool]$Deletable,
+        $sharedWriterExpected
     )
     $script:pathIdentityRegistry.Add($canonicalPath, [pscustomobject]@{
         CanonicalPath = $canonicalPath
@@ -757,6 +766,7 @@ function Add-RetainedPathIdentity {
         Directory = $Directory
         Identity = $identity
         RequireSingleLink = $RequireSingleLink
+        SharedWriterExpected = $sharedWriterExpected
     })
     $script:retainedIdentityNewAcquisitions++
     $script:retainedIdentityPeak = [System.Math]::Max(
@@ -1191,6 +1201,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
     private readonly bool singleLinkRequired;
     private readonly bool deleteAllowed;
     private readonly bool writeAccessRetained;
+    private readonly bool sharedWriterExpected;
     private readonly FileInformation snapshot;
 
     private MrieIrS1RetainedPath(
@@ -1200,6 +1211,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool requireSingleLink,
         bool allowDelete,
         bool retainWriteAccess,
+        bool expectSharedWriter,
         FileInformation information)
     {
         retained = handle;
@@ -1208,6 +1220,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         singleLinkRequired = requireSingleLink;
         deleteAllowed = allowDelete;
         writeAccessRetained = retainWriteAccess;
+        sharedWriterExpected = expectSharedWriter;
         snapshot = information;
     }
 
@@ -1312,7 +1325,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
 
     public static MrieIrS1RetainedPath Open(string path, bool isDirectory)
     {
-        return Open(path, isDirectory, true, false);
+        return Open(path, isDirectory, true, false, false);
     }
 
     public static MrieIrS1RetainedPath Open(
@@ -1320,7 +1333,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         bool isDirectory,
         bool requireSingleLink)
     {
-        return Open(path, isDirectory, requireSingleLink, false);
+        return Open(path, isDirectory, requireSingleLink, false, false);
     }
 
     public static MrieIrS1RetainedPath CreateWriteFlush(
@@ -1359,7 +1372,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
                 !String.Equals(Normalize(path), FinalPath(handle), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Created retained path identity is invalid.");
             return new MrieIrS1RetainedPath(
-                handle, path, false, requireSingleLink, allowDelete, true, information);
+                handle, path, false, requireSingleLink, allowDelete, true, false, information);
         }
         catch
         {
@@ -1372,14 +1385,15 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         string path,
         bool isDirectory,
         bool requireSingleLink,
-        bool allowDelete)
+        bool allowDelete,
+        bool expectSharedWriter)
     {
         return OpenWithCapabilities(
             path,
             isDirectory,
             requireSingleLink,
             allowDelete,
-            isDirectory,
+            isDirectory || expectSharedWriter,
             allowDelete);
     }
 
@@ -1425,6 +1439,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
                 requireSingleLink,
                 allowDelete,
                 false,
+                expectSharedWriter,
                 information);
         }
         catch
@@ -1448,7 +1463,7 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             directory,
             singleLinkRequired,
             false,
-            directory || writeAccessRetained,
+            directory || writeAccessRetained || sharedWriterExpected,
             deleteAllowed))
         {
             if (!Same(snapshot, second.snapshot, directory))

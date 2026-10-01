@@ -763,15 +763,15 @@ EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
         211450,
-        "8438506CB4238C621CA2E884C972819BC73941204FC613D3473E473B68529900",
+        "C4A9C4DE39149BFE4C8FB6A4B4370B2E72AC1BDDD1933474589E79DCF2862C62",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
         362001,
-        "9C454877DB7FB2DE37039EE7AC4DFAC760B2A1634277592E83E2A6B661929DC6",
+        "9AF1A8CBED4428CCC036268F644A0D4A9B223B4A57A3A4AEC4CFC15AD8434EFA",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         205579,
-        "870EA009CDCF8C70DD4F1BBA5F7AEC12948F58AEC8D0BAEF0EFFB8A28D149CD0",
+        "39A4134591526C1DA008296DD4AB741248C49F5350D7C1B913671DC409921D17",
     ),
 }
 
@@ -3240,26 +3240,37 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         assert 'private static MrieIrS1RetainedPath OpenWithCapabilities(' in source
         assert source.count('private readonly bool writeAccessRetained;') == 1
         assert source.count('writeAccessRetained = retainWriteAccess;') == 1
+        assert source.count('private readonly bool sharedWriterExpected;') == 1
+        assert source.count('sharedWriterExpected = expectSharedWriter;') == 1
+        assert source.count('SharedWriterExpected = $sharedWriterExpected') == 1
+        assert '$canonicalPath.StartsWith(\n            $boundaryBase + "\\",' in source
         assert source.count('(shareWrite ? ShareWrite : 0)') == 1
         assert '(isDirectory ? ShareWrite : 0)' not in source
         assert '(shareDelete ? ShareDelete : 0)' in source
-        assert 'allowDelete,\n            isDirectory,\n            allowDelete);' in source
         assert (
-            source.count('handle, path, false, requireSingleLink, allowDelete, true, information')
+            'allowDelete,\n            isDirectory || expectSharedWriter,\n'
+            '            allowDelete);'
+        ) in source
+        assert (
+            source.count(
+                'handle, path, false, requireSingleLink, allowDelete, true, false, information'
+            )
             == 1
         )
         assert (
             source.count(
                 'handle,\n                expected,\n                isDirectory,\n'
                 '                requireSingleLink,\n                allowDelete,\n'
-                '                false,\n                information'
+                '                false,\n                expectSharedWriter,\n'
+                '                information'
             )
             == 1
         )
         assert (
             source.count(
                 'singleLinkRequired,\n            false,\n'
-                '            directory || writeAccessRetained,\n            deleteAllowed))'
+                '            directory || writeAccessRetained || sharedWriterExpected,\n'
+                '            deleteAllowed))'
             )
             == 1
         )
@@ -4039,7 +4050,7 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "193F535EA78E50CFDB232E7C3547C2472CE3B43B1C08C44289735B30BA5DC7E0"
+        "371D7C0D4E2D734F7CFCB58E522227D9C288D52A0123F4517595DD965D27DCEA"
     ):
         return False
     try:
@@ -4898,10 +4909,13 @@ def test_ir_s1_security_initializes_strict_utf8_before_canonical_use() -> None:
     canonical_byte_use = source.index(
         "return $utf8.GetBytes((ConvertTo-IrS1CanonicalJson -Value $Value))"
     )
-    preserved_manifest_byte_use = source.index("$manifestBytes = $utf8.GetBytes(")
     known_answer_evaluation = source.index(
         "\n        Assert-IrS1CanonicalJsonKnownAnswers\n",
         canonical_byte_use,
+    )
+    entry_contract_evaluation = source.index(
+        "\n        Test-IrS1EntryContracts\n",
+        known_answer_evaluation,
     )
 
     assert (
@@ -4910,7 +4924,7 @@ def test_ir_s1_security_initializes_strict_utf8_before_canonical_use() -> None:
         < stderr_byte_use
         < canonical_byte_use
         < known_answer_evaluation
-        < preserved_manifest_byte_use
+        < entry_contract_evaluation
     )
 
 
@@ -6862,7 +6876,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 43 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 44 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

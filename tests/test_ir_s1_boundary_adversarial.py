@@ -4698,26 +4698,37 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         assert "private static MrieIrS1RetainedPath OpenWithCapabilities(" in source
         assert source.count("private readonly bool writeAccessRetained;") == 1
         assert source.count("writeAccessRetained = retainWriteAccess;") == 1
+        assert source.count("private readonly bool sharedWriterExpected;") == 1
+        assert source.count("sharedWriterExpected = expectSharedWriter;") == 1
+        assert source.count("SharedWriterExpected = $sharedWriterExpected") == 1
+        assert '$canonicalPath.StartsWith(\n            $boundaryBase + "\\",' in source
         assert source.count("(shareWrite ? ShareWrite : 0)") == 1
         assert "(isDirectory ? ShareWrite : 0)" not in source
         assert "(shareDelete ? ShareDelete : 0)" in source
-        assert "allowDelete,\n            isDirectory,\n            allowDelete);" in source
         assert (
-            source.count("handle, path, false, requireSingleLink, allowDelete, true, information")
+            "allowDelete,\n            isDirectory || expectSharedWriter,\n"
+            "            allowDelete);"
+        ) in source
+        assert (
+            source.count(
+                "handle, path, false, requireSingleLink, allowDelete, true, false, information"
+            )
             == 1
         )
         assert (
             source.count(
                 "handle,\n                expected,\n                isDirectory,\n"
                 "                requireSingleLink,\n                allowDelete,\n"
-                "                false,\n                information"
+                "                false,\n                expectSharedWriter,\n"
+                "                information"
             )
             == 1
         )
         assert (
             source.count(
                 "singleLinkRequired,\n            false,\n"
-                "            directory || writeAccessRetained,\n            deleteAllowed))"
+                "            directory || writeAccessRetained || sharedWriterExpected,\n"
+                "            deleteAllowed))"
             )
             == 1
         )
