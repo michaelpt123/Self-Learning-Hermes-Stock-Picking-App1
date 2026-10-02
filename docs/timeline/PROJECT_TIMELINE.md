@@ -4526,3 +4526,54 @@ This file is append-only after its initial creation. Future entries may add veri
   NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or
   Tier 1 authority exists. Exact evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_46_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_46_static_freeze.md).
+
+## October 2, 2026 — Candidate 46 rejected by fresh exact-byte review
+
+- Fresh independent GPT-5.6 Sol / Ultra review of exact commit
+  `1f7ba56299f2b98013f632457d9660785d4777cc`, parent
+  `746ec10fc228cd2216af31db9aa4fe7de2fdf3df`, tree
+  `837d20283e14f7368f11619b86e0a979b797651d`, and exact 1,175-byte compact
+  manifest SHA-256 `A1BD5DBC48E5208DCAD50E1A6D81F3B93F0660D0D2A669447ED1673B030A61D5`
+  returned `REJECT / ONE_P1 / ZERO_P2 / ONE_P3`.
+- The P1 was a stale mandatory exact source fingerprint. The extracted
+  `Test-IrS1EntryContracts` source is 27,746 bytes at SHA-256 `D378C97A...`,
+  but the freeze and mandatory static helper still pinned Candidate 45's
+  `E5C08183...`; the selected mandatory regression therefore could not pass.
+  The P3 was duplicated item number `30.` in `PROJECT_MEMORY.md`.
+- Atomic staged publication, strict final retention, complete shared-writer
+  removal, staged-path capacity, all other exact fingerprints and inventories,
+  the three preserved aggregates, append-only history, residue absence, and
+  clean checkout reconciled. No test, doctor, project script, gate, entry path,
+  harness, coordinator, broker, embedded C# compiler, or candidate behavior
+  ran. Candidate 46 is rejected, unexecuted, not accepted, and prohibited from
+  execution. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_46_rejection.md`](../manifests/ir_s1_replacement_full_candidate_46_rejection.md).
+
+## October 2, 2026 — Candidate 47 bounded static correction frozen
+
+- After the exact Candidate 46 rejection and bounded next action were stated,
+  the user said exactly `continue`. Under the standing context-bound
+  convention, this authorized only the Candidate 46 rejection record; the
+  stale mandatory fingerprint and duplicate-number corrections; governed
+  lifecycle rotation; repinning; static/parse-only verification; governance
+  and timeline recording; exact Candidate 47 freeze; and the evidence commit.
+- Candidate 47 preserves all five implementation/gate files byte-for-byte,
+  pins the actual 27,746-byte `Test-IrS1EntryContracts` digest, records
+  Candidate 46's rejection, corrects the continuity numbering, and rotates the
+  four lifecycle/regression surfaces to Candidate 47. Candidate 46's atomic
+  staged-publication implementation remains unchanged.
+- The exact nine-file compact manifest is 1,175 bytes at SHA-256
+  `C73D461E5694A62780E7338185EC70557B929618EC50DA6DAACB463467706FFC`.
+  The pending `CURRENT_PHASE.md` is 185,597 bytes at SHA-256
+  `32E46BE721E1557E99C0837D4728E9ECDCCFCB6357C6A95BF59C1535025A4275`;
+  its 185,551-byte lifecycle-normalized template hashes to
+  `A6E9FDF2EC6A8B86257B0CD78BBEE52B798418171A8EC55EC291F1A44D2E7DC2`.
+- Python AST, all four PowerShell parser-only checks, locked Ruff lint and
+  format, exact lifecycle/source fingerprints, frozen identities, Git
+  whitespace, and aggregate-preservation boundaries reconciled. No embedded
+  C# compiler, pytest test, doctor, project script, gate, entry path, harness,
+  coordinator, broker, child, or rehearsal ran.
+- Candidate 47 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or
+  Tier 1 authority exists. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_47_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_47_static_freeze.md).
