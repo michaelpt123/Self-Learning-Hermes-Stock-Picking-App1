@@ -4761,51 +4761,51 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         assert "private const uint FileReadAttributes = 0x00000080;" in source
         assert "(isDirectory ? FileReadAttributes : GenericRead)" in source
         assert "private static MrieIrS1RetainedPath OpenWithCapabilities(" in source
-        shared_writer_signature = (
+        strict_open_signature = (
             "private static MrieIrS1RetainedPath OpenWithCapabilities(\n"
             "        string path,\n"
             "        bool isDirectory,\n"
             "        bool requireSingleLink,\n"
             "        bool allowDelete,\n"
             "        bool shareWrite,\n"
-            "        bool shareDelete,\n"
-            "        bool expectSharedWriter)"
+            "        bool shareDelete)"
         )
-        assert source.count(shared_writer_signature) == 1
+        assert source.count(strict_open_signature) == 1
         assert source.count("OpenWithCapabilities(") == 3
-        assert source.count("private readonly bool writeAccessRetained;") == 1
-        assert source.count("writeAccessRetained = retainWriteAccess;") == 1
-        assert source.count("private readonly bool sharedWriterExpected;") == 1
-        assert source.count("sharedWriterExpected = expectSharedWriter;") == 1
-        assert source.count("[switch]$SharedWriterExpected") == 2
-        assert source.count("SharedWriterExpected = $sharedWriterExpectedValue") == 1
-        assert source.count("SharedWriterExpected = $false") == 1
+        assert "SharedWriterExpected" not in source
+        assert "sharedWriterExpected" not in source
+        assert "writeAccessRetained" not in source
+        assert "expectSharedWriter" not in source
+        assert "retainWriteAccess" not in source
         assert '$canonicalPath.StartsWith(\n            $boundaryBase + "\\",' not in source
-        assert '"SharedWriterExpected"\n    )' in source
+        assert "private const uint MoveFileWriteThrough = 0x00000008;" in source
+        assert "private static extern bool MoveFileEx(" in source
+        assert "MoveFileReplaceExisting" not in source
+        assert 'string stagingPath = finalPath + ".pending";' in source
         assert (
-            "A retained identity and shared-writer expectation cannot be supplied together."
-            in source
+            "stagingPath, access, 0, IntPtr.Zero, CreateNew, OpenReparsePoint, IntPtr.Zero"
+        ) in source
+        assert "!String.Equals(stagingPath, FinalPath(handle)" in source
+        assert "if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))" in source
+        assert "return Open(finalPath, false, requireSingleLink, allowDelete);" in source
+        create_start = source.index("public static MrieIrS1RetainedPath CreateWriteFlush(")
+        create_end = source.index("public static MrieIrS1RetainedPath Open(\n", create_start)
+        create_source = source[create_start:create_end]
+        assert create_source.index("FlushFileBuffers(handle)") < create_source.index(
+            "handle.Dispose();\n        if (!MoveFileEx"
         )
-        assert "expectSharedWriter && (isDirectory || allowDelete)" in source
-        assert "expectSharedWriter && (isDirectory || allowDelete || !shareWrite)" in source
+        assert create_source.index("MoveFileEx(stagingPath, finalPath") < create_source.index(
+            "return Open(finalPath, false, requireSingleLink, allowDelete);"
+        )
+        assert "CreateFile(\n            path, access" not in create_source
         assert source.count("(shareWrite ? ShareWrite : 0)") == 1
         assert "(isDirectory ? ShareWrite : 0)" not in source
         assert "(shareDelete ? ShareDelete : 0)" in source
-        assert (
-            "allowDelete,\n            isDirectory || expectSharedWriter,\n"
-            "            allowDelete,\n            expectSharedWriter);"
-        ) in source
-        assert (
-            source.count(
-                "handle, path, false, requireSingleLink, allowDelete, true, false, information"
-            )
-            == 1
-        )
+        assert ("allowDelete,\n            isDirectory,\n            allowDelete);") in source
         assert (
             source.count(
                 "handle,\n                expected,\n                isDirectory,\n"
                 "                requireSingleLink,\n                allowDelete,\n"
-                "                false,\n                expectSharedWriter,\n"
                 "                information"
             )
             == 1
@@ -4813,62 +4813,15 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         assert (
             source.count(
                 "singleLinkRequired,\n            false,\n"
-                "            directory || writeAccessRetained || sharedWriterExpected,\n"
-                "            deleteAllowed,\n            sharedWriterExpected))"
+                "            directory,\n            deleteAllowed))"
             )
             == 1
         )
+        assert '$maximumPublicationPath = $maximumDerived + ".pending".Length' in source
+        assert "$maximumPublicationPath -ne 236" in source
         assert '"mrie.ir_s1_stop_request.v2"' in source
-    assert coordinator.count("-SharedWriterExpected") == 8
-    assert broker.count("-SharedWriterExpected") == 15
-    for peer_path in (
-        "$barrierPath",
-        "$predecessorTimeoutPath",
-        "$leasePath",
-        "$deadlinePath",
-        "$prestartPath",
-        "$cleanupReadyPath",
-        "$timeoutPath",
-    ):
-        assert re.search(
-            rf"(?:Read-StrictJson|Add-RetainedPathIdentity)[\s\S]{{0,300}}"
-            rf"-Path {re.escape(peer_path)}[\s\S]{{0,300}}-SharedWriterExpected",
-            coordinator,
-        )
-    for peer_path in (
-        "$requestFull",
-        "$authorizationPath",
-        "$recordContractPath",
-        "$candidateIdentityPath",
-        "$bootstrapPath",
-        "$ChildReadyPath",
-        "$consumedPath",
-        "$runningPath",
-    ):
-        assert re.search(
-            rf"(?:Read-StrictJson|Add-RetainedPathIdentity)[\s\S]{{0,300}}"
-            rf"-Path {re.escape(peer_path)}[\s\S]{{0,300}}-SharedWriterExpected",
-            broker,
-        )
-    for shared_writer_snippet in (
-        "$stop = Read-StrictJson -Path $Path -SharedWriterExpected",
-        "$processTempCleanup = Read-StrictJson `\n"
-        "            -Path $cleanupPath `\n"
-        "            -SharedWriterExpected",
-        "$output = Read-StrictJson `\n"
-        "                -Path $outputPath `\n"
-        "                -SharedWriterExpected",
-        "$complete = Read-StrictJson `\n"
-        "                -Path $completePath `\n"
-        "                -SharedWriterExpected",
-        "$rejection = Read-StrictJson `\n"
-        "                    -Path $rejectedPath `\n"
-        "                    -SharedWriterExpected",
-        "$syntheticCleanup = Read-StrictJson `\n"
-        "            -Path $syntheticCleanupPath `\n"
-        "            -SharedWriterExpected",
-    ):
-        assert shared_writer_snippet in broker
+    assert "SharedWriterExpected" not in combined
+    assert "-SharedWriterExpected" not in combined
     assert "-not $cleanupPublishedLocally -and" in broker
     assert "$processTempCleanup = Read-StrictJson -Path $cleanupPath" in broker
     assert "if ($syntheticCleanupPublishedLocally)" in broker

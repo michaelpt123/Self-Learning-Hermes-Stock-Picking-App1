@@ -19,6 +19,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_42_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_43_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_44_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_45_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -764,16 +765,16 @@ EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synt
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
-        214076,
-        "35D0826C439A47798521D227102B3A485737CD076678F0CDD0C4722C49AE6BCC",
+        212054,
+        "9D3019E146F379DFE83B49FCDC79DF6BE923B7D0B8AF86C34BCF9851FD6D3F53",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        365385,
-        "59452CD9A437AA52EA0F53C08542DFE36C4ED28D2D7C2910B782BF3A7ABA66CA",
+        363099,
+        "4870329F94487F464D9E5D9A217978152E3111D6868E01DFA4E3201F40477415",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        213216,
-        "AE88215C619C86FD403692A7703AB1546B626B69BA8EC897A0EB1C429C6668AC",
+        211730,
+        "E3DC9796F0414D2F9F5A6C8B6F65E18BA1364548277042EA06A6A9FA896742F4",
     ),
 }
 
@@ -1051,10 +1052,10 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     except SyntaxError:
         return False
     module_ast_bytes = ast.dump(tree).encode("utf-8")
-    if len(module_ast_bytes) != 579408:
+    if len(module_ast_bytes) != 577615:
         return False
     if hashlib.sha256(module_ast_bytes).hexdigest().upper() != (
-        "807AAE238B11EB3984B37E2D606DFB470AC9815CE853474872C139C0D64D6067"
+        "1D276E07FEB897BA26565E1B3088CB3BBBE75613270BB657346BEDCAB6B26645"
     ):
         return False
     return _parent_death_cleanup_structure_is_exact(tree)
@@ -3240,85 +3241,40 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         assert 'private const uint FileReadAttributes = 0x00000080;' in source
         assert '(isDirectory ? FileReadAttributes : GenericRead)' in source
         assert 'private static MrieIrS1RetainedPath OpenWithCapabilities(' in source
-        shared_writer_signature = 'private static MrieIrS1RetainedPath OpenWithCapabilities(\n        string path,\n        bool isDirectory,\n        bool requireSingleLink,\n        bool allowDelete,\n        bool shareWrite,\n        bool shareDelete,\n        bool expectSharedWriter)'
-        assert source.count(shared_writer_signature) == 1
+        strict_open_signature = 'private static MrieIrS1RetainedPath OpenWithCapabilities(\n        string path,\n        bool isDirectory,\n        bool requireSingleLink,\n        bool allowDelete,\n        bool shareWrite,\n        bool shareDelete)'
+        assert source.count(strict_open_signature) == 1
         assert source.count('OpenWithCapabilities(') == 3
-        assert source.count('private readonly bool writeAccessRetained;') == 1
-        assert source.count('writeAccessRetained = retainWriteAccess;') == 1
-        assert source.count('private readonly bool sharedWriterExpected;') == 1
-        assert source.count('sharedWriterExpected = expectSharedWriter;') == 1
-        assert source.count('[switch]$SharedWriterExpected') == 2
-        assert source.count('SharedWriterExpected = $sharedWriterExpectedValue') == 1
-        assert source.count('SharedWriterExpected = $false') == 1
+        assert 'SharedWriterExpected' not in source
+        assert 'sharedWriterExpected' not in source
+        assert 'writeAccessRetained' not in source
+        assert 'expectSharedWriter' not in source
+        assert 'retainWriteAccess' not in source
         assert '$canonicalPath.StartsWith(\n            $boundaryBase + "\\",' not in source
-        assert '"SharedWriterExpected"\n    )' in source
-        assert 'A retained identity and shared-writer expectation cannot be supplied together.' in source
-        assert 'expectSharedWriter && (isDirectory || allowDelete)' in source
-        assert 'expectSharedWriter && (isDirectory || allowDelete || !shareWrite)' in source
+        assert 'private const uint MoveFileWriteThrough = 0x00000008;' in source
+        assert 'private static extern bool MoveFileEx(' in source
+        assert 'MoveFileReplaceExisting' not in source
+        assert 'string stagingPath = finalPath + ".pending";' in source
+        assert 'stagingPath, access, 0, IntPtr.Zero, CreateNew, OpenReparsePoint, IntPtr.Zero' in source
+        assert '!String.Equals(stagingPath, FinalPath(handle)' in source
+        assert 'if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))' in source
+        assert 'return Open(finalPath, false, requireSingleLink, allowDelete);' in source
+        create_start = source.index('public static MrieIrS1RetainedPath CreateWriteFlush(')
+        create_end = source.index('public static MrieIrS1RetainedPath Open(\n', create_start)
+        create_source = source[create_start:create_end]
+        assert create_source.index('FlushFileBuffers(handle)') < create_source.index('handle.Dispose();\n        if (!MoveFileEx')
+        assert create_source.index('MoveFileEx(stagingPath, finalPath') < create_source.index('return Open(finalPath, false, requireSingleLink, allowDelete);')
+        assert 'CreateFile(\n            path, access' not in create_source
         assert source.count('(shareWrite ? ShareWrite : 0)') == 1
         assert '(isDirectory ? ShareWrite : 0)' not in source
         assert '(shareDelete ? ShareDelete : 0)' in source
-        assert (
-            'allowDelete,\n            isDirectory || expectSharedWriter,\n'
-            '            allowDelete,\n            expectSharedWriter);'
-        ) in source
-        assert (
-            source.count(
-                'handle, path, false, requireSingleLink, allowDelete, true, false, information'
-            )
-            == 1
-        )
-        assert (
-            source.count(
-                'handle,\n                expected,\n                isDirectory,\n'
-                '                requireSingleLink,\n                allowDelete,\n'
-                '                false,\n                expectSharedWriter,\n'
-                '                information'
-            )
-            == 1
-        )
-        assert (
-            source.count(
-                'singleLinkRequired,\n            false,\n'
-                '            directory || writeAccessRetained || sharedWriterExpected,\n'
-                '            deleteAllowed,\n            sharedWriterExpected))'
-            )
-            == 1
-        )
+        assert 'allowDelete,\n            isDirectory,\n            allowDelete);' in source
+        assert source.count('handle,\n                expected,\n                isDirectory,\n                requireSingleLink,\n                allowDelete,\n                information') == 1
+        assert source.count('singleLinkRequired,\n            false,\n            directory,\n            deleteAllowed))') == 1
+        assert '$maximumPublicationPath = $maximumDerived + ".pending".Length' in source
+        assert '$maximumPublicationPath -ne 236' in source
         assert '"mrie.ir_s1_stop_request.v2"' in source
-    assert coordinator.count('-SharedWriterExpected') == 8
-    assert broker.count('-SharedWriterExpected') == 15
-    for peer_path in (
-        '$barrierPath',
-        '$predecessorTimeoutPath',
-        '$leasePath',
-        '$deadlinePath',
-        '$prestartPath',
-        '$cleanupReadyPath',
-        '$timeoutPath',
-    ):
-        assert re.search(
-            rf'(?:Read-StrictJson|Add-RetainedPathIdentity)[\s\S]{{0,300}}'
-            rf'-Path {re.escape(peer_path)}[\s\S]{{0,300}}-SharedWriterExpected',
-            coordinator,
-        )
-    for peer_path in (
-        '$requestFull',
-        '$authorizationPath',
-        '$recordContractPath',
-        '$candidateIdentityPath',
-        '$bootstrapPath',
-        '$ChildReadyPath',
-        '$consumedPath',
-        '$runningPath',
-    ):
-        assert re.search(
-            rf'(?:Read-StrictJson|Add-RetainedPathIdentity)[\s\S]{{0,300}}'
-            rf'-Path {re.escape(peer_path)}[\s\S]{{0,300}}-SharedWriterExpected',
-            broker,
-        )
-    for shared_writer_snippet in ('$stop = Read-StrictJson -Path $Path -SharedWriterExpected', '$processTempCleanup = Read-StrictJson `\n            -Path $cleanupPath `\n            -SharedWriterExpected', '$output = Read-StrictJson `\n                -Path $outputPath `\n                -SharedWriterExpected', '$complete = Read-StrictJson `\n                -Path $completePath `\n                -SharedWriterExpected', '$rejection = Read-StrictJson `\n                    -Path $rejectedPath `\n                    -SharedWriterExpected', '$syntheticCleanup = Read-StrictJson `\n            -Path $syntheticCleanupPath `\n            -SharedWriterExpected'):
-        assert shared_writer_snippet in broker
+    assert 'SharedWriterExpected' not in combined
+    assert '-SharedWriterExpected' not in combined
     assert '-not $cleanupPublishedLocally -and' in broker
     assert '$processTempCleanup = Read-StrictJson -Path $cleanupPath' in broker
     assert 'if ($syntheticCleanupPublishedLocally)' in broker
@@ -3368,7 +3324,7 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     assert not any(BOUNDARY_BASE.glob('ir-s1-test-invalid-*'))""",
         # CANDIDATE30_REMAINING_SOURCE_CHUNKS
     )
-    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 95961:
+    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 94432:
         return False
     expected_remaining_name_set = frozenset(expected_remaining_function_names)
     if len(expected_remaining_name_set) != 23 or expected_governed_name_set.intersection(
@@ -4137,7 +4093,7 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "70A79C27E7B3C19CB7FE3A33124C950945C56B4BBC8D36584EF22D4881EBAA98"
+        "FFE5B840A3FE4DF7AC2A953A8F8C42827E4DFF5831318F3B9ED12CC8918318F3"
     ):
         return False
     try:
@@ -6912,6 +6868,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         transitioned_phase = phase.replace(lifecycle_anchor, target_anchor, 1)
         assert _current_candidate_lifecycle_state(transitioned_phase) == target_state
         assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_43_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_42_REJECTION_ANCHOR) == 1
@@ -6960,6 +6917,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_43_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_42_REJECTION_ANCHOR) == 1
@@ -6969,7 +6927,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 45 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 46 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

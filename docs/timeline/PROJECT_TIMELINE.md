@@ -4477,3 +4477,52 @@ This file is append-only after its initial creation. Future entries may add veri
   NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or
   Tier 1 authority exists. Exact evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_45_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_45_static_freeze.md).
+
+## October 1, 2026 — Candidate 45 rejected by fresh exact-byte review
+
+- Fresh independent GPT-5.6 Sol / Ultra review of exact commit
+  `746ec10fc228cd2216af31db9aa4fe7de2fdf3df`, parent
+  `ce8c3faf869d155f8de717e4d00a9ade4c2cfbb8`, tree
+  `4c11e696346f099ac3e73c689241e8e82c12bcf4`, and exact 1,175-byte compact
+  manifest SHA-256 `DB6424AE449ADCE317466EA1FA6D484C9F2D270993FE966D01520D4187F6A0F8`
+  returned `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`.
+- Both create-once publishers exposed the governed final pathname before all
+  bytes were written, durably flushed, and closed. Candidate 45's peer-reader
+  exception allowed a trusted interleaving to open an empty, prefix-only, or
+  pre-flush record and falsely fail the mandatory entry.
+- All other exact identities, lifecycle states, negative mutations, source
+  fingerprints, selector/command inventories, coverage policy, aggregates,
+  whitespace, timeline, and residue checks reconciled. No candidate behavior
+  or compiler ran. Candidate 45 is rejected, unexecuted, not accepted, and
+  prohibited from execution. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_45_rejection.md`](../manifests/ir_s1_replacement_full_candidate_45_rejection.md).
+
+## October 1, 2026 — Candidate 46 bounded static correction frozen
+
+- After the exact Candidate 45 rejection and bounded next action were stated,
+  the user said exactly `cpntinue`. Under the standing context-bound
+  convention, this authorized only the Candidate 45 rejection record; the
+  one-P1 atomic-publication correction and matching static regressions;
+  repinning, static/parse-only verification, governance recording, exact
+  Candidate 46 freeze, and the evidence commit.
+- Candidate 46 writes and durably flushes each ordinary create-once record
+  under an exclusive same-directory `.pending` name, closes the writer, then
+  publishes by a no-replace `MOVEFILE_WRITE_THROUGH` atomic move and retains
+  only a strict final read identity. The shared-writer capability and all 23
+  explicit uses are removed. The maximum staged path is bound at 236
+  characters under the 240-character hard ceiling.
+- The exact nine-file compact manifest is 1,175 bytes at SHA-256
+  `A1BD5DBC48E5208DCAD50E1A6D81F3B93F0660D0D2A669447ED1673B030A61D5`.
+  The pending `CURRENT_PHASE.md` is 183,013 bytes at SHA-256
+  `37E30E92173E0D8BED9D6FC00D61D36A128EEE3252777B01323325CDE7A2FE1C`;
+  its 182,967-byte lifecycle-normalized template hashes to
+  `A1343744E17E6C8BBD8BAFA26CC5CDA0DEA82035F787E737D04C45D75E444C3E`.
+- Python AST, all four PowerShell parser-only checks, locked Ruff lint and
+  format, exact lifecycle/source fingerprints, frozen core identities, Git
+  whitespace, and aggregate-preservation boundaries reconciled. No embedded
+  C# compiler, pytest test, doctor, project script, gate, entry path, harness,
+  coordinator, broker, child, or rehearsal ran.
+- Candidate 46 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or
+  Tier 1 authority exists. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_46_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_46_static_freeze.md).
