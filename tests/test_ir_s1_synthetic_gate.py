@@ -22,6 +22,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_45_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_46_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_47_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_48_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -4095,8 +4096,24 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "FFE5B840A3FE4DF7AC2A953A8F8C42827E4DFF5831318F3B9ED12CC8918318F3"
+        "053E9F130681103B3DDF7DA8CAD228F6F52C36B88664C74355C37279DC0E7C11"
     ):
+        return False
+    preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
+        if ([int]$aggregateContract.Candidate -eq 43) {
+            $preservedStateNames = $candidate43StateNames
+        }
+        else {
+            $preservedStateNames =
+                $preservedStateNamesBySchema[[string]$aggregateContract.Schema]
+        }
+        if ($null -eq $preservedStateNames) {
+            throw "Preserved IR-S1 failure evidence selection is invalid."
+        }
+"""
+    if security_source.count(preserved_state_selection) != 1:
+        return False
+    if "$preservedStateNames = if" in security_source:
         return False
     try:
         contract_function = _entry_contract_function(security_source)
@@ -6871,6 +6888,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert _current_candidate_lifecycle_state(transitioned_phase) == target_state
         assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6922,6 +6940,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6933,7 +6952,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 48 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 49 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
@@ -6964,6 +6983,26 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "$candidate43StaleRootCount -ne 1" in security
     assert "$preservedStates.Count -ne 147" in security
     assert "$preservedFailureStates.Contains($stateDirectory)" in security
+    assert (
+        security.count(
+            "        [System.Collections.Generic.List[string]]$preservedStateNames = $null\n"
+            "        if ([int]$aggregateContract.Candidate -eq 43) {\n"
+            "            $preservedStateNames = $candidate43StateNames\n"
+            "        }\n"
+            "        else {\n"
+            "            $preservedStateNames =\n"
+            "                $preservedStateNamesBySchema[[string]$aggregateContract.Schema]\n"
+            "        }\n"
+            "        if ($null -eq $preservedStateNames) {\n"
+            '            throw "Preserved IR-S1 failure evidence selection is invalid."\n'
+            "        }\n"
+        )
+        == 1
+    )
+    assert "$preservedStateNames = if" not in security
+    assert security.find("$preservedStateNames = $candidate43StateNames") < security.find(
+        "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
+    )
     assert '$expectedCheckpoint = "IR-S1 " + [char]0x2014 +' in script
     assert '" Safe Rehearsal Boundary Offline Design and Synthetic Proof"' in script
     assert "$moduleDoctor.current_checkpoint -cne $expectedCheckpoint" in script

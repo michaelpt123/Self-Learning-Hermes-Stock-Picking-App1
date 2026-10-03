@@ -4727,3 +4727,34 @@ This file is append-only after its initial creation. Future entries may add veri
   real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.
   The next bounded action is a new Candidate 49 offline correction and freeze,
   not a Candidate 48 retry.
+
+## October 3, 2026 — Candidate 49 static correction frozen without execution
+
+- Under the user's context-bound `continue`, the bounded Tier 3 correction
+  preserved Candidate 48's retired outcome and all 147 exact failure-evidence
+  roots, repaired only the PowerShell generic-list identity defect, added a
+  matching static regression, rotated the governed lifecycle to Candidate 49,
+  and repinned all affected exact identities.
+- `Get-IrS1PreservedFailureStates` now selects an explicitly typed
+  `List[string]` by ordinary statement, fails closed on `$null`, and only then
+  copies the selected list with `.ToArray()`. The regression requires the
+  corrected block and rejects the former `$preservedStateNames = if` pattern.
+- The exact nine-file ordered compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `A0CCD870F999C7C4CD5FB998AFD65B814F169F875EAF4D7789091273A45038A9`.
+  The complete lifecycle-normalized `CURRENT_PHASE.md` template is 189,723
+  bytes at SHA-256
+  `87B4A45DD3333C090F10D83297011A60563F4374120B1142EC5FDE988D6E159D`.
+- Static-only preparation reconciled all seven lifecycle substitutions, exact
+  semantic and source fingerprints, Python and PowerShell parsing, Ruff lint
+  and formatting, Git whitespace, runtime-residue absence, and all three
+  preserved aggregates: 147 roots, 1,079 files, with the Candidate 33,
+  Candidate 34, and Candidate 43 identities unchanged.
+- No test, project script, gate, doctor, entry path, contract harness,
+  embedded C# compiler, coordinator, broker, child, or rehearsal ran. No
+  network/source, protected-data, `M:`, dependency/environment, elevation,
+  host-security, later-checkpoint, or Tier 1 authority was created or consumed.
+- Candidate 49 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_49_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_49_static_freeze.md).
+  The next step is a fresh independent GPT-5.6 Sol / Ultra read-only exact-byte
+  static review of the final commit. Candidate 48 must not be rerun.

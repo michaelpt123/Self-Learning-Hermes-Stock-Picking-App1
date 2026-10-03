@@ -1469,11 +1469,16 @@ function Get-IrS1PreservedFailureStates {
         [System.StringComparer]::OrdinalIgnoreCase
     )
     foreach ($aggregateContract in $aggregateContracts) {
-        $preservedStateNames = if ([int]$aggregateContract.Candidate -eq 43) {
-            $candidate43StateNames
+        [System.Collections.Generic.List[string]]$preservedStateNames = $null
+        if ([int]$aggregateContract.Candidate -eq 43) {
+            $preservedStateNames = $candidate43StateNames
         }
         else {
-            $preservedStateNamesBySchema[[string]$aggregateContract.Schema]
+            $preservedStateNames =
+                $preservedStateNamesBySchema[[string]$aggregateContract.Schema]
+        }
+        if ($null -eq $preservedStateNames) {
+            throw "Preserved IR-S1 failure evidence selection is invalid."
         }
         if ($preservedStateNames.Count -eq 0) {
             throw "Candidate $($aggregateContract.Candidate) preserved failure evidence is required."
