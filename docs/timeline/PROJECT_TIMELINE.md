@@ -4696,3 +4696,34 @@ This file is append-only after its initial creation. Future entries may add veri
   data, `M:`, dependency/environment, elevation, real host-security, later-
   checkpoint, live, external, destructive, brokerage, or Tier 1 authority was
   created or consumed.
+
+## October 3, 2026 — Candidate 48 execution failed during initial security and is retired
+
+- From clean authorization commit
+  `5f88f5428e23d517cb823d029fd36ca2d54c58f2`, the one exact command ran once:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The command exited 1 after 96.1 seconds during initial security.
+  `Get-IrS1PreservedFailureStates` failed because lines 1472–1477 emitted the
+  selected `List[string]` through PowerShell's success stream, unrolling it
+  into strings before line 1485 called `.ToArray()`. The resulting
+  `System.String` method error is at least one P1 mandatory-entry blocker.
+- The stop occurred before `pip check`, the 68-selector focused gate,
+  coordinator, broker, synthetic child, rehearsal, coverage, lint, type check,
+  doctor, or final security. Their runtime status is `DATA_INSUFFICIENT`.
+- Post-stop reconciliation found clean Git, all nine exact candidate
+  identities, the exact 1,175-byte ordered manifest, no focused or coverage-
+  check residue, no new Candidate 48 state root, and all three preserved
+  failure aggregates exact across 147 roots and 1,079 files.
+- Candidate 48 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED /
+  NO_TIER_1_AUTHORITY`. No retry, workaround, alternate invocation, or
+  diagnostic execution is authorized. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_48_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_48_execution_outcome.md).
+- No network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.
+  The next bounded action is a new Candidate 49 offline correction and freeze,
+  not a Candidate 48 retry.
