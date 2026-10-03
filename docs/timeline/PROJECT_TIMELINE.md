@@ -5138,3 +5138,39 @@ This file is append-only after its initial creation. Future entries may add veri
   [`../manifests/ir_s1_replacement_full_candidate_53_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_53_acceptance.md).
   A separate exact user decision and governance record are required before one
   bounded offline execution may begin.
+
+## October 3, 2026 — Candidate 53 separately authorized for one exact bounded offline execution
+
+- After Candidate 53's exact approval and acceptance, the accepted candidate
+  commit, acceptance commit, ordered-manifest identity, exact command, scope,
+  one-attempt semantics, and exclusions were stated. The user then stated
+  exactly: "continue and you have full authority to continue until phase 3 is
+  completed". In the immediate exact context, this separately authorizes one
+  exact invocation of:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The authorization is bound to accepted Candidate 53 commit
+  `00f8faf286bb4a82e313e63e1d575d161c5188f9`, acceptance commit
+  `67c66ac93e55bcb08b891a3de6945d6ec63724ea`, exact 1,175-byte ordered-
+  manifest SHA-256
+  `5B273F8F4B9D1DE7488D9B0751F3CEA2AA46F0F67314DFFC9F202EE454AE5876`,
+  and exact 197,408-byte normalized phase-template SHA-256
+  `0EEE8E1EADAD0411D4A5ECC30FA332F31E04E8E29574C23D9DF88CB28528D582`.
+- Candidate 53 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. Its one attempt closes once Windows
+  PowerShell or project code begins, regardless of terminal outcome. No
+  Candidate 53 retry, workaround, alternate invocation, or diagnostic
+  execution is authorized.
+- Exact scope, mandatory preflight, success evidence, one-attempt semantics,
+  all four preserved aggregate identities, and exclusions are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_53_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_53_execution_authorization.md).
+- The broader continuation direction governs later project-local offline work
+  after the terminal result but creates no standing Tier 1, live, external,
+  host-security, protected-data, `M:`, network, or later-checkpoint authority.
+- No Candidate 53 execution, test, doctor, project script, gate, entry path,
+  harness, coordinator, broker, child, rehearsal, or compiler ran while this
+  documentation-only authorization was recorded.
