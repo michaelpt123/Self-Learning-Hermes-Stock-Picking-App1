@@ -4758,3 +4758,35 @@ This file is append-only after its initial creation. Future entries may add veri
   [`../manifests/ir_s1_replacement_full_candidate_49_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_49_static_freeze.md).
   The next step is a fresh independent GPT-5.6 Sol / Ultra read-only exact-byte
   static review of the final commit. Candidate 48 must not be rerun.
+
+## October 3, 2026 — Candidate 49 independently approved and accepted without execution authority
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review used three
+  independent tracks plus root reconciliation and returned `APPROVE /
+  ZERO_P1 / ZERO_P2 / ZERO_P3` for exact commit
+  `e359c71f933add5d9fa8010d6df55f292afbae24`, parent
+  `85fee5154c4baad37eb574f7ad71126c18022ca7`, tree
+  `4f9ea39d9fdf068fb993e2a5ab7ba6041e857c23`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `A0CCD870F999C7C4CD5FB998AFD65B814F169F875EAF4D7789091273A45038A9`.
+- The review reconciled all nine ordinary Git blobs and worktree bytes; the
+  exact normalized phase template and all seven lifecycle substitutions;
+  semantic and source fingerprints; the corrected typed-list identity and
+  static regression; atomic staged publication and strict final retention;
+  shared-writer removal and the 236-character staged-path bound; selector,
+  command, and coverage inventories; all three preserved aggregates; Git
+  whitespace; append-only chronology; residue absence; and the clean checkout.
+- After the approval verdict and acceptance-only effort boundary were stated,
+  the user stated: "continue and are we getting closer to finishing this phase?
+  You can just type the reply to this while you're working. You don't need to
+  stop or wait til the end". Under the established context-bound convention,
+  this accepts only the exact reviewed Candidate 49 commit and manifest.
+- Candidate 49 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / UNEXECUTED /
+  EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`. Acceptance creates
+  no test, gate, doctor, entry-path, harness, coordinator, broker, child,
+  rehearsal, network/source, protected-data, `M:`, dependency/environment,
+  elevation, real host-security, later-checkpoint, or Tier 1 authority.
+- Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_49_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_49_acceptance.md).
+  A separate exact user decision and governance record are required before one
+  bounded offline execution may begin.
