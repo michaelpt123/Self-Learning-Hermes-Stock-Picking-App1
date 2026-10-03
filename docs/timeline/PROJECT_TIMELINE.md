@@ -4629,3 +4629,35 @@ This file is append-only after its initial creation. Future entries may add veri
   NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`; no acceptance, execution, or
   Tier 1 authority exists. Exact evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_48_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_48_static_freeze.md).
+
+## October 2, 2026 — Candidate 48 independently approved and explicitly accepted
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review used three
+  independent tracks plus root reconciliation and returned `APPROVE /
+  ZERO_P1 / ZERO_P2 / ZERO_P3` for exact commit
+  `5e8741021c898a41efc233886e9904fcf97d58b4`, parent
+  `be6ad13575cfeb4ae580d9347aeb855bd4fffed6`, tree
+  `0e2e3a30c6f7be928e35382df640eacc8a890d06`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `C35049D5D495E8EA3BAE7E6BC644194176CA196882E4884663E79310AB47F776`.
+- The review reconciled all nine ordinary Git blobs and worktree bytes, the
+  exact 187,875-byte normalized canonical phase template at SHA-256
+  `2038B2E3C878191DF28D48F7354D738626DCD771E4A2AF63F7635D3BE3EAE5D3`,
+  all seven lifecycle substitutions, declared semantic and source
+  fingerprints, atomic staged publication and strict final retention,
+  complete shared-writer removal, selector and command inventories,
+  coverage/no-omit policy, all three preserved failure aggregates,
+  append-only history, residue absence, and a clean checkout.
+- After the exact approval verdict and the stated effort-level boundary, the
+  user was asked to switch to Standard and say continue to record approval and
+  acceptance only. The user stated exactly: `ok, please continue until you
+  need me to change effort levels`. Under the established context-bound
+  convention, this accepts only the exact Candidate 48 commit and ordered
+  manifest. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_48_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_48_acceptance.md).
+- Candidate 48 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / UNEXECUTED /
+  EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`. Acceptance creates
+  no test, project script, gate, doctor, entry path, harness, coordinator,
+  broker, child, rehearsal, compiler, network/source, protected-data, `M:`,
+  dependency/environment, elevation, real host-security, later-checkpoint, or
+  Tier 1 authority. No authority was consumed.
