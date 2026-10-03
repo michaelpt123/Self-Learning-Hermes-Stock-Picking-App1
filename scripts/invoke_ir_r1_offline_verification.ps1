@@ -689,7 +689,8 @@ function Assert-IrS1StateCapacity {
     $maximumDerived = [int](($derivedPaths | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum)
     $mutableSentinel = Join-Path $root "mutable-backend-swap\retained-original.json"
     $batchSentinel = Join-Path $root "continuous-revalidation-batch-0040.json"
-    $maximumPublicationPath = $maximumDerived + ".pending".Length
+    $maximumPublicationPath = ($maximumMutablePath + ".pending").Length
+    $prospectivePublicationPath = $maximumDerived + ".pending".Length
     if (
         $maximumRoot.Length -ne 184 -or
         $maximumBatchPath.Length -ne 224 -or
@@ -700,7 +701,8 @@ function Assert-IrS1StateCapacity {
         $maximumDerived -ne $mutableSentinel.Length -or
         $maximumDerived -gt $capacityMaximumDerivedPathCharacters -or
         $maximumPublicationPath -ne 236 -or
-        $maximumPublicationPath -gt $capacityHardPathCharacters
+        $maximumPublicationPath -gt $capacityHardPathCharacters -or
+        $prospectivePublicationPath -gt $capacityHardPathCharacters
     ) {
         throw "The evidence path capacity is infeasible before state-root creation."
     }
@@ -2190,7 +2192,7 @@ try {
                 -Identity $specification.Identity `
                 -RequireSingleLink ([bool]$specification.RequireSingleLink)
         }
-    ) | Sort-Object -Property role
+    ) | Sort-Object -Property { [string]$_['role'] }
     $governingIdentityManifest = [ordered]@{
         identities = @($governingIdentities)
         schema = "mrie.ir_s1_governing_identity_manifest.v1"

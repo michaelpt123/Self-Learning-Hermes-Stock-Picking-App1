@@ -4901,3 +4901,71 @@ This file is append-only after its initial creation. Future entries may add veri
   static review of the final commit. Candidate 49 must not be rerun.
 - No network/source, protected-data, `M:`, dependency/environment, elevation,
   real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.
+
+## October 3, 2026 — Candidate 50 rejected with five P1 findings
+
+- A fresh independent GPT-5.6 Sol / Ultra read-only exact-byte static review
+  reconciled Candidate 50 commit
+  `119a21e051e6aea20733ed4355fb13c2fe685fbc`, parent
+  `8b1b91dbf88d4395edb817f1a8ff9a6979c744ee`, tree
+  `9f86a5a2143cd270056eaaaa85e78443ee4f9611`, and exact 1,175-byte
+  compact-manifest SHA-256
+  `3855F95AEB5327AE54D96B07AC3E03F4350AC9F9CEC136AD175CC63DA6C676FF`.
+- The final verdict is `REJECT / FIVE_P1 / ZERO_P2 / ZERO_P3`:
+  1. the mandatory `Test-IrS1EntryContracts` fingerprint was stale;
+  2. both capacity copies required every actual staged path to equal the
+     236-character canonical maximum;
+  3. the broker compared equivalent Windows runtime paths case-sensitively;
+  4. governing `OrderedDictionary` records were not canonically sorted by
+     their `role` keys; and
+  5. the recorded session-fixture cascade cause was temporally impossible.
+- The Candidate 49 topology instead establishes that 47 shorter valid-entry
+  identifiers failed before state-root creation under the erroneous exact-236
+  assertion. The sole maximum-length case created the one preserved root,
+  then encountered the broker's case-sensitive runtime-path guard; its
+  noncanonical governing-role order was the next deterministic blocker.
+- Candidate 50 is rejected, unexecuted, not accepted, and prohibited from
+  execution. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_50_rejection.md`](../manifests/ir_s1_replacement_full_candidate_50_rejection.md).
+- No test, project script, gate, doctor, entry path, harness, coordinator,
+  broker, embedded C# compiler, rehearsal, network/source, protected-data,
+  `M:`, dependency/environment, elevation, host-security, later-checkpoint,
+  brokerage, or Tier 1 action occurred.
+
+## October 3, 2026 — Candidate 51 startup-blocker correction frozen without execution
+
+- Under the user's explicit instruction to continue through successive
+  candidates at GPT-5.6 Sol / Ultra, the bounded Tier 3 correction recorded
+  Candidate 50's rejection and preserved all 148 exact failure-evidence roots.
+- Both capacity copies now bind the canonical maximum staged path to exactly
+  236 characters and separately require each actual staged path to remain at
+  or below the 240-character hard ceiling. Both static mirrors prohibit the
+  former actual-path-equals-236 expression.
+- The broker now compares exact normalized Windows PowerShell operands with
+  `OrdinalIgnoreCase`; the coordinator now sorts governing records with the
+  explicit dictionary lookup `Sort-Object -Property { [string]$_['role'] }`.
+  Static regressions bind both corrections and prohibit the prior forms.
+- The corrected current record no longer claims that Candidate 49's root,
+  which was created later in the run, caused the session fixture's earlier
+  setup. The separate-root admission remains mandatory for later sessions.
+- Candidate 46's exclusive same-directory staged write, durable flush, writer
+  close, no-replace write-through move, strict final retention, and complete
+  shared-writer removal remain unchanged.
+- The exact nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `5161D6F896746914A8ECBC6646E46F14A53E900DC42E965E4A32E5E1B672F60A`.
+  The complete lifecycle-normalized `CURRENT_PHASE.md` template is 192,701
+  bytes at SHA-256
+  `0CF9B7EF4B13A2C1F4857F5B1A420D7B64F06C9C8CE0B605DB5F21DEFC1E3201`.
+- Static-only preparation reconciled all seven lifecycle substitutions,
+  lifecycle/semantic/source fingerprints, Python and PowerShell parsing,
+  locked Ruff lint and formatting, all four exact disjoint aggregates, and
+  the atomic-publication invariants. No test, project script, gate, doctor,
+  entry path, contract harness, embedded C# compiler, coordinator, broker,
+  child, or rehearsal ran.
+- Candidate 51 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_51_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_51_static_freeze.md).
+  The next action is a fresh independent GPT-5.6 Sol / Ultra read-only exact-
+  byte review of the final evidence commit.
+- No network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.

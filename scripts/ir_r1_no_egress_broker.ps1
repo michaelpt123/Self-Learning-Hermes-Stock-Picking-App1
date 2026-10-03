@@ -607,7 +607,8 @@ function Assert-IrS1StateCapacity {
     $maximumDerived = [int](($derivedPaths | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum)
     $mutableSentinel = Join-Path $root "mutable-backend-swap\retained-original.json"
     $batchSentinel = Join-Path $root "continuous-revalidation-batch-0040.json"
-    $maximumPublicationPath = $maximumDerived + ".pending".Length
+    $maximumPublicationPath = ($maximumMutablePath + ".pending").Length
+    $prospectivePublicationPath = $maximumDerived + ".pending".Length
     if (
         $maximumRoot.Length -ne 184 -or
         $maximumBatchPath.Length -ne 224 -or
@@ -618,7 +619,8 @@ function Assert-IrS1StateCapacity {
         $maximumDerived -ne $mutableSentinel.Length -or
         $maximumDerived -gt $capacityMaximumDerivedPathCharacters -or
         $maximumPublicationPath -ne 236 -or
-        $maximumPublicationPath -gt $capacityHardPathCharacters
+        $maximumPublicationPath -gt $capacityHardPathCharacters -or
+        $prospectivePublicationPath -gt $capacityHardPathCharacters
     ) {
         throw "The evidence path capacity is infeasible before state-root creation."
     }
@@ -1824,7 +1826,11 @@ $actualPowerShellRuntimePath = [System.IO.Path]::GetFullPath((Join-Path $PSHOME 
 $expectedPowerShellRuntimePath = [System.IO.Path]::GetFullPath(
     (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe")
 )
-if ($actualPowerShellRuntimePath -cne $expectedPowerShellRuntimePath) {
+if (-not [string]::Equals(
+    $actualPowerShellRuntimePath,
+    $expectedPowerShellRuntimePath,
+    [System.StringComparison]::OrdinalIgnoreCase
+)) {
     throw "The broker is not hosted by the frozen Windows PowerShell runtime."
 }
 $expectedGoverningIdentityPaths = [ordered]@{

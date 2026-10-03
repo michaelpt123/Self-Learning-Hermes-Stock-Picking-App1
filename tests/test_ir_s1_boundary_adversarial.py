@@ -4850,11 +4850,24 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             )
             == 1
         )
-        assert '$maximumPublicationPath = $maximumDerived + ".pending".Length' in source
+        assert '$maximumPublicationPath = ($maximumMutablePath + ".pending").Length' in source
+        assert '$prospectivePublicationPath = $maximumDerived + ".pending".Length' in source
         assert "$maximumPublicationPath -ne 236" in source
+        assert "$prospectivePublicationPath -gt $capacityHardPathCharacters" in source
+        assert '$maximumPublicationPath = $maximumDerived + ".pending".Length' not in source
         assert '"mrie.ir_s1_stop_request.v2"' in source
     assert "SharedWriterExpected" not in combined
     assert "-SharedWriterExpected" not in combined
+    assert ") | Sort-Object -Property { [string]$_['role'] }" in coordinator
+    assert ") | Sort-Object -Property role" not in coordinator
+    assert (
+        "if (-not [string]::Equals(\n"
+        "    $actualPowerShellRuntimePath,\n"
+        "    $expectedPowerShellRuntimePath,\n"
+        "    [System.StringComparison]::OrdinalIgnoreCase\n"
+        ")) {"
+    ) in broker
+    assert "$actualPowerShellRuntimePath -cne $expectedPowerShellRuntimePath" not in broker
     assert "-not $cleanupPublishedLocally -and" in broker
     assert "$processTempCleanup = Read-StrictJson -Path $cleanupPath" in broker
     assert "if ($syntheticCleanupPublishedLocally)" in broker

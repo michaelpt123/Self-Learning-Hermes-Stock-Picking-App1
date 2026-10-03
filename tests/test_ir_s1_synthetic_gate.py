@@ -24,6 +24,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_47_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_48_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_49_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -769,16 +770,16 @@ EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synt
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
-        212054,
-        "9D3019E146F379DFE83B49FCDC79DF6BE923B7D0B8AF86C34BCF9851FD6D3F53",
+        212220,
+        "6CB4ABAD89FB6A8C9B516673E3241208B0A44B6458E36D387650DD722A265117",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        363099,
-        "4870329F94487F464D9E5D9A217978152E3111D6868E01DFA4E3201F40477415",
+        363326,
+        "D926D31595E1E962DD1D4053C4092BF9442CFC1E2922BA060DF272E9A15D29FE",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        213316,
-        "0616D89EF53A8A9871A92FB2B359B52039D95432EAFED1B845EA25EB5D09EA43",
+        214065,
+        "4EF903B758436C5C770D569E4EB0E9CB0D1D210FB33A4C9FB4256652ECC4C8C9",
     ),
 }
 
@@ -1056,10 +1057,10 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     except SyntaxError:
         return False
     module_ast_bytes = ast.dump(tree).encode("utf-8")
-    if len(module_ast_bytes) != 582299:
+    if len(module_ast_bytes) != 583533:
         return False
     if hashlib.sha256(module_ast_bytes).hexdigest().upper() != (
-        "0F79910E39C546BB0D20B5B8B5A3051B3E26D1D15354BDF37C2F7339CBC2456D"
+        "8ACAB3F8614093DBBC5685CA49F2FDD90B7FE3DE285196771050224D21F61856"
     ):
         return False
     return _parent_death_cleanup_structure_is_exact(tree)
@@ -3274,11 +3275,18 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         assert 'allowDelete,\n            isDirectory,\n            allowDelete);' in source
         assert source.count('handle,\n                expected,\n                isDirectory,\n                requireSingleLink,\n                allowDelete,\n                information') == 1
         assert source.count('singleLinkRequired,\n            false,\n            directory,\n            deleteAllowed))') == 1
-        assert '$maximumPublicationPath = $maximumDerived + ".pending".Length' in source
+        assert '$maximumPublicationPath = ($maximumMutablePath + ".pending").Length' in source
+        assert '$prospectivePublicationPath = $maximumDerived + ".pending".Length' in source
         assert '$maximumPublicationPath -ne 236' in source
+        assert '$prospectivePublicationPath -gt $capacityHardPathCharacters' in source
+        assert '$maximumPublicationPath = $maximumDerived + ".pending".Length' not in source
         assert '"mrie.ir_s1_stop_request.v2"' in source
     assert 'SharedWriterExpected' not in combined
     assert '-SharedWriterExpected' not in combined
+    assert ") | Sort-Object -Property { [string]$_['role'] }" in coordinator
+    assert ') | Sort-Object -Property role' not in coordinator
+    assert 'if (-not [string]::Equals(\n    $actualPowerShellRuntimePath,\n    $expectedPowerShellRuntimePath,\n    [System.StringComparison]::OrdinalIgnoreCase\n)) {' in broker
+    assert '$actualPowerShellRuntimePath -cne $expectedPowerShellRuntimePath' not in broker
     assert '-not $cleanupPublishedLocally -and' in broker
     assert '$processTempCleanup = Read-StrictJson -Path $cleanupPath' in broker
     assert 'if ($syntheticCleanupPublishedLocally)' in broker
@@ -3328,7 +3336,7 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     assert not any(BOUNDARY_BASE.glob('ir-s1-test-invalid-*'))""",
         # CANDIDATE30_REMAINING_SOURCE_CHUNKS
     )
-    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 94432:
+    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 95121:
         return False
     expected_remaining_name_set = frozenset(expected_remaining_function_names)
     if len(expected_remaining_name_set) != 23 or expected_governed_name_set.intersection(
@@ -4115,7 +4123,7 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "5AFE2C3D5DB0AB4BFAF964DE591CBA202F3F602EEB72EF3A8D26FCDEAE89354B"
+        "07EF6092FC25EA48044BA8CF04C3C39E620A78DD41E2A257C411C3206CA37CA3"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -4142,7 +4150,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "D378C97ADEF661159086B88E6E470933339207B005205A090CB4D0E25D20DD23"
+        "C399DE0C1A6B7D477D783047B488C7F311154556E7BFE4100F38D21153FE4DB8"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -6912,6 +6920,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6965,6 +6974,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6976,7 +6986,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 50 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 51 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
