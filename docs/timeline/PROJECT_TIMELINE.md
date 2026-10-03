@@ -5231,3 +5231,52 @@ This file is append-only after its initial creation. Future entries may add veri
   a new freeze for fresh independent review. No Candidate 54 acceptance,
   execution, network/source, protected-data, `M:`, dependency/environment,
   elevation, real host-security, later-checkpoint, or Tier 1 authority exists.
+
+## October 3, 2026 — Candidate 54 dictionary-key correction frozen without execution
+
+- Under the user's broader project-local offline continuation instruction, the
+  bounded Tier 3 correction records Candidate 53's failed one-attempt outcome
+  and changes the broker's shared exact-field helper so
+  `System.Collections.IDictionary` values are validated through sorted
+  stringified `.Keys`. JSON-derived objects retain the existing sorted
+  `PSObject.Properties.Name` path; the null guard, exact-set comparison, and
+  rejection of missing or extra fields remain unchanged.
+- Exact static regressions bind both value paths and reject the former
+  one-line projection, `.Values` in place of `.Keys`, or removal of the
+  JSON-object fallback. The coordinator helper is unchanged because its
+  current call sites use JSON-derived objects. Deeper broker behavior remains
+  `DATA_INSUFFICIENT` because Candidate 53 stopped before readiness.
+- Candidate 53's distinct immutable aggregate is admitted by its exact frozen
+  `CURRENT_PHASE` identity, failure schema and status, absent terminal,
+  recursive ordinary-file and reparse checks, exact exceptional-root topology,
+  and exact 49-root / 585-file / 1,675,458-byte aggregate identity at
+  127,850-byte manifest SHA-256
+  `66674DA1D7FCE607B23CF09BC13854D4D730B17016AAFA61B4EECF4EAAE4F0EB`.
+  The five disjoint preserved aggregates total 197 roots, 1,674 files, and
+  4,568,812 evidence bytes; none contains `PASS_SYNTHETIC` evidence.
+- The exact Candidate 54 nine-file compact manifest is 1,175 bytes at SHA-256
+  `A8CB0EE2393426D01D037CC76DCC422CD10EFCDD56946A80A1439B7BBFE654B1`.
+  The complete lifecycle-normalized `CURRENT_PHASE.md` template is 199,919
+  bytes at SHA-256
+  `4A5A674824AB401DC912B2839A18BF027F922C5B2C246B29F9869B1C5CE15979`;
+  the pending document is 199,965 bytes at SHA-256
+  `7CA2FDC0AA321E8CF4D59142CB4993138E88CD6CDCA343FE10A570D6A2671254`.
+- Static-only preparation reconciled all seven lifecycle substitutions,
+  exactly five Candidate 54 semantic lines, lifecycle/semantic/source
+  fingerprints, Python and PowerShell parsing, locked Ruff lint and format,
+  the 68-selector 15/53 split, 38/76 command inventories, 90% no-omit coverage
+  policy, all five exact aggregates, and atomic-publication invariants.
+- Candidate 54 preserves Candidate 46's same-directory `.pending`
+  publication, writer flush and close before no-replace
+  `MOVEFILE_WRITE_THROUGH`, strict final retention, complete removal of
+  `SharedWriterExpected` and its 23 former uses, the 236/240 staged-path bound,
+  and the 228-character final-evidence bound.
+- Candidate 54 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_54_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_54_static_freeze.md).
+  The next action is a fresh independent GPT-5.6 Sol / Ultra read-only exact-
+  byte review of the final evidence commit.
+- No test, project script, gate, doctor, entry path, contract harness,
+  embedded C# compiler, coordinator, broker, child, rehearsal, network/source,
+  protected-data, `M:`, dependency/environment, elevation, real host-security,
+  later-checkpoint, brokerage, or Tier 1 action occurred.

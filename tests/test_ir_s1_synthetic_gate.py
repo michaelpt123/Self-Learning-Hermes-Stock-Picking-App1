@@ -27,6 +27,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -776,12 +777,12 @@ FROZEN_CORE_IDENTITIES = {
         "6CB4ABAD89FB6A8C9B516673E3241208B0A44B6458E36D387650DD722A265117",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        363326,
-        "D926D31595E1E962DD1D4053C4092BF9442CFC1E2922BA060DF272E9A15D29FE",
+        363542,
+        "9F3228A0739E3D77455AE7C29A12E2B337ECD8897E5A7984149D3C9D8C8E1AE9",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        214065,
-        "4EF903B758436C5C770D569E4EB0E9CB0D1D210FB33A4C9FB4256652ECC4C8C9",
+        217997,
+        "F085A1F361BA166996CF19B3744F6687D98C6240FB18C291D34DED2515A52F3B",
     ),
 }
 
@@ -1059,10 +1060,10 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     except SyntaxError:
         return False
     module_ast_bytes = ast.dump(tree).encode("utf-8")
-    if len(module_ast_bytes) != 583533:
+    if len(module_ast_bytes) != 594371:
         return False
     if hashlib.sha256(module_ast_bytes).hexdigest().upper() != (
-        "8ACAB3F8614093DBBC5685CA49F2FDD90B7FE3DE285196771050224D21F61856"
+        "65C9034C34C74CE58BE6852DDF6656A3073E2D2A3C5D5137103C39538D692166"
     ):
         return False
     return _parent_death_cleanup_structure_is_exact(tree)
@@ -3598,40 +3599,80 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     ]
     if len(fixture_definitions) != 1:
         return False
-    expected_fixture_source = r"""@pytest.fixture(scope='session', autouse=True)
+    expected_fixture_source = r"""@pytest.fixture(scope="session", autouse=True)
 def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
-    expected_root = Path('C:\\Projects\\Market Rotation Intelligence Engine')
+    expected_root = Path(r"C:\Projects\Market Rotation Intelligence Engine")
     assert ROOT.resolve(strict=True) == expected_root
     root_stat = ROOT.lstat()
     assert not ROOT.is_symlink()
     assert not ROOT.is_junction()
-    assert not getattr(root_stat, 'st_file_attributes', 0) & 1024
-    reports = ROOT / 'reports'
+    assert not getattr(root_stat, "st_file_attributes", 0) & 0x400
+    reports = ROOT / "reports"
     assert reports.is_dir()
     reports_stat = reports.lstat()
     assert not reports.is_symlink()
     assert not reports.is_junction()
-    assert not getattr(reports_stat, 'st_file_attributes', 0) & 1024
+    assert not getattr(reports_stat, "st_file_attributes", 0) & 0x400
     BOUNDARY_BASE.mkdir(exist_ok=True)
     boundary_stat = BOUNDARY_BASE.lstat()
     assert BOUNDARY_BASE.resolve(strict=True).parent == reports.resolve(strict=True)
     assert not BOUNDARY_BASE.is_symlink()
     assert not BOUNDARY_BASE.is_junction()
-    assert not getattr(boundary_stat, 'st_file_attributes', 0) & 1024
-    all_prior_namespaces = sorted((candidate for candidate in BOUNDARY_BASE.iterdir() if candidate.name.startswith('ir-s1-test-')))
-    preserved_failure_namespaces: dict[str, list[Path]] = {'mrie.ir_s1_stop_request.v1': [], 'mrie.ir_s1_stop_request.v2': []}
+    assert not getattr(boundary_stat, "st_file_attributes", 0) & 0x400
+
+    all_prior_namespaces = sorted(
+        candidate
+        for candidate in BOUNDARY_BASE.iterdir()
+        if candidate.name.startswith("ir-s1-test-")
+    )
+    preserved_failure_namespaces: dict[str, list[Path]] = {
+        "mrie.ir_s1_stop_request.v1": [],
+        "mrie.ir_s1_stop_request.v2": [],
+    }
     candidate_43_failure_namespaces: list[Path] = []
     candidate_49_failure_namespaces: list[Path] = []
+    candidate_53_failure_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
-    preserved_failure_file_names = ('process-temp-cleanup.json', 'record-contracts.json', 'state-root-reservation.json', 'stop-request.json', 'stop-slot-claim.json', 'terminal-slot-claim.json')
-    candidate_43_common_file_names = ('authorization.json', 'candidate-identities.json', 'process-temp-cleanup.json', 'record-contracts.json', 'request.json', 'state-root-reservation.json', 'stop-request.json', 'stop-slot-claim.json', 'synthetic-cleanup.json', 'terminal-slot-claim.json')
-    candidate_43_stale_file_names = (*candidate_43_common_file_names, 'unexpected-state.json')
-    candidate_49_failure_state_name = 'ir-s1-test-mutable-backend-replacement-000000000-64cd15dbcc88bc323f8ed56a7bad39ea913ced551193250bafa1828e46ceeb00'
+    preserved_failure_file_names = (
+        "process-temp-cleanup.json",
+        "record-contracts.json",
+        "state-root-reservation.json",
+        "stop-request.json",
+        "stop-slot-claim.json",
+        "terminal-slot-claim.json",
+    )
+    candidate_43_common_file_names = (
+        "authorization.json",
+        "candidate-identities.json",
+        "process-temp-cleanup.json",
+        "record-contracts.json",
+        "request.json",
+        "state-root-reservation.json",
+        "stop-request.json",
+        "stop-slot-claim.json",
+        "synthetic-cleanup.json",
+        "terminal-slot-claim.json",
+    )
+    candidate_43_stale_file_names = (
+        *candidate_43_common_file_names,
+        "unexpected-state.json",
+    )
+    candidate_49_failure_state_name = (
+        "ir-s1-test-mutable-backend-replacement-000000000-"
+        "64cd15dbcc88bc323f8ed56a7bad39ea913ced551193250bafa1828e46ceeb00"
+    )
+    candidate_53_current_phase_sha256 = (
+        "1E27D5B27E4843DA3F070AD759A1782CCA543FB6B1B232C14914BF78B7C09D7C"
+    )
+    candidate_53_parent_death_before_barrier_state_name = (
+        "ir-s1-test-parent-death-before-barrier-"
+        "021dac176ddf11c511b95cd884142d3feedf956d6c2dc5831be432f1edfc3487"
+    )
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
         assert not candidate.is_symlink()
         assert not candidate.is_junction()
-        assert not getattr(candidate_stat, 'st_file_attributes', 0) & 1024
+        assert not getattr(candidate_stat, "st_file_attributes", 0) & 0x400
         assert stat.S_ISDIR(candidate_stat.st_mode)
         assert candidate.resolve(strict=True).parent == BOUNDARY_BASE.resolve(strict=True)
         children = sorted(candidate.iterdir())
@@ -3641,95 +3682,176 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             child_stat = child.lstat()
             assert not child.is_symlink()
             assert not child.is_junction()
-            assert not getattr(child_stat, 'st_file_attributes', 0) & 1024
+            assert not getattr(child_stat, "st_file_attributes", 0) & 0x400
             if stat.S_ISREG(child_stat.st_mode):
                 child_files.append(child)
             else:
                 assert stat.S_ISDIR(child_stat.st_mode)
                 child_directories.append(child)
-        if tuple((child.name for child in child_files)) == preserved_failure_file_names and tuple((child.name for child in child_directories)) == ('synthetic-destination',):
+        candidate_identities_path = candidate / "candidate-identities.json"
+        if candidate_identities_path in child_files:
+            candidate_identities = _read_json(candidate_identities_path)
+            candidate_53_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 197_522,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_53_current_phase_sha256,
+                }
+            ]
+            if len(candidate_53_current_phase_identities) == 1:
+                assert not (candidate / "terminal.json").exists()
+                failure = _read_json(candidate / "failure.json")
+                assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v1"
+                assert failure["status"] == "FAIL_SYNTHETIC"
+                candidate_53_failure_namespaces.append(candidate)
+                continue
+        if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
+            child.name for child in child_directories
+        ) == ("synthetic-destination",):
             assert not list(child_directories[0].iterdir())
-            stop_request = _read_json(candidate / 'stop-request.json')
-            stop_request_schema = stop_request['schema']
+            stop_request = _read_json(candidate / "stop-request.json")
+            stop_request_schema = stop_request["schema"]
             assert stop_request_schema in preserved_failure_namespaces
-            if stop_request_schema == 'mrie.ir_s1_stop_request.v1':
-                assert set(stop_request) == {'authorization_payload_sha256', 'reason', 'schema', 'slot_token'}
+            if stop_request_schema == "mrie.ir_s1_stop_request.v1":
+                assert set(stop_request) == {
+                    "authorization_payload_sha256",
+                    "reason",
+                    "schema",
+                    "slot_token",
+                }
             else:
-                assert set(stop_request) == {'authorization_payload_sha256', 'failure_diagnostic', 'reason', 'schema', 'slot_token'}
-                assert stop_request['failure_diagnostic']['schema'] == 'mrie.ir_s1_coordinator_failure_diagnostic.v1'
+                assert set(stop_request) == {
+                    "authorization_payload_sha256",
+                    "failure_diagnostic",
+                    "reason",
+                    "schema",
+                    "slot_token",
+                }
+                assert stop_request["failure_diagnostic"]["schema"] == (
+                    "mrie.ir_s1_coordinator_failure_diagnostic.v1"
+                )
             preserved_failure_namespaces[stop_request_schema].append(candidate)
             continue
-        candidate_file_names = tuple((child.name for child in child_files))
-        if not child_directories and candidate_file_names in {candidate_43_common_file_names, candidate_43_stale_file_names}:
-            stop_request = _read_json(candidate / 'stop-request.json')
-            assert stop_request['schema'] == 'mrie.ir_s1_stop_request.v2'
-            request = _read_json(candidate / 'request.json')
-            scenario = request['authorization']['authorization_payload']['scenario']
+        candidate_file_names = tuple(child.name for child in child_files)
+        if not child_directories and candidate_file_names in {
+            candidate_43_common_file_names,
+            candidate_43_stale_file_names,
+        }:
+            stop_request = _read_json(candidate / "stop-request.json")
+            assert stop_request["schema"] == "mrie.ir_s1_stop_request.v2"
+            request = _read_json(candidate / "request.json")
+            scenario = request["authorization"]["authorization_payload"]["scenario"]
             if candidate.name == candidate_49_failure_state_name:
                 assert candidate_file_names == candidate_43_common_file_names
-                assert scenario == 'mutable_backend_replacement'
+                assert scenario == "mutable_backend_replacement"
                 candidate_49_failure_namespaces.append(candidate)
                 continue
-            assert (candidate_file_names == candidate_43_stale_file_names) is (scenario == 'stale_state')
+            assert (candidate_file_names == candidate_43_stale_file_names) is (
+                scenario == "stale_state"
+            )
             candidate_43_failure_namespaces.append(candidate)
             continue
         assert not child_directories
         for child in child_files:
-            assert child.suffix == '.json'
+            assert child.suffix == ".json"
             assert child.name == child.name.lower()
         prior_namespaces.append(candidate)
-        request = _read_json(candidate / 'request.json')
-        payload = request['authorization']['authorization_payload']
-        rehearsal_id = payload['authorization_id']
-        scenario = payload['scenario']
-        assert rehearsal_id.startswith('ir-s1-test-')
+        request = _read_json(candidate / "request.json")
+        payload = request["authorization"]["authorization_payload"]
+        rehearsal_id = payload["authorization_id"]
+        scenario = payload["scenario"]
+        assert rehearsal_id.startswith("ir-s1-test-")
         assert candidate == _state_root(rehearsal_id, scenario)
-        terminal_path = candidate / 'terminal.json'
+        terminal_path = candidate / "terminal.json"
         if terminal_path.exists():
             terminal = _read_json(terminal_path)
             _assert_common_terminal(candidate, terminal, scenario)
             _assert_output_slot_claims(candidate, terminal)
             _assert_record_contract_and_authorization(candidate)
-            if scenario == 'parent_death' or scenario not in {case[0] for case in PARENT_DEATH_CASES}:
+            if scenario == "parent_death" or scenario not in {
+                case[0] for case in PARENT_DEATH_CASES
+            }:
                 _assert_lease_chain(candidate, scenario)
             if scenario in {case[0] for case in PARENT_DEATH_CASES}:
-                fake_disposition = 'NO_INSTANCES_CREATED' if scenario == 'parent_death_before_barrier' else 'EXACT_INSTANCES_REMOVED'
-                _assert_cleanup_evidence(candidate, scenario=scenario, fake_disposition=fake_disposition, fake_remaining=0, cleanup_writer='BROKER_AFTER_COORDINATOR_LOSS')
+                fake_disposition = (
+                    "NO_INSTANCES_CREATED"
+                    if scenario == "parent_death_before_barrier"
+                    else "EXACT_INSTANCES_REMOVED"
+                )
+                _assert_cleanup_evidence(
+                    candidate,
+                    scenario=scenario,
+                    fake_disposition=fake_disposition,
+                    fake_remaining=0,
+                    cleanup_writer="BROKER_AFTER_COORDINATOR_LOSS",
+                )
             _assert_evidence_inventory(candidate, terminal)
-            output_manifest = candidate / 'rehearsal-output-manifest.json'
+            output_manifest = candidate / "rehearsal-output-manifest.json"
             if output_manifest.exists():
-                _assert_output_manifest(candidate, output_manifest.read_bytes() + b'\n')
+                _assert_output_manifest(
+                    candidate,
+                    output_manifest.read_bytes() + b"\n",
+                )
         else:
             assert scenario in BOUNDED_FAILURE_SCENARIOS
             _assert_bounded_failure(candidate, BOUNDED_FAILURE_DETAILS[scenario])
-            cleanup_writer = 'COORDINATOR' if scenario == 'unexpected_evidence_artifact' else 'COORDINATOR_AFTER_FAILURE'
+            cleanup_writer = (
+                "COORDINATOR"
+                if scenario == "unexpected_evidence_artifact"
+                else "COORDINATOR_AFTER_FAILURE"
+            )
             _assert_local_cleanup_evidence(candidate, cleanup_writer)
-        for evidence_path in candidate.glob('*.json'):
+        for evidence_path in candidate.glob("*.json"):
             record = _read_json(evidence_path)
-            for key in ('broker_pid', 'coordinator_pid', 'process_id'):
+            for key in ("broker_pid", "coordinator_pid", "process_id"):
                 if key in record:
                     _wait_for_process_exit(int(record[key]), timeout=0)
-    aggregate_contracts = {'mrie.ir_s1_stop_request.v1': (596618, '767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77'), 'mrie.ir_s1_stop_request.v2': (622248, 'D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8')}
+
+    aggregate_contracts = {
+        "mrie.ir_s1_stop_request.v1": (
+            596_618,
+            "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77",
+        ),
+        "mrie.ir_s1_stop_request.v2": (
+            622_248,
+            "D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8",
+        ),
+    }
     for stop_request_schema, (expected_bytes, expected_sha256) in aggregate_contracts.items():
         failure_namespaces = preserved_failure_namespaces[stop_request_schema]
         assert failure_namespaces
         failure_manifest = []
         for candidate in sorted(failure_namespaces):
-            for evidence_path in sorted(candidate.glob('*.json')):
+            for evidence_path in sorted(candidate.glob("*.json")):
                 evidence_bytes = evidence_path.read_bytes()
-                failure_manifest.append({'path': f'{candidate.name}/{evidence_path.name}', 'bytes': len(evidence_bytes), 'sha256': hashlib.sha256(evidence_bytes).hexdigest().upper()})
-        failure_manifest_bytes = json.dumps(failure_manifest, separators=(',', ':')).encode('utf-8')
+                failure_manifest.append(
+                    {
+                        "path": f"{candidate.name}/{evidence_path.name}",
+                        "bytes": len(evidence_bytes),
+                        "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                    }
+                )
+        failure_manifest_bytes = json.dumps(
+            failure_manifest,
+            separators=(",", ":"),
+        ).encode("utf-8")
         assert len(failure_namespaces) == 49
         assert len(failure_manifest) == 294
-        assert sum((item['bytes'] for item in failure_manifest)) == expected_bytes
-        assert len(failure_manifest_bytes) == 64877
+        assert sum(item["bytes"] for item in failure_manifest) == expected_bytes
+        assert len(failure_manifest_bytes) == 64_877
         assert hashlib.sha256(failure_manifest_bytes).hexdigest().upper() == expected_sha256
+
     candidate_43_manifest = []
     candidate_43_common_roots = 0
     candidate_43_stale_roots = 0
     for candidate in sorted(candidate_43_failure_namespaces):
-        evidence_paths = sorted(candidate.glob('*.json'))
-        evidence_names = tuple((path.name for path in evidence_paths))
+        evidence_paths = sorted(candidate.glob("*.json"))
+        evidence_names = tuple(path.name for path in evidence_paths)
         if evidence_names == candidate_43_common_file_names:
             candidate_43_common_roots += 1
         else:
@@ -3737,32 +3859,108 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             candidate_43_stale_roots += 1
         for evidence_path in evidence_paths:
             evidence_bytes = evidence_path.read_bytes()
-            candidate_43_manifest.append({'path': f'{candidate.name}/{evidence_path.name}', 'bytes': len(evidence_bytes), 'sha256': hashlib.sha256(evidence_bytes).hexdigest().upper()})
-    candidate_43_manifest_bytes = json.dumps(candidate_43_manifest, separators=(',', ':')).encode('utf-8')
+            candidate_43_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_43_manifest_bytes = json.dumps(
+        candidate_43_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
     assert len(candidate_43_failure_namespaces) == 49
     assert candidate_43_common_roots == 48
     assert candidate_43_stale_roots == 1
     assert len(candidate_43_manifest) == 491
-    assert sum((item['bytes'] for item in candidate_43_manifest)) == 1640880
-    assert len(candidate_43_manifest_bytes) == 107813
-    assert hashlib.sha256(candidate_43_manifest_bytes).hexdigest().upper() == '0B7FD662E77581B6A11034CD10B30D5961909711514F741870EE11830EA0C2CA'
+    assert sum(item["bytes"] for item in candidate_43_manifest) == 1_640_880
+    assert len(candidate_43_manifest_bytes) == 107_813
+    assert hashlib.sha256(candidate_43_manifest_bytes).hexdigest().upper() == (
+        "0B7FD662E77581B6A11034CD10B30D5961909711514F741870EE11830EA0C2CA"
+    )
+
     candidate_49_manifest = []
     assert len(candidate_49_failure_namespaces) == 1
     assert candidate_49_failure_namespaces[0].name == candidate_49_failure_state_name
-    for evidence_path in sorted(candidate_49_failure_namespaces[0].glob('*.json')):
+    for evidence_path in sorted(candidate_49_failure_namespaces[0].glob("*.json")):
         evidence_bytes = evidence_path.read_bytes()
-        candidate_49_manifest.append({'path': f'{candidate_49_failure_state_name}/{evidence_path.name}', 'bytes': len(evidence_bytes), 'sha256': hashlib.sha256(evidence_bytes).hexdigest().upper()})
-    candidate_49_manifest_bytes = json.dumps(candidate_49_manifest, separators=(',', ':')).encode('utf-8')
+        candidate_49_manifest.append(
+            {
+                "path": f"{candidate_49_failure_state_name}/{evidence_path.name}",
+                "bytes": len(evidence_bytes),
+                "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+            }
+        )
+    candidate_49_manifest_bytes = json.dumps(
+        candidate_49_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
     assert len(candidate_49_manifest) == 10
-    assert sum((item['bytes'] for item in candidate_49_manifest)) == 33608
-    assert len(candidate_49_manifest_bytes) == 2357
-    assert hashlib.sha256(candidate_49_manifest_bytes).hexdigest().upper() == 'D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0'
+    assert sum(item["bytes"] for item in candidate_49_manifest) == 33_608
+    assert len(candidate_49_manifest_bytes) == 2_357
+    assert hashlib.sha256(candidate_49_manifest_bytes).hexdigest().upper() == (
+        "D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0"
+    )
+
+    candidate_53_manifest = []
+    for candidate in sorted(candidate_53_failure_namespaces):
+        pending_directories = [candidate]
+        evidence_paths: list[Path] = []
+        directory_paths: list[Path] = []
+        while pending_directories:
+            directory = pending_directories.pop()
+            for evidence_path in sorted(directory.iterdir()):
+                evidence_stat = evidence_path.lstat()
+                assert not evidence_path.is_symlink()
+                assert not evidence_path.is_junction()
+                assert not getattr(evidence_stat, "st_file_attributes", 0) & 0x400
+                if stat.S_ISDIR(evidence_stat.st_mode):
+                    directory_paths.append(evidence_path)
+                    pending_directories.append(evidence_path)
+                else:
+                    assert stat.S_ISREG(evidence_stat.st_mode)
+                    evidence_paths.append(evidence_path)
+        expected_directory_paths = (
+            ("process-temp", "synthetic-destination")
+            if candidate.name == candidate_53_parent_death_before_barrier_state_name
+            else ()
+        )
+        assert (
+            tuple(sorted(path.relative_to(candidate).as_posix() for path in directory_paths))
+            == expected_directory_paths
+        )
+        for evidence_path in sorted(
+            evidence_paths,
+            key=lambda path: path.relative_to(candidate).as_posix(),
+        ):
+            evidence_bytes = evidence_path.read_bytes()
+            relative_path = evidence_path.relative_to(candidate).as_posix()
+            candidate_53_manifest.append(
+                {
+                    "path": f"{candidate.name}/{relative_path}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_53_manifest_bytes = json.dumps(
+        candidate_53_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_53_failure_namespaces) == 49
+    assert len(candidate_53_manifest) == 585
+    assert sum(item["bytes"] for item in candidate_53_manifest) == 1_675_458
+    assert len(candidate_53_manifest_bytes) == 127_850
+    assert hashlib.sha256(candidate_53_manifest_bytes).hexdigest().upper() == (
+        "66674DA1D7FCE607B23CF09BC13854D4D730B17016AAFA61B4EECF4EAAE4F0EB"
+    )
+
     for candidate in prior_namespaces:
         for child in sorted(candidate.iterdir()):
             child.unlink()
         candidate.rmdir()
     yield"""
-    if len(expected_fixture_source.encode("utf-8")) != 11034:
+    if len(expected_fixture_source.encode("utf-8")) != 16442:
         return False
     try:
         expected_fixture_tree = ast.parse(expected_fixture_source)
@@ -4123,9 +4321,51 @@ finally:
     ) == ast.dump(expected_function)
 
 
+def _broker_exact_property_contract_is_exact(broker_source: str) -> bool:
+    start_marker = "function Assert-ExactProperties {"
+    end_marker = "\nfunction Assert-SafeIdentifier {"
+    if broker_source.count(start_marker) != 1 or broker_source.count(end_marker) != 1:
+        return False
+    start = broker_source.index(start_marker)
+    end = broker_source.index(end_marker, start) + 1
+    expected = """function Assert-ExactProperties {
+    param(
+        [Parameter(Mandatory = $true)]
+        [object]$Value,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$Expected,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Label
+    )
+
+    if ($null -eq $Value) {
+        throw "$Label is absent."
+    }
+    if ($Value -is [System.Collections.IDictionary]) {
+        $actual = @(
+            $Value.Keys |
+                ForEach-Object { [string] $_ } |
+                Sort-Object
+        )
+    }
+    else {
+        $actual = @($Value.PSObject.Properties.Name | Sort-Object)
+    }
+    $wanted = @($Expected | Sort-Object)
+    if ($null -ne (Compare-Object -ReferenceObject $wanted -DifferenceObject $actual)) {
+        throw "$Label has an invalid field set."
+    }
+}
+
+"""
+    return broker_source[start:end] == expected
+
+
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "C86EE30DE668AE01BEBAF3E3E2395A49F0594E3E3E1335CB2590C47CA53AAFAE"
+        "653BFFEC9FD98A4DFA6A6168FADD4728105CB64DC2BA070774F735F6E0463792"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -4134,6 +4374,9 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
         }
         elseif ([int]$aggregateContract.Candidate -eq 49) {
             $preservedStateNames = $candidate49StateNames
+        }
+        elseif ([int]$aggregateContract.Candidate -eq 53) {
+            $preservedStateNames = $candidate53StateNames
         }
         else {
             $preservedStateNames =
@@ -4164,7 +4407,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "C399DE0C1A6B7D477D783047B488C7F311154556E7BFE4100F38D21153FE4DB8"
+        "94185CF650AE5907694D79D70EBBD5CC688CDBA95C49FE24F2A92DC34D430359"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -5754,6 +5997,36 @@ def test_ir_s1_candidate23_exact_contracts_are_frozen() -> None:
     security_source = SECURITY_SCRIPT.read_text(encoding="utf-8")
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
+    assert _broker_exact_property_contract_is_exact(broker_source)
+    dictionary_branch = """    if ($Value -is [System.Collections.IDictionary]) {
+        $actual = @(
+            $Value.Keys |
+                ForEach-Object { [string] $_ } |
+                Sort-Object
+        )
+    }
+    else {
+        $actual = @($Value.PSObject.Properties.Name | Sort-Object)
+    }
+"""
+    legacy_projection = _replace_once(
+        broker_source,
+        dictionary_branch,
+        "    $actual = @($Value.PSObject.Properties.Name | Sort-Object)\n",
+    )
+    assert not _broker_exact_property_contract_is_exact(legacy_projection)
+    values_projection = _replace_once(
+        broker_source,
+        "            $Value.Keys |\n",
+        "            $Value.Values |\n",
+    )
+    assert not _broker_exact_property_contract_is_exact(values_projection)
+    dictionary_fallback = _replace_once(
+        broker_source,
+        "        $actual = @($Value.PSObject.Properties.Name | Sort-Object)\n",
+        "        $actual = @($Value.Keys | Sort-Object)\n",
+    )
+    assert not _broker_exact_property_contract_is_exact(dictionary_fallback)
     tree = ast.parse(adversarial_source)
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     parent_death_source = ast.get_source_segment(
@@ -7000,6 +7273,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -7011,7 +7285,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 53 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 54 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
@@ -7020,15 +7294,17 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "-RequireClean" in script
     assert "function Get-IrS1PreservedFailureStates" in security
     assert (
-        'throw "Candidate 33, Candidate 34, Candidate 43, and Candidate 49 preserved failure evidence boundary is required."'
-        in security
+        'throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, and Candidate 53 '
+        'preserved failure evidence boundary is required."' in security
     )
     assert "Candidate = 33" in security
     assert "Candidate = 34" in security
     assert "Candidate = 43" in security
     assert "Candidate = 49" in security
+    assert "Candidate = 53" in security
     assert "FileCount = 491" in security
     assert "FileCount = 10" in security
+    assert "FileCount = 585" in security
     assert "RootCount = 49" in security
     assert 'Schema = "mrie.ir_s1_stop_request.v1"' in security
     assert 'Schema = "mrie.ir_s1_stop_request.v2"' in security
@@ -7036,16 +7312,29 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "TotalEvidenceBytes = 622248" in security
     assert "TotalEvidenceBytes = 1640880" in security
     assert "TotalEvidenceBytes = 33608" in security
+    assert "TotalEvidenceBytes = 1675458" in security
     assert "ManifestBytes = 64877" in security
     assert "ManifestBytes = 107813" in security
     assert "ManifestBytes = 2357" in security
+    assert "ManifestBytes = 127850" in security
     assert "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77" in security
     assert "D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8" in security
     assert "0B7FD662E77581B6A11034CD10B30D5961909711514F741870EE11830EA0C2CA" in security
     assert "D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0" in security
+    assert "66674DA1D7FCE607B23CF09BC13854D4D730B17016AAFA61B4EECF4EAAE4F0EB" in security
+    assert "1E27D5B27E4843DA3F070AD759A1782CCA543FB6B1B232C14914BF78B7C09D7C" in security
+    assert "[long]$_.byte_count -eq 197522" in security
+    assert '"021dac176ddf11c511b95cd884142d3feedf956d6c2dc5831be432f1edfc3487"' in security
     assert "$candidate43CommonRootCount -ne 48" in security
     assert "$candidate43StaleRootCount -ne 1" in security
-    assert "$preservedStates.Count -ne 148" in security
+    assert "$preservedStates.Count -ne 197" in security
+    assert "$entryPath.Substring(" in security
+    assert ').Replace("\\", "/")' in security
+    assert "[System.IO.FileAttributes]::ReparsePoint" in security
+    assert "[System.IO.FileAttributes]::Directory" in security
+    assert '"process-temp", "synthetic-destination"' in security
+    assert '"mrie.ir_s1_boundary_tool_failure.v1"' in security
+    assert '"FAIL_SYNTHETIC"' in security
     assert "$preservedFailureStates.Contains($stateDirectory)" in security
     assert "$evidencePath.Length -gt 228" in security
     assert "$evidencePath.Length -gt 221" not in security
@@ -7057,6 +7346,9 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
             "        }\n"
             "        elseif ([int]$aggregateContract.Candidate -eq 49) {\n"
             "            $preservedStateNames = $candidate49StateNames\n"
+            "        }\n"
+            "        elseif ([int]$aggregateContract.Candidate -eq 53) {\n"
+            "            $preservedStateNames = $candidate53StateNames\n"
             "        }\n"
             "        else {\n"
             "            $preservedStateNames =\n"
@@ -7073,6 +7365,9 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
     )
     assert security.find("$preservedStateNames = $candidate49StateNames") < security.find(
+        "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
+    )
+    assert security.find("$preservedStateNames = $candidate53StateNames") < security.find(
         "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
     )
     assert '$expectedCheckpoint = "IR-S1 " + [char]0x2014 +' in script

@@ -1124,6 +1124,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     }
     candidate_43_failure_namespaces: list[Path] = []
     candidate_49_failure_namespaces: list[Path] = []
+    candidate_53_failure_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1153,6 +1154,13 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "ir-s1-test-mutable-backend-replacement-000000000-"
         "64cd15dbcc88bc323f8ed56a7bad39ea913ced551193250bafa1828e46ceeb00"
     )
+    candidate_53_current_phase_sha256 = (
+        "1E27D5B27E4843DA3F070AD759A1782CCA543FB6B1B232C14914BF78B7C09D7C"
+    )
+    candidate_53_parent_death_before_barrier_state_name = (
+        "ir-s1-test-parent-death-before-barrier-"
+        "021dac176ddf11c511b95cd884142d3feedf956d6c2dc5831be432f1edfc3487"
+    )
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
         assert not candidate.is_symlink()
@@ -1173,6 +1181,28 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             else:
                 assert stat.S_ISDIR(child_stat.st_mode)
                 child_directories.append(child)
+        candidate_identities_path = candidate / "candidate-identities.json"
+        if candidate_identities_path in child_files:
+            candidate_identities = _read_json(candidate_identities_path)
+            candidate_53_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 197_522,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_53_current_phase_sha256,
+                }
+            ]
+            if len(candidate_53_current_phase_identities) == 1:
+                assert not (candidate / "terminal.json").exists()
+                failure = _read_json(candidate / "failure.json")
+                assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v1"
+                assert failure["status"] == "FAIL_SYNTHETIC"
+                candidate_53_failure_namespaces.append(candidate)
+                continue
         if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
         ) == ("synthetic-destination",):
@@ -1364,6 +1394,58 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     assert len(candidate_49_manifest_bytes) == 2_357
     assert hashlib.sha256(candidate_49_manifest_bytes).hexdigest().upper() == (
         "D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0"
+    )
+
+    candidate_53_manifest = []
+    for candidate in sorted(candidate_53_failure_namespaces):
+        pending_directories = [candidate]
+        evidence_paths: list[Path] = []
+        directory_paths: list[Path] = []
+        while pending_directories:
+            directory = pending_directories.pop()
+            for evidence_path in sorted(directory.iterdir()):
+                evidence_stat = evidence_path.lstat()
+                assert not evidence_path.is_symlink()
+                assert not evidence_path.is_junction()
+                assert not getattr(evidence_stat, "st_file_attributes", 0) & 0x400
+                if stat.S_ISDIR(evidence_stat.st_mode):
+                    directory_paths.append(evidence_path)
+                    pending_directories.append(evidence_path)
+                else:
+                    assert stat.S_ISREG(evidence_stat.st_mode)
+                    evidence_paths.append(evidence_path)
+        expected_directory_paths = (
+            ("process-temp", "synthetic-destination")
+            if candidate.name == candidate_53_parent_death_before_barrier_state_name
+            else ()
+        )
+        assert (
+            tuple(sorted(path.relative_to(candidate).as_posix() for path in directory_paths))
+            == expected_directory_paths
+        )
+        for evidence_path in sorted(
+            evidence_paths,
+            key=lambda path: path.relative_to(candidate).as_posix(),
+        ):
+            evidence_bytes = evidence_path.read_bytes()
+            relative_path = evidence_path.relative_to(candidate).as_posix()
+            candidate_53_manifest.append(
+                {
+                    "path": f"{candidate.name}/{relative_path}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_53_manifest_bytes = json.dumps(
+        candidate_53_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_53_failure_namespaces) == 49
+    assert len(candidate_53_manifest) == 585
+    assert sum(item["bytes"] for item in candidate_53_manifest) == 1_675_458
+    assert len(candidate_53_manifest_bytes) == 127_850
+    assert hashlib.sha256(candidate_53_manifest_bytes).hexdigest().upper() == (
+        "66674DA1D7FCE607B23CF09BC13854D4D730B17016AAFA61B4EECF4EAAE4F0EB"
     )
 
     for candidate in prior_namespaces:

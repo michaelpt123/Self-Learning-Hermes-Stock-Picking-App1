@@ -119,7 +119,16 @@ function Assert-ExactProperties {
     if ($null -eq $Value) {
         throw "$Label is absent."
     }
-    $actual = @($Value.PSObject.Properties.Name | Sort-Object)
+    if ($Value -is [System.Collections.IDictionary]) {
+        $actual = @(
+            $Value.Keys |
+                ForEach-Object { [string] $_ } |
+                Sort-Object
+        )
+    }
+    else {
+        $actual = @($Value.PSObject.Properties.Name | Sort-Object)
+    }
     $wanted = @($Expected | Sort-Object)
     if ($null -ne (Compare-Object -ReferenceObject $wanted -DifferenceObject $actual)) {
         throw "$Label has an invalid field set."
