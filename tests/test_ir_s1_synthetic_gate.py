@@ -25,6 +25,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_48_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_49_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -6921,6 +6922,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6975,6 +6977,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6986,7 +6989,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 51 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 52 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

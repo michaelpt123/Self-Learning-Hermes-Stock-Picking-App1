@@ -4969,3 +4969,68 @@ This file is append-only after its initial creation. Future entries may add veri
   byte review of the final evidence commit.
 - No network/source, protected-data, `M:`, dependency/environment, elevation,
   real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.
+
+## October 3, 2026 — Candidate 51 rejected with one P3 finding
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte static review
+  reconciled Candidate 51 commit
+  `5227605033c9ad4eb75e9d22a2ce77af2774ce1d`, parent
+  `119a21e051e6aea20733ed4355fb13c2fe685fbc`, tree
+  `a97958f70ad614695927b8a8ccd1cff427de4384`, and exact 1,175-byte
+  compact-manifest SHA-256
+  `5161D6F896746914A8ECBC6646E46F14A53E900DC42E965E4A32E5E1B672F60A`.
+- The final verdict is `REJECT / ZERO_P1 / ZERO_P2 / ONE_P3`. The maintained
+  project-memory next-task handoff attributed Candidate 49's executed
+  exact-236 staged-path failure to Candidate 50, which was created afterward
+  and never executed. The same memory's closing summary and the canonical
+  Candidate 51 records attributed the check correctly.
+- All implementation, security, lifecycle, exact-byte, publication,
+  preserved-evidence, selector, command, coverage, whitespace, append-only,
+  residue, and clean-checkout evidence otherwise reconciled. Candidate 51 is
+  rejected, unexecuted, not accepted, and prohibited from execution. Exact
+  evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_51_rejection.md`](../manifests/ir_s1_replacement_full_candidate_51_rejection.md).
+- Candidate 45 failed because create-once final names were visible before
+  complete write, durable flush, and writer close while peer readers allowed
+  the live writer. Candidate 51 preserved the later same-directory staged
+  atomic-publication correction and was rejected only for the continuity P3.
+- No test, project script, gate, doctor, entry path, harness, coordinator,
+  broker, embedded C# compiler, rehearsal, network/source, protected-data,
+  `M:`, dependency/environment, elevation, host-security, later-checkpoint,
+  brokerage, or Tier 1 action occurred.
+
+## October 3, 2026 — Candidate 52 chronology correction frozen without execution
+
+- Under the user's standing instruction to continue through successive
+  candidates at GPT-5.6 Sol / Ultra, the bounded Tier 3 correction recorded
+  Candidate 51's rejection and preserved all 148 exact failure-evidence roots.
+- The maintained handoff now attributes Candidate 49's shorter-identifier
+  failures to Candidate 49's executed implementation. The failed-attempt and
+  rejected-candidate sets are also disjoint: Candidate 41 remains classified
+  only as execution-failed and retired, not unexecuted and rejected.
+- Candidate 51's implementation remains byte-exact in the coordinator,
+  broker, adversarial test, check script, and security script. The canonical
+  236-character maximum and actual at-most-240 checks, ordinal-ignore-case
+  runtime guard, explicit dictionary-role sort, atomic staged publication,
+  strict final retention, and complete shared-writer removal remain intact.
+- The exact Candidate 52 nine-file compact manifest is 1,175 bytes at SHA-256
+  `914096E36A5E1E205195C2C772F9038E9CBA1E0623D0200461EC638C300DE63F`.
+  The complete lifecycle-normalized `CURRENT_PHASE.md` template is 195,019
+  bytes at SHA-256
+  `5389CA0EA2B36D6A3A099F2E21BD3C9FDC98436F1517B5DEAB74227B1AA7DD9D`;
+  the pending document is 195,065 bytes at SHA-256
+  `45D2AA62129BFF34E6156677A6374C31BCB29A09578C13D96682551AC83F9AF6`.
+- Static-only preparation reconciled all seven lifecycle substitutions,
+  exactly five Candidate 52 semantic lines, lifecycle/semantic/source
+  fingerprints, Python and PowerShell parsing, locked Ruff lint and format,
+  the 68-selector 15/53 split, 38/76 command inventories, 90% no-omit coverage
+  policy, all four exact aggregates, and atomic-publication invariants.
+- Candidate 52 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_52_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_52_static_freeze.md).
+  The next action is a fresh independent GPT-5.6 Sol / Ultra read-only exact-
+  byte review of the final evidence commit.
+- No test, project script, gate, doctor, entry path, contract harness,
+  embedded C# compiler, coordinator, broker, child, rehearsal, network/source,
+  protected-data, `M:`, dependency/environment, elevation, real host-security,
+  later-checkpoint, brokerage, or Tier 1 action occurred.
