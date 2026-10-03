@@ -5034,3 +5034,74 @@ This file is append-only after its initial creation. Future entries may add veri
   embedded C# compiler, coordinator, broker, child, rehearsal, network/source,
   protected-data, `M:`, dependency/environment, elevation, real host-security,
   later-checkpoint, brokerage, or Tier 1 action occurred.
+
+## October 3, 2026 — Candidate 52 rejected with one P1 finding
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only exact-byte static review
+  reconciled Candidate 52 commit
+  `6d15fb5b54bb378dd1d616bf34f988b2e0dcd846`, parent
+  `5227605033c9ad4eb75e9d22a2ce77af2774ce1d`, tree
+  `d689f1347c486b695fcfe5c1eff2687e75b99296`, and exact 1,175-byte compact-
+  manifest SHA-256
+  `914096E36A5E1E205195C2C772F9038E9CBA1E0623D0200461EC638C300DE63F`.
+- The final verdict is `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`. Candidate 52's
+  governed entry contracts permit final evidence paths through 228 characters
+  and staged paths through 236 under the hard 240-character ceiling, but
+  `Test-IrS1CleanState` retained a stale dominant 221-character final-path
+  ceiling.
+- Mandatory selectors deterministically retain valid 223- and 222-character
+  batch paths. The mandatory post-focused clean-state security invocation
+  would reject those paths before full pytest/coverage, so Candidate 52 could
+  not pass the mandatory gate. The missing static binding supports the same
+  P1 and is not a separate finding.
+- All other implementation, security, lifecycle, exact-byte, publication,
+  preserved-evidence, selector, command, coverage, whitespace, append-only,
+  residue, and clean-checkout evidence reconciled. Candidate 52 is rejected,
+  unexecuted, not accepted, and prohibited from execution. Exact evidence is
+  in
+  [`../manifests/ir_s1_replacement_full_candidate_52_rejection.md`](../manifests/ir_s1_replacement_full_candidate_52_rejection.md).
+- Candidate 45 failed because create-once final names were visible before
+  complete write, durable flush, and writer close while peer readers allowed
+  the live writer. Candidate 52 preserved the later same-directory staged
+  atomic-publication correction and was rejected only for the clean-state
+  ceiling P1.
+- No test, project script, gate, doctor, entry path, harness, coordinator,
+  broker, embedded C# compiler, rehearsal, network/source, protected-data,
+  `M:`, dependency/environment, elevation, host-security, later-checkpoint,
+  brokerage, or Tier 1 action occurred.
+
+## October 3, 2026 — Candidate 53 clean-state capacity correction frozen without execution
+
+- Under the user's standing instruction to continue through successive
+  candidates at GPT-5.6 Sol / Ultra, the bounded Tier 3 correction recorded
+  Candidate 52's rejection and preserved all 148 exact failure-evidence roots.
+- The stale final-evidence clean-state ceiling is corrected from 221 to 228.
+  The exact security surface now binds the 228/240/65,536 capacity block once,
+  forbids 221, and includes both direct and mutation regressions that fail
+  closed if the stale limit returns.
+- Every other Candidate 52 invariant remains intact, including split
+  canonical/actual staged-path checks, ordinal-ignore-case broker runtime
+  identity, explicit dictionary-role sort, atomic staged publication, strict
+  final retention, complete shared-writer removal, and four exact disjoint
+  preserved aggregates.
+- The exact Candidate 53 nine-file compact manifest is 1,175 bytes at SHA-256
+  `5B273F8F4B9D1DE7488D9B0751F3CEA2AA46F0F67314DFFC9F202EE454AE5876`.
+  The complete lifecycle-normalized `CURRENT_PHASE.md` template is 197,408
+  bytes at SHA-256
+  `0EEE8E1EADAD0411D4A5ECC30FA332F31E04E8E29574C23D9DF88CB28528D582`;
+  the pending document is 197,454 bytes at SHA-256
+  `DB5D2E9B219D003DEB04F27EB3F0AB12D92435F407C25753E6A37DD1A87BACD3`.
+- Static-only preparation reconciled all seven lifecycle substitutions,
+  exactly five Candidate 53 semantic lines, lifecycle/semantic/source
+  fingerprints, Python and PowerShell parsing, locked Ruff lint and format,
+  the 68-selector 15/53 split, 38/76 command inventories, 90% no-omit coverage
+  policy, all four exact aggregates, and atomic-publication invariants.
+- Candidate 53 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_53_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_53_static_freeze.md).
+  The next action is a fresh independent GPT-5.6 Sol / Ultra read-only exact-
+  byte review of the final evidence commit.
+- No test, project script, gate, doctor, entry path, contract harness,
+  embedded C# compiler, coordinator, broker, child, rehearsal, network/source,
+  protected-data, `M:`, dependency/environment, elevation, real host-security,
+  later-checkpoint, brokerage, or Tier 1 action occurred.

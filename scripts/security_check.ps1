@@ -1624,7 +1624,7 @@ function Test-IrS1CleanState {
             $evidenceFile = [System.IO.FileInfo]$evidencePath
             $totalEvidenceBytes += $evidenceFile.Length
             if (
-                $evidencePath.Length -gt 221 -or
+                $evidencePath.Length -gt 228 -or
                 $evidencePath.Length -gt 240 -or
                 $evidenceFile.Length -gt 65536
             ) {

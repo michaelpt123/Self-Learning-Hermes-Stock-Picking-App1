@@ -26,6 +26,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_49_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -4124,7 +4125,7 @@ finally:
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "07EF6092FC25EA48044BA8CF04C3C39E620A78DD41E2A257C411C3206CA37CA3"
+        "C86EE30DE668AE01BEBAF3E3E2395A49F0594E3E3E1335CB2590C47CA53AAFAE"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -4145,6 +4146,18 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     if security_source.count(preserved_state_selection) != 1:
         return False
     if "$preservedStateNames = if" in security_source:
+        return False
+    evidence_capacity = """            if (
+                $evidencePath.Length -gt 228 -or
+                $evidencePath.Length -gt 240 -or
+                $evidenceFile.Length -gt 65536
+            ) {
+                throw "IR-S1 evidence exceeds its frozen path or record capacity."
+            }
+"""
+    if security_source.count(evidence_capacity) != 1:
+        return False
+    if "$evidencePath.Length -gt 221" in security_source:
         return False
     try:
         contract_function = _entry_contract_function(security_source)
@@ -5727,6 +5740,13 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     assert not _candidate27_security_contract_surface_is_exact(
         security_source.replace(contract_function, stale_contract_function, 1)
     )
+    assert not _candidate27_security_contract_surface_is_exact(
+        security_source.replace(
+            "$evidencePath.Length -gt 228",
+            "$evidencePath.Length -gt 221",
+            1,
+        )
+    )
 
 
 def test_ir_s1_candidate23_exact_contracts_are_frozen() -> None:
@@ -6923,6 +6943,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6978,6 +6999,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -6989,7 +7011,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 52 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 53 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
@@ -7025,6 +7047,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "$candidate43StaleRootCount -ne 1" in security
     assert "$preservedStates.Count -ne 148" in security
     assert "$preservedFailureStates.Contains($stateDirectory)" in security
+    assert "$evidencePath.Length -gt 228" in security
+    assert "$evidencePath.Length -gt 221" not in security
     assert (
         security.count(
             "        [System.Collections.Generic.List[string]]$preservedStateNames = $null\n"
