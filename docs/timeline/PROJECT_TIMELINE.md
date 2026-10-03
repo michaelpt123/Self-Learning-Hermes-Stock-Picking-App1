@@ -5174,3 +5174,60 @@ This file is append-only after its initial creation. Future entries may add veri
 - No Candidate 53 execution, test, doctor, project script, gate, entry path,
   harness, coordinator, broker, child, rehearsal, or compiler ran while this
   documentation-only authorization was recorded.
+
+## October 3, 2026 — Candidate 53 exact offline execution failed and is retired
+
+- The mandatory preflight passed against clean authorization commit
+  `c27a9671aa84167c13a567a78821f3c4ee32ce5d`: exact root, `HEAD`, Git state,
+  all nine candidate files, 1,175-byte ordered manifest, normalized lifecycle
+  template, dependency lock, project-local Python 3.12 environment, all four
+  preserved aggregates, and residue checks reconciled.
+- The exact authorized command ran once with no alternate argument, override,
+  redirection, entry path, or retry:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- Initial security passed with 467 tracked files and clear Git-history
+  signatures. The dependency check passed. The exact 68-selector focused gate
+  then returned `46 failed, 22 passed in 405.37s (0:06:45)`; the outer command
+  exited 1 after 525.7 seconds at the mandatory stop in `scripts/check.ps1`
+  line 161. Every later gate stage remained unrun.
+- The attempt added an exact distinct aggregate of 49 roots, 585 files, and
+  1,675,458 evidence bytes. Its recursive ordered compact content manifest is
+  127,850 UTF-8 bytes at SHA-256
+  `66674DA1D7FCE607B23CF09BC13854D4D730B17016AAFA61B4EECF4EAAE4F0EB`.
+  Together with the four earlier exact aggregates, the boundary is 197 roots,
+  1,674 files, and 4,568,812 evidence bytes. No root contains
+  `PASS_SYNTHETIC` or a terminal success record, and no `.pending` name
+  remains.
+- All 47 roots that reached the broker contain `broker-started.json`; none
+  contains `mutation-intent.json`, `barrier-ready.json`, or `terminal.json`.
+  Read-only exact-source reconciliation established the common P1 startup
+  defect: `New-FakeBackend` and `New-FakeRule` create ordered dictionaries,
+  while `Assert-ExactProperties` reads `PSObject.Properties.Name` instead of
+  `IDictionary.Keys`. The first valid fake backend therefore fails exact-field
+  validation before mutation intent or readiness, and the coordinator fails
+  closed. Parent-death marker timeouts are downstream of the same blocked
+  startup path.
+- All nine accepted Candidate 53 bytes remained exact. A read-only comparison
+  of all 467 worktree paths to the Git index found zero tracked differences,
+  and the lifecycle-only failure transition preserves the exact 197,408-byte
+  normalized phase template at SHA-256
+  `0EEE8E1EADAD0411D4A5ECC30FA332F31E04E8E29574C23D9DF88CB28528D582`.
+- Candidate 53 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED
+  / NO_TIER_1_AUTHORITY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_53_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_53_execution_outcome.md).
+- After the terminal result, harmless read-only shell launches were refused
+  before execution with Windows sandbox error 5. No elevation, alternate
+  invocation, or diagnostic candidate execution was attempted; a separate
+  read-only filesystem channel completed byte and evidence reconciliation.
+- Under the user's broader offline continuation instruction, the next bounded
+  action is a Tier 3 Candidate 54 correction of the dictionary-key validator,
+  matching static fail-closed regressions, exact admission of Candidate 53's
+  failure aggregate, identity repinning, static/parse-only verification, and
+  a new freeze for fresh independent review. No Candidate 54 acceptance,
+  execution, network/source, protected-data, `M:`, dependency/environment,
+  elevation, real host-security, later-checkpoint, or Tier 1 authority exists.
