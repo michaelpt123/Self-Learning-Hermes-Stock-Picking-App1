@@ -4824,3 +4824,38 @@ This file is append-only after its initial creation. Future entries may add veri
   data, `M:`, dependency/environment, elevation, real host-security, later-
   checkpoint, live, external, destructive, brokerage, or Tier 1 authority was
   created or consumed.
+
+## October 3, 2026 — Candidate 49 focused gate failed and the candidate is retired
+
+- From clean authorization commit
+  `f0e9735bc3d9715dff4def01777210517e4330cb`, the one exact command ran once:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The command exited 1 after 347.7 seconds. Initial security passed across 457
+  tracked files with Git history clear, and `pip check` found no broken
+  requirements. The frozen 68-selector focused gate then returned 20 passed
+  and 48 failed in 236.07 seconds. The mandatory stop occurred at
+  `scripts/check.ps1` line 161 before every later gate stage.
+- Candidate 49 added one exact 10-file, 33,608-byte failure root with a
+  2,357-byte ordered compact manifest at SHA-256
+  `D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0`.
+  It records `COORDINATOR_FAIL_CLOSED` at `ORCHESTRATE_REHEARSAL`, contains no
+  `PASS_SYNTHETIC`, and records zero active processes and complete synthetic-
+  destination cleanup. The common deeper runtime cause remains
+  `DATA_INSUFFICIENT`; no diagnostic rerun is permitted.
+- Candidate 33, Candidate 34, and Candidate 43 remain exact and unchanged at
+  147 roots and 1,079 files. With the new Candidate 49 failure root, the
+  boundary contains 148 roots and 1,089 files. Git, all nine Candidate 49
+  identities, the ordered manifest, dependency/interpreter identities, and
+  residue absence reconciled after the stop.
+- Candidate 49 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED /
+  NO_TIER_1_AUTHORITY`. No retry, workaround, alternate invocation, or
+  diagnostic execution is authorized. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_49_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_49_execution_outcome.md).
+- No network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.
+  Any Candidate 50 correction requires a new bounded user decision.
