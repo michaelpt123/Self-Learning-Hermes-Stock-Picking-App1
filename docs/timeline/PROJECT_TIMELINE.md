@@ -4790,3 +4790,37 @@ This file is append-only after its initial creation. Future entries may add veri
   [`../manifests/ir_s1_replacement_full_candidate_49_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_49_acceptance.md).
   A separate exact user decision and governance record are required before one
   bounded offline execution may begin.
+
+## October 3, 2026 — Candidate 49 separately authorized for one exact bounded offline execution
+
+- After Candidate 49's exact approval and acceptance, the accepted candidate
+  commit, acceptance commit, ordered-manifest identity, exact command, scope,
+  one-attempt semantics, exclusions, and High-effort boundary were stated. The
+  user then stated exactly: "cpntinue". Under the established context-bound
+  convention, this separately authorizes only one exact invocation of:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The authorization is bound to accepted Candidate 49 commit
+  `e359c71f933add5d9fa8010d6df55f292afbae24`, acceptance commit
+  `c9ec7c1a5fe32b78ee710b8f5d82efe501f37738`, exact 1,175-byte ordered-
+  manifest SHA-256
+  `A0CCD870F999C7C4CD5FB998AFD65B814F169F875EAF4D7789091273A45038A9`,
+  and exact 189,723-byte normalized phase-template SHA-256
+  `87B4A45DD3333C090F10D83297011A60563F4374120B1142EC5FDE988D6E159D`.
+- Candidate 49 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. Its one attempt closes once Windows
+  PowerShell or project code begins, regardless of terminal outcome. No retry,
+  workaround, alternate invocation, or diagnostic execution is authorized.
+- Exact scope, mandatory preflight, success evidence, one-attempt semantics,
+  all three preserved aggregate identities, and exclusions are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_49_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_49_execution_authorization.md).
+- No Candidate 49 execution, test, doctor, project script, gate, entry path,
+  harness, coordinator, broker, child, rehearsal, or compiler ran while this
+  documentation-only authorization was recorded. No network/source, protected-
+  data, `M:`, dependency/environment, elevation, real host-security, later-
+  checkpoint, live, external, destructive, brokerage, or Tier 1 authority was
+  created or consumed.
