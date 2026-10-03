@@ -4859,3 +4859,45 @@ This file is append-only after its initial creation. Future entries may add veri
 - No network/source, protected-data, `M:`, dependency/environment, elevation,
   real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.
   Any Candidate 50 correction requires a new bounded user decision.
+
+## October 3, 2026 — Candidate 50 evidence-classification correction frozen without execution
+
+- Under the user's context-bound `continue`, the bounded Tier 3 correction
+  preserved Candidate 49's retired outcome and all 148 exact failure-evidence
+  roots, diagnosed the 48-result focused-gate cascade, changed only the exact
+  failure-root admission and matching static regressions, rotated the governed
+  lifecycle to Candidate 50, and repinned all affected identities.
+- Candidate 49's new exact 10-file root matched Candidate 43's common topology.
+  The adversarial session preservation fixture therefore folded it into
+  Candidate 43, failed Candidate 43's exact 49-root aggregate assertion, and
+  cascaded one setup failure across the remaining dynamic selections. The 48
+  reported failures do not establish 48 independent broker defects.
+- Candidate 50 recognizes the exact Candidate 49 root before the Candidate 43
+  topology branch in both mandatory security and the adversarial fixture. It
+  binds the one-root / 10-file / 33,608-byte / 2,357-manifest-byte identity at
+  SHA-256
+  `D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0`,
+  while preserving Candidate 43 as 48 common roots plus one stale root.
+- Candidate 50 intentionally changes no coordinator, broker, entry-path,
+  atomic-publication, or embedded C# behavior. The exact Candidate 49 root
+  still establishes one pre-readiness `COORDINATOR_FAIL_CLOSED` result; its
+  underlying broker-readiness cause remains `DATA_INSUFFICIENT` until a future
+  separately reviewed, accepted, and authorized candidate is executed.
+- The exact nine-file compact manifest is 1,175 UTF-8 bytes at SHA-256
+  `3855F95AEB5327AE54D96B07AC3E03F4350AC9F9CEC136AD175CC63DA6C676FF`.
+  The complete lifecycle-normalized `CURRENT_PHASE.md` template is 190,797
+  bytes at SHA-256
+  `1EF4A2A3A39767700D1E8ACB9611ABFEC93E46DA384824ABB591B515264CB608`.
+- Static-only preparation reconciled all seven lifecycle substitutions, exact
+  semantic and source fingerprints, Python and PowerShell parsing, locked Ruff
+  lint and formatting, all four disjoint aggregates at 148 roots / 1,089 files
+  / 2,893,354 evidence bytes, and the preserved atomic-publication invariants.
+  No test, project script, gate, doctor, entry path, contract harness, embedded
+  C# compiler, coordinator, broker, child, or rehearsal ran.
+- Candidate 50 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_50_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_50_static_freeze.md).
+  The next step is a fresh independent GPT-5.6 Sol / Ultra read-only exact-byte
+  static review of the final commit. Candidate 49 must not be rerun.
+- No network/source, protected-data, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, brokerage, or Tier 1 action occurred.

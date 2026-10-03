@@ -1123,6 +1123,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "mrie.ir_s1_stop_request.v2": [],
     }
     candidate_43_failure_namespaces: list[Path] = []
+    candidate_49_failure_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1147,6 +1148,10 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_43_stale_file_names = (
         *candidate_43_common_file_names,
         "unexpected-state.json",
+    )
+    candidate_49_failure_state_name = (
+        "ir-s1-test-mutable-backend-replacement-000000000-"
+        "64cd15dbcc88bc323f8ed56a7bad39ea913ced551193250bafa1828e46ceeb00"
     )
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
@@ -1204,6 +1209,11 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             assert stop_request["schema"] == "mrie.ir_s1_stop_request.v2"
             request = _read_json(candidate / "request.json")
             scenario = request["authorization"]["authorization_payload"]["scenario"]
+            if candidate.name == candidate_49_failure_state_name:
+                assert candidate_file_names == candidate_43_common_file_names
+                assert scenario == "mutable_backend_replacement"
+                candidate_49_failure_namespaces.append(candidate)
+                continue
             assert (candidate_file_names == candidate_43_stale_file_names) is (
                 scenario == "stale_state"
             )
@@ -1331,6 +1341,29 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     assert len(candidate_43_manifest_bytes) == 107_813
     assert hashlib.sha256(candidate_43_manifest_bytes).hexdigest().upper() == (
         "0B7FD662E77581B6A11034CD10B30D5961909711514F741870EE11830EA0C2CA"
+    )
+
+    candidate_49_manifest = []
+    assert len(candidate_49_failure_namespaces) == 1
+    assert candidate_49_failure_namespaces[0].name == candidate_49_failure_state_name
+    for evidence_path in sorted(candidate_49_failure_namespaces[0].glob("*.json")):
+        evidence_bytes = evidence_path.read_bytes()
+        candidate_49_manifest.append(
+            {
+                "path": f"{candidate_49_failure_state_name}/{evidence_path.name}",
+                "bytes": len(evidence_bytes),
+                "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+            }
+        )
+    candidate_49_manifest_bytes = json.dumps(
+        candidate_49_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_49_manifest) == 10
+    assert sum(item["bytes"] for item in candidate_49_manifest) == 33_608
+    assert len(candidate_49_manifest_bytes) == 2_357
+    assert hashlib.sha256(candidate_49_manifest_bytes).hexdigest().upper() == (
+        "D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0"
     )
 
     for candidate in prior_namespaces:

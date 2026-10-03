@@ -157,8 +157,8 @@ function Test-IrS1EntryContracts {
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]211730
-            Sha256 = "E3DC9796F0414D2F9F5A6C8B6F65E18BA1364548277042EA06A6A9FA896742F4"
+            ByteCount = [long]213316
+            Sha256 = "0616D89EF53A8A9871A92FB2B359B52039D95432EAFED1B845EA25EB5D09EA43"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -1350,6 +1350,9 @@ function Get-IrS1PreservedFailureStates {
     $candidate43StaleFileNames = [string[]]@(
         $candidate43CommonFileNames + "unexpected-state.json"
     )
+    $candidate49FailureStateName =
+        "ir-s1-test-mutable-backend-replacement-000000000-" +
+        "64cd15dbcc88bc323f8ed56a7bad39ea913ced551193250bafa1828e46ceeb00"
     $aggregateContracts = @(
         [pscustomobject]@{
             Candidate = 33
@@ -1377,16 +1380,28 @@ function Get-IrS1PreservedFailureStates {
             RootCount = 49
             Schema = "mrie.ir_s1_stop_request.v2"
             TotalEvidenceBytes = 1640880
+        },
+        [pscustomobject]@{
+            Candidate = 49
+            FileCount = 10
+            ManifestBytes = 2357
+            ManifestSha256 = "D13B7EADD5B3F8713C08EE148030A26078B6CCB78C30B855BBA190B224A215C0"
+            RootCount = 1
+            Schema = "mrie.ir_s1_stop_request.v2"
+            TotalEvidenceBytes = 33608
         }
     )
     $preservedStateNamesBySchema = @{}
-    foreach ($aggregateContract in @($aggregateContracts | Where-Object { $_.Candidate -ne 43 })) {
+    foreach ($aggregateContract in @(
+        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49) }
+    )) {
         $preservedStateNamesBySchema.Add(
             [string]$aggregateContract.Schema,
             [System.Collections.Generic.List[string]]::new()
         )
     }
     $candidate43StateNames = [System.Collections.Generic.List[string]]::new()
+    $candidate49StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate43CommonRootCount = 0
     $candidate43StaleRootCount = 0
     foreach ($stateDirectory in $StateDirectories) {
@@ -1446,7 +1461,14 @@ function Get-IrS1PreservedFailureStates {
                     ConvertFrom-Json
             )
             if ([string]$stopRequest.schema -cne "mrie.ir_s1_stop_request.v2") {
-                throw "Candidate 43 preserved failure evidence has an unexpected stop-request schema."
+                throw "Preserved IR-S1 pre-readiness failure evidence has an unexpected stop-request schema."
+            }
+            if ($stateName -ceq $candidate49FailureStateName) {
+                if (-not $candidate43CommonTopology) {
+                    throw "Candidate 49 preserved failure evidence topology differs from its recorded identity."
+                }
+                [void]$candidate49StateNames.Add($stateName)
+                continue
             }
             [void]$candidate43StateNames.Add($stateName)
             if ($candidate43StaleTopology) {
@@ -1473,6 +1495,9 @@ function Get-IrS1PreservedFailureStates {
         if ([int]$aggregateContract.Candidate -eq 43) {
             $preservedStateNames = $candidate43StateNames
         }
+        elseif ([int]$aggregateContract.Candidate -eq 49) {
+            $preservedStateNames = $candidate49StateNames
+        }
         else {
             $preservedStateNames =
                 $preservedStateNamesBySchema[[string]$aggregateContract.Schema]
@@ -1494,16 +1519,18 @@ function Get-IrS1PreservedFailureStates {
         foreach ($stateName in $orderedStateNames) {
             $stateDirectory = Join-Path $BoundaryBase $stateName
             [void]$preservedStates.Add($stateDirectory)
-            $manifestFileNames = if ([int]$aggregateContract.Candidate -eq 43) {
-                $candidate43FileNames = [string[]]@(
+            $manifestFileNames = if (
+                [int]$aggregateContract.Candidate -in @(43, 49)
+            ) {
+                $preReadinessFileNames = [string[]]@(
                     [System.IO.Directory]::EnumerateFiles($stateDirectory) |
                         ForEach-Object { [System.IO.Path]::GetFileName($_) }
                 )
                 [System.Array]::Sort(
-                    $candidate43FileNames,
+                    $preReadinessFileNames,
                     [System.StringComparer]::Ordinal
                 )
-                $candidate43FileNames
+                $preReadinessFileNames
             }
             else {
                 $legacyExpectedFileNames
@@ -1537,7 +1564,7 @@ function Get-IrS1PreservedFailureStates {
             throw "Candidate $($aggregateContract.Candidate) preserved failure evidence differs from its recorded exact aggregate."
         }
     }
-    if ($preservedStates.Count -ne 147) {
+    if ($preservedStates.Count -ne 148) {
         throw "The combined preserved IR-S1 failure-evidence root count is invalid."
     }
     return ,$preservedStates
@@ -1546,7 +1573,7 @@ function Get-IrS1PreservedFailureStates {
 function Test-IrS1CleanState {
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
-        throw "Candidate 33, Candidate 34, and Candidate 43 preserved failure evidence boundary is required."
+        throw "Candidate 33, Candidate 34, Candidate 43, and Candidate 49 preserved failure evidence boundary is required."
     }
 
     $stateDirectories = @([System.IO.Directory]::EnumerateDirectories($boundaryBase))
