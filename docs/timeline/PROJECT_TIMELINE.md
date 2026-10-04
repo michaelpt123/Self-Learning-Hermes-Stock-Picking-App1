@@ -5743,3 +5743,49 @@ This file is append-only after its initial creation. Future entries may add veri
 - No Candidate 57 execution, test, Doctor, project script, gate, entry path,
   harness, coordinator, broker, child, rehearsal, or compiler ran while this
   documentation-only authorization was recorded.
+
+## October 4, 2026 — Candidate 57 one exact bounded offline execution failed and retired
+
+- The exact separately authorized Candidate 57 command started once at
+  `2026-10-04T17:39:15.662-04:00` from clean authorization commit
+  `b7b651ea2004ae6388e3f56f92e87a974cefe73c`:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- Its one-shot authority was consumed when Windows PowerShell started. The
+  command exited 1; the runner reported 816.6 seconds elapsed.
+- Initial security and secret checks passed, Git-history signatures were
+  clear, and the dependency check reported no broken requirements.
+- The frozen focused gate reported 27 passed and 41 failed in 686.80 seconds.
+  `scripts/check.ps1` stopped at line 161 with `IR-S1 synthetic rehearsal or
+  adversarial pre-gate failed with exit code 1.` No later check stage ran.
+- The post-stop checkout remained clean at
+  `b7b651ea2004ae6388e3f56f92e87a974cefe73c`, with no loose top-level file,
+  `.pending` residue, or reparse point.
+- Candidate 57 produced exactly 49 new aggregate roots / 1,165 files /
+  4,200,161 bytes. Their 257,582-byte deterministic compact recursive manifest
+  has SHA-256
+  `D1D29BC748653266264D4FF22DBCD6C4B909CC18C46F41E4BABD99825BBC0312`.
+- Forty-five new roots ended in failure. Four narrow roots ended in
+  `PASS_SYNTHETIC`: `MUTATE_THEN_THROW_CONTAINED`,
+  `COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED`,
+  `COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED`, and `STALE_STATE_REJECTED`.
+  No complete ordinary success proof exists.
+- Two P1 classes reconcile the 41 failed nodes. First, the ordinary runtime
+  path failed and both coordinator and broker failure paths discarded the
+  bounded diagnostic needed to determine the shared inner child/broker cause.
+  Second, one mandatory security-contract test used a nonunique strict
+  `_replace_once` target. There are zero P2 and zero P3 findings; downstream
+  behavior remains `DATA_INSUFFICIENT`.
+- All eight failed execution aggregates are preserved at exactly 344 roots /
+  4,475 files / 14,984,245 bytes.
+- Candidate 57 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`.
+- The next bounded action is Candidate 58 reversible offline correction, exact
+  static freeze, and fresh independent static review only. Candidate 57 retry,
+  Candidate 58 execution, Tier 1, network/source access, `M:`, live raw/private
+  data, dependency/environment mutation, elevation, migration, Checkpoint 3C,
+  `IR-A1`, and Phases 6–11 remain unauthorized.
