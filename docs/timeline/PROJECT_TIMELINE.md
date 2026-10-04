@@ -5374,3 +5374,38 @@ This file is append-only after its initial creation. Future entries may add veri
   coordinator, broker, rehearsal, external, protected-data, `M:`, host-
   security, later-checkpoint, or Tier 1 action occurred while acceptance was
   recorded.
+
+## October 3, 2026 — Candidate 55 separately authorized for one exact bounded offline execution
+
+- After Candidate 55's exact approval and acceptance, the candidate commit,
+  acceptance commit, ordered-manifest identity, exact command, one-attempt
+  semantics, and exclusions were stated. The user then stated exactly: "ok, I
+  am going to bed. Please complete as much as you can. You have my explicit
+  authorization to do what you need to do to complete phase 3". In the
+  immediate exact context, this separately authorizes one invocation of:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The authorization is bound to accepted Candidate 55 commit
+  `b869b6c4e2318cb31b9a05544a7cb3047f5144f1`, acceptance commit
+  `c91c9f083a1c1eff18c49d09fd5b6bdd8a67558f`, exact 1,175-byte manifest
+  SHA-256
+  `B9C2821E27B6E313EF3A0AED284968C71D7869AFC8569AFE468F293222EAA359`,
+  and normalized phase-template SHA-256
+  `A1C525129C9E8CD2B7546012E979B8EADE18B64BB8124EA1874143ECE4E201B6`.
+- Candidate 55 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. Once Windows PowerShell or project
+  code begins, every terminal result closes the attempt; no retry, workaround,
+  alternate invocation, or diagnostic execution is authorized.
+- Exact scope, mandatory preflight, success evidence, all five preserved
+  aggregate identities, and exclusions are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_55_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_55_execution_authorization.md).
+- The broader continuation direction governs later project-local offline work
+  after the terminal result but creates no standing Tier 1, live, external,
+  host-security, protected-data, `M:`, network, or later-checkpoint authority.
+- No Candidate 55 execution, test, doctor, project script, gate, entry path,
+  harness, coordinator, broker, child, rehearsal, or compiler ran while this
+  documentation-only authorization was recorded.
