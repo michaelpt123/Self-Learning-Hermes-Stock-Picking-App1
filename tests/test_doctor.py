@@ -32,6 +32,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_54_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_55_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -109,7 +110,7 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
     return root
 
 
-def _replace_candidate_55_lifecycle_state(
+def _replace_candidate_56_lifecycle_state(
     current_phase: str,
     target_anchor: str,
 ) -> str:
@@ -159,7 +160,7 @@ def test_doctor_success_and_json_schema() -> None:
     assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_candidate_55_governance_anchors(
+def test_doctor_rejects_phase_without_candidate_56_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -172,17 +173,19 @@ def test_doctor_rejects_phase_without_candidate_55_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 55" in checks["phase.current"].explanation
+    assert "Candidate 56" in checks["phase.current"].explanation
+    assert "Candidate 55 execution-outcome" in checks["phase.current"].explanation
     assert "Candidate 54 rejection" in checks["phase.current"].explanation
     assert "Candidate 53 execution-outcome" in checks["phase.current"].explanation
 
 
-def test_doctor_candidate_55_template_matches_committed_current_phase() -> None:
+def test_doctor_candidate_56_template_matches_committed_current_phase() -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
@@ -212,7 +215,7 @@ def test_doctor_candidate_55_template_matches_committed_current_phase() -> None:
     assert hashlib.sha256(normalized_bytes).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
 
 
-def test_doctor_candidate_55_failure_names_candidate_53_outcome_anchor(
+def test_doctor_candidate_56_failure_names_candidate_55_and_53_outcome_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -220,8 +223,8 @@ def test_doctor_candidate_55_failure_names_candidate_53_outcome_anchor(
     current_phase = current_phase_path.read_text(encoding="utf-8")
     current_phase_path.write_text(
         current_phase.replace(
-            CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
-            "**Candidate 53 execution outcome:** altered.",
+            CURRENT_CANDIDATE_55_OUTCOME_ANCHOR,
+            "**Candidate 55 execution outcome:** altered.",
             1,
         ),
         encoding="utf-8",
@@ -230,6 +233,7 @@ def test_doctor_candidate_55_failure_names_candidate_53_outcome_anchor(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
+    assert "Candidate 55 execution-outcome" in checks["phase.current"].explanation
     assert "Candidate 54 rejection" in checks["phase.current"].explanation
     assert "Candidate 53 execution-outcome" in checks["phase.current"].explanation
 
@@ -246,7 +250,7 @@ def test_doctor_candidate_55_failure_names_candidate_53_outcome_anchor(
         "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
     ),
 )
-def test_doctor_accepts_each_governed_candidate_55_lifecycle_state(
+def test_doctor_accepts_each_governed_candidate_56_lifecycle_state(
     tmp_path: Path,
     lifecycle_state: str,
 ) -> None:
@@ -256,7 +260,7 @@ def test_doctor_accepts_each_governed_candidate_55_lifecycle_state(
     target_anchor = lifecycle_anchors[lifecycle_state]
     current_phase = current_phase_path.read_bytes().decode("utf-8")
     assert current_phase == (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
-    transitioned_phase = _replace_candidate_55_lifecycle_state(current_phase, target_anchor)
+    transitioned_phase = _replace_candidate_56_lifecycle_state(current_phase, target_anchor)
     lifecycle_lines = set(lifecycle_anchors.values())
     assert [line for line in current_phase.splitlines() if line not in lifecycle_lines] == [
         line for line in transitioned_phase.splitlines() if line not in lifecycle_lines
@@ -272,10 +276,10 @@ def test_doctor_accepts_each_governed_candidate_55_lifecycle_state(
     assert all(
         label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
     )
-    candidate_55_lines = [
-        line for line in transitioned_phase.splitlines() if "Candidate 55" in line
+    candidate_56_lines = [
+        line for line in transitioned_phase.splitlines() if "Candidate 56" in line
     ]
-    assert candidate_55_lines == [
+    assert candidate_56_lines == [
         CURRENT_CANDIDATE_CONTROL_ANCHOR,
         CURRENT_CANDIDATE_ACTIVE_ANCHOR,
         target_anchor,
@@ -365,19 +369,19 @@ def test_doctor_accepts_each_governed_candidate_55_lifecycle_state(
         ),
     ),
 )
-def test_doctor_candidate_55_complete_document_transition_semantics(
+def test_doctor_candidate_56_complete_document_transition_semantics(
     lifecycle_state: str,
     required_tokens: tuple[str, ...],
     forbidden_tokens: tuple[str, ...],
 ) -> None:
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
     target_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
-    transitioned_phase = _replace_candidate_55_lifecycle_state(current_phase, target_anchor)
-    candidate_55_lines = [
-        line for line in transitioned_phase.splitlines() if "Candidate 55" in line
+    transitioned_phase = _replace_candidate_56_lifecycle_state(current_phase, target_anchor)
+    candidate_56_lines = [
+        line for line in transitioned_phase.splitlines() if "Candidate 56" in line
     ]
     lifecycle_lines = [
-        line for line in candidate_55_lines if line.startswith("**Candidate 55 lifecycle:**")
+        line for line in candidate_56_lines if line.startswith("**Candidate 56 lifecycle:**")
     ]
 
     assert lifecycle_lines == [target_anchor]
@@ -403,10 +407,11 @@ def test_doctor_candidate_55_complete_document_transition_semantics(
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
+    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
     assert "**Status date:**" not in transitioned_phase
 
 
-def test_doctor_rejects_ambiguous_candidate_55_lifecycle_states(tmp_path: Path) -> None:
+def test_doctor_rejects_ambiguous_candidate_56_lifecycle_states(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
@@ -426,7 +431,7 @@ def test_doctor_rejects_ambiguous_candidate_55_lifecycle_states(tmp_path: Path) 
     )
 
 
-def test_doctor_rejects_candidate_55_lifecycle_marker_with_trailing_text(
+def test_doctor_rejects_candidate_56_lifecycle_marker_with_trailing_text(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -456,18 +461,18 @@ def test_doctor_rejects_candidate_55_lifecycle_marker_with_trailing_text(
 @pytest.mark.parametrize(
     ("mutation", "value"),
     (
-        ("append", "candidate 55 remains pending and not executable."),
-        ("append", "**Active Checkpoint:** conflicting Candidate 55 checkpoint."),
-        ("append", "Candidate\u00a055 remains pending and not executable."),
+        ("append", "candidate 56 remains pending and not executable."),
+        ("append", "**Active Checkpoint:** conflicting Candidate 56 checkpoint."),
+        ("append", "Candidate\u00a056 remains pending and not executable."),
         ("append", "The current correction candidate remains pending and not executable."),
-        ("append", "**Current correction candidate:** Candidate 55 is pending."),
-        ("control_suffix", " Candidate 55 is pending and not executable."),
-        ("active_suffix", " Candidate 55 remains pending and not executable."),
+        ("append", "**Current correction candidate:** Candidate 56 is pending."),
+        ("control_suffix", " Candidate 56 is pending and not executable."),
+        ("active_suffix", " Candidate 56 remains pending and not executable."),
         ("heading", "# MRIE Current Operational Authority"),
         ("status_date_revival", "**Status date:** September 30, 2026"),
     ),
 )
-def test_doctor_rejects_candidate_55_non_lifecycle_template_mutations(
+def test_doctor_rejects_candidate_56_non_lifecycle_template_mutations(
     tmp_path: Path,
     mutation: str,
     value: str,

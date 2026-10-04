@@ -5451,3 +5451,45 @@ This file is append-only after its initial creation. Future entries may add veri
   acceptance or execution authority. No network/source, live raw/private,
   `M:`, dependency/environment, elevation, real host-security, later-
   checkpoint, brokerage, or Tier 1 action occurred or became authorized.
+
+## October 3, 2026 — Candidate 56 corrected and frozen for independent static review
+
+- Candidate 56 corrects Candidate 55's three reconciled P1 defect classes.
+  All three canonical-serializer copies now capture nested values through
+  explicit branch-local assignments, and both `$Value` entry surfaces in each
+  copy carry `[AllowEmptyCollection()]`. Exact direct `[]` and nested
+  `{"empty":[]}` known answers bind the preserved empty-array semantics while
+  strict BFE validation continues to reject null dependencies.
+- Both Python schema-inventory assertions now hash governed canonical bytes,
+  and each ambiguous negative mutation was replaced by a unique helper-
+  specific source block. Candidate 55's exact 49-root / 727-file /
+  2,686,709-byte aggregate and its 159,457-byte manifest SHA-256
+  `63CDB8D4166C3AFEB6C8F2ADB308A017BC88789F9BF183C66780A92FD4062736`
+  are admitted without promotion: 47 roots failed, and the two narrow valid
+  terminals do not constitute complete runtime proof.
+- The exact Candidate 56 nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `5D251FBBF0703BADD484B685D0808E305BB0560ED0E845DA6E5B3ACACE781467`.
+  The complete normalized phase template is 206,457 bytes at SHA-256
+  `7987679335621B3BE6CDC5DB382DB7F4E576DA001B1B86FD356D08AFF691C818`,
+  and all seven lifecycle substitutions normalize byte-identically with five
+  Candidate 56 semantic lines.
+- Static-only verification reconciled Python and PowerShell parsing, Ruff
+  lint/format, lifecycle and source fingerprints, the 68-selector 15/53
+  split, 38/76 command inventories, 90% branch and statement floors with no
+  omit entry, Candidate 46's atomic staged publication and strict final
+  retention, complete shared-writer removal, all six exact aggregates at 246
+  roots / 2,401 files / 7,255,521 bytes, Git whitespace, and synthetic-
+  boundary residue.
+- Candidate 45's historical P1 remains unchanged: its final names were visible
+  before bytes were completely written, durably flushed, and closed while a
+  peer reader could coexist with the live writer. Candidate 56 preserves the
+  Candidate 46 same-directory `.pending` write/flush/close followed by a
+  no-replace `MOVEFILE_WRITE_THROUGH` atomic move and strict final retention.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_56_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_56_static_freeze.md).
+  Candidate 56 remains `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. No test, gate, Doctor, project
+  entry path, harness, coordinator, broker, compiler, candidate execution,
+  network/source, live raw/private, `M:`, environment/dependency, host-
+  security, later-checkpoint, or Tier 1 action ran or became authorized.

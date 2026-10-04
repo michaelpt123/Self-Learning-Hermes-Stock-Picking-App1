@@ -1125,6 +1125,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_43_failure_namespaces: list[Path] = []
     candidate_49_failure_namespaces: list[Path] = []
     candidate_53_failure_namespaces: list[Path] = []
+    candidate_55_attempt_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1160,6 +1161,9 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_53_parent_death_before_barrier_state_name = (
         "ir-s1-test-parent-death-before-barrier-"
         "021dac176ddf11c511b95cd884142d3feedf956d6c2dc5831be432f1edfc3487"
+    )
+    candidate_55_current_phase_sha256 = (
+        "B79FBE3AFC29B9C3D544488EB3325D5DBDA84E181D8E22A79C0F7C9F150EE6C5"
     )
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
@@ -1202,6 +1206,40 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                 assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v1"
                 assert failure["status"] == "FAIL_SYNTHETIC"
                 candidate_53_failure_namespaces.append(candidate)
+                continue
+            candidate_55_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 203_081,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_55_current_phase_sha256,
+                }
+            ]
+            if len(candidate_55_current_phase_identities) == 1:
+                assert not child_directories
+                failure_path = candidate / "failure.json"
+                terminal_path = candidate / "terminal.json"
+                assert failure_path.exists() is not terminal_path.exists()
+                if failure_path.exists():
+                    failure = _read_json(failure_path)
+                    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v1"
+                    assert failure["status"] == "FAIL_SYNTHETIC"
+                else:
+                    terminal = _read_json(terminal_path)
+                    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"
+                    assert terminal["status"] == "PASS_SYNTHETIC"
+                    assert (terminal["scenario"], terminal["terminal_reason"]) in {
+                        (
+                            "parent_death_before_barrier",
+                            "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED",
+                        ),
+                        ("stale_state", "STALE_STATE_REJECTED"),
+                    }
+                candidate_55_attempt_namespaces.append(candidate)
                 continue
         if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
@@ -1446,6 +1484,41 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     assert len(candidate_53_manifest_bytes) == 127_850
     assert hashlib.sha256(candidate_53_manifest_bytes).hexdigest().upper() == (
         "66674DA1D7FCE607B23CF09BC13854D4D730B17016AAFA61B4EECF4EAAE4F0EB"
+    )
+
+    candidate_55_manifest = []
+    candidate_55_failure_roots = 0
+    candidate_55_terminal_roots = 0
+    for candidate in sorted(candidate_55_attempt_namespaces):
+        evidence_paths = sorted(candidate.glob("*.json"))
+        failure_path = candidate / "failure.json"
+        terminal_path = candidate / "terminal.json"
+        assert failure_path.exists() is not terminal_path.exists()
+        if failure_path.exists():
+            candidate_55_failure_roots += 1
+        else:
+            candidate_55_terminal_roots += 1
+        for evidence_path in evidence_paths:
+            evidence_bytes = evidence_path.read_bytes()
+            candidate_55_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_55_manifest_bytes = json.dumps(
+        candidate_55_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_55_attempt_namespaces) == 49
+    assert candidate_55_failure_roots == 47
+    assert candidate_55_terminal_roots == 2
+    assert len(candidate_55_manifest) == 727
+    assert sum(item["bytes"] for item in candidate_55_manifest) == 2_686_709
+    assert len(candidate_55_manifest_bytes) == 159_457
+    assert hashlib.sha256(candidate_55_manifest_bytes).hexdigest().upper() == (
+        "63CDB8D4166C3AFEB6C8F2ADB308A017BC88789F9BF183C66780A92FD4062736"
     )
 
     for candidate in prior_namespaces:
@@ -3593,11 +3666,7 @@ def _assert_evidence_inventory(
         "items": schema_items,
         "schema": "mrie.ir_s1_evidence_schema_inventory.v1",
     }
-    schema_bytes = json.dumps(
-        schema_inventory,
-        ensure_ascii=False,
-        separators=(",", ":"),
-    ).encode("utf-8")
+    schema_bytes = _canonical_bytes(schema_inventory)
     assert (
         hashlib.sha256(schema_bytes).hexdigest().upper()
         == terminal["evidence_schema_inventory_sha256"]
@@ -3942,6 +4011,16 @@ def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None
             {"zero": 0, "max": 2**63 - 1, "min": -(2**63)},
             "7B226D6178223A393232333337323033363835343737353830372C226D696E223A2D393232333337323033363835343737353830382C227A65726F223A307D",
             "F0312149245BC3A9766E8FE6E878016C359B5B8EA0BB65CF054F49ED68900F99",
+        ),
+        (
+            [],
+            "5B5D",
+            "4F53CDA18C2BAA0C0354BB5F9A3ECBE5ED12AB4D8E11BA873C2F11161202B945",
+        ),
+        (
+            {"empty": []},
+            "7B22656D707479223A5B5D7D",
+            "EDA9ECA4C570ABFBEF83A18BF980B82A2FC695C64FF34854FC129E7B06F128C0",
         ),
     )
     for value, expected_hex, expected_sha256 in vectors:

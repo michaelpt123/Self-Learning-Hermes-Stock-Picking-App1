@@ -168,9 +168,13 @@ documented fake backend; the failure occurred during strict readback.
 
 The exact retained backend contains `"bfe":{"dependencies":null,...}` even
 though `New-FakeBackend` constructs the BFE service with `dependencies = @()`.
-Both mirrored `ConvertTo-IrS1CanonicalJson` parameter surfaces accept null but
-do not carry `AllowEmptyCollection`; binding the nested empty array therefore
-collapses it before serialization. On strict readback,
+The observed collapse occurs when each serializer captures a dictionary child
+through the output-producing expression `$entry = if (...) { ... }`: Windows
+PowerShell enumerates the selected empty array into no output, so `$entry`
+becomes null. The same three mirrored serializer regions also omit
+`AllowEmptyCollection` from both their canonical-serializer and byte-wrapper
+`$Value` parameters, independently preventing a direct empty collection from
+crossing either mandatory entry surface. On strict readback,
 `Assert-FakePolicyBackend` compares the BFE dependency count with the required
 empty-array service specification and violates the strict dependency contract
 at lines 2891–2894. A direct read-only Windows PowerShell check confirms
@@ -178,9 +182,13 @@ that the same evidence parses `process_id` as `System.Int32`, so the modern-
 shell `System.Int64` observation is not the Candidate 55 failure cause.
 
 The bounded correction must preserve `[]`, not loosen the service contract to
-accept null. It must add `AllowEmptyCollection` to the `$Value` parameter of
-both mirrored canonical serializers and both byte-wrapper entry surfaces, and
-add an exact empty-array known-answer/round-trip regression.
+accept null. The security, coordinator, and broker canonical serializer
+regions are governed as three byte-identical mirrors, so it must replace the
+three output-producing nested-value assignments with explicit branch-local
+assignments; add `AllowEmptyCollection` to the `$Value` parameter of all three
+serializers and all three byte-wrapper entry surfaces—six parameter sites;
+and add exact top-level and nested empty-array known-answer/round-trip
+regressions.
 
 ### P1 — noncanonical test-side schema-inventory digest
 

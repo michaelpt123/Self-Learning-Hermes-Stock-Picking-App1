@@ -285,7 +285,7 @@ function Compare-IrS1UnicodeScalarString {
 
 function ConvertTo-IrS1CanonicalJson {
     param(
-        [Parameter(Mandatory = $true)][AllowNull()][object]$Value,
+        [Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object]$Value,
         [int]$Depth = 0,
         [AllowNull()][System.Collections.ArrayList]$Ancestors = $null
     )
@@ -405,7 +405,12 @@ function ConvertTo-IrS1CanonicalJson {
             $key = $keys[$index]
             [void]$builder.Append((ConvertTo-IrS1CanonicalJson -Value $key -Depth ($Depth + 1) -Ancestors $Ancestors))
             [void]$builder.Append(':')
-            $entry = if ($isDictionary) { $Value[$key] } else { $Value.PSObject.Properties[$key].Value }
+            if ($isDictionary) {
+                $entry = $Value[$key]
+            }
+            else {
+                $entry = $Value.PSObject.Properties[$key].Value
+            }
             [void]$builder.Append((ConvertTo-IrS1CanonicalJson -Value $entry -Depth ($Depth + 1) -Ancestors $Ancestors))
         }
         [void]$builder.Append('}')
@@ -415,7 +420,7 @@ function ConvertTo-IrS1CanonicalJson {
 }
 
 function ConvertTo-CanonicalBytes {
-    param([Parameter(Mandatory = $true)][AllowNull()][object]$Value)
+    param([Parameter(Mandatory = $true)][AllowNull()][AllowEmptyCollection()][object]$Value)
 
     return $utf8.GetBytes((ConvertTo-IrS1CanonicalJson -Value $Value))
 }
