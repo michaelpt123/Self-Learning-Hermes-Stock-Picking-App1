@@ -5557,3 +5557,25 @@ This file is append-only after its initial creation. Future entries may add veri
 - No Candidate 56 execution, test, Doctor, project script, gate, entry path,
   harness, coordinator, broker, child, rehearsal, or compiler ran while this
   documentation-only authorization was recorded.
+
+## October 4, 2026 — Candidate 56 pre-execution preflight stopped and authorization label corrected
+
+- The first mandatory read-only preflight ran against authorization commit
+  `b44424fa88e14e58270c7ce2bb4bd1efc248afd4` before any project command.
+- Exact root, clean `HEAD`, all nine identities, the 1,175-byte manifest, the
+  normalized phase template, prohibited-residue absence, and dependency and
+  environment state reconciled. The boundary contained the expected 246
+  roots; the full aggregate disk rehash remained in progress when the label
+  mismatch independently required the stop.
+- Preflight stopped fail-closed because the authorization table described the
+  Candidate 55 aggregate as `serializer-and-regression failure`, while the
+  frozen Candidate 56 table's exact label is `focused-gate failure`. The row's
+  49 roots, 727 files, 2,686,709 evidence bytes, 159,457-byte manifest, and
+  manifest SHA-256 were already exact and unchanged.
+- The authorization record now restores only the frozen label. Candidate 56
+  remains unexecuted and executable once; its one-attempt authority is
+  unconsumed. The correction commit must be clean `HEAD`, and every mandatory
+  preflight must pass again, before the sole command starts.
+- No Candidate 56 test, project script, gate, Doctor, entry path, harness,
+  coordinator, broker, compiler, child, rehearsal, network/source, protected-
+  data, `M:`, host-security, later-checkpoint, or Tier 1 action ran.
