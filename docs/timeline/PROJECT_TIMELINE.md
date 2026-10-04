@@ -5669,3 +5669,41 @@ This file is append-only after its initial creation. Future entries may add veri
   entry path, harness, coordinator, broker, compiler, candidate execution,
   network/source, live raw/private, `M:`, environment/dependency, host-
   security, later-checkpoint, or Tier 1 action ran or became authorized.
+
+## October 4, 2026 — Candidate 57 independently approved and explicitly accepted without execution authority
+
+- Root reconciliation plus two valid independent GPT-5.6 Sol / Ultra root-
+  confined exact-byte tracks returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`
+  for exact commit `f8fa9b582cb056d98ea6f2e1f9e906107214cdfd`, parent
+  `b11f4dff5d86acb594b7cabe5f3aff7ac72fb6af`, tree
+  `1ecb5f284595ec06493873b900cb11790bf8b05c`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `25F366AE0554E294DF4F98E5A96FACA1265726C2FB8327556BBA57461111576C`.
+- The review reconciled all nine ordinary Git blobs against worktree bytes,
+  the 209,452-byte normalized phase template at SHA-256
+  `3203FD6D9299199356DA2D1F1DCFE4FD870AACE46E314DB3F4E55E459A6FFD54`,
+  all seven lifecycle substitutions and five semantic lines, Candidate 56's
+  four corrections, source fingerprints, atomic staged publication, strict
+  final retention, complete shared-writer removal, the 228/236/240 path
+  bounds, all seven exact failure aggregates, selector and command
+  inventories, coverage/no-omit policy, append-only history, residue, and
+  clean Git.
+- One additional attempted review track was excluded after it invoked a .NET
+  temporary-file API before validating the returned path against the
+  authorized root. It may have left an empty operating-system temporary file
+  outside the root. It contributed no finding or approval, no MRIE or Git byte
+  changed, and the location was neither inspected nor cleaned.
+- In direct response to the exact approval handoff and the explicit acceptance
+  versus separate-execution boundary, the user stated exactly “continue
+  please.” In that immediate context, this accepts only the exact Candidate 57
+  commit and manifest above.
+- Candidate 57 is now `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`.
+  Acceptance grants no execution authority. A separate exact user decision
+  and committed authorization record are required before any command starts.
+- No Candidate 57 behavior, test, gate, Doctor command, project entry path,
+  harness, coordinator, broker, compiler, network/source access, live
+  raw/private access, `M:`, dependency/environment change, elevation, real
+  host-security action, later-checkpoint action, or Tier 1 action ran or became
+  authorized. Exact acceptance evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_57_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_57_acceptance.md).
