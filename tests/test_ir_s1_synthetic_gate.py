@@ -28,6 +28,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_54_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -4363,9 +4364,366 @@ def _broker_exact_property_contract_is_exact(broker_source: str) -> bool:
     return broker_source[start:end] == expected
 
 
+def _candidate55_boundary_pre_read_inventory_is_exact(security_source: str) -> bool:
+    function_markers = (
+        "function Assert-IrS1GuardedBoundaryEntry {",
+        "function Test-IrS1GuardedBoundaryFilePresent {",
+        "function Read-IrS1GuardedBoundaryText {",
+        "function Read-IrS1GuardedBoundaryBytes {",
+        "function Get-IrS1GuardedBoundaryFileSha256 {",
+        "function Get-IrS1GuardedBoundaryFileLength {",
+        "function Get-IrS1GuardedBoundaryFilePaths {",
+        "function Assert-IrS1GuardedBoundaryTreeSnapshot {",
+        "function Assert-IrS1GuardedBoundaryStateSnapshot {",
+        "function Get-IrS1PreservedFailureStates {",
+        "function Test-IrS1CleanState {",
+    )
+    if any(security_source.count(marker) != 1 for marker in function_markers):
+        return False
+    function_indexes = tuple(security_source.index(marker) for marker in function_markers)
+    if function_indexes != tuple(sorted(function_indexes)):
+        return False
+    helper_fingerprints = (
+        "5E21898DDFDA1E407F3A058AFB9B6E398C627947FADA975E5C84EDB0E5758F8D",
+        "16626374A1E90FADBD6C6B6F5DCA063AA1237AC11259C919D707F9E673A0EEC8",
+        "FCB8A699967D57F5325AD02FB0335037A2C5A7C713683F5E20B17562CD075608",
+        "C94F40AE0F1E325647FD5097E47457FD59ADE23D04C0CAA0AC7044090E31FB56",
+        "0415B20B5546F98E4459C248435480D4E895F6AB6A5363AB626F3C71A7FB8207",
+        "4EF48E271F117A1804815E86E350764AD46312473A310937B5B6A9C7672D53A4",
+        "59005A9DE18F7166111F4BF69075702EA22392FE7EDFEE2ACC8310E0E1E1C29E",
+        "54CDFB03D0B277FBE1EB7700A2D457BDB866B5257080E117FCC790EC34FAF730",
+        "9EAA867BECB40CFE48776B8954B4B8DE1EC9799E016E1AE3846CF49F1E5851B1",
+    )
+    for index, expected_fingerprint in enumerate(helper_fingerprints):
+        helper_block = security_source[function_indexes[index] : function_indexes[index + 1]]
+        if hashlib.sha256(helper_block.encode("utf-8")).hexdigest().upper() != expected_fingerprint:
+            return False
+    push_location = security_source.find("\nPush-Location", function_indexes[-1])
+    if push_location == -1:
+        return False
+
+    helper_source = security_source[function_indexes[0] : function_indexes[9]]
+    preserved_source = security_source[function_indexes[9] : function_indexes[10]]
+    clean_source = security_source[function_indexes[10] : push_location]
+    required_helper_fragments = (
+        "[System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries",
+        "$fullPath = [System.IO.Path]::GetFullPath($Path).TrimEnd(",
+        "-not $GuardedBoundaryEntries.ContainsKey($fullPath)",
+        "[bool]$GuardedBoundaryEntries[$fullPath] -ne $Directory",
+        "[System.IO.File]::GetAttributes($fullPath)",
+        "[System.IO.FileAttributes]::ReparsePoint",
+        "$actualDirectory -ne $Directory",
+        'throw "IR-S1 boundary entry is absent from the retained pre-read inventory."',
+        "$GuardedBoundaryEntries.GetEnumerator()",
+        "[System.Management.Automation.WildcardPattern]::new(",
+        "[System.Management.Automation.WildcardOptions]::IgnoreCase",
+        "$wildcard.IsMatch([System.IO.Path]::GetFileName([string]$entry.Key))",
+        "[System.Array]::Sort($orderedPaths, [System.StringComparer]::Ordinal)",
+        "return $orderedPaths",
+        "return ,([System.IO.File]::ReadAllBytes($Path))",
+        "[System.IO.Directory]::EnumerateFileSystemEntries($currentDirectoryPath)",
+        "-not $GuardedBoundaryEntries.ContainsKey($fullEntryPath)",
+        "$entryIsDirectory = [bool]$GuardedBoundaryEntries[$fullEntryPath]",
+        'throw "IR-S1 state file inventory changed after retained pre-read capture."',
+    )
+    if any(fragment not in helper_source for fragment in required_helper_fragments):
+        return False
+    wrapper_contracts = (
+        (
+            "function Read-IrS1GuardedBoundaryText {",
+            "function Read-IrS1GuardedBoundaryBytes {",
+            "[System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)",
+        ),
+        (
+            "function Read-IrS1GuardedBoundaryBytes {",
+            "function Get-IrS1GuardedBoundaryFileSha256 {",
+            "return ,([System.IO.File]::ReadAllBytes($Path))",
+        ),
+        (
+            "function Get-IrS1GuardedBoundaryFileSha256 {",
+            "function Get-IrS1GuardedBoundaryFileLength {",
+            "Get-FileHash -LiteralPath $Path -Algorithm SHA256",
+        ),
+        (
+            "function Get-IrS1GuardedBoundaryFileLength {",
+            "function Get-IrS1GuardedBoundaryFilePaths {",
+            "([System.IO.FileInfo]$Path).Length",
+        ),
+    )
+    for start_marker, end_marker, operation in wrapper_contracts:
+        block = security_source[
+            security_source.index(start_marker) : security_source.index(end_marker)
+        ]
+        if block.count(operation) != 1 or block.count("Assert-IrS1GuardedBoundaryEntry `") != 1:
+            return False
+        if block.index("Assert-IrS1GuardedBoundaryEntry `") > block.index(operation):
+            return False
+
+    presence_source = security_source[function_indexes[1] : function_indexes[2]]
+    if (
+        presence_source.count("return $false") != 1
+        or presence_source.count("return $true") != 1
+        or presence_source.index("return $false")
+        > presence_source.index("Assert-IrS1GuardedBoundaryEntry `")
+        or presence_source.index("Assert-IrS1GuardedBoundaryEntry `")
+        > presence_source.index("return $true")
+    ):
+        return False
+
+    path_source = security_source[function_indexes[6] : function_indexes[7]]
+    required_path_fragments = (
+        "[System.Management.Automation.WildcardOptions]::IgnoreCase",
+        "-not $wildcard.IsMatch([System.IO.Path]::GetFileName([string]$entry.Key))",
+        "[System.Array]::Sort($orderedPaths, [System.StringComparer]::Ordinal)",
+        "return $orderedPaths",
+    )
+    if any(path_source.count(fragment) != 1 for fragment in required_path_fragments):
+        return False
+    if not (
+        path_source.index("$GuardedBoundaryEntries.GetEnumerator()")
+        < path_source.index("$wildcard.IsMatch")
+        < path_source.rindex("Assert-IrS1GuardedBoundaryEntry `")
+        < path_source.index("[void]$paths.Add")
+        < path_source.index("[System.Array]::Sort")
+        < path_source.index("return $orderedPaths")
+    ):
+        return False
+
+    tree_snapshot_source = security_source[function_indexes[7] : function_indexes[8]]
+    required_tree_snapshot_fragments = (
+        "$expectedEntries = [System.Collections.Generic.List[string]]::new()",
+        "$discoveredPaths = [System.Collections.Generic.HashSet[string]]::new(",
+        "$pendingDirectories = [System.Collections.Generic.Stack[string]]::new()",
+        "[System.IO.Directory]::EnumerateFileSystemEntries($currentDirectoryPath)",
+        "-not $GuardedBoundaryEntries.ContainsKey($fullEntryPath)",
+        "-not $discoveredPaths.Add($fullEntryPath)",
+        "$entryIsDirectory = [bool]$GuardedBoundaryEntries[$fullEntryPath]",
+        "$pendingDirectories.Push($fullEntryPath)",
+        "[System.Array]::Sort(\n        $orderedExpectedEntries,",
+        "[System.Array]::Sort(\n        $orderedDiscoveredEntries,",
+        "[System.StringComparison]::OrdinalIgnoreCase",
+        'throw "IR-S1 boundary tree differs from the retained pre-read inventory."',
+    )
+    if any(fragment not in tree_snapshot_source for fragment in required_tree_snapshot_fragments):
+        return False
+    if not (
+        tree_snapshot_source.index("-not $GuardedBoundaryEntries.ContainsKey($fullEntryPath)")
+        < tree_snapshot_source.index(
+            "$entryIsDirectory = [bool]$GuardedBoundaryEntries[$fullEntryPath]"
+        )
+        < tree_snapshot_source.rindex("Assert-IrS1GuardedBoundaryEntry `")
+        < tree_snapshot_source.index("$pendingDirectories.Push($fullEntryPath)")
+    ):
+        return False
+
+    state_snapshot_source = security_source[function_indexes[8] : function_indexes[9]]
+    required_state_snapshot_unique_fragments = (
+        "Assert-IrS1GuardedBoundaryTreeSnapshot `",
+        "$GuardedBoundaryEntries.GetEnumerator()",
+        "$currentDirectoryCount += 1",
+        "[void]$currentFilePaths.Add([string]$entry.Key)",
+        "[System.Array]::Sort(\n        $orderedCurrentFilePaths,",
+        "[System.Array]::Sort(\n        $orderedExpectedFilePaths,",
+        'throw "IR-S1 state retains an unexpected disposable directory."',
+    )
+    if any(
+        state_snapshot_source.count(fragment) != 1
+        for fragment in required_state_snapshot_unique_fragments
+    ):
+        return False
+    if (
+        state_snapshot_source.count("[System.StringComparison]::OrdinalIgnoreCase") != 2
+        or state_snapshot_source.count(
+            'throw "IR-S1 state file inventory changed after retained pre-read capture."'
+        )
+        != 2
+    ):
+        return False
+    if "[System.IO.Directory]::Enumerate" in state_snapshot_source:
+        return False
+
+    direct_file_guard = """        foreach ($filePath in $filePaths) {
+            Assert-IrS1GuardedBoundaryEntry `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $filePath `
+                -Directory $false
+        }
+"""
+    direct_directory_guard = """        foreach ($directoryPath in $directoryPaths) {
+            Assert-IrS1GuardedBoundaryEntry `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $directoryPath `
+                -Directory $true
+        }
+"""
+    recursive_guard = """                            $fullEntryPath = [System.IO.Path]::GetFullPath($entryPath).TrimEnd(
+                                [System.IO.Path]::DirectorySeparatorChar
+                            )
+                            if (-not $GuardedBoundaryEntries.ContainsKey($fullEntryPath)) {
+                                throw "Candidate 53 preserved failure evidence differs from the retained pre-read inventory."
+                            }
+                            $entryIsDirectory = [bool]$GuardedBoundaryEntries[$fullEntryPath]
+                            Assert-IrS1GuardedBoundaryEntry `
+                                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                                -Path $fullEntryPath `
+                                -Directory $entryIsDirectory
+"""
+    required_preserved_fragments = (
+        direct_file_guard,
+        direct_directory_guard,
+        recursive_guard,
+        "Read-IrS1GuardedBoundaryText `\n"
+        "                    -GuardedBoundaryEntries $GuardedBoundaryEntries `\n"
+        "                    -Path $candidateIdentitiesPath |",
+        "Read-IrS1GuardedBoundaryText `\n"
+        "                        -GuardedBoundaryEntries $GuardedBoundaryEntries `\n"
+        "                        -Path $candidate53FailurePath |",
+        "Get-IrS1GuardedBoundaryFileSha256 `",
+        "Get-IrS1GuardedBoundaryFileLength `",
+    )
+    if any(fragment not in preserved_source for fragment in required_preserved_fragments):
+        return False
+    prohibited_preserved_reads = (
+        "[System.IO.File]::GetAttributes(",
+        "[System.IO.File]::ReadAllText(",
+        "[System.IO.File]::ReadAllBytes(",
+        "Get-FileHash -LiteralPath",
+        "[System.IO.FileInfo]",
+    )
+    if any(fragment in preserved_source for fragment in prohibited_preserved_reads):
+        return False
+
+    snapshot_block = """        $allEvidencePaths = [string[]]@(
+            Get-IrS1GuardedBoundaryFilePaths `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -DirectoryPath $stateDirectory
+        )
+        $allEvidencePathSet = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase
+        )
+"""
+    final_json_loop = """        foreach ($jsonPath in @($allEvidencePaths | Where-Object {
+            [System.IO.Path]::GetFileName($_) -like "*.json"
+        })) {
+            $record = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $jsonPath |
+                    ConvertFrom-Json
+"""
+    state_snapshot_call = """        Assert-IrS1GuardedBoundaryStateSnapshot `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -DirectoryPath $stateDirectory `
+            -ExpectedFilePaths $allEvidencePaths
+"""
+    boundary_tree_snapshot_call = """    Assert-IrS1GuardedBoundaryTreeSnapshot `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -RootPath $boundaryBase
+"""
+    retained_state_selection = """    $fullBoundaryBase = [System.IO.Path]::GetFullPath($boundaryBase).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    $stateDirectoryList = [System.Collections.Generic.List[string]]::new()
+    $boundaryFileList = [System.Collections.Generic.List[string]]::new()
+    foreach ($entry in $GuardedBoundaryEntries.GetEnumerator()) {
+        $entryPath = [string]$entry.Key
+        if (-not [string]::Equals(
+            [System.IO.Path]::GetDirectoryName($entryPath),
+            $fullBoundaryBase,
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+            continue
+        }
+        if ([bool]$entry.Value) {
+            [void]$stateDirectoryList.Add($entryPath)
+        }
+        else {
+            [void]$boundaryFileList.Add($entryPath)
+        }
+    }
+    $stateDirectories = [string[]]$stateDirectoryList.ToArray()
+    [System.Array]::Sort($stateDirectories, [System.StringComparer]::Ordinal)
+    foreach ($stateDirectory in $stateDirectories) {
+        Assert-IrS1GuardedBoundaryEntry `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $stateDirectory `
+            -Directory $true
+    }
+    $boundaryFiles = [string[]]$boundaryFileList.ToArray()
+    [System.Array]::Sort($boundaryFiles, [System.StringComparer]::Ordinal)
+    if ($boundaryFiles.Count -ne 0) {
+        throw "IR-S1 boundary root contains an unexpected top-level file."
+    }
+"""
+    if clean_source.count(snapshot_block) != 1 or clean_source.count(final_json_loop) != 1:
+        return False
+    if clean_source.count(retained_state_selection) != 1:
+        return False
+    if clean_source.count(state_snapshot_call) != 2:
+        return False
+    if clean_source.count(boundary_tree_snapshot_call) != 2:
+        return False
+    first_state_snapshot = clean_source.index(state_snapshot_call)
+    final_state_snapshot = clean_source.rindex(state_snapshot_call)
+    first_boundary_snapshot = clean_source.index(boundary_tree_snapshot_call)
+    final_boundary_snapshot = clean_source.rindex(boundary_tree_snapshot_call)
+    if not (
+        first_boundary_snapshot < clean_source.index(retained_state_selection)
+        and clean_source.index(snapshot_block)
+        < first_state_snapshot
+        < clean_source.index("Read-IrS1GuardedBoundaryText `")
+        and clean_source.index(final_json_loop) < final_state_snapshot < final_boundary_snapshot
+    ):
+        return False
+    if not clean_source.rstrip().endswith(boundary_tree_snapshot_call.rstrip() + "\n}"):
+        return False
+    if "[System.IO.Directory]::EnumerateFiles($stateDirectory" in clean_source:
+        return False
+    if "[System.IO.Directory]::EnumerateDirectories($boundaryBase)" in clean_source:
+        return False
+    if "[System.IO.Directory]::EnumerateFiles($boundaryBase)" in clean_source:
+        return False
+    if any(
+        fragment in clean_source
+        for fragment in (
+            "[System.IO.File]::ReadAllText(",
+            "[System.IO.File]::ReadAllBytes(",
+            "[System.IO.FileInfo]",
+        )
+    ):
+        return False
+    if clean_source.count("Get-FileHash -LiteralPath") != 1 or (
+        "Get-FileHash -LiteralPath $identityPath -Algorithm SHA256" not in clean_source
+    ):
+        return False
+
+    inventory_block = """        $irS1GuardedBoundaryEntries =
+            [System.Collections.Generic.Dictionary[string, bool]]::new(
+                [System.StringComparer]::OrdinalIgnoreCase
+            )
+        if ([System.IO.Directory]::Exists($irS1BoundaryBase)) {
+            $irS1BoundaryGuard = [MriePathGuard]::GuardTreeWithInventory($irS1BoundaryBase)
+            $guardHandles += @($irS1BoundaryGuard.Handles)
+            foreach ($guardedEntry in $irS1BoundaryGuard.Entries) {
+                $guardedPath = [System.IO.Path]::GetFullPath(
+                    [string]$guardedEntry.Path
+                ).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
+                if ($irS1GuardedBoundaryEntries.ContainsKey($guardedPath)) {
+                    throw "IR-S1 retained pre-read inventory contains a duplicate path."
+                }
+                $irS1GuardedBoundaryEntries.Add(
+                    $guardedPath,
+                    [bool]$guardedEntry.IsDirectory
+                )
+            }
+        }
+        Test-IrS1CleanState -GuardedBoundaryEntries $irS1GuardedBoundaryEntries
+"""
+    return security_source.count(inventory_block) == 1
+
+
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "653BFFEC9FD98A4DFA6A6168FADD4728105CB64DC2BA070774F735F6E0463792"
+        "93FC8E00D30171BB6C49648A8988D0E413F9E5481C2CCB45E7F9062B05F9EC45"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -4388,12 +4746,14 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
 """
     if security_source.count(preserved_state_selection) != 1:
         return False
+    if not _candidate55_boundary_pre_read_inventory_is_exact(security_source):
+        return False
     if "$preservedStateNames = if" in security_source:
         return False
     evidence_capacity = """            if (
                 $evidencePath.Length -gt 228 -or
                 $evidencePath.Length -gt 240 -or
-                $evidenceFile.Length -gt 65536
+                $evidenceLength -gt 65536
             ) {
                 throw "IR-S1 evidence exceeds its frozen path or record capacity."
             }
@@ -4415,7 +4775,9 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
         return False
     known_answers = security_source.find("\n        Assert-IrS1CanonicalJsonKnownAnswers\n")
     invocation_index = security_source.find(invocation)
-    clean_state = security_source.find("\n        Test-IrS1CleanState\n")
+    clean_state = security_source.find(
+        "\n        Test-IrS1CleanState -GuardedBoundaryEntries $irS1GuardedBoundaryEntries\n"
+    )
     return -1 < known_answers < invocation_index < clean_state
 
 
@@ -5770,6 +6132,7 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
 
+    assert _candidate55_boundary_pre_read_inventory_is_exact(security_source)
     assert _candidate27_security_contract_surface_is_exact(security_source)
     exact = _run_entry_contract_harness(
         tmp_path / "exact",
@@ -5990,6 +6353,210 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
             1,
         )
     )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "-not $GuardedBoundaryEntries.ContainsKey($fullPath)",
+            "$false",
+        )
+    )
+    read_text_guard_then_read = """    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $Path `
+        -Directory $false
+    return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+"""
+    read_text_read_then_guard = """    $unguardedText = [System.IO.File]::ReadAllText(
+        $Path,
+        [System.Text.Encoding]::UTF8
+    )
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $Path `
+        -Directory $false
+    return $unguardedText
+"""
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            read_text_guard_then_read,
+            read_text_read_then_guard,
+        )
+    )
+    candidate_identities_guarded_read = """                Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $candidateIdentitiesPath |
+"""
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(security_source, candidate_identities_guarded_read, "")
+    )
+    recursive_inventory_guard = """                            $fullEntryPath = [System.IO.Path]::GetFullPath($entryPath).TrimEnd(
+                                [System.IO.Path]::DirectorySeparatorChar
+                            )
+                            if (-not $GuardedBoundaryEntries.ContainsKey($fullEntryPath)) {
+                                throw "Candidate 53 preserved failure evidence differs from the retained pre-read inventory."
+                            }
+                            $entryIsDirectory = [bool]$GuardedBoundaryEntries[$fullEntryPath]
+                            Assert-IrS1GuardedBoundaryEntry `
+                                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                                -Path $fullEntryPath `
+                                -Directory $entryIsDirectory
+"""
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(security_source, recursive_inventory_guard, "")
+    )
+    snapshot_source = """        $allEvidencePaths = [string[]]@(
+            Get-IrS1GuardedBoundaryFilePaths `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -DirectoryPath $stateDirectory
+        )
+"""
+    fresh_enumeration = """        $allEvidencePaths = [string[]]@(
+            [System.IO.Directory]::EnumerateFiles($stateDirectory)
+        )
+"""
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(security_source, snapshot_source, fresh_enumeration)
+    )
+    retained_state_selection = """    $fullBoundaryBase = [System.IO.Path]::GetFullPath($boundaryBase).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    $stateDirectoryList = [System.Collections.Generic.List[string]]::new()
+    $boundaryFileList = [System.Collections.Generic.List[string]]::new()
+    foreach ($entry in $GuardedBoundaryEntries.GetEnumerator()) {
+        $entryPath = [string]$entry.Key
+        if (-not [string]::Equals(
+            [System.IO.Path]::GetDirectoryName($entryPath),
+            $fullBoundaryBase,
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+            continue
+        }
+        if ([bool]$entry.Value) {
+            [void]$stateDirectoryList.Add($entryPath)
+        }
+        else {
+            [void]$boundaryFileList.Add($entryPath)
+        }
+    }
+    $stateDirectories = [string[]]$stateDirectoryList.ToArray()
+    [System.Array]::Sort($stateDirectories, [System.StringComparer]::Ordinal)
+    foreach ($stateDirectory in $stateDirectories) {
+        Assert-IrS1GuardedBoundaryEntry `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $stateDirectory `
+            -Directory $true
+    }
+    $boundaryFiles = [string[]]$boundaryFileList.ToArray()
+    [System.Array]::Sort($boundaryFiles, [System.StringComparer]::Ordinal)
+    if ($boundaryFiles.Count -ne 0) {
+        throw "IR-S1 boundary root contains an unexpected top-level file."
+    }
+"""
+    fresh_state_selection = """    $stateDirectories = @(
+        [System.IO.Directory]::EnumerateDirectories($boundaryBase)
+    )
+    foreach ($stateDirectory in $stateDirectories) {
+        Assert-IrS1GuardedBoundaryEntry `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $stateDirectory `
+            -Directory $true
+    }
+    $boundaryFiles = @([System.IO.Directory]::EnumerateFiles($boundaryBase))
+    if ($boundaryFiles.Count -ne 0) {
+        throw "IR-S1 boundary root contains an unexpected top-level file."
+    }
+"""
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(security_source, retained_state_selection, fresh_state_selection)
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "foreach ($jsonPath in @($allEvidencePaths | Where-Object {",
+            "foreach ($jsonPath in @([System.IO.Directory]::EnumerateFiles("
+            '$stateDirectory, "*.json") | Where-Object {',
+        )
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "return ,([System.IO.File]::ReadAllBytes($Path))",
+            "return [System.IO.File]::ReadAllBytes($Path)",
+        )
+    )
+    presence_true = """    return $true
+}
+
+function Read-IrS1GuardedBoundaryText {
+"""
+    presence_false = """    return $false
+}
+
+function Read-IrS1GuardedBoundaryText {
+"""
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(security_source, presence_true, presence_false)
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "[System.Management.Automation.WildcardOptions]::IgnoreCase",
+            "[System.Management.Automation.WildcardOptions]::None",
+        )
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "-not $wildcard.IsMatch([System.IO.Path]::GetFileName([string]$entry.Key))",
+            "$false",
+        )
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "[System.Array]::Sort($orderedPaths, [System.StringComparer]::Ordinal)",
+            "[System.Array]::Reverse($orderedPaths)",
+        )
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(security_source, "return $orderedPaths", "return @()")
+    )
+    state_snapshot_call = """        Assert-IrS1GuardedBoundaryStateSnapshot `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -DirectoryPath $stateDirectory `
+            -ExpectedFilePaths $allEvidencePaths
+"""
+    final_snapshot_index = security_source.rindex(state_snapshot_call)
+    without_final_snapshot = (
+        security_source[:final_snapshot_index]
+        + security_source[final_snapshot_index + len(state_snapshot_call) :]
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(without_final_snapshot)
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "[System.IO.Directory]::EnumerateFileSystemEntries($currentDirectoryPath)",
+            "[System.IO.Directory]::EnumerateFiles($currentDirectoryPath)",
+        )
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(
+        _replace_once(
+            security_source,
+            "-not $GuardedBoundaryEntries.ContainsKey($fullEntryPath)",
+            "$false",
+        )
+    )
+    boundary_tree_snapshot_call = """    Assert-IrS1GuardedBoundaryTreeSnapshot `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -RootPath $boundaryBase
+"""
+    final_boundary_snapshot_index = security_source.rindex(boundary_tree_snapshot_call)
+    without_final_boundary_snapshot = (
+        security_source[:final_boundary_snapshot_index]
+        + security_source[final_boundary_snapshot_index + len(boundary_tree_snapshot_call) :]
+    )
+    assert not _candidate55_boundary_pre_read_inventory_is_exact(without_final_boundary_snapshot)
 
 
 def test_ir_s1_candidate23_exact_contracts_are_frozen() -> None:
@@ -7217,6 +7784,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -7263,6 +7832,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "OFFLINE_PROOF_COMPLETE" in review_accepted_anchor
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
+    assert (
+        '"normalized template with fixed Candidate 54 rejection and Candidate 53 execution-"'
+        in doctor_source
+    )
+    assert '"outcome anchors, fixed Candidate 52' in doctor_source
     assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
@@ -7274,6 +7848,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -7285,7 +7860,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 54 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 55 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

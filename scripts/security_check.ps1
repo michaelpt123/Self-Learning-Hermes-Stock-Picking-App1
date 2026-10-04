@@ -1321,10 +1321,323 @@ function Assert-IrS1TimeoutPropagation {
     }
 }
 
+function Assert-IrS1GuardedBoundaryEntry {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$Path,
+
+        [Parameter(Mandatory = $true)][bool]$Directory
+    )
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    if (
+        -not $GuardedBoundaryEntries.ContainsKey($fullPath) -or
+        [bool]$GuardedBoundaryEntries[$fullPath] -ne $Directory
+    ) {
+        throw "IR-S1 boundary entry is absent from the retained pre-read inventory."
+    }
+    $attributes = [System.IO.File]::GetAttributes($fullPath)
+    $actualDirectory = (
+        ($attributes -band [System.IO.FileAttributes]::Directory) -ne 0
+    )
+    if (
+        ($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or
+        $actualDirectory -ne $Directory
+    ) {
+        throw "IR-S1 guarded boundary entry changed type or became a reparse point."
+    }
+}
+
+function Test-IrS1GuardedBoundaryFilePresent {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    if (
+        -not $GuardedBoundaryEntries.ContainsKey($fullPath) -or
+        [bool]$GuardedBoundaryEntries[$fullPath]
+    ) {
+        return $false
+    }
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $fullPath `
+        -Directory $false
+    return $true
+}
+
+function Read-IrS1GuardedBoundaryText {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $Path `
+        -Directory $false
+    return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+}
+
+function Read-IrS1GuardedBoundaryBytes {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $Path `
+        -Directory $false
+    return ,([System.IO.File]::ReadAllBytes($Path))
+}
+
+function Get-IrS1GuardedBoundaryFileSha256 {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $Path `
+        -Directory $false
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()
+}
+
+function Get-IrS1GuardedBoundaryFileLength {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $Path `
+        -Directory $false
+    return ([System.IO.FileInfo]$Path).Length
+}
+
+function Get-IrS1GuardedBoundaryFilePaths {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$DirectoryPath,
+
+        [string]$SearchPattern = "*"
+    )
+
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $DirectoryPath `
+        -Directory $true
+    $fullDirectoryPath = [System.IO.Path]::GetFullPath($DirectoryPath).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    $wildcard = [System.Management.Automation.WildcardPattern]::new(
+        $SearchPattern,
+        [System.Management.Automation.WildcardOptions]::IgnoreCase
+    )
+    $paths = [System.Collections.Generic.List[string]]::new()
+    foreach ($entry in $GuardedBoundaryEntries.GetEnumerator()) {
+        if (
+            [bool]$entry.Value -or
+            -not [string]::Equals(
+                [System.IO.Path]::GetDirectoryName([string]$entry.Key),
+                $fullDirectoryPath,
+                [System.StringComparison]::OrdinalIgnoreCase
+            ) -or
+            -not $wildcard.IsMatch([System.IO.Path]::GetFileName([string]$entry.Key))
+        ) {
+            continue
+        }
+        Assert-IrS1GuardedBoundaryEntry `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path ([string]$entry.Key) `
+            -Directory $false
+        [void]$paths.Add([string]$entry.Key)
+    }
+    $orderedPaths = [string[]]$paths.ToArray()
+    [System.Array]::Sort($orderedPaths, [System.StringComparer]::Ordinal)
+    return $orderedPaths
+}
+
+function Assert-IrS1GuardedBoundaryTreeSnapshot {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$RootPath
+    )
+
+    $fullRootPath = [System.IO.Path]::GetFullPath($RootPath).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $fullRootPath `
+        -Directory $true
+    $rootPrefix = $fullRootPath + [System.IO.Path]::DirectorySeparatorChar
+    $expectedEntries = [System.Collections.Generic.List[string]]::new()
+    foreach ($entry in $GuardedBoundaryEntries.GetEnumerator()) {
+        $entryPath = [string]$entry.Key
+        if (-not $entryPath.StartsWith(
+            $rootPrefix,
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+            continue
+        }
+        $entryKind = if ([bool]$entry.Value) { "D" } else { "F" }
+        [void]$expectedEntries.Add($entryKind + "`0" + $entryPath)
+    }
+
+    $discoveredEntries = [System.Collections.Generic.List[string]]::new()
+    $discoveredPaths = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+    $pendingDirectories = [System.Collections.Generic.Stack[string]]::new()
+    $pendingDirectories.Push($fullRootPath)
+    while ($pendingDirectories.Count -ne 0) {
+        $currentDirectoryPath = $pendingDirectories.Pop()
+        Assert-IrS1GuardedBoundaryEntry `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $currentDirectoryPath `
+            -Directory $true
+        $currentEntryPaths = [string[]]@(
+            [System.IO.Directory]::EnumerateFileSystemEntries($currentDirectoryPath)
+        )
+        foreach ($currentEntryPath in $currentEntryPaths) {
+            $fullEntryPath = [System.IO.Path]::GetFullPath($currentEntryPath).TrimEnd(
+                [System.IO.Path]::DirectorySeparatorChar
+            )
+            if (
+                -not $GuardedBoundaryEntries.ContainsKey($fullEntryPath) -or
+                -not $discoveredPaths.Add($fullEntryPath)
+            ) {
+                throw "IR-S1 boundary tree differs from the retained pre-read inventory."
+            }
+            $entryIsDirectory = [bool]$GuardedBoundaryEntries[$fullEntryPath]
+            Assert-IrS1GuardedBoundaryEntry `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $fullEntryPath `
+                -Directory $entryIsDirectory
+            $entryKind = if ($entryIsDirectory) { "D" } else { "F" }
+            [void]$discoveredEntries.Add($entryKind + "`0" + $fullEntryPath)
+            if ($entryIsDirectory) {
+                $pendingDirectories.Push($fullEntryPath)
+            }
+        }
+    }
+
+    $orderedExpectedEntries = [string[]]$expectedEntries.ToArray()
+    $orderedDiscoveredEntries = [string[]]$discoveredEntries.ToArray()
+    [System.Array]::Sort(
+        $orderedExpectedEntries,
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+    [System.Array]::Sort(
+        $orderedDiscoveredEntries,
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+    if ($orderedExpectedEntries.Count -ne $orderedDiscoveredEntries.Count) {
+        throw "IR-S1 boundary tree differs from the retained pre-read inventory."
+    }
+    for ($index = 0; $index -lt $orderedExpectedEntries.Count; $index++) {
+        if (-not [string]::Equals(
+            $orderedExpectedEntries[$index],
+            $orderedDiscoveredEntries[$index],
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+            throw "IR-S1 boundary tree differs from the retained pre-read inventory."
+        }
+    }
+}
+
+function Assert-IrS1GuardedBoundaryStateSnapshot {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries,
+
+        [Parameter(Mandatory = $true)][string]$DirectoryPath,
+
+        [Parameter(Mandatory = $true)][string[]]$ExpectedFilePaths
+    )
+
+    Assert-IrS1GuardedBoundaryTreeSnapshot `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -RootPath $DirectoryPath
+    $fullDirectoryPath = [System.IO.Path]::GetFullPath($DirectoryPath).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    $currentFilePaths = [System.Collections.Generic.List[string]]::new()
+    $currentDirectoryCount = 0
+    foreach ($entry in $GuardedBoundaryEntries.GetEnumerator()) {
+        if (-not [string]::Equals(
+            [System.IO.Path]::GetDirectoryName([string]$entry.Key),
+            $fullDirectoryPath,
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+            continue
+        }
+        if ([bool]$entry.Value) {
+            $currentDirectoryCount += 1
+        }
+        else {
+            [void]$currentFilePaths.Add([string]$entry.Key)
+        }
+    }
+    if ($currentDirectoryCount -ne 0) {
+        throw "IR-S1 state retains an unexpected disposable directory."
+    }
+    $orderedExpectedFilePaths = [string[]]@($ExpectedFilePaths)
+    $orderedCurrentFilePaths = [string[]]$currentFilePaths.ToArray()
+    [System.Array]::Sort(
+        $orderedCurrentFilePaths,
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+    [System.Array]::Sort(
+        $orderedExpectedFilePaths,
+        [System.StringComparer]::OrdinalIgnoreCase
+    )
+    if ($orderedCurrentFilePaths.Count -ne $orderedExpectedFilePaths.Count) {
+        throw "IR-S1 state file inventory changed after retained pre-read capture."
+    }
+    for ($index = 0; $index -lt $orderedCurrentFilePaths.Count; $index++) {
+        if (-not [string]::Equals(
+            $orderedCurrentFilePaths[$index],
+            $orderedExpectedFilePaths[$index],
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+            throw "IR-S1 state file inventory changed after retained pre-read capture."
+        }
+    }
+}
+
 function Get-IrS1PreservedFailureStates {
     param(
         [Parameter(Mandatory = $true)][string]$BoundaryBase,
-        [Parameter(Mandatory = $true)][string[]]$StateDirectories
+        [Parameter(Mandatory = $true)][string[]]$StateDirectories,
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries
     )
 
     $legacyExpectedFileNames = [string[]]@(
@@ -1420,15 +1733,10 @@ function Get-IrS1PreservedFailureStates {
     $candidate43CommonRootCount = 0
     $candidate43StaleRootCount = 0
     foreach ($stateDirectory in $StateDirectories) {
-        $stateDirectoryAttributes = [System.IO.File]::GetAttributes($stateDirectory)
-        if (
-            ($stateDirectoryAttributes -band
-                [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or
-            ($stateDirectoryAttributes -band
-                [System.IO.FileAttributes]::Directory) -eq 0
-        ) {
-            throw "IR-S1 boundary root contains an invalid state directory."
-        }
+        Assert-IrS1GuardedBoundaryEntry `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $stateDirectory `
+            -Directory $true
         $stateName = [System.IO.Path]::GetFileName($stateDirectory)
         if ($stateName -notmatch '^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?-[a-f0-9]{64}$') {
             throw "IR-S1 boundary root contains an invalid state namespace."
@@ -1437,6 +1745,18 @@ function Get-IrS1PreservedFailureStates {
         $directoryPaths = [string[]]@(
             [System.IO.Directory]::EnumerateDirectories($stateDirectory)
         )
+        foreach ($filePath in $filePaths) {
+            Assert-IrS1GuardedBoundaryEntry `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $filePath `
+                -Directory $false
+        }
+        foreach ($directoryPath in $directoryPaths) {
+            Assert-IrS1GuardedBoundaryEntry `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $directoryPath `
+                -Directory $true
+        }
         $fileNames = [string[]]@(
             $filePaths | ForEach-Object { [System.IO.Path]::GetFileName($_) }
         )
@@ -1446,9 +1766,15 @@ function Get-IrS1PreservedFailureStates {
         [System.Array]::Sort($fileNames, [System.StringComparer]::Ordinal)
         [System.Array]::Sort($directoryNames, [System.StringComparer]::Ordinal)
         $candidateIdentitiesPath = Join-Path $stateDirectory "candidate-identities.json"
-        if ([System.IO.File]::Exists($candidateIdentitiesPath)) {
+        if (
+            Test-IrS1GuardedBoundaryFilePresent `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $candidateIdentitiesPath
+        ) {
             $candidateIdentities = (
-                [System.IO.File]::ReadAllText($candidateIdentitiesPath, $utf8) |
+                Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $candidateIdentitiesPath |
                     ConvertFrom-Json
             )
             $candidate53CurrentPhaseIdentities = @(
@@ -1465,15 +1791,23 @@ function Get-IrS1PreservedFailureStates {
             if ($candidate53CurrentPhaseIdentities.Count -eq 1) {
                 $candidate53FailurePath = Join-Path $stateDirectory "failure.json"
                 if (
-                    -not [System.IO.File]::Exists($candidate53FailurePath) -or
-                    [System.IO.File]::Exists(
-                        (Join-Path $stateDirectory "terminal.json")
+                    -not (
+                        Test-IrS1GuardedBoundaryFilePresent `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate53FailurePath
+                    ) -or
+                    (
+                        Test-IrS1GuardedBoundaryFilePresent `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path (Join-Path $stateDirectory "terminal.json")
                     )
                 ) {
                     throw "Candidate 53 preserved failure evidence has an invalid outcome."
                 }
                 $candidate53Failure = (
-                    [System.IO.File]::ReadAllText($candidate53FailurePath, $utf8) |
+                    Read-IrS1GuardedBoundaryText `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate53FailurePath |
                         ConvertFrom-Json
                 )
                 if (
@@ -1503,7 +1837,9 @@ function Get-IrS1PreservedFailureStates {
             }
             $stopRequestPath = Join-Path $stateDirectory "stop-request.json"
             $stopRequest = (
-                [System.IO.File]::ReadAllText($stopRequestPath, $utf8) |
+                Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $stopRequestPath |
                     ConvertFrom-Json
             )
             if (-not $preservedStateNamesBySchema.ContainsKey([string]$stopRequest.schema)) {
@@ -1523,7 +1859,9 @@ function Get-IrS1PreservedFailureStates {
         if ($candidate43CommonTopology -or $candidate43StaleTopology) {
             $stopRequestPath = Join-Path $stateDirectory "stop-request.json"
             $stopRequest = (
-                [System.IO.File]::ReadAllText($stopRequestPath, $utf8) |
+                Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $stopRequestPath |
                     ConvertFrom-Json
             )
             if ([string]$stopRequest.schema -cne "mrie.ir_s1_stop_request.v2") {
@@ -1601,22 +1939,23 @@ function Get-IrS1PreservedFailureStates {
                                 $directoryPath
                             )
                         ) {
-                            $entryAttributes = [System.IO.File]::GetAttributes($entryPath)
-                            if (
-                                ($entryAttributes -band
-                                    [System.IO.FileAttributes]::ReparsePoint) -ne 0
-                            ) {
-                                throw "Candidate 53 preserved failure evidence contains a reparse point."
+                            $fullEntryPath = [System.IO.Path]::GetFullPath($entryPath).TrimEnd(
+                                [System.IO.Path]::DirectorySeparatorChar
+                            )
+                            if (-not $GuardedBoundaryEntries.ContainsKey($fullEntryPath)) {
+                                throw "Candidate 53 preserved failure evidence differs from the retained pre-read inventory."
                             }
-                            $entryRelativePath = $entryPath.Substring(
+                            $entryIsDirectory = [bool]$GuardedBoundaryEntries[$fullEntryPath]
+                            Assert-IrS1GuardedBoundaryEntry `
+                                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                                -Path $fullEntryPath `
+                                -Directory $entryIsDirectory
+                            $entryRelativePath = $fullEntryPath.Substring(
                                 $stateDirectory.Length + 1
                             ).Replace("\", "/")
-                            if (
-                                ($entryAttributes -band
-                                    [System.IO.FileAttributes]::Directory) -ne 0
-                            ) {
+                            if ($entryIsDirectory) {
                                 [void]$recursiveDirectoryPaths.Add($entryRelativePath)
-                                $pendingDirectories.Push($entryPath)
+                                $pendingDirectories.Push($fullEntryPath)
                             }
                             else {
                                 [void]$recursiveFilePaths.Add($entryRelativePath)
@@ -1651,7 +1990,9 @@ function Get-IrS1PreservedFailureStates {
                 }
                 elseif ([int]$aggregateContract.Candidate -in @(43, 49)) {
                     $preReadinessFileNames = [string[]]@(
-                        [System.IO.Directory]::EnumerateFiles($stateDirectory) |
+                        Get-IrS1GuardedBoundaryFilePaths `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -DirectoryPath $stateDirectory |
                             ForEach-Object { [System.IO.Path]::GetFileName($_) }
                     )
                     [System.Array]::Sort(
@@ -1666,15 +2007,17 @@ function Get-IrS1PreservedFailureStates {
             )
             foreach ($relativeFilePath in $manifestRelativePaths) {
                 $evidencePath = Join-Path $stateDirectory $relativeFilePath
-                $evidenceFile = [System.IO.FileInfo]$evidencePath
-                $totalEvidenceBytes += $evidenceFile.Length
+                $evidenceLength = Get-IrS1GuardedBoundaryFileLength `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $evidencePath
+                $totalEvidenceBytes += $evidenceLength
                 $relativePath = $stateName + "/" + $relativeFilePath
-                $fileSha256 = (
-                    Get-FileHash -LiteralPath $evidencePath -Algorithm SHA256
-                ).Hash.ToUpperInvariant()
+                $fileSha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $evidencePath
                 [void]$manifestFragments.Add(
                     '{"path":"' + $relativePath + '","bytes":' +
-                    $evidenceFile.Length.ToString(
+                    $evidenceLength.ToString(
                         [System.Globalization.CultureInfo]::InvariantCulture
                     ) + ',"sha256":"' + $fileSha256 + '"}'
                 )
@@ -1700,18 +2043,61 @@ function Get-IrS1PreservedFailureStates {
 }
 
 function Test-IrS1CleanState {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Generic.Dictionary[string, bool]]$GuardedBoundaryEntries
+    )
+
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
         throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, and Candidate 53 preserved failure evidence boundary is required."
     }
+    Assert-IrS1GuardedBoundaryEntry `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -Path $boundaryBase `
+        -Directory $true
+    Assert-IrS1GuardedBoundaryTreeSnapshot `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -RootPath $boundaryBase
 
-    $stateDirectories = @([System.IO.Directory]::EnumerateDirectories($boundaryBase))
-    if (@([System.IO.Directory]::EnumerateFiles($boundaryBase)).Count -ne 0) {
+    $fullBoundaryBase = [System.IO.Path]::GetFullPath($boundaryBase).TrimEnd(
+        [System.IO.Path]::DirectorySeparatorChar
+    )
+    $stateDirectoryList = [System.Collections.Generic.List[string]]::new()
+    $boundaryFileList = [System.Collections.Generic.List[string]]::new()
+    foreach ($entry in $GuardedBoundaryEntries.GetEnumerator()) {
+        $entryPath = [string]$entry.Key
+        if (-not [string]::Equals(
+            [System.IO.Path]::GetDirectoryName($entryPath),
+            $fullBoundaryBase,
+            [System.StringComparison]::OrdinalIgnoreCase
+        )) {
+            continue
+        }
+        if ([bool]$entry.Value) {
+            [void]$stateDirectoryList.Add($entryPath)
+        }
+        else {
+            [void]$boundaryFileList.Add($entryPath)
+        }
+    }
+    $stateDirectories = [string[]]$stateDirectoryList.ToArray()
+    [System.Array]::Sort($stateDirectories, [System.StringComparer]::Ordinal)
+    foreach ($stateDirectory in $stateDirectories) {
+        Assert-IrS1GuardedBoundaryEntry `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $stateDirectory `
+            -Directory $true
+    }
+    $boundaryFiles = [string[]]$boundaryFileList.ToArray()
+    [System.Array]::Sort($boundaryFiles, [System.StringComparer]::Ordinal)
+    if ($boundaryFiles.Count -ne 0) {
         throw "IR-S1 boundary root contains an unexpected top-level file."
     }
     $preservedFailureStates = Get-IrS1PreservedFailureStates `
         -BoundaryBase $boundaryBase `
-        -StateDirectories $stateDirectories
+        -StateDirectories $stateDirectories `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries
     foreach ($stateDirectory in $stateDirectories) {
         $stateName = [System.IO.Path]::GetFileName($stateDirectory)
         if ($preservedFailureStates.Contains($stateDirectory)) {
@@ -1724,38 +2110,67 @@ function Test-IrS1CleanState {
         $fakeCleanupPath = Join-Path $stateDirectory "fake-policy-cleanup.json"
         $processTempCleanupPath = Join-Path $stateDirectory "process-temp-cleanup.json"
         $syntheticCleanupPath = Join-Path $stateDirectory "synthetic-cleanup.json"
-        $hasTerminal = [System.IO.File]::Exists($terminalPath)
-        $hasFailure = [System.IO.File]::Exists($failurePath)
+        $allEvidencePaths = [string[]]@(
+            Get-IrS1GuardedBoundaryFilePaths `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -DirectoryPath $stateDirectory
+        )
+        $allEvidencePathSet = [System.Collections.Generic.HashSet[string]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase
+        )
+        foreach ($evidencePath in $allEvidencePaths) {
+            if (-not $allEvidencePathSet.Add($evidencePath)) {
+                throw "IR-S1 retained evidence snapshot contains a duplicate path."
+            }
+        }
+        Assert-IrS1GuardedBoundaryStateSnapshot `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -DirectoryPath $stateDirectory `
+            -ExpectedFilePaths $allEvidencePaths
+        $hasTerminal = Test-IrS1GuardedBoundaryFilePresent `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $terminalPath
+        $hasFailure = Test-IrS1GuardedBoundaryFilePresent `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $failurePath
         if (
             $hasTerminal -eq $hasFailure -or
-            -not [System.IO.File]::Exists($processTempCleanupPath) -or
-            -not [System.IO.File]::Exists($syntheticCleanupPath) -or
-            ($hasTerminal -and -not [System.IO.File]::Exists($fakeCleanupPath)) -or
-            ($hasTerminal -and -not [System.IO.File]::Exists($evidenceInventoryPath)) -or
-            ($hasTerminal -and -not [System.IO.File]::Exists($outputManifestPath))
+            -not (Test-IrS1GuardedBoundaryFilePresent `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $processTempCleanupPath) -or
+            -not (Test-IrS1GuardedBoundaryFilePresent `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $syntheticCleanupPath) -or
+            ($hasTerminal -and -not (Test-IrS1GuardedBoundaryFilePresent `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $fakeCleanupPath)) -or
+            ($hasTerminal -and -not (Test-IrS1GuardedBoundaryFilePresent `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $evidenceInventoryPath)) -or
+            ($hasTerminal -and -not (Test-IrS1GuardedBoundaryFilePresent `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $outputManifestPath))
         ) {
             throw "IR-S1 state is incomplete or lacks cleanup evidence."
         }
-        if (@([System.IO.Directory]::EnumerateDirectories($stateDirectory)).Count -ne 0) {
-            throw "IR-S1 state retains an unexpected disposable directory."
-        }
         if (
             @(
-                [System.IO.Directory]::EnumerateFiles($stateDirectory) |
+                $allEvidencePaths |
                     Where-Object { [System.IO.Path]::GetExtension($_) -cne ".json" }
             ).Count -ne 0
         ) {
             throw "IR-S1 state retains an unexpected non-evidence file."
         }
-        $allEvidencePaths = @([System.IO.Directory]::EnumerateFiles($stateDirectory))
         $totalEvidenceBytes = [long]0
         foreach ($evidencePath in $allEvidencePaths) {
-            $evidenceFile = [System.IO.FileInfo]$evidencePath
-            $totalEvidenceBytes += $evidenceFile.Length
+            $evidenceLength = Get-IrS1GuardedBoundaryFileLength `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $evidencePath
+            $totalEvidenceBytes += $evidenceLength
             if (
                 $evidencePath.Length -gt 228 -or
                 $evidencePath.Length -gt 240 -or
-                $evidenceFile.Length -gt 65536
+                $evidenceLength -gt 65536
             ) {
                 throw "IR-S1 evidence exceeds its frozen path or record capacity."
             }
@@ -1781,15 +2196,17 @@ function Test-IrS1CleanState {
                 $candidateIdentitiesPath
             )
         ) {
-            if (-not [System.IO.File]::Exists($requiredPath)) {
+            if (-not (Test-IrS1GuardedBoundaryFilePresent `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $requiredPath)) {
                 throw "IR-S1 state lacks required authorization or contract evidence."
             }
         }
 
-        $request = [System.IO.File]::ReadAllText(
-            $requestPath,
-            [System.Text.Encoding]::UTF8
-        ) | ConvertFrom-Json
+        $request = Read-IrS1GuardedBoundaryText `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $requestPath |
+                ConvertFrom-Json
         $authorization = $request.authorization
         $payload = $authorization.authorization_payload
         $scenario = [string]$payload.scenario
@@ -1873,9 +2290,9 @@ function Test-IrS1CleanState {
             throw "IR-S1 authorization payload v7 or state-root binding is invalid."
         }
 
-        $authorizationFileSha256 = (
-            Get-FileHash -LiteralPath $authorizationPath -Algorithm SHA256
-        ).Hash.ToUpperInvariant()
+        $authorizationFileSha256 = Get-IrS1GuardedBoundaryFileSha256 `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $authorizationPath
         if ($scenario -ceq "authorization_file_mismatch") {
             if ($authorizationFileSha256 -ceq $authorizationEnvelopeSha256) {
                 throw "IR-S1 authorization mismatch fixture did not remain mismatched."
@@ -1885,10 +2302,10 @@ function Test-IrS1CleanState {
             throw "IR-S1 authorization file differs from the request-bound envelope."
         }
 
-        $recordContracts = [System.IO.File]::ReadAllText(
-            $recordContractsPath,
-            [System.Text.Encoding]::UTF8
-        ) | ConvertFrom-Json
+        $recordContracts = Read-IrS1GuardedBoundaryText `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $recordContractsPath |
+                ConvertFrom-Json
         $contractRecords = @($recordContracts.records)
         $expandedRecordContractBytes = ConvertTo-CanonicalBytes -Value $recordContracts
         if (
@@ -1899,8 +2316,10 @@ function Test-IrS1CleanState {
             (Get-IrS1Sha256 -Bytes $expandedRecordContractBytes) -cne
                 "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9" -or
             $payload.record_contract_manifest_sha256 -cne (
-                Get-FileHash -LiteralPath $recordContractsPath -Algorithm SHA256
-            ).Hash.ToUpperInvariant()
+                Get-IrS1GuardedBoundaryFileSha256 `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $recordContractsPath
+            )
         ) {
             throw "IR-S1 record-contract manifest is not the exact 41-record contract."
         }
@@ -1998,10 +2417,10 @@ function Test-IrS1CleanState {
             }
         }
 
-        $candidateIdentities = [System.IO.File]::ReadAllText(
-            $candidateIdentitiesPath,
-            [System.Text.Encoding]::UTF8
-        ) | ConvertFrom-Json
+        $candidateIdentities = Read-IrS1GuardedBoundaryText `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $candidateIdentitiesPath |
+                ConvertFrom-Json
         Assert-IrS1AuthorizationBinding -Record $candidateIdentities -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
         $expectedIdentityRoles = @(
             "ADR_0012",
@@ -2096,8 +2515,12 @@ function Test-IrS1CleanState {
         }
 
         $uncontractedArtifactSeen = $false
-        foreach ($jsonPath in [System.IO.Directory]::EnumerateFiles($stateDirectory, "*.json")) {
-            $jsonBytes = [System.IO.File]::ReadAllBytes($jsonPath)
+        foreach ($jsonPath in @($allEvidencePaths | Where-Object {
+            [System.IO.Path]::GetFileName($_) -like "*.json"
+        })) {
+            $jsonBytes = Read-IrS1GuardedBoundaryBytes `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $jsonPath
             if (
                 $jsonBytes.Length -eq 0 -or
                 $jsonBytes.Length -gt 65536 -or
@@ -2182,25 +2605,33 @@ function Test-IrS1CleanState {
         )
         $boundPaths = @{}
         foreach ($boundPattern in $authorizationBoundPatterns) {
-            foreach ($boundPath in [System.IO.Directory]::EnumerateFiles($stateDirectory, $boundPattern)) {
+            foreach ($boundPath in @($allEvidencePaths | Where-Object {
+                [System.IO.Path]::GetFileName($_) -like $boundPattern
+            })) {
                 if ($boundPaths.ContainsKey($boundPath)) {
                     continue
                 }
                 $boundPaths[$boundPath] = $true
-                $boundRecord = [System.IO.File]::ReadAllText(
-                    $boundPath,
-                    [System.Text.Encoding]::UTF8
-                ) | ConvertFrom-Json
+                $boundRecord = Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $boundPath |
+                        ConvertFrom-Json
                 Assert-IrS1AuthorizationBinding -Record $boundRecord -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
             }
         }
 
         $deadlinePaths = @(
-            [System.IO.Directory]::EnumerateFiles($stateDirectory, "command-deadline-*.json") |
+            $allEvidencePaths |
+                Where-Object {
+                    [System.IO.Path]::GetFileName($_) -like "command-deadline-*.json"
+                } |
                 Sort-Object
         )
         $childReadyPaths = @(
-            [System.IO.Directory]::EnumerateFiles($stateDirectory, "child-ready-*.json") |
+            $allEvidencePaths |
+                Where-Object {
+                    [System.IO.Path]::GetFileName($_) -like "child-ready-*.json"
+                } |
                 Sort-Object
         )
         if ($deadlinePaths.Count -ne $childReadyPaths.Count) {
@@ -2219,10 +2650,10 @@ function Test-IrS1CleanState {
                 throw "IR-S1 command-deadline ordinals do not match the command inventory."
             }
             $childReadyPath = $childReadyPaths[$deadlineIndex]
-            $childReady = [System.IO.File]::ReadAllText(
-                $childReadyPath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $childReady = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $childReadyPath |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $childReady -Expected @(
                 "authorization_payload_sha256",
                 "command_descriptor",
@@ -2253,9 +2684,9 @@ function Test-IrS1CleanState {
                 "working_directory"
             ) -Label "command descriptor"
             $commandDescriptorSha256 = Get-IrS1CanonicalSha256 -Value $commandDescriptor
-            $childReadySha256 = (
-                Get-FileHash -LiteralPath $childReadyPath -Algorithm SHA256
-            ).Hash.ToUpperInvariant()
+            $childReadySha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $childReadyPath
             $expectedCommandBindingSha256 = Get-IrS1CanonicalSha256 -Value ([ordered]@{
                 authorization_payload_sha256 = $authorizationPayloadSha256
                 child_process_creation_filetime_utc = [string]$childReady.process_creation_filetime_utc
@@ -2285,10 +2716,10 @@ function Test-IrS1CleanState {
             ) {
                 throw "IR-S1 suspended-child command binding is invalid."
             }
-            $deadline = [System.IO.File]::ReadAllText(
-                $deadlinePaths[$deadlineIndex],
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $deadline = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $deadlinePaths[$deadlineIndex] |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $deadline -Expected @(
                 "authorization_envelope_sha256",
                 "authorization_id",
@@ -2378,10 +2809,10 @@ function Test-IrS1CleanState {
                 $predecessorConsumedPath = Join-Path $stateDirectory "lease-consumed-$predecessorSuffix.json"
                 $predecessorOutputPath = Join-Path $stateDirectory "command-output-$predecessorSuffix.json"
                 $predecessorCompletePath = Join-Path $stateDirectory "command-complete-$predecessorSuffix.json"
-                $predecessorLeaseSha256 = (Get-FileHash -LiteralPath $predecessorLeasePath -Algorithm SHA256).Hash.ToUpperInvariant()
-                $predecessorConsumedSha256 = (Get-FileHash -LiteralPath $predecessorConsumedPath -Algorithm SHA256).Hash.ToUpperInvariant()
-                $predecessorOutputSha256 = (Get-FileHash -LiteralPath $predecessorOutputPath -Algorithm SHA256).Hash.ToUpperInvariant()
-                $predecessorCompleteSha256 = (Get-FileHash -LiteralPath $predecessorCompletePath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $predecessorLeaseSha256 = Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $predecessorLeasePath
+                $predecessorConsumedSha256 = Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $predecessorConsumedPath
+                $predecessorOutputSha256 = Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $predecessorOutputPath
+                $predecessorCompleteSha256 = Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $predecessorCompletePath
                 $expectedPredecessorTransitionBinding = Get-IrS1CanonicalSha256 -Value ([ordered]@{
                     child_process_creation_filetime_utc = [string]$predecessorDeadline.Record.child_process_creation_filetime_utc
                     child_process_id = [int]$predecessorDeadline.Record.child_process_id
@@ -2417,14 +2848,17 @@ function Test-IrS1CleanState {
             }
             $deadlineRecords[$commandSuffix] = [pscustomobject]@{
                 Record = $deadline
-                Sha256 = (
-                    Get-FileHash -LiteralPath $deadlinePaths[$deadlineIndex] -Algorithm SHA256
-                ).Hash.ToUpperInvariant()
+                Sha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $deadlinePaths[$deadlineIndex]
             }
         }
 
         $leasePaths = @(
-            [System.IO.Directory]::EnumerateFiles($stateDirectory, "start-lease-*.json") |
+            $allEvidencePaths |
+                Where-Object {
+                    [System.IO.Path]::GetFileName($_) -like "start-lease-*.json"
+                } |
                 Sort-Object
         )
         foreach ($leasePath in $leasePaths) {
@@ -2437,10 +2871,10 @@ function Test-IrS1CleanState {
                 throw "IR-S1 start lease is not bound to a universal command deadline."
             }
             $leaseDeadline = $deadlineRecords[$leaseSuffix]
-            $lease = [System.IO.File]::ReadAllText(
-                $leasePath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $lease = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $leasePath |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $lease -Expected @(
                 "authorization_envelope_sha256",
                 "authorization_id",
@@ -2497,10 +2931,12 @@ function Test-IrS1CleanState {
         }
 
         $continuousPaths = @(
-            [System.IO.Directory]::EnumerateFiles(
-                $stateDirectory,
-                "continuous-revalidation-batch-*.json"
-            ) | Sort-Object
+            $allEvidencePaths |
+                Where-Object {
+                    [System.IO.Path]::GetFileName($_) -like
+                        "continuous-revalidation-batch-*.json"
+                } |
+                Sort-Object
         )
         if ($continuousPaths.Count -gt 40) {
             throw "IR-S1 continuous-revalidation batch capacity was exceeded."
@@ -2511,10 +2947,10 @@ function Test-IrS1CleanState {
         $perCommandBatchCounts = @{}
         for ($continuousIndex = 0; $continuousIndex -lt $continuousPaths.Count; $continuousIndex++) {
             $batchSequence = $continuousIndex + 1
-            $continuous = [System.IO.File]::ReadAllText(
-                $continuousPaths[$continuousIndex],
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $continuous = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $continuousPaths[$continuousIndex] |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $continuous -Expected @(
                 "admission_state",
                 "authorization_payload_sha256",
@@ -2644,7 +3080,9 @@ function Test-IrS1CleanState {
                 $continuous.command_deadline_sha256 -cne
                     [string]$deadlineRecords[$commandSuffix].Sha256 -or
                 $continuous.batch_sha256 -cne (Get-IrS1CanonicalSha256 -Value $batchPayload) -or
-                ([System.IO.FileInfo]$continuousPaths[$continuousIndex]).Length -gt 43018
+                (Get-IrS1GuardedBoundaryFileLength `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $continuousPaths[$continuousIndex]) -gt 43018
             ) {
                 throw "IR-S1 continuous-revalidation batch violates capacity or chain admission."
             }
@@ -2659,7 +3097,10 @@ function Test-IrS1CleanState {
 
         foreach ($outputKind in @("command-output", "command-complete")) {
             $outputPaths = @(
-                [System.IO.Directory]::EnumerateFiles($stateDirectory, "$outputKind-*.json") |
+                $allEvidencePaths |
+                    Where-Object {
+                        [System.IO.Path]::GetFileName($_) -like "$outputKind-*.json"
+                    } |
                     Sort-Object
             )
             foreach ($outputPath in $outputPaths) {
@@ -2672,10 +3113,10 @@ function Test-IrS1CleanState {
                     throw "IR-S1 bounded command output lacks its command deadline."
                 }
                 $outputDeadline = $deadlineRecords[$outputSuffix]
-                $output = [System.IO.File]::ReadAllText(
-                    $outputPath,
-                    [System.Text.Encoding]::UTF8
-                ) | ConvertFrom-Json
+                $output = Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $outputPath |
+                        ConvertFrom-Json
                 $outputExpectedProperties = @(
                     "admitted_monotonic_ticks",
                     "authorization_envelope_sha256",
@@ -2745,10 +3186,11 @@ function Test-IrS1CleanState {
                 "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052"
         ) { throw "IR-S1 timeout-scenario registry identity is invalid." }
         $timeoutPaths = @(
-            [System.IO.Directory]::EnumerateFiles(
-                $stateDirectory,
-                "command-timeout-observed-*.json"
-            ) |
+            $allEvidencePaths |
+                Where-Object {
+                    [System.IO.Path]::GetFileName($_) -like
+                        "command-timeout-observed-*.json"
+                } |
                 Sort-Object
         )
         $isTimeoutScenario = $scenario -cin $timeoutScenarios
@@ -2762,11 +3204,13 @@ function Test-IrS1CleanState {
             if ([System.IO.Path]::GetFileName($timeoutPaths[0]) -cne "command-timeout-observed-0001.json") {
                 throw "IR-S1 command-timeout evidence ordinal is invalid."
             }
-            $timeoutRecord = [System.IO.File]::ReadAllText(
-                $timeoutPaths[0],
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
-            if (([System.IO.FileInfo]$timeoutPaths[0]).Length -gt 8192) {
+            $timeoutRecord = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $timeoutPaths[0] |
+                    ConvertFrom-Json
+            if ((Get-IrS1GuardedBoundaryFileLength `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $timeoutPaths[0]) -gt 8192) {
                 throw "IR-S1 command-timeout evidence exceeds its proven byte capacity."
             }
             Assert-IrS1ExactProperties -Value $timeoutRecord -Expected @(
@@ -2891,10 +3335,10 @@ function Test-IrS1CleanState {
                 $timeoutRecord.uncommitted_tail_disposition -cne
                     "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
             ) {
-                $lastContinuous = [System.IO.File]::ReadAllText(
-                    $continuousPaths[$continuousPaths.Count - 1],
-                    [System.Text.Encoding]::UTF8
-                ) | ConvertFrom-Json
+                $lastContinuous = Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $continuousPaths[$continuousPaths.Count - 1] |
+                        ConvertFrom-Json
                 $lastContinuousSample = @($lastContinuous.samples)[-1]
                 if (
                     $timeoutRecord.last_admitted_monotonic_ticks -cne
@@ -2942,7 +3386,7 @@ function Test-IrS1CleanState {
                 $timeoutRecord.no_post_deadline_sequence_proof_sha256 -cne
                     (Get-IrS1CanonicalSha256 -Value $sequenceProof) -or
                 $timeoutRecord.durable_batch_chain_sha256 -cne $expectedDurableBatchHash -or
-                [System.IO.File]::Exists(
+                $allEvidencePathSet.Contains(
                     (Join-Path $stateDirectory "continuous-revalidation-batch-$((($continuousPaths.Count) + 1).ToString('0000')).json")
                 )
             ) {
@@ -2951,8 +3395,8 @@ function Test-IrS1CleanState {
             if ($scenario -cin @("command_timeout", "hung_ordinary_command")) {
                 if (
                     $timeoutRecord.job_stop_requested -ne $true -or
-                    [System.IO.File]::Exists((Join-Path $stateDirectory "command-output-0001.json")) -or
-                    [System.IO.File]::Exists((Join-Path $stateDirectory "command-complete-0001.json"))
+                    $allEvidencePathSet.Contains((Join-Path $stateDirectory "command-output-0001.json")) -or
+                    $allEvidencePathSet.Contains((Join-Path $stateDirectory "command-complete-0001.json"))
                 ) {
                     throw "IR-S1 active-command timeout containment is invalid."
                 }
@@ -2963,8 +3407,8 @@ function Test-IrS1CleanState {
                     $timeoutRecord.competing_terminal_signal -cne
                         "NOT_OBSERVED_DEADLINE_PRECEDENCE" -or
                     $timeoutRecord.job_stop_requested -ne $true -or
-                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-output-0001.json")) -or
-                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-complete-0001.json"))
+                    -not $allEvidencePathSet.Contains((Join-Path $stateDirectory "command-output-0001.json")) -or
+                    -not $allEvidencePathSet.Contains((Join-Path $stateDirectory "command-complete-0001.json"))
                 ) {
                     throw "IR-S1 deadline/cadence collision did not preserve deadline precedence."
                 }
@@ -2975,9 +3419,9 @@ function Test-IrS1CleanState {
                         "AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF" -or
                     $timeoutRecord.competing_terminal_signal -cne "CHILD_EXITED" -or
                     $timeoutRecord.job_stop_requested -ne $true -or
-                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-output-0001.json")) -or
-                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "command-complete-0001.json")) -or
-                    [System.IO.File]::Exists((Join-Path $stateDirectory "command-deadline-0002.json"))
+                    -not $allEvidencePathSet.Contains((Join-Path $stateDirectory "command-output-0001.json")) -or
+                    -not $allEvidencePathSet.Contains((Join-Path $stateDirectory "command-complete-0001.json")) -or
+                    $allEvidencePathSet.Contains((Join-Path $stateDirectory "command-deadline-0002.json"))
                 ) {
                     throw "IR-S1 completion-handoff deadline crossing did not preserve deadline precedence."
                 }
@@ -3016,7 +3460,7 @@ function Test-IrS1CleanState {
                     $timeoutRecord.last_admitted_cadence_sequence -ne 10 -or
                     $continuousPaths.Count -ne 1 -or
                     $timeoutRecord.durable_batch_chain_sha256 -cne ("0" * 64) -or
-                    [System.IO.File]::Exists(
+                    $allEvidencePathSet.Contains(
                         (Join-Path $stateDirectory "continuous-revalidation-batch-0002.json")
                     )
                 ) {
@@ -3035,14 +3479,14 @@ function Test-IrS1CleanState {
                 )
                 $presentForbiddenSecondCommandEvidence = @(
                     $forbiddenSecondCommandEvidence | Where-Object {
-                        [System.IO.File]::Exists((Join-Path $stateDirectory $_))
+                        $allEvidencePathSet.Contains((Join-Path $stateDirectory $_))
                     }
                 )
                 if (
                     $timeoutRecord.precedence_stage -cne
                         "IMMEDIATELY_BEFORE_NEXT_COMMAND_DEADLINE_FINAL_ADJACENT_CONSUMPTION" -or
                     $timeoutRecord.job_stop_requested -ne $true -or
-                    -not [System.IO.File]::Exists((Join-Path $stateDirectory "child-ready-0002.json")) -or
+                    -not $allEvidencePathSet.Contains((Join-Path $stateDirectory "child-ready-0002.json")) -or
                     $presentForbiddenSecondCommandEvidence.Count -ne 0
                 ) {
                     throw "IR-S1 next-deadline transition pause escaped timeout precedence."
@@ -3061,19 +3505,19 @@ function Test-IrS1CleanState {
             else {
                 throw "IR-S1 timeout scenario lacks an exact containment classification."
             }
-            $timeoutSha256 = (
-                Get-FileHash -LiteralPath $timeoutPaths[0] -Algorithm SHA256
-            ).Hash.ToUpperInvariant()
+            $timeoutSha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $timeoutPaths[0]
         }
 
-        $processTempCleanup = [System.IO.File]::ReadAllText(
-            $processTempCleanupPath,
-            [System.Text.Encoding]::UTF8
-        ) | ConvertFrom-Json
-        $syntheticCleanup = [System.IO.File]::ReadAllText(
-            $syntheticCleanupPath,
-            [System.Text.Encoding]::UTF8
-        ) | ConvertFrom-Json
+        $processTempCleanup = Read-IrS1GuardedBoundaryText `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $processTempCleanupPath |
+                ConvertFrom-Json
+        $syntheticCleanup = Read-IrS1GuardedBoundaryText `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -Path $syntheticCleanupPath |
+                ConvertFrom-Json
         if (
             $processTempCleanup.schema -cne "mrie.ir_s1_process_temp_cleanup.v1" -or
             $processTempCleanup.active_processes_before_cleanup -ne 0 -or
@@ -3087,10 +3531,10 @@ function Test-IrS1CleanState {
         }
 
         if ($hasFailure) {
-            $failure = [System.IO.File]::ReadAllText(
-                $failurePath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $failure = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $failurePath |
+                    ConvertFrom-Json
             $expectedFailureDetails = @{
                 authorization_file_mismatch = "AUTHORIZATION_FILE_MISMATCH"
                 consumed_record_mismatch = "CONSUMED_RECORD_MISMATCH"
@@ -3107,19 +3551,19 @@ function Test-IrS1CleanState {
                 $failure.mode -cne "REHEARSE_TOOL" -or
                 $failure.status -cne "FAIL_SYNTHETIC" -or
                 $failure.detail -cne [string]$expectedFailureDetails[$scenario] -or
-                [System.IO.File]::Exists((Join-Path $stateDirectory "evidence-inventory.json")) -or
-                [System.IO.File]::Exists((Join-Path $stateDirectory "rehearsal-output-manifest.json"))
+                $allEvidencePathSet.Contains((Join-Path $stateDirectory "evidence-inventory.json")) -or
+                $allEvidencePathSet.Contains((Join-Path $stateDirectory "rehearsal-output-manifest.json"))
             ) {
                 throw "IR-S1 bounded-failure evidence is not precisely classified."
             }
         }
 
         $fakeBackendPath = Join-Path $stateDirectory "fake-policy-backend.json"
-        if ([System.IO.File]::Exists($fakeBackendPath)) {
-            $fakeBackend = [System.IO.File]::ReadAllText(
-                $fakeBackendPath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+        if ($allEvidencePathSet.Contains($fakeBackendPath)) {
+            $fakeBackend = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $fakeBackendPath |
+                    ConvertFrom-Json
             if (
                 $fakeBackend.schema -cne "mrie.ir_s1_project_local_fake_policy.v2" -or
                 $fakeBackend.active_store.schema -cne "mrie.ir_s1_fake_active_store.v1" -or
@@ -3136,10 +3580,10 @@ function Test-IrS1CleanState {
         }
 
         if ($hasTerminal) {
-            $terminal = [System.IO.File]::ReadAllText(
-                $terminalPath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $terminal = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $terminalPath |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $terminal -Expected @(
                 "authorization_envelope_sha256",
                 "authorization_id",
@@ -3254,20 +3698,24 @@ function Test-IrS1CleanState {
             $bootstrapManifest = @(
                 foreach ($bootstrapName in $bootstrapNames) {
                     $bootstrapPath = Join-Path $stateDirectory $bootstrapName
-                    if (-not [System.IO.File]::Exists($bootstrapPath)) {
+                    if (-not $allEvidencePathSet.Contains($bootstrapPath)) {
                         throw "IR-S1 bootstrap retained-identity evidence is incomplete."
                     }
                     [ordered]@{
                         relative_path = $bootstrapName
-                        sha256 = Get-IrS1Sha256 -Bytes ([System.IO.File]::ReadAllBytes($bootstrapPath))
+                        sha256 = Get-IrS1Sha256 -Bytes (
+                            Read-IrS1GuardedBoundaryBytes `
+                                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                                -Path $bootstrapPath
+                        )
                     }
                 }
             )
             $expectedBootstrapDigest = Get-IrS1CanonicalSha256 -Value $bootstrapManifest
-            $stateRootReservation = [System.IO.File]::ReadAllText(
-                (Join-Path $stateDirectory "state-root-reservation.json"),
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $stateRootReservation = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path (Join-Path $stateDirectory "state-root-reservation.json") |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $stateRootReservation -Expected @(
                 "authorization_payload_sha256", "coordinator_pid", "schema"
             ) -Label "state-root reservation"
@@ -3280,10 +3728,10 @@ function Test-IrS1CleanState {
             }
             $unexpectedStatePath = Join-Path $stateDirectory "unexpected-state.json"
             if ($scenario -ceq "stale_state") {
-                $unexpectedState = [System.IO.File]::ReadAllText(
-                    $unexpectedStatePath,
-                    [System.Text.Encoding]::UTF8
-                ) | ConvertFrom-Json
+                $unexpectedState = Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $unexpectedStatePath |
+                        ConvertFrom-Json
                 Assert-IrS1ExactProperties -Value $unexpectedState -Expected @(
                     "injected", "schema"
                 ) -Label "unexpected state"
@@ -3294,7 +3742,7 @@ function Test-IrS1CleanState {
                     throw "IR-S1 stale-state bootstrap fixture is invalid."
                 }
             }
-            elseif ([System.IO.File]::Exists($unexpectedStatePath)) {
+            elseif ($allEvidencePathSet.Contains($unexpectedStatePath)) {
                 throw "IR-S1 unexpected state exists outside the stale-state fixture."
             }
             if (
@@ -3394,27 +3842,27 @@ function Test-IrS1CleanState {
                 $terminalRejectedPath = Join-Path $stateDirectory "lease-rejected-$lastDeadlineSuffix.json"
                 $terminalOutputPath = Join-Path $stateDirectory "command-output-$lastDeadlineSuffix.json"
                 $terminalCompletePath = Join-Path $stateDirectory "command-complete-$lastDeadlineSuffix.json"
-                $terminalLeaseSha256 = if ([System.IO.File]::Exists($terminalLeasePath)) {
-                    (Get-FileHash -LiteralPath $terminalLeasePath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $terminalLeaseSha256 = if ($allEvidencePathSet.Contains($terminalLeasePath)) {
+                    Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $terminalLeasePath
                 }
                 else { "NONE" }
-                $terminalConsumedSha256 = if ([System.IO.File]::Exists($terminalConsumedPath)) {
-                    (Get-FileHash -LiteralPath $terminalConsumedPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $terminalConsumedSha256 = if ($allEvidencePathSet.Contains($terminalConsumedPath)) {
+                    Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $terminalConsumedPath
                 }
                 else { "NONE" }
-                $terminalOutputSha256 = if ([System.IO.File]::Exists($terminalOutputPath)) {
-                    (Get-FileHash -LiteralPath $terminalOutputPath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $terminalOutputSha256 = if ($allEvidencePathSet.Contains($terminalOutputPath)) {
+                    Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $terminalOutputPath
                 }
                 else { "NONE" }
-                $terminalCompleteSha256 = if ([System.IO.File]::Exists($terminalCompletePath)) {
-                    (Get-FileHash -LiteralPath $terminalCompletePath -Algorithm SHA256).Hash.ToUpperInvariant()
+                $terminalCompleteSha256 = if ($allEvidencePathSet.Contains($terminalCompletePath)) {
+                    Get-IrS1GuardedBoundaryFileSha256 -GuardedBoundaryEntries $GuardedBoundaryEntries -Path $terminalCompletePath
                 }
                 else { "NONE" }
-                $terminalLeaseState = if ([System.IO.File]::Exists($terminalConsumedPath)) {
+                $terminalLeaseState = if ($allEvidencePathSet.Contains($terminalConsumedPath)) {
                     "CONSUMED"
                 }
-                elseif ([System.IO.File]::Exists($terminalRejectedPath)) { "REJECTED" }
-                elseif ([System.IO.File]::Exists($terminalLeasePath)) { "ISSUED_NOT_CONSUMED" }
+                elseif ($allEvidencePathSet.Contains($terminalRejectedPath)) { "REJECTED" }
+                elseif ($allEvidencePathSet.Contains($terminalLeasePath)) { "ISSUED_NOT_CONSUMED" }
                 else { "NOT_ISSUED" }
                 $expectedTerminalTransitionBinding = Get-IrS1CanonicalSha256 -Value ([ordered]@{
                     child_process_creation_filetime_utc = [string]$terminalDeadline.Record.child_process_creation_filetime_utc
@@ -3461,13 +3909,17 @@ function Test-IrS1CleanState {
                 $terminal.evidence_inventory_count -ne 74 -or
                 $allEvidencePaths.Count -ne 77 -or
                 [long](($allEvidencePaths | ForEach-Object {
-                    ([System.IO.FileInfo]$_).Length
+                    Get-IrS1GuardedBoundaryFileLength `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $_
                 } | Measure-Object -Sum).Sum) -gt 4128474
             )) {
                 throw "IR-S1 capacity fixture exceeds its exact final-phase envelope."
             }
             Assert-IrS1TimeoutPropagation -Record $terminal -IsTimeoutScenario $isTimeoutScenario -TimeoutRecord $timeoutRecord -TimeoutSha256 $timeoutSha256
-            $evidenceInventoryBytes = [System.IO.File]::ReadAllBytes($evidenceInventoryPath)
+            $evidenceInventoryBytes = Read-IrS1GuardedBoundaryBytes `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $evidenceInventoryPath
             $evidenceInventory = [System.Text.Encoding]::UTF8.GetString(
                 $evidenceInventoryBytes
             ) | ConvertFrom-Json
@@ -3534,7 +3986,9 @@ function Test-IrS1CleanState {
                 ) -Label "evidence inventory item"
                 $expectedInventoryPath = $expectedInventoryPaths[$inventoryIndex]
                 $expectedInventoryName = [System.IO.Path]::GetFileName($expectedInventoryPath)
-                $expectedInventoryBytes = [System.IO.File]::ReadAllBytes($expectedInventoryPath)
+                $expectedInventoryBytes = Read-IrS1GuardedBoundaryBytes `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $expectedInventoryPath
                 $inventoryContracts = @(
                     foreach ($contract in $contractRecords) {
                         $inventoryPattern = "^" + [regex]::Escape(
@@ -3627,7 +4081,9 @@ function Test-IrS1CleanState {
                 throw "IR-S1 terminal does not bind the admitted continuous-evidence chain."
             }
 
-            $outputManifestBytes = [System.IO.File]::ReadAllBytes($outputManifestPath)
+            $outputManifestBytes = Read-IrS1GuardedBoundaryBytes `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $outputManifestPath
             $outputManifest = [System.Text.Encoding]::UTF8.GetString(
                 $outputManifestBytes
             ) | ConvertFrom-Json
@@ -3663,7 +4119,9 @@ function Test-IrS1CleanState {
                 "total_continuous_samples"
             ) -Label "output manifest"
             Assert-IrS1AuthorizationBinding -Record $outputManifest -AuthorizationId $authorizationId -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 -AuthorizationPayloadSha256 $authorizationPayloadSha256
-            $terminalBytes = [System.IO.File]::ReadAllBytes($terminalPath)
+            $terminalBytes = Read-IrS1GuardedBoundaryBytes `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $terminalPath
             if (
                 $outputManifest.schema -cne "mrie.ir_s1_rehearsal_output_manifest.v3" -or
                 $outputManifest.publication_stage -cne "OUTPUT_WRITTEN" -or
@@ -3764,10 +4222,10 @@ function Test-IrS1CleanState {
             else {
                 "EXACT_INSTANCES_REMOVED"
             }
-            $fakeCleanup = [System.IO.File]::ReadAllText(
-                $fakeCleanupPath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $fakeCleanup = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $fakeCleanupPath |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $fakeCleanup -Expected @(
                 "active_processes_before_cleanup",
                 "authorization_envelope_sha256",
@@ -3816,20 +4274,20 @@ function Test-IrS1CleanState {
                 $terminal.mutate_then_throw_conservative -ne (
                     $scenario -ceq "mutate_then_throw"
                 ) -or
-                [System.IO.File]::Exists($fakeBackendPath) -ne $isConservative
+                $allEvidencePathSet.Contains($fakeBackendPath) -ne $isConservative
             ) {
                 throw "IR-S1 exact terminal cleanup matrix is inconsistent."
             }
             Assert-IrS1TimeoutPropagation -Record $fakeCleanup -IsTimeoutScenario $isTimeoutScenario -TimeoutRecord $timeoutRecord -TimeoutSha256 $timeoutSha256
 
             $brokerCleanupReadyPath = Join-Path $stateDirectory "broker-cleanup-ready.json"
-            if (-not [System.IO.File]::Exists($brokerCleanupReadyPath)) {
+            if (-not $allEvidencePathSet.Contains($brokerCleanupReadyPath)) {
                 throw "IR-S1 broker cleanup-ready evidence is unavailable."
             }
-            $brokerCleanupReady = [System.IO.File]::ReadAllText(
-                $brokerCleanupReadyPath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $brokerCleanupReady = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $brokerCleanupReadyPath |
+                    ConvertFrom-Json
             Assert-IrS1ExactProperties -Value $brokerCleanupReady -Expected @(
                 "active_processes",
                 "authorization_envelope_sha256",
@@ -3869,10 +4327,11 @@ function Test-IrS1CleanState {
             Assert-IrS1TimeoutPropagation -Record $brokerCleanupReady -IsTimeoutScenario $isTimeoutScenario -TimeoutRecord $timeoutRecord -TimeoutSha256 $timeoutSha256
 
             $monitorOverrunPaths = @(
-                [System.IO.Directory]::EnumerateFiles(
-                    $stateDirectory,
-                    "monitor-overrun-observed-*.json"
-                )
+                $allEvidencePaths |
+                    Where-Object {
+                        [System.IO.Path]::GetFileName($_) -like
+                            "monitor-overrun-observed-*.json"
+                    }
             )
             if ($scenario -ceq "monitor_overrun") {
                 if (
@@ -3883,10 +4342,10 @@ function Test-IrS1CleanState {
                 ) {
                     throw "IR-S1 monitor-overrun evidence cardinality is invalid."
                 }
-                $monitorOverrun = [System.IO.File]::ReadAllText(
-                    $monitorOverrunPaths[0],
-                    [System.Text.Encoding]::UTF8
-                ) | ConvertFrom-Json
+                $monitorOverrun = Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $monitorOverrunPaths[0] |
+                        ConvertFrom-Json
                 Assert-IrS1ExactProperties -Value $monitorOverrun -Expected @(
                     "authorization_envelope_sha256",
                     "authorization_id",
@@ -3951,11 +4410,17 @@ function Test-IrS1CleanState {
 
         $mutationIntentPath = Join-Path $stateDirectory "mutation-intent.json"
         $pendingDispositionPaths = @(
-            [System.IO.Directory]::EnumerateFiles($stateDirectory, "rule-disposition-*.json") |
+            $allEvidencePaths |
+                Where-Object {
+                    [System.IO.Path]::GetFileName($_) -like "rule-disposition-*.json"
+                } |
                 Sort-Object
         )
         $finalSuccessPaths = @(
-            [System.IO.Directory]::EnumerateFiles($stateDirectory, "rule-final-success-*.json") |
+            $allEvidencePaths |
+                Where-Object {
+                    [System.IO.Path]::GetFileName($_) -like "rule-final-success-*.json"
+                } |
                 Sort-Object
         )
         $noDispositionScenarios = @(
@@ -3966,7 +4431,7 @@ function Test-IrS1CleanState {
         )
         if ($scenario -cin $noDispositionScenarios) {
             if (
-                [System.IO.File]::Exists($mutationIntentPath) -or
+                $allEvidencePathSet.Contains($mutationIntentPath) -or
                 $pendingDispositionPaths.Count -ne 0 -or
                 $finalSuccessPaths.Count -ne 0
             ) {
@@ -3974,13 +4439,13 @@ function Test-IrS1CleanState {
             }
         }
         else {
-            if (-not [System.IO.File]::Exists($mutationIntentPath)) {
+            if (-not $allEvidencePathSet.Contains($mutationIntentPath)) {
                 throw "IR-S1 mutation-ledger intent is unavailable."
             }
-            $mutationIntent = [System.IO.File]::ReadAllText(
-                $mutationIntentPath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+            $mutationIntent = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $mutationIntentPath |
+                    ConvertFrom-Json
             $intendedOperations = @($mutationIntent.intended_operations)
             if (
                 $mutationIntent.schema -cne "mrie.ir_s1_fake_mutation_intent.v3" -or
@@ -4054,13 +4519,13 @@ function Test-IrS1CleanState {
                 $familyUpper = $family.ToUpperInvariant()
                 $operation = $intendedOperations[$familyIndex]
                 $pendingPath = Join-Path $stateDirectory "rule-disposition-$family.json"
-                if (-not [System.IO.File]::Exists($pendingPath)) {
+                if (-not $allEvidencePathSet.Contains($pendingPath)) {
                     throw "IR-S1 pending mutation disposition is unavailable."
                 }
-                $pending = [System.IO.File]::ReadAllText(
-                    $pendingPath,
-                    [System.Text.Encoding]::UTF8
-                ) | ConvertFrom-Json
+                $pending = Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $pendingPath |
+                        ConvertFrom-Json
                 if (
                     $pending.schema -cne "mrie.ir_s1_fake_rule_disposition.v3" -or
                     $pending.ledger_sequence -ne $expectedOperationSequences[$familyIndex] -or
@@ -4077,20 +4542,22 @@ function Test-IrS1CleanState {
                     continue
                 }
                 $finalPath = Join-Path $stateDirectory "rule-final-success-$family.json"
-                if (-not [System.IO.File]::Exists($finalPath)) {
+                if (-not $allEvidencePathSet.Contains($finalPath)) {
                     throw "IR-S1 final mutation success evidence is unavailable."
                 }
-                $finalSuccess = [System.IO.File]::ReadAllText(
-                    $finalPath,
-                    [System.Text.Encoding]::UTF8
-                ) | ConvertFrom-Json
+                $finalSuccess = Read-IrS1GuardedBoundaryText `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $finalPath |
+                        ConvertFrom-Json
                 if (
                     $finalSuccess.schema -cne "mrie.ir_s1_fake_rule_final_success.v1" -or
                     $finalSuccess.ledger_sequence -ne ($pending.ledger_sequence + 1) -or
                     $finalSuccess.pending_ledger_sequence -ne $pending.ledger_sequence -or
                     $finalSuccess.pending_disposition_sha256 -cne (
-                        Get-FileHash -LiteralPath $pendingPath -Algorithm SHA256
-                    ).Hash.ToUpperInvariant() -or
+                        Get-IrS1GuardedBoundaryFileSha256 `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $pendingPath
+                    ) -or
                     $finalSuccess.address_family -cne $familyUpper -or
                     $finalSuccess.disposition -cne "CREATED_EXACT_FAKE_RULE" -or
                     (ConvertTo-Json -InputObject $finalSuccess.intended_operation -Compress -Depth 12) -cne (
@@ -4102,11 +4569,13 @@ function Test-IrS1CleanState {
             }
         }
 
-        foreach ($jsonPath in [System.IO.Directory]::EnumerateFiles($stateDirectory, "*.json")) {
-            $record = [System.IO.File]::ReadAllText(
-                $jsonPath,
-                [System.Text.Encoding]::UTF8
-            ) | ConvertFrom-Json
+        foreach ($jsonPath in @($allEvidencePaths | Where-Object {
+            [System.IO.Path]::GetFileName($_) -like "*.json"
+        })) {
+            $record = Read-IrS1GuardedBoundaryText `
+                -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                -Path $jsonPath |
+                    ConvertFrom-Json
             foreach ($pidField in @("broker_pid", "coordinator_pid", "process_id")) {
                 $pidProperty = $record.PSObject.Properties[$pidField]
                 if ($null -eq $pidProperty) {
@@ -4134,7 +4603,14 @@ function Test-IrS1CleanState {
                 }
             }
         }
+        Assert-IrS1GuardedBoundaryStateSnapshot `
+            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+            -DirectoryPath $stateDirectory `
+            -ExpectedFilePaths $allEvidencePaths
     }
+    Assert-IrS1GuardedBoundaryTreeSnapshot `
+        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+        -RootPath $boundaryBase
 }
 
 Push-Location -LiteralPath $projectRoot
@@ -4355,11 +4831,27 @@ public static class MriePathGuard
         Assert-IrS1CanonicalJsonKnownAnswers
         Test-IrS1EntryContracts
         $irS1BoundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
+        $irS1GuardedBoundaryEntries =
+            [System.Collections.Generic.Dictionary[string, bool]]::new(
+                [System.StringComparer]::OrdinalIgnoreCase
+            )
         if ([System.IO.Directory]::Exists($irS1BoundaryBase)) {
             $irS1BoundaryGuard = [MriePathGuard]::GuardTreeWithInventory($irS1BoundaryBase)
             $guardHandles += @($irS1BoundaryGuard.Handles)
+            foreach ($guardedEntry in $irS1BoundaryGuard.Entries) {
+                $guardedPath = [System.IO.Path]::GetFullPath(
+                    [string]$guardedEntry.Path
+                ).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
+                if ($irS1GuardedBoundaryEntries.ContainsKey($guardedPath)) {
+                    throw "IR-S1 retained pre-read inventory contains a duplicate path."
+                }
+                $irS1GuardedBoundaryEntries.Add(
+                    $guardedPath,
+                    [bool]$guardedEntry.IsDirectory
+                )
+            }
         }
-        Test-IrS1CleanState
+        Test-IrS1CleanState -GuardedBoundaryEntries $irS1GuardedBoundaryEntries
     }
     if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
         throw "MRIE virtual environment is unavailable."

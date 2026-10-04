@@ -5280,3 +5280,68 @@ This file is append-only after its initial creation. Future entries may add veri
   embedded C# compiler, coordinator, broker, child, rehearsal, network/source,
   protected-data, `M:`, dependency/environment, elevation, real host-security,
   later-checkpoint, brokerage, or Tier 1 action occurred.
+
+## October 3, 2026 — Candidate 54 rejected on fresh exact-byte review
+
+- Fresh independent GPT-5.6 Sol / Ultra read-only review used three tracks plus
+  root reconciliation against exact commit
+  `8629e3c15f1eeaa32d47ee409ffc1268866990ce`, parent
+  `a42aa5ee4188ee2f124592bc5dabbd6a5f898636`, tree
+  `afc27361ff1b5fe8a3c8f6e2aadb264188a04e99`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `A8CB0EE2393426D01D037CC76DCC422CD10EFCDD56946A80A1439B7BBFE654B1`.
+- The reconciled verdict is `REJECT / ONE_P1 / ZERO_P2 / ONE_P3`. The P1 is
+  a preserved-evidence pre-read race: after the retained boundary inventory,
+  production could consume a newly inserted reparse-point
+  `candidate-identities.json` or selected `failure.json` without first binding
+  that path to the retained inventory. The P3 is an incomplete `phase.current`
+  failure explanation that omitted the mandatory Candidate 53 execution-
+  outcome anchor even though the predicate required it.
+- Candidate 54's dictionary-key correction, Candidate 53 aggregate admission,
+  five exact aggregate identities, atomic staged publication, strict final
+  retention, shared-writer removal, lifecycle contract, and other reviewed
+  invariants reconciled. Candidate 54 remains unexecuted, not accepted, and
+  prohibited from execution. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_54_rejection.md`](../manifests/ir_s1_replacement_full_candidate_54_rejection.md).
+- No Candidate 54 test, gate, doctor, entry path, compiler, coordinator,
+  broker, rehearsal, or execution occurred.
+
+## October 3, 2026 — Candidate 55 retained-inventory correction frozen without execution
+
+- Candidate 55 routes every boundary evidence text/byte read, hash, and length
+  through helpers that require retained-inventory membership, retained type,
+  and current non-reparse/type validation before content access. Candidate 53
+  identity, failure, and recursive evidence paths use the same guards.
+- A new recursive whole-boundary reconciliation derives the expected complete
+  subtree from the retained dictionary, rejects unretained and duplicate
+  discoveries before attribute access or descent, and compares the complete
+  sorted type-plus-path set. It runs before state discovery and as the final
+  boundary operation; the successful exit is the namespace linearization point
+  under the recorded non-concurrent-writer trust model. Non-preserved states
+  retain stricter entry/exit file-only checks.
+- Exact helper fingerprints and negative mutations bind presence semantics,
+  byte-array preservation, case-insensitive wildcard matching, ordinal output,
+  recursive traversal, retained membership before descent, and both whole-
+  boundary snapshots. The `phase.current` failure explanation now explicitly
+  names both Candidate 54 rejection and Candidate 53 execution-outcome anchors.
+- The exact Candidate 55 nine-file compact manifest is 1,175 bytes at SHA-256
+  `B9C2821E27B6E313EF3A0AED284968C71D7869AFC8569AFE468F293222EAA359`.
+  The complete lifecycle-normalized `CURRENT_PHASE.md` template is 202,967
+  bytes at SHA-256
+  `A1C525129C9E8CD2B7546012E979B8EADE18B64BB8124EA1874143ECE4E201B6`;
+  all seven substitutions normalize identically and each retains exactly five
+  Candidate 55 semantic lines.
+- The five disjoint preserved aggregates remain exact at 197 roots, 1,674
+  files, and 4,568,812 evidence bytes. Candidate 46's same-directory pending
+  publication, durable writer close before no-replace write-through move,
+  strict final retention, complete shared-writer removal, and 228/236/240 path
+  capacity chain remain unchanged.
+- Candidate 55 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_55_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_55_static_freeze.md).
+  The next action is a fresh independent GPT-5.6 Sol / Ultra read-only exact-
+  byte review of the final evidence commit.
+- No test, project script, gate, doctor, entry path, contract harness,
+  embedded C# compiler, coordinator, broker, child, rehearsal, network/source,
+  protected-data, `M:`, dependency/environment, elevation, real host-security,
+  later-checkpoint, brokerage, or Tier 1 action occurred.
