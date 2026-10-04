@@ -5579,3 +5579,46 @@ This file is append-only after its initial creation. Future entries may add veri
 - No Candidate 56 test, project script, gate, Doctor, entry path, harness,
   coordinator, broker, compiler, child, rehearsal, network/source, protected-
   data, `M:`, host-security, later-checkpoint, or Tier 1 action ran.
+
+## October 4, 2026 — Candidate 56 exact offline execution failed and was retired
+
+- The corrected mandatory preflight passed from clean commit
+  `33f4357bde35b0b4c929da6c4839a9e0602e8720`: all nine accepted identities,
+  the exact 1,175-byte manifest SHA-256
+  `5D251FBBF0703BADD484B685D0808E305BB0560ED0E845DA6E5B3ACACE781467`,
+  the 206,457-byte normalized phase template, all six prior aggregates, and
+  prohibited-residue absence reconciled.
+- The exact authorized command ran once without modification. Initial security
+  passed with 477 tracked files and clear Git-history signatures, and the
+  dependency check reported no broken requirements. The exact 68-selector
+  focused gate then returned `22 passed / 46 failed` in 576.61 seconds. The
+  command exited 1 after the runner reported 692 seconds at the mandatory
+  line-161 stop in `scripts/check.ps1`. No later gate stage ran.
+- The attempt added exactly 49 flat ordinary roots, 909 JSON files, and
+  3,528,563 bytes. Their exact 200,080-byte recursive compact manifest has
+  SHA-256
+  `7E9898D97116E4E110B2D74C8799518C5A07B501E09740FF8247F4D79D6F6F4F`.
+  Forty-five roots contain `FAIL_SYNTHETIC`; four narrow contained scenarios
+  reached valid `PASS_SYNTHETIC` terminals. No ordinary success scenario
+  completed a rehearsal-output manifest.
+- The 46 failed nodes reconcile exactly to four P1 classes: one nonunique
+  structural mutation target; 41 malformed numbered filename-template
+  substitutions; two Windows PowerShell 5.1 PSCustomObject property-count
+  failures; and two stale parent-death `job_terminated` expectations that
+  contradicted universal terminate-first reconciliation. The result is
+  `FOUR_P1 / ZERO_P2 / ZERO_P3` with downstream behavior
+  `DATA_INSUFFICIENT`.
+- All six earlier aggregates remain exact. The seven disjoint aggregates now
+  total 295 roots, 3,310 files, and 10,784,084 evidence bytes. No `.pending`,
+  focused-argument, coverage-check, boundary-loose-file, non-JSON, nested-
+  directory, or reparse residue exists; no Candidate 56 coordinator, broker,
+  virtual-environment Python, or child survives.
+- Candidate 56 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED
+  / NO_TIER_1_AUTHORITY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_56_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_56_execution_outcome.md).
+- Candidate 57 may proceed only as a project-local offline correction, static
+  verification, exact freeze, and fresh independent review. It has no
+  acceptance or execution authority. No network/source, live raw/private,
+  `M:`, dependency/environment, elevation, real host-security, later-
+  checkpoint, brokerage, or Tier 1 action occurred or became authorized.
