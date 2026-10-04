@@ -904,10 +904,10 @@ function Resolve-RecordContract {
                 [string]$contract.name_template
             )
             $namePattern = "^" + $escapedTemplate.Replace(
-                "\{ordinal4\}",
+                "\{ordinal4}",
                 "[0-9]{4}"
             ).Replace(
-                "\{batch4\}",
+                "\{batch4}",
                 "[0-9]{4}"
             ) + "$"
             if ($Name -cmatch $namePattern) {
@@ -5969,10 +5969,10 @@ function Write-EvidenceInventory {
                     [string]$contract.name_template
                 )
                 $namePattern = "^" + $escapedTemplate.Replace(
-                    "\{ordinal4\}",
+                    "\{ordinal4}",
                     "[0-9]{4}"
                 ).Replace(
-                    "\{batch4\}",
+                    "\{batch4}",
                     "[0-9]{4}"
                 ) + "$"
                 if ($name -cmatch $namePattern) {

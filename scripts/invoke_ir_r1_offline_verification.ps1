@@ -3376,7 +3376,7 @@ try {
             $timeoutRecord.PSObject.Properties.Name | Sort-Object
         )
         if (
-            $timeoutRecord.PSObject.Properties.Count -ne 32 -or
+            @($timeoutRecord.PSObject.Properties).Count -ne 32 -or
             (Get-Sha256Hex -Bytes $timeoutFieldRegistryBytes) -cne
                 "71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B"
         ) { throw "The command timeout field registry identity is invalid." }
@@ -3780,7 +3780,7 @@ try {
         $terminal.PSObject.Properties.Name | Sort-Object
     )
     if (
-        $terminal.PSObject.Properties.Count -ne 87 -or
+        @($terminal.PSObject.Properties).Count -ne 87 -or
         $terminalFieldRegistryBytes.Length -ne 2556 -or
         (Get-Sha256Hex -Bytes $terminalFieldRegistryBytes) -cne
             "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0"

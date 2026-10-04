@@ -5622,3 +5622,50 @@ This file is append-only after its initial creation. Future entries may add veri
   acceptance or execution authority. No network/source, live raw/private,
   `M:`, dependency/environment, elevation, real host-security, later-
   checkpoint, brokerage, or Tier 1 action occurred or became authorized.
+
+## October 4, 2026 — Candidate 57 corrected and frozen for independent static review
+
+- Candidate 57 corrects Candidate 56's four reconciled P1 classes: every
+  post-`Regex.Escape` ordinal/batch substitution uses the exact token; all four
+  Windows PowerShell 5.1 PSCustomObject cardinality sites use scalar
+  `@(...).Count`; the external and both embedded parent-death expectations
+  require universal terminate-first reconciliation; and the retained-
+  inventory negative regression targets one unique read loop.
+- Direct filename and 32/87-field property-count known answers were added
+  inside an existing selected test, preserving the exact 68-selector 15/53
+  split. Candidate 56's exact 49-root / 909-file / 3,528,563-byte aggregate
+  and 200,080-byte manifest SHA-256
+  `7E9898D97116E4E110B2D74C8799518C5A07B501E09740FF8247F4D79D6F6F4F`
+  are admitted without promotion: 45 roots failed and four narrow terminals
+  do not constitute complete runtime proof.
+- Pre-freeze read-only audits found and corrected one stale Candidate 55-only
+  doctor diagnostic assertion and one JSON-only fixture gap. The Candidate
+  43, Candidate 55, and Candidate 56 external and embedded manifest loops now
+  enumerate all direct entries, so an extra ordinary non-JSON artifact cannot
+  evade the exact-manifest fixtures. Follow-up audits returned zero findings.
+- The exact Candidate 57 nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `25F366AE0554E294DF4F98E5A96FACA1265726C2FB8327556BBA57461111576C`.
+  The complete normalized phase template is 209,452 bytes at SHA-256
+  `3203FD6D9299199356DA2D1F1DCFE4FD870AACE46E314DB3F4E55E459A6FFD54`,
+  and all seven lifecycle substitutions normalize byte-identically with five
+  Candidate 57 semantic lines.
+- Static-only verification reconciled Python and PowerShell parsing, Ruff
+  lint/format, lifecycle/source fingerprints, the 68 selectors, 38/76 command
+  inventories, 90% branch and statement floors with no omit entry, Candidate
+  46's atomic staged publication and strict final retention, complete shared-
+  writer removal, and all seven exact aggregates at 295 roots / 3,310 files /
+  10,784,084 bytes. The aggregate rehash found no `.pending` entry, reparse
+  point, or loose top-level boundary file. Git whitespace is clean.
+- Candidate 45's historical P1 remains unchanged: final names became visible
+  before bytes were completely written, durably flushed, and closed while a
+  peer reader could coexist with the live writer. Candidate 57 preserves the
+  same-directory `.pending` write/flush/close followed by a no-replace
+  `MOVEFILE_WRITE_THROUGH` atomic move and strict final retention.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_57_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_57_static_freeze.md).
+  Candidate 57 remains `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. No test, gate, Doctor, project
+  entry path, harness, coordinator, broker, compiler, candidate execution,
+  network/source, live raw/private, `M:`, environment/dependency, host-
+  security, later-checkpoint, or Tier 1 action ran or became authorized.

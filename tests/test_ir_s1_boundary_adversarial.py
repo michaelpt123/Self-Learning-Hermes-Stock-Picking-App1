@@ -1126,6 +1126,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_49_failure_namespaces: list[Path] = []
     candidate_53_failure_namespaces: list[Path] = []
     candidate_55_attempt_namespaces: list[Path] = []
+    candidate_56_attempt_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1164,6 +1165,9 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     )
     candidate_55_current_phase_sha256 = (
         "B79FBE3AFC29B9C3D544488EB3325D5DBDA84E181D8E22A79C0F7C9F150EE6C5"
+    )
+    candidate_56_current_phase_sha256 = (
+        "D55521FB2D71D43B206A5487FB1982BD65169713E555FE0F2F98ABE6237C3A36"
     )
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
@@ -1240,6 +1244,56 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                         ("stale_state", "STALE_STATE_REJECTED"),
                     }
                 candidate_55_attempt_namespaces.append(candidate)
+                continue
+            candidate_56_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 206_571,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_56_current_phase_sha256,
+                }
+            ]
+            if len(candidate_56_current_phase_identities) == 1:
+                assert not child_directories
+                failure_path = candidate / "failure.json"
+                terminal_path = candidate / "terminal.json"
+                assert failure_path.exists() is not terminal_path.exists()
+                if failure_path.exists():
+                    failure = _read_json(failure_path)
+                    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v1"
+                    assert failure["status"] == "FAIL_SYNTHETIC"
+                else:
+                    terminal = _read_json(terminal_path)
+                    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"
+                    assert terminal["status"] == "PASS_SYNTHETIC"
+                    assert terminal["job_terminated"] is True
+                    assert (candidate.name, terminal["scenario"], terminal["terminal_reason"]) in {
+                        (
+                            "ir-s1-test-mutate-then-throw-78878d24df0beb61e5d309dcbd0223b94f622f29a8a5ce6fb0c143caef499d13",
+                            "mutate_then_throw",
+                            "MUTATE_THEN_THROW_CONTAINED",
+                        ),
+                        (
+                            "ir-s1-test-parent-death-before-barrier-797b826d02f22dd4319bedf1e6114573dc3977334fa6499fedfaaa1376bc337e",
+                            "parent_death_before_barrier",
+                            "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED",
+                        ),
+                        (
+                            "ir-s1-test-parent-death-after-barrier-e6d8c48a8ee81305cfb6a293596350e84a868f4c7bed80df44a802714ce1699f",
+                            "parent_death_after_barrier",
+                            "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED",
+                        ),
+                        (
+                            "ir-s1-test-stale-state-1843d58a068d7e0f55a8fd0d49ede75e915d0d954c934d169838f067dd14e149",
+                            "stale_state",
+                            "STALE_STATE_REJECTED",
+                        ),
+                    }
+                candidate_56_attempt_namespaces.append(candidate)
                 continue
         if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
@@ -1381,7 +1435,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_43_common_roots = 0
     candidate_43_stale_roots = 0
     for candidate in sorted(candidate_43_failure_namespaces):
-        evidence_paths = sorted(candidate.glob("*.json"))
+        evidence_paths = sorted(candidate.iterdir())
         evidence_names = tuple(path.name for path in evidence_paths)
         if evidence_names == candidate_43_common_file_names:
             candidate_43_common_roots += 1
@@ -1490,7 +1544,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_55_failure_roots = 0
     candidate_55_terminal_roots = 0
     for candidate in sorted(candidate_55_attempt_namespaces):
-        evidence_paths = sorted(candidate.glob("*.json"))
+        evidence_paths = sorted(candidate.iterdir())
         failure_path = candidate / "failure.json"
         terminal_path = candidate / "terminal.json"
         assert failure_path.exists() is not terminal_path.exists()
@@ -1519,6 +1573,41 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     assert len(candidate_55_manifest_bytes) == 159_457
     assert hashlib.sha256(candidate_55_manifest_bytes).hexdigest().upper() == (
         "63CDB8D4166C3AFEB6C8F2ADB308A017BC88789F9BF183C66780A92FD4062736"
+    )
+
+    candidate_56_manifest = []
+    candidate_56_failure_roots = 0
+    candidate_56_terminal_roots = 0
+    for candidate in sorted(candidate_56_attempt_namespaces):
+        evidence_paths = sorted(candidate.iterdir())
+        failure_path = candidate / "failure.json"
+        terminal_path = candidate / "terminal.json"
+        assert failure_path.exists() is not terminal_path.exists()
+        if failure_path.exists():
+            candidate_56_failure_roots += 1
+        else:
+            candidate_56_terminal_roots += 1
+        for evidence_path in evidence_paths:
+            evidence_bytes = evidence_path.read_bytes()
+            candidate_56_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_56_manifest_bytes = json.dumps(
+        candidate_56_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_56_attempt_namespaces) == 49
+    assert candidate_56_failure_roots == 45
+    assert candidate_56_terminal_roots == 4
+    assert len(candidate_56_manifest) == 909
+    assert sum(item["bytes"] for item in candidate_56_manifest) == 3_528_563
+    assert len(candidate_56_manifest_bytes) == 200_080
+    assert hashlib.sha256(candidate_56_manifest_bytes).hexdigest().upper() == (
+        "7E9898D97116E4E110B2D74C8799518C5A07B501E09740FF8247F4D79D6F6F4F"
     )
 
     for candidate in prior_namespaces:
@@ -4568,9 +4657,7 @@ def test_parent_death_terminates_job_then_cleans_exact_fake_state(
             fake_remaining=0,
             cleanup_writer="BROKER_AFTER_COORDINATOR_LOSS",
         )
-        assert terminal["job_terminated"] is (
-            scenario in {"parent_death_after_lease", "parent_death"}
-        )
+        assert terminal["job_terminated"] is True
 
         barrier_exists = scenario != "parent_death_before_barrier"
         lease_exists = scenario in {"parent_death_after_lease", "parent_death"}

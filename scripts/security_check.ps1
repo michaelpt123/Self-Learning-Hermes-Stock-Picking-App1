@@ -147,18 +147,18 @@ function Test-IrS1EntryContracts {
     $irS1FrozenFileContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ByteCount = [long]212345
-            Sha256 = "02916016E2F3443EE2915EEE174BC7C055820A51B3D8146DB8B4B4141193E302"
+            ByteCount = [long]212351
+            Sha256 = "44769163DC0332355667DA639664967515071545E492009062F221CE137FB215"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]363667
-            Sha256 = "A59BEA06FA4E1DC9043B96EEFF7C87BF6B2AD7836E73A242C1017926589619C3"
+            ByteCount = [long]363663
+            Sha256 = "53541B436B4D4771D494D9A21DE1C5DD76784AB4B48783ACC0AAE19BA2FC1167"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]221710
-            Sha256 = "71C4775C3B5636FE04DAAE3D544C10ED55C543CE813855B901DCACF47FD94434"
+            ByteCount = [long]226129
+            Sha256 = "F1EC838C438E56B243E58AABFDB4D15866F8A2ADECB653A2512D23CA5D405F5D"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -1690,6 +1690,8 @@ function Get-IrS1PreservedFailureStates {
         "1E27D5B27E4843DA3F070AD759A1782CCA543FB6B1B232C14914BF78B7C09D7C"
     $candidate55CurrentPhaseSha256 =
         "B79FBE3AFC29B9C3D544488EB3325D5DBDA84E181D8E22A79C0F7C9F150EE6C5"
+    $candidate56CurrentPhaseSha256 =
+        "D55521FB2D71D43B206A5487FB1982BD65169713E555FE0F2F98ABE6237C3A36"
     $aggregateContracts = @(
         [pscustomobject]@{
             Candidate = 33
@@ -1744,11 +1746,20 @@ function Get-IrS1PreservedFailureStates {
             RootCount = 49
             Schema = "mrie.ir_s1_candidate_55_failed_attempt.v1"
             TotalEvidenceBytes = 2686709
+        },
+        [pscustomobject]@{
+            Candidate = 56
+            FileCount = 909
+            ManifestBytes = 200080
+            ManifestSha256 = "7E9898D97116E4E110B2D74C8799518C5A07B501E09740FF8247F4D79D6F6F4F"
+            RootCount = 49
+            Schema = "mrie.ir_s1_candidate_56_failed_attempt.v1"
+            TotalEvidenceBytes = 3528563
         }
     )
     $preservedStateNamesBySchema = @{}
     foreach ($aggregateContract in @(
-        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55) }
+        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56) }
     )) {
         $preservedStateNamesBySchema.Add(
             [string]$aggregateContract.Schema,
@@ -1759,10 +1770,13 @@ function Get-IrS1PreservedFailureStates {
     $candidate49StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate53StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate55StateNames = [System.Collections.Generic.List[string]]::new()
+    $candidate56StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate43CommonRootCount = 0
     $candidate43StaleRootCount = 0
     $candidate55FailureRootCount = 0
     $candidate55TerminalRootCount = 0
+    $candidate56FailureRootCount = 0
+    $candidate56TerminalRootCount = 0
     foreach ($stateDirectory in $StateDirectories) {
         Assert-IrS1GuardedBoundaryEntry `
             -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -1934,6 +1948,106 @@ function Get-IrS1PreservedFailureStates {
                 [void]$candidate55StateNames.Add($stateName)
                 continue
             }
+            $candidate56CurrentPhaseIdentities = @(
+                $candidateIdentities.governing_identities |
+                    Where-Object {
+                        [long]$_.byte_count -eq 206571 -and
+                        [string]$_.canonical_path -ceq
+                            "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md" -and
+                        [string]$_.path_scope -ceq "PROJECT_ROOT" -and
+                        [string]$_.role -ceq "CURRENT_PHASE" -and
+                        [string]$_.sha256 -ceq $candidate56CurrentPhaseSha256
+                    }
+            )
+            if ($candidate56CurrentPhaseIdentities.Count -eq 1) {
+                if ($directoryNames.Count -ne 0) {
+                    throw "Candidate 56 preserved attempt evidence topology differs from its recorded identity."
+                }
+                $candidate56FailurePath = Join-Path $stateDirectory "failure.json"
+                $candidate56TerminalPath = Join-Path $stateDirectory "terminal.json"
+                $candidate56FailurePresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate56FailurePath
+                )
+                $candidate56TerminalPresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate56TerminalPath
+                )
+                if ($candidate56FailurePresent -eq $candidate56TerminalPresent) {
+                    throw "Candidate 56 preserved attempt evidence has an invalid terminal disposition."
+                }
+                if ($candidate56FailurePresent) {
+                    $candidate56Failure = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate56FailurePath |
+                            ConvertFrom-Json
+                    )
+                    if (
+                        [string]$candidate56Failure.schema -cne
+                            "mrie.ir_s1_boundary_tool_failure.v1" -or
+                        [string]$candidate56Failure.status -cne "FAIL_SYNTHETIC"
+                    ) {
+                        throw "Candidate 56 preserved attempt failure evidence has an invalid outcome."
+                    }
+                    $candidate56FailureRootCount++
+                }
+                else {
+                    $candidate56Terminal = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate56TerminalPath |
+                            ConvertFrom-Json
+                    )
+                    $candidate56TerminalIsExpected = (
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-mutate-then-throw-78878d24df0beb61e5d309dcbd0223b94f622f29a8a5ce6fb0c143caef499d13" -and
+                            [string]$candidate56Terminal.scenario -ceq
+                                "mutate_then_throw" -and
+                            [string]$candidate56Terminal.terminal_reason -ceq
+                                "MUTATE_THEN_THROW_CONTAINED"
+                        ) -or
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-parent-death-before-barrier-797b826d02f22dd4319bedf1e6114573dc3977334fa6499fedfaaa1376bc337e" -and
+                            [string]$candidate56Terminal.scenario -ceq
+                                "parent_death_before_barrier" -and
+                            [string]$candidate56Terminal.terminal_reason -ceq
+                                "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED"
+                        ) -or
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-parent-death-after-barrier-e6d8c48a8ee81305cfb6a293596350e84a868f4c7bed80df44a802714ce1699f" -and
+                            [string]$candidate56Terminal.scenario -ceq
+                                "parent_death_after_barrier" -and
+                            [string]$candidate56Terminal.terminal_reason -ceq
+                                "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED"
+                        ) -or
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-stale-state-1843d58a068d7e0f55a8fd0d49ede75e915d0d954c934d169838f067dd14e149" -and
+                            [string]$candidate56Terminal.scenario -ceq "stale_state" -and
+                            [string]$candidate56Terminal.terminal_reason -ceq
+                                "STALE_STATE_REJECTED"
+                        )
+                    )
+                    if (
+                        [string]$candidate56Terminal.schema -cne
+                            "mrie.ir_s1_boundary_tool_rehearsal.v6" -or
+                        [string]$candidate56Terminal.status -cne "PASS_SYNTHETIC" -or
+                        [bool]$candidate56Terminal.job_terminated -ne $true -or
+                        -not $candidate56TerminalIsExpected
+                    ) {
+                        throw "Candidate 56 preserved attempt terminal evidence has an invalid outcome."
+                    }
+                    $candidate56TerminalRootCount++
+                }
+                [void]$candidate56StateNames.Add($stateName)
+                continue
+            }
         }
         if (
             ($fileNames -join "`n") -ceq ($legacyExpectedFileNames -join "`n") -and
@@ -2010,6 +2124,12 @@ function Get-IrS1PreservedFailureStates {
     ) {
         throw "Candidate 55 preserved attempt evidence outcomes differ from their recorded identity."
     }
+    if (
+        $candidate56FailureRootCount -ne 45 -or
+        $candidate56TerminalRootCount -ne 4
+    ) {
+        throw "Candidate 56 preserved attempt evidence outcomes differ from their recorded identity."
+    }
 
     $preservedStates = [System.Collections.Generic.HashSet[string]]::new(
         [System.StringComparer]::OrdinalIgnoreCase
@@ -2027,6 +2147,9 @@ function Get-IrS1PreservedFailureStates {
         }
         elseif ([int]$aggregateContract.Candidate -eq 55) {
             $preservedStateNames = $candidate55StateNames
+        }
+        elseif ([int]$aggregateContract.Candidate -eq 56) {
+            $preservedStateNames = $candidate56StateNames
         }
         else {
             $preservedStateNames =
@@ -2111,7 +2234,7 @@ function Get-IrS1PreservedFailureStates {
                     )
                     $orderedRecursiveFilePaths
                 }
-                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55)) {
+                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56)) {
                     $preReadinessFileNames = [string[]]@(
                         Get-IrS1GuardedBoundaryFilePaths `
                             -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -2159,7 +2282,7 @@ function Get-IrS1PreservedFailureStates {
             throw "Candidate $($aggregateContract.Candidate) preserved IR-S1 evidence differs from its recorded exact aggregate."
         }
     }
-    if ($preservedStates.Count -ne 246) {
+    if ($preservedStates.Count -ne 295) {
         throw "The combined preserved IR-S1 evidence root count is invalid."
     }
     return ,$preservedStates
@@ -2173,7 +2296,7 @@ function Test-IrS1CleanState {
 
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
-        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, and Candidate 55 preserved attempt evidence boundary is required."
+        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, and Candidate 56 preserved attempt evidence boundary is required."
     }
     Assert-IrS1GuardedBoundaryEntry `
         -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -2669,7 +2792,7 @@ function Test-IrS1CleanState {
                     "\{ordinal4}",
                     "[0-9]{4}"
                 ).Replace(
-                    "\{batch4\}",
+                    "\{batch4}",
                     "[0-9]{4}"
                 ) + "$"
                 if ($jsonName -cmatch $contractPattern) {
@@ -3374,7 +3497,7 @@ function Test-IrS1CleanState {
                 $timeoutRecord.PSObject.Properties.Name | Sort-Object
             )
             if (
-                $timeoutRecord.PSObject.Properties.Count -ne 32 -or
+                @($timeoutRecord.PSObject.Properties).Count -ne 32 -or
                 (Get-IrS1Sha256 -Bytes $timeoutFieldRegistryBytes) -cne
                     "71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B"
             ) { throw "IR-S1 command-timeout field registry identity is invalid." }
@@ -3800,7 +3923,7 @@ function Test-IrS1CleanState {
                 $terminal.PSObject.Properties.Name | Sort-Object
             )
             if (
-                $terminal.PSObject.Properties.Count -ne 87 -or
+                @($terminal.PSObject.Properties).Count -ne 87 -or
                 $terminalFieldRegistryBytes.Length -ne 2556 -or
                 (Get-IrS1Sha256 -Bytes $terminalFieldRegistryBytes) -cne
                     "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0"
@@ -4116,8 +4239,8 @@ function Test-IrS1CleanState {
                     foreach ($contract in $contractRecords) {
                         $inventoryPattern = "^" + [regex]::Escape(
                             [string]$contract.name_template
-                        ).Replace("\{ordinal4\}", "[0-9]{4}").Replace(
-                            "\{batch4\}",
+                        ).Replace("\{ordinal4}", "[0-9]{4}").Replace(
+                            "\{batch4}",
                             "[0-9]{4}"
                         ) + "$"
                         if ($expectedInventoryName -cmatch $inventoryPattern) {
