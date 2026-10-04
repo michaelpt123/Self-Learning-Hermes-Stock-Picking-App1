@@ -5409,3 +5409,45 @@ This file is append-only after its initial creation. Future entries may add veri
 - No Candidate 55 execution, test, doctor, project script, gate, entry path,
   harness, coordinator, broker, child, rehearsal, or compiler ran while this
   documentation-only authorization was recorded.
+
+## October 3, 2026 — Candidate 55 exact offline execution failed and was retired
+
+- Mandatory preflight passed from clean authorization commit
+  `9970cc7a0039a7712f9e1562269f1bf2c0890fde`: all nine accepted identities,
+  the exact 1,175-byte manifest SHA-256
+  `B9C2821E27B6E313EF3A0AED284968C71D7869AFC8569AFE468F293222EAA359`,
+  the 202,967-byte normalized phase template, all five prior aggregates, and
+  residue absence reconciled.
+- The exact authorized command ran once without modification. Initial security
+  passed with 473 tracked files and clear Git-history signatures, and
+  `pip check` reported no broken requirements. The exact 68-selector focused
+  gate then returned `21 passed / 47 failed` in 494.35 seconds. The command
+  exited 1 after 607.8 seconds at the mandatory line-161 stop in
+  `scripts/check.ps1`. No later gate stage ran.
+- The attempt added exactly 49 flat ordinary roots, 727 JSON files, and
+  2,686,709 bytes. Their exact 159,457-byte recursive compact manifest has
+  SHA-256
+  `63CDB8D4166C3AFEB6C8F2ADB308A017BC88789F9BF183C66780A92FD4062736`.
+  Forty-seven roots contain `FAIL_SYNTHETIC`; two narrow contained scenarios
+  reached valid `PASS_SYNTHETIC` terminals but failed their test-side digest
+  assertion. No ordinary success scenario reached terminal proof.
+- All observed failures reconcile to three P1 defects: one static regression
+  used a two-occurrence `_replace_once` target; the mirrored canonical
+  serializers collapsed the BFE service's required empty dependency array to
+  null because their value parameters omitted `AllowEmptyCollection`; and two
+  schema-inventory assertions hashed insertion-order JSON rather than the
+  governed canonical bytes. The result is `THREE_P1 / ZERO_P2 / ZERO_P3` with
+  downstream behavior `DATA_INSUFFICIENT`.
+- All five earlier aggregates remain exact. The six disjoint aggregates now
+  total 246 roots, 2,401 files, and 7,255,521 evidence bytes. No `.pending`,
+  focused-argument, coverage-check, boundary-loose-file, non-JSON, or reparse
+  residue exists; no Candidate 55 coordinator, broker, or child survives.
+- Candidate 55 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED
+  / NO_TIER_1_AUTHORITY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_55_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_55_execution_outcome.md).
+- Candidate 56 may proceed only as a project-local offline correction, static
+  verification, exact freeze, and fresh independent review. It has no
+  acceptance or execution authority. No network/source, live raw/private,
+  `M:`, dependency/environment, elevation, real host-security, later-
+  checkpoint, brokerage, or Tier 1 action occurred or became authorized.
