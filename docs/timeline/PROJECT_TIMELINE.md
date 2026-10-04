@@ -5707,3 +5707,39 @@ This file is append-only after its initial creation. Future entries may add veri
   host-security action, later-checkpoint action, or Tier 1 action ran or became
   authorized. Exact acceptance evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_57_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_57_acceptance.md).
+
+## October 4, 2026 — Candidate 57 separately authorized for one exact bounded offline execution
+
+- After Candidate 57's exact approval and acceptance, the candidate commit,
+  acceptance commit, ordered-manifest identity, exact command, one-attempt
+  semantics, and exclusions were stated. The user then stated “ok, let's
+  continue until it's complete or if something irreversible is going to
+  happen.” In the immediate exact context, this separately authorizes one
+  invocation of:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The authorization is bound to accepted Candidate 57 commit
+  `f8fa9b582cb056d98ea6f2e1f9e906107214cdfd`, acceptance commit
+  `02a943f8f19682837b5d20f542b572ae9135f723`, exact 1,175-byte manifest
+  SHA-256
+  `25F366AE0554E294DF4F98E5A96FACA1265726C2FB8327556BBA57461111576C`,
+  and normalized phase-template SHA-256
+  `3203FD6D9299199356DA2D1F1DCFE4FD870AACE46E314DB3F4E55E459A6FFD54`.
+- Candidate 57 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. Once Windows PowerShell or project
+  code begins, every terminal result closes the attempt; no retry, workaround,
+  alternate invocation, or diagnostic execution is authorized.
+- Exact scope, mandatory preflight, success evidence, all seven preserved
+  aggregate identities, and exclusions are recorded in
+  [`../manifests/ir_s1_replacement_full_candidate_57_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_57_execution_authorization.md).
+- The broader continuation direction governs later reversible project-local
+  offline work after the terminal result but changes no permanent project
+  boundary and creates no standing Tier 1, live, external, host-security,
+  protected-data, `M:`, network, or later-checkpoint authority.
+- No Candidate 57 execution, test, Doctor, project script, gate, entry path,
+  harness, coordinator, broker, child, rehearsal, or compiler ran while this
+  documentation-only authorization was recorded.
