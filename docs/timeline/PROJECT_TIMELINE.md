@@ -5977,3 +5977,50 @@ This file is append-only after its initial creation. Future entries may add veri
   this documentation-only authorization was recorded. No network/source,
   live raw/private, `M:`, dependency/environment, elevation, real host-
   security, later-checkpoint, or Tier 1 action ran or became authorized.
+
+## October 5, 2026 — Candidate 59 one exact bounded offline execution failed and retired
+
+- The exact separately authorized Candidate 59 command started once at
+  `2026-10-05T07:36:05.352-04:00` from clean authorization commit
+  `788d8b72129cf41b7f854b762b522d050855aacb`:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- Its one-shot authority was consumed when Windows PowerShell started. The
+  command exited 1; the runner reported 788.3 seconds elapsed.
+- Initial security and secret checks passed, Git-history signatures were
+  clear across 487 tracked files, and the dependency check reported no broken
+  requirements.
+- The frozen focused gate reported 26 passed and 42 failed in 661.22 seconds.
+  `scripts/check.ps1` stopped at line 161. No later check stage ran.
+- Candidate 59 produced exactly 49 new roots / 1,185 files / 4,242,876 bytes.
+  Their 262,030-byte deterministic compact recursive manifest has SHA-256
+  `6D59103C8624724B9A57BE9A94C9715685CDF01DE4C7430E5FC09DB63F751C0D`.
+- Forty-five roots ended in failure. Four narrow roots ended in
+  `PASS_SYNTHETIC`: `MUTATE_THEN_THROW_CONTAINED`,
+  `COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED`,
+  `COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED`, and `STALE_STATE_REJECTED`.
+  No complete ordinary success proof exists.
+- Five P1 classes reconcile all 42 failed nodes: post-resume Job Object
+  cardinality was incorrectly frozen at exactly one; retained process-image
+  revalidation was not exit-aware; the command-descriptor mutation fixture
+  copied ordered-dictionary fields as null; the strict-UTF8 source inventory
+  was stale; and the retained-inventory negative counterfactual admitted a
+  multiline fresh enumeration. There are zero P2 and zero P3 findings;
+  downstream behavior remains `DATA_INSUFFICIENT`.
+- Safe post-stop reconciliation found no Candidate 59 process survivor, loose
+  boundary file, nested state directory, `.pending` or focused-gate residue,
+  reparse entry, or Git change. All nine candidate files and the normalized
+  phase template remained exact.
+- All nine failed execution aggregates are preserved at exactly 393 roots /
+  5,660 files / 19,227,121 evidence bytes.
+- Candidate 59 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`.
+- The next bounded action is Candidate 60 reversible offline correction, exact
+  static freeze, and fresh independent static review only. Candidate 59 retry,
+  Candidate 60 execution, Tier 1, network/source access, `M:`, live raw/private
+  data, dependency/environment mutation, elevation, migration, Checkpoint 3C,
+  `IR-A1`, and Phases 6–11 remain unauthorized.
