@@ -6097,3 +6097,36 @@ This file is append-only after its initial creation. Future entries may add veri
   and committed authorization record are required before any command starts.
 - Exact acceptance evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_60_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_60_acceptance.md).
+
+## October 5, 2026 — Candidate 60 separately authorized for one exact bounded offline execution
+
+- After Candidate 60's exact static approval and acceptance, the accepted
+  candidate commit `066c817329185e71a88130891d12111928c2f92c`, acceptance
+  commit `8df67ef7861e33ff43ee6bd9d7a8302921e9252e`, exact 1,175-byte
+  ordered-manifest SHA-256
+  `87B26D1092E1BBD319EA66CAD913A69113FC2CE6B4E14BB56D9D0108124A669F`,
+  sole command, one-attempt semantics, and exclusions were stated.
+- In that immediate context the user replied exactly `CONTINUE`. This is the
+  distinct decision authorizing one invocation from the authorized root of:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The authorization is bound to the exact nine accepted file identities,
+  normalized phase template, clean authorization commit, unchanged 133,394-
+  byte dependency lock at SHA-256
+  `7E726F3F5AA7E229869CE46F857AF39E81441468D50DE535CD8383D8C2E6581E`,
+  and all nine preserved aggregates totaling 393 roots / 5,660 files /
+  19,227,121 evidence bytes.
+- Candidate 60 is now `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. Once Windows PowerShell or project
+  code begins, every terminal result closes the attempt. No retry, workaround,
+  alternate invocation, or diagnostic execution is authorized.
+- The command remains offline and project-local. No Tier 1, network/source,
+  live raw/private, `M:`, dependency/environment change, elevation, real host-
+  security, migration, Checkpoint 3C, `IR-A1`, or Phase 6-or-later authority
+  is created or consumed.
+- Exact authorization and mandatory preflight evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_60_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_60_execution_authorization.md).
