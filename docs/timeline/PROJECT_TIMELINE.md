@@ -6024,3 +6024,43 @@ This file is append-only after its initial creation. Future entries may add veri
   Candidate 60 execution, Tier 1, network/source access, `M:`, live raw/private
   data, dependency/environment mutation, elevation, migration, Checkpoint 3C,
   `IR-A1`, and Phases 6–11 remain unauthorized.
+
+## October 5, 2026 — Candidate 60 bounded correction statically frozen for independent review
+
+- Candidate 60 was prepared from parent
+  `da4fc64fcc474f7ba3dd49cdfc1423805a083c6b` and parent tree
+  `aad99e1579152f38d37998f5e88dc08925b04e90` under the user's standing
+  authorization for reversible project-local Phase 3 work.
+- The correction admits Candidate 59's exact ninth aggregate and addresses its
+  five P1 classes: any positive post-resume contained-process-tree count is
+  valid while exact-one remains mandatory before resume; retained child
+  identity revalidation is exit-aware; the mutation fixture clones ordered
+  dictionary keys and indexed values; all six strict-UTF8 contexts are bound;
+  and fresh boundary/state enumeration detection is case-, method-,
+  whitespace-, and multiline-tolerant with a retained-loop positive binding.
+- Cleanup refusal now preserves and verifies the actual positive active-process
+  count. Candidate 59's exact 49-root / 1,185-file / 4,242,876-byte aggregate
+  at 262,030-byte manifest SHA-256
+  `6D59103C8624724B9A57BE9A94C9715685CDF01DE4C7430E5FC09DB63F751C0D`
+  is selected by its exact authorized phase identity. All nine aggregates are
+  preserved at 393 roots / 5,660 files / 19,227,121 evidence bytes.
+- The exact ordered nine-file compact manifest is 1,175 bytes at SHA-256
+  `87B26D1092E1BBD319EA66CAD913A69113FC2CE6B4E14BB56D9D0108124A669F`.
+  The pending phase document is 217,606 bytes at SHA-256
+  `AA51DBCE194747FEA04F28A70E1FF84EFD85D12119092E9867A9E6A34333723F`;
+  its exact seven-state normalized template is 217,560 bytes at SHA-256
+  `F12012CDA3B9795B3F3ACFF735E6CD22A6F4B892E5F173DB6A141635AE22CD82`.
+- Static verification covered Python and PowerShell parsing, Ruff lint and
+  format checks, Git whitespace, exact identities and manifests, all seven
+  lifecycle substitutions, source/AST fingerprints, embedded/live fixture
+  parity, command and selector inventories, coverage/no-omit policy,
+  path-capacity and atomic-publication invariants, shared-writer removal, and
+  all nine aggregates. An independent correction audit returned
+  `ZERO_P1 / ZERO_P2 / ZERO_P3` for the five bounded changes.
+- No test, project script, gate, Doctor, entry path, harness, coordinator,
+  broker, child, rehearsal, candidate, or embedded C# compiler ran. No
+  network/source, live raw/private, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, or Tier 1 action occurred.
+- Candidate 60 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_60_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_60_static_freeze.md).

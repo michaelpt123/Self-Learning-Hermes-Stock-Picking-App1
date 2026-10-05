@@ -2577,8 +2577,8 @@ try {
             $publishedDescriptor = $commandDescriptor
             if ($Scenario -ceq "command_descriptor_mutation") {
                 $publishedDescriptor = [ordered]@{}
-                foreach ($property in $commandDescriptor.PSObject.Properties) {
-                    $publishedDescriptor[$property.Name] = $property.Value
+                foreach ($descriptorKey in @($commandDescriptor.Keys)) {
+                    $publishedDescriptor[[string]$descriptorKey] = $commandDescriptor[$descriptorKey]
                 }
                 $publishedDescriptor.arguments = @($arguments[0..3]) + @("[System.Threading.Thread]::Sleep(251)")
             }

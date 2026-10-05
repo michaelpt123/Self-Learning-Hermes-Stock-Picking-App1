@@ -1712,14 +1712,43 @@ public sealed class MrieIrS1BoundChild : IDisposable
             throw new Win32Exception(Marshal.GetLastWin32Error());
         ulong creationUnsigned = ((ulong)(uint)creation.dwHighDateTime << 32) | (uint)creation.dwLowDateTime;
         string observedCreation = creationUnsigned.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        bool hasCreationIdentity = ProcessCreationFileTimeUtc != null;
+        bool hasImageIdentity = ProcessImagePath != null;
+        if (hasCreationIdentity != hasImageIdentity)
+            throw new InvalidOperationException("The retained child identity is incomplete.");
+        if (hasCreationIdentity && ProcessCreationFileTimeUtc != observedCreation)
+            throw new InvalidOperationException("The retained child creation FILETIME changed.");
+        uint waitResult = WaitForSingleObject(retained, 0);
+        if (waitResult == WaitFailed)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (waitResult != WaitObject0 && waitResult != WaitTimeout)
+            throw new InvalidOperationException("The retained child process returned an invalid liveness state.");
+        if (waitResult == WaitObject0)
+        {
+            if (!hasImageIdentity)
+                throw new InvalidOperationException("The initial child image identity is unavailable after exit.");
+            return;
+        }
         var image = new StringBuilder(32768);
         uint imageLength = (uint)image.Capacity;
         if (!QueryFullProcessImageName(retained, 0, image, ref imageLength) || imageLength == 0)
-            throw new Win32Exception(Marshal.GetLastWin32Error());
+        {
+            int imageError = Marshal.GetLastWin32Error();
+            uint raceWaitResult = WaitForSingleObject(retained, 0);
+            if (raceWaitResult == WaitFailed)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (raceWaitResult == WaitObject0)
+            {
+                if (!hasImageIdentity)
+                    throw new Win32Exception(imageError);
+                return;
+            }
+            if (raceWaitResult != WaitTimeout)
+                throw new InvalidOperationException("The retained child process returned an invalid liveness state.");
+            throw new Win32Exception(imageError);
+        }
         string observedImage = System.IO.Path.GetFullPath(image.ToString());
-        if (ProcessCreationFileTimeUtc != null && ProcessCreationFileTimeUtc != observedCreation)
-            throw new InvalidOperationException("The retained child creation FILETIME changed.");
-        if (ProcessImagePath != null && !String.Equals(ProcessImagePath, observedImage, StringComparison.OrdinalIgnoreCase))
+        if (hasImageIdentity && !String.Equals(ProcessImagePath, observedImage, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The retained child image path changed.");
         ProcessCreationFileTimeUtc = observedCreation;
         ProcessImagePath = observedImage;
@@ -5043,10 +5072,6 @@ function Invoke-ContinuousChildMonitoring {
             }
             return [pscustomobject]@{ Outcome = "CHILD_EXITED"; SampleCount = $commandSampleCount }
         }
-        if ($activeProcesses -ne 1) {
-            throw "Continuous monitoring observed an invalid active-process count."
-        }
-
         $now = $afterTerminalObservationTicks
         if ($now -ge $scheduledTicks) {
             $beforeSampleTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
@@ -7238,11 +7263,12 @@ try {
                 $scenario -eq "cleanup_while_active" -and
                 $monitorResult.Outcome -ceq "SAMPLE_TARGET_REACHED"
             ) {
-                if ([MrieIrS1BrokerJob]::Active($jobHandle) -ne 1) {
+                $cleanupActiveProcesses = [MrieIrS1BrokerJob]::Active($jobHandle)
+                if ($cleanupActiveProcesses -eq 0) {
                     throw "The cleanup-ordering child was not active."
                 }
                 Write-CreateOnceJson -Path (Join-Path $stateRoot "cleanup-refused-active-job.json") -Value ([ordered]@{
-                    active_processes = 1
+                    active_processes = [int64]$cleanupActiveProcesses
                     authorization_envelope_sha256 = $authorizationEnvelopeSha256
                     authorization_id = [string]$payload.authorization_id
                     authorization_payload_sha256 = $payloadSha256

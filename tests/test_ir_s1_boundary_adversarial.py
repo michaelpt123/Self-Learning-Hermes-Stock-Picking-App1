@@ -671,6 +671,13 @@ CHILD_READY_KEYS = {
     "suspended_state_verified",
 }
 
+CLEANUP_REFUSAL_KEYS = AUTHORIZATION_BINDING_KEYS | {
+    "active_processes",
+    "cleanup_entered",
+    "reason",
+    "schema",
+}
+
 COMMAND_TIMEOUT_KEYS = AUTHORIZATION_BINDING_KEYS | {
     "command_deadline_duration_milliseconds",
     "command_deadline_issued_monotonic_ticks",
@@ -1190,6 +1197,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_55_attempt_namespaces: list[Path] = []
     candidate_56_attempt_namespaces: list[Path] = []
     candidate_57_attempt_namespaces: list[Path] = []
+    candidate_59_attempt_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1234,6 +1242,9 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     )
     candidate_57_current_phase_sha256 = (
         "095ED42956F8573223DD53614E99056C7F4FC3B409F35D5312E0820CFC4C96A2"
+    )
+    candidate_59_current_phase_sha256 = (
+        "E1ACC4D0F06AB5B37FADFF9719A096B1BE381B632D83FB1CE14ACA6205AE321F"
     )
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
@@ -1410,6 +1421,56 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                         ),
                     }
                 candidate_57_attempt_namespaces.append(candidate)
+                continue
+            candidate_59_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 215_804,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_59_current_phase_sha256,
+                }
+            ]
+            if len(candidate_59_current_phase_identities) == 1:
+                assert not child_directories
+                failure_path = candidate / "failure.json"
+                terminal_path = candidate / "terminal.json"
+                assert failure_path.exists() is not terminal_path.exists()
+                if failure_path.exists():
+                    failure = _read_json(failure_path)
+                    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v2"
+                    assert failure["status"] == "FAIL_SYNTHETIC"
+                else:
+                    terminal = _read_json(terminal_path)
+                    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"
+                    assert terminal["status"] == "PASS_SYNTHETIC"
+                    assert terminal["job_terminated"] is True
+                    assert (candidate.name, terminal["scenario"], terminal["terminal_reason"]) in {
+                        (
+                            "ir-s1-test-mutate-then-throw-eeb5e93934795de5a57ade4de10e99e61d63a356d2c85b3508c8a8820acedc0d",
+                            "mutate_then_throw",
+                            "MUTATE_THEN_THROW_CONTAINED",
+                        ),
+                        (
+                            "ir-s1-test-parent-death-before-barrier-8ac8b62d9417024562cb669443681565dc78c4119075279047ea5f51eec5ab1a",
+                            "parent_death_before_barrier",
+                            "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED",
+                        ),
+                        (
+                            "ir-s1-test-parent-death-after-barrier-9f883f7c4f0b863baa403beee60e027e64318f2e7667a26db924ca8c8208243d",
+                            "parent_death_after_barrier",
+                            "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED",
+                        ),
+                        (
+                            "ir-s1-test-stale-state-d48ec0ce4a4e64da382443d838187fd4a4e9cbe9ac407c571bfc429ad228fea2",
+                            "stale_state",
+                            "STALE_STATE_REJECTED",
+                        ),
+                    }
+                candidate_59_attempt_namespaces.append(candidate)
                 continue
         if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
@@ -1761,6 +1822,41 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "D1D29BC748653266264D4FF22DBCD6C4B909CC18C46F41E4BABD99825BBC0312"
     )
 
+    candidate_59_manifest = []
+    candidate_59_failure_roots = 0
+    candidate_59_terminal_roots = 0
+    for candidate in sorted(candidate_59_attempt_namespaces):
+        evidence_paths = sorted(candidate.iterdir())
+        failure_path = candidate / "failure.json"
+        terminal_path = candidate / "terminal.json"
+        assert failure_path.exists() is not terminal_path.exists()
+        if failure_path.exists():
+            candidate_59_failure_roots += 1
+        else:
+            candidate_59_terminal_roots += 1
+        for evidence_path in evidence_paths:
+            evidence_bytes = evidence_path.read_bytes()
+            candidate_59_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_59_manifest_bytes = json.dumps(
+        candidate_59_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_59_attempt_namespaces) == 49
+    assert candidate_59_failure_roots == 45
+    assert candidate_59_terminal_roots == 4
+    assert len(candidate_59_manifest) == 1_185
+    assert sum(item["bytes"] for item in candidate_59_manifest) == 4_242_876
+    assert len(candidate_59_manifest_bytes) == 262_030
+    assert hashlib.sha256(candidate_59_manifest_bytes).hexdigest().upper() == (
+        "6D59103C8624724B9A57BE9A94C9715685CDF01DE4C7430E5FC09DB63F751C0D"
+    )
+
     assert (
         len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v1"])
         + len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v2"])
@@ -1770,7 +1866,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_55_attempt_namespaces)
         + len(candidate_56_attempt_namespaces)
         + len(candidate_57_attempt_namespaces)
-        == 344
+        + len(candidate_59_attempt_namespaces)
+        == 393
     )
     assert (
         294
@@ -1781,7 +1878,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_55_manifest)
         + len(candidate_56_manifest)
         + len(candidate_57_manifest)
-        == 4_475
+        + len(candidate_59_manifest)
+        == 5_660
     )
     assert (
         596_618
@@ -1792,7 +1890,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + sum(item["bytes"] for item in candidate_55_manifest)
         + sum(item["bytes"] for item in candidate_56_manifest)
         + sum(item["bytes"] for item in candidate_57_manifest)
-        == 14_984_245
+        + sum(item["bytes"] for item in candidate_59_manifest)
+        == 19_227_121
     )
 
     for candidate in prior_namespaces:
@@ -4653,6 +4752,14 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
         assert terminal["child_created_before_ready"] is False
         assert terminal["terminal_reason"] == "CHILD_BEFORE_START_PREVENTED"
     elif scenario == "cleanup_while_active":
+        cleanup_refusal = _read_json(state_root / "cleanup-refused-active-job.json")
+        assert set(cleanup_refusal) == CLEANUP_REFUSAL_KEYS
+        _assert_authorization_binding(state_root, cleanup_refusal)
+        assert cleanup_refusal["schema"] == "mrie.ir_s1_cleanup_refusal.v1"
+        assert type(cleanup_refusal["active_processes"]) is int
+        assert cleanup_refusal["active_processes"] > 0
+        assert cleanup_refusal["cleanup_entered"] is False
+        assert cleanup_refusal["reason"] == "ACTIVE_PROCESS_PRESENT"
         assert terminal["cleanup_while_active_rejected"] is True
         assert terminal["job_terminated"] is True
         assert terminal["terminal_reason"] == "ACTIVE_CLEANUP_REJECTED"
