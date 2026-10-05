@@ -731,7 +731,7 @@ function Get-IrS1RecordContractManifest {
         @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
         @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
         @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
-        @("failure.json", "mrie.ir_s1_boundary_tool_failure.v1", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
+        @("failure.json", "mrie.ir_s1_boundary_tool_failure.v2", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
         @("fake-policy-backend.json", "mrie.ir_s1_project_local_fake_policy.v2", "BROKER", "EXACT_REPLACEMENT_FAKE_POLICY_TRANSITION"),
         @("fake-policy-cleanup.json", "mrie.ir_s1_fake_policy_cleanup.v4", "BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_RECONCILIATION"),
         @("lease-consumed-{ordinal4}.json", "mrie.ir_s1_start_lease_consumed.v2", "COORDINATOR", "CREATE_ONCE_IMMEDIATELY_BEFORE_RESUME"),
@@ -763,7 +763,7 @@ function Get-IrS1RecordContractManifest {
         $specifications.Count -ne 41 -or
         $compactRecordContractBytes.Length -ne 5076 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E"
+            "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
     ) {
         throw "The compact Candidate 10 record-contract tuple registry identity is invalid."
     }
@@ -2220,7 +2220,7 @@ try {
     if (
         $recordContractBytes.Length -ne 10848 -or
         $recordContractSha256 -cne
-            "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9"
+            "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC"
     ) {
         throw "The expanded Candidate 10 record-contract manifest identity is invalid."
     }
@@ -3151,27 +3151,13 @@ try {
             }
             $completionObservedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
             $deadlineExpiredAtCompletion = $completionObservedTicks -ge $deadlineTicks
-            if (-not $longRunning -and -not $deadlineExpiredAtCompletion -and $currentChild.ExitCode() -ne 0) {
-                throw "The deterministic synthetic child failed."
-            }
             $childExitCode = [long]$currentChild.ExitCode()
             $capturedOutput = $currentChild.ReadCaptured(8192)
             $stdoutBytes = [byte[]]$capturedOutput.Stdout
             $stderrBytes = [byte[]]$capturedOutput.Stderr
-            if ($stdoutBytes.Length -ne 0 -or $stderrBytes.Length -ne 0) {
-                throw "The deterministic synthetic child emitted unexpected output."
-            }
             $stdoutSha256 = Get-Sha256Hex -Bytes $stdoutBytes
             $stderrSha256 = Get-Sha256Hex -Bytes $stderrBytes
-            $currentChild.Dispose()
-            $currentChild = $null
-            $zeroWatch = [System.Diagnostics.Stopwatch]::StartNew()
-            while ([MrieIrS1CoordinatorJob]::Active($jobHandle) -ne 0 -and $zeroWatch.ElapsedMilliseconds -lt 5000) {
-                Start-Sleep -Milliseconds 20
-            }
-            if ([MrieIrS1CoordinatorJob]::Active($jobHandle) -ne 0) {
-                throw "The Job Object did not reconcile between commands."
-            }
+            $commandOutputPublished = $false
             if (-not $deadlineExpiredAtCompletion) {
                 $outputAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
                 if ($outputAdmissionTicks -lt $deadlineTicks) {
@@ -3193,31 +3179,62 @@ try {
                         stdout_byte_count = $stdoutBytes.Length
                         stdout_sha256 = $stdoutSha256
                     })
+                    $commandOutputPublished = $true
                 }
-                if (-not $longRunning -or $Scenario -ceq "fast_schedule_capacity_boundary") {
-                    $completeAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
-                    if ($completeAdmissionTicks -lt $deadlineTicks) {
-                        Write-CreateOnceJson -Path (Join-Path $stateRoot "command-complete-$suffix.json") -Value ([ordered]@{
-                            active_processes = 0
-                            admitted_monotonic_ticks = $completeAdmissionTicks.ToString()
-                            authorization_envelope_sha256 = $authorizationEnvelopeSha256
-                            authorization_id = $RehearsalId
-                            authorization_payload_sha256 = $payloadSha256
-                            command_deadline_monotonic_ticks = $deadlineTicks.ToString()
-                            command_deadline_sha256 = $deadlineSha256
-                            command_binding_sha256 = [string]$deadline.command_binding_sha256
-                            command_descriptor_sha256 = $commandDescriptorSha256
-                            command_ordinal = $ordinal
-                            deadline_expired = $false
-                            exit_code = $childExitCode
-                            schema = "mrie.ir_s1_command_complete.v3"
-                            stderr_byte_count = $stderrBytes.Length
-                            stderr_sha256 = $stderrSha256
-                            stdout_byte_count = $stdoutBytes.Length
-                            stdout_sha256 = $stdoutSha256
-                        })
-                    }
+                else {
+                    $deadlineExpiredAtCompletion = $true
                 }
+            }
+            $currentChild.Dispose()
+            $currentChild = $null
+            $zeroWatch = [System.Diagnostics.Stopwatch]::StartNew()
+            while ([MrieIrS1CoordinatorJob]::Active($jobHandle) -ne 0 -and $zeroWatch.ElapsedMilliseconds -lt 5000) {
+                Start-Sleep -Milliseconds 20
+            }
+            if ([MrieIrS1CoordinatorJob]::Active($jobHandle) -ne 0) {
+                throw "The Job Object did not reconcile between commands."
+            }
+            $decisionAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+            if ($deadlineExpiredAtCompletion -or $decisionAdmissionTicks -ge $deadlineTicks) {
+                $deadlineExpiredAtCompletion = $true
+                break
+            }
+            if (-not $commandOutputPublished) {
+                throw "The bounded child output was not preserved before completion handling."
+            }
+            if (-not $longRunning -and $childExitCode -ne 0) {
+                throw "The deterministic synthetic child failed."
+            }
+            if (
+                ($stdoutBytes.Length -ne 0 -or $stderrBytes.Length -ne 0)
+            ) {
+                throw "The deterministic synthetic child emitted unexpected output."
+            }
+            if (-not $longRunning -or $Scenario -ceq "fast_schedule_capacity_boundary") {
+                $completeAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+                if ($completeAdmissionTicks -ge $deadlineTicks) {
+                    $deadlineExpiredAtCompletion = $true
+                    break
+                }
+                Write-CreateOnceJson -Path (Join-Path $stateRoot "command-complete-$suffix.json") -Value ([ordered]@{
+                    active_processes = 0
+                    admitted_monotonic_ticks = $completeAdmissionTicks.ToString()
+                    authorization_envelope_sha256 = $authorizationEnvelopeSha256
+                    authorization_id = $RehearsalId
+                    authorization_payload_sha256 = $payloadSha256
+                    command_deadline_monotonic_ticks = $deadlineTicks.ToString()
+                    command_deadline_sha256 = $deadlineSha256
+                    command_binding_sha256 = [string]$deadline.command_binding_sha256
+                    command_descriptor_sha256 = $commandDescriptorSha256
+                    command_ordinal = $ordinal
+                    deadline_expired = $false
+                    exit_code = $childExitCode
+                    schema = "mrie.ir_s1_command_complete.v3"
+                    stderr_byte_count = $stderrBytes.Length
+                    stderr_sha256 = $stderrSha256
+                    stdout_byte_count = $stdoutBytes.Length
+                    stdout_sha256 = $stdoutSha256
+                })
             }
         }
     }

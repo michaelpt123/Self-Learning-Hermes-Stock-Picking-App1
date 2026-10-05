@@ -5789,3 +5789,51 @@ This file is append-only after its initial creation. Future entries may add veri
   Candidate 58 execution, Tier 1, network/source access, `M:`, live raw/private
   data, dependency/environment mutation, elevation, migration, Checkpoint 3C,
   `IR-A1`, and Phases 6–11 remain unauthorized.
+
+## October 4, 2026 — Candidate 58 corrected and frozen for independent static review
+
+- Candidate 58 preserves Candidate 57's exact failed execution and its
+  49-root / 1,165-file / 4,200,161-byte aggregate at 257,582-byte recursive
+  manifest SHA-256
+  `D1D29BC748653266264D4FF22DBCD6C4B909CC18C46F41E4BABD99825BBC0312`.
+- The coordinator now captures one exit code and one bounded stdout/stderr
+  result, publishes their hashes and byte counts in
+  `mrie.ir_s1_bounded_command_output.v3`, and only then rejects a nonzero
+  ordinary exit or unexpected output. Those failures cannot publish a
+  command-complete record.
+- Fresh deadline samples now follow zero-process reconciliation and precede
+  command-complete publication. Either expired admission exits the command
+  loop immediately, preventing a next ordinal from an expired predecessor.
+- All three broker `failure.json` writers now carry one nested bounded
+  diagnostic under outer schema `mrie.ir_s1_boundary_tool_failure.v2`. The
+  original exception, finite failure stage, HResult, normalized-message hash,
+  scalar-repair flag, redacted prefix, and truncation state are captured before
+  terminate-first cleanup can replace the cause; canonical bounded stderr is
+  emitted only where the pre-seal contract permits it.
+- Security and both Python mirrors bind the complete diagnostic, ordering,
+  writer inventory, deadline, output-preservation, mutation, and historical
+  aggregate contracts. A final pre-freeze static audit found and corrected one
+  stale `_entry_allowlist()` adjacency assumption; the helper now binds exact
+  per-path command counts of 38 and 79 and rejects count mutation.
+- Candidate 58's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `59CA1A6A6291FDD41D3CB535FD38DDD75BE8C5E2684CAF37099DBB5BADE65AA8`.
+  Its normalized 213,073-byte phase template has SHA-256
+  `2EE537E332A7739B34990802B91641750ECAD6955BE38661B653B5245422C3A8`;
+  all seven lifecycle substitutions normalize identically and each retains
+  exactly five Candidate 58 semantic lines.
+- Parser-only verification passed for all nine candidate files, locked Ruff
+  lint and format checks passed for all five Python files, the focused selector
+  inventory remains 68 unique nodes split 15/53, and static command inventories
+  remain 38/79. No test, gate, Doctor, project script, entry path, harness,
+  coordinator, broker, child, rehearsal, or embedded C# compiler ran.
+- All eight failed-attempt aggregates remain exact at 344 roots / 4,475 files
+  / 14,984,245 bytes, with no `.pending` entry, reparse point, or loose
+  top-level boundary file. The pre-existing ignored `.coverage` and
+  `data/synthetic/.coverage-paired` artifacts remain.
+- Candidate 58 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. The next bounded action is a
+  fresh independent GPT-5.6 Sol / Ultra read-only exact-commit static review.
+  Candidate 58 execution, acceptance, Tier 1, network/source access, `M:`, live
+  raw/private data, dependency/environment mutation, elevation, migration,
+  Checkpoint 3C, `IR-A1`, and Phases 6–11 remain unauthorized.

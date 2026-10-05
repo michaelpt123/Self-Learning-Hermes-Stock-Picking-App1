@@ -24,6 +24,7 @@ $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
 $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
 $maxRecordBytes = 65536
+$brokerFailureDiagnosticMaximumBytes = 4095
 $maxGoverningIdentityBytes = 16777216
 $commandMaximumDurationMilliseconds = 10000
 $firstCommandReadinessTimeoutMilliseconds = 8000
@@ -375,6 +376,133 @@ function Get-Sha256Hex {
     }
 }
 
+function ConvertTo-BrokerDiagnosticScalarMessage {
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
+        [string]$Message
+    )
+
+    $builder = New-Object System.Text.StringBuilder
+    $repaired = $false
+    for ($index = 0; $index -lt $Message.Length; $index++) {
+        $character = $Message[$index]
+        if ([char]::IsHighSurrogate($character)) {
+            if (
+                $index + 1 -lt $Message.Length -and
+                [char]::IsLowSurrogate($Message[$index + 1])
+            ) {
+                [void]$builder.Append($character)
+                [void]$builder.Append($Message[$index + 1])
+                $index++
+            }
+            else {
+                [void]$builder.Append([char]0xFFFD)
+                $repaired = $true
+            }
+        }
+        elseif ([char]::IsLowSurrogate($character)) {
+            [void]$builder.Append([char]0xFFFD)
+            $repaired = $true
+        }
+        else {
+            [void]$builder.Append($character)
+        }
+    }
+    return [pscustomobject]@{
+        Message = $builder.ToString()
+        Repaired = $repaired
+    }
+}
+
+function New-BrokerFailureDiagnostic {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Exception]$Exception,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateSet(
+            "VALIDATE_AUTHORIZATION_RECORD",
+            "VALIDATE_GOVERNING_IDENTITY_RECORD",
+            "ORCHESTRATE_REHEARSAL",
+            "CONTINUOUS_CHILD_MONITORING",
+            "COMMAND_COMPLETION_HANDOFF",
+            "TERMINATE_AND_CLEANUP",
+            "PUBLISH_INVENTORY",
+            "PUBLISH_TERMINAL"
+        )]
+        [string]$Stage
+    )
+
+    $originalMessage = [string]$Exception.Message
+    $scalarMessage = ConvertTo-BrokerDiagnosticScalarMessage -Message $originalMessage
+    $normalizedMessage = [string]$scalarMessage.Message
+    $rawMessage = $normalizedMessage
+    if ($rawMessage.Length -eq 0) {
+        $rawMessage = "Exception message was empty."
+    }
+    $redactedMessage = $rawMessage
+    if ($null -ne $stateRoot -and $stateRoot.Length -gt 0) {
+        $redactedMessage = $redactedMessage.Replace($stateRoot, "<STATE_ROOT>")
+    }
+    $redactedMessage = $redactedMessage.Replace($projectRoot, "<PROJECT_ROOT>")
+    $redactedMessage = [regex]::Replace($redactedMessage, '[\p{Cc}]', "?")
+    $messageTruncated = $redactedMessage.Length -gt 1024
+    if ($messageTruncated) {
+        $prefixLength = 1024
+        if (
+            [char]::IsHighSurrogate($redactedMessage[$prefixLength - 1]) -and
+            [char]::IsLowSurrogate($redactedMessage[$prefixLength])
+        ) {
+            $prefixLength--
+        }
+        $redactedMessage = $redactedMessage.Substring(0, $prefixLength)
+    }
+    $exceptionType = $Exception.GetType().FullName
+    if (
+        $exceptionType.Length -lt 1 -or
+        $exceptionType.Length -gt 256 -or
+        $exceptionType -cnotmatch '\A[A-Za-z_][A-Za-z0-9_.+`]*\z'
+    ) {
+        $exceptionType = "System.Exception"
+    }
+    $diagnostic = [ordered]@{
+        exception_hresult = [int]$Exception.HResult
+        exception_message_prefix = $redactedMessage
+        exception_message_scalar_repaired = [bool]$scalarMessage.Repaired
+        exception_message_sha256 = Get-Sha256Hex -Bytes ($utf8.GetBytes($normalizedMessage))
+        exception_message_truncated = $messageTruncated
+        exception_type = $exceptionType
+        schema = "mrie.ir_s1_broker_failure_diagnostic.v2"
+        stage = $Stage
+    }
+    if ((ConvertTo-CanonicalBytes -Value $diagnostic).Length -gt $brokerFailureDiagnosticMaximumBytes) {
+        throw "The bounded broker failure diagnostic exceeds its byte limit."
+    }
+    return $diagnostic
+}
+
+function Write-BrokerFailureDiagnosticToStandardError {
+    param([Parameter(Mandatory = $true)][object]$Diagnostic)
+
+    $diagnosticBytes = ConvertTo-CanonicalBytes -Value $Diagnostic
+    if ($diagnosticBytes.Length -gt $brokerFailureDiagnosticMaximumBytes) {
+        throw "The bounded broker failure diagnostic exceeds its byte limit."
+    }
+    $framedBytes = New-Object byte[] ($diagnosticBytes.Length + 1)
+    [System.Buffer]::BlockCopy(
+        $diagnosticBytes,
+        0,
+        $framedBytes,
+        0,
+        $diagnosticBytes.Length
+    )
+    $framedBytes[$diagnosticBytes.Length] = 10
+    $standardError = [Console]::OpenStandardError()
+    $standardError.Write($framedBytes, 0, $framedBytes.Length)
+    $standardError.Flush()
+}
+
 $timeoutScenarioRegistryBytes = ConvertTo-CanonicalBytes -Value $timeoutScenarios
 if (
     $timeoutScenarioRegistryBytes.Length -ne 276 -or
@@ -658,7 +786,7 @@ function Get-IrS1RecordContractManifest {
         @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
         @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
         @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
-        @("failure.json", "mrie.ir_s1_boundary_tool_failure.v1", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
+        @("failure.json", "mrie.ir_s1_boundary_tool_failure.v2", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
         @("fake-policy-backend.json", "mrie.ir_s1_project_local_fake_policy.v2", "BROKER", "EXACT_REPLACEMENT_FAKE_POLICY_TRANSITION"),
         @("fake-policy-cleanup.json", "mrie.ir_s1_fake_policy_cleanup.v4", "BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_RECONCILIATION"),
         @("lease-consumed-{ordinal4}.json", "mrie.ir_s1_start_lease_consumed.v2", "COORDINATOR", "CREATE_ONCE_IMMEDIATELY_BEFORE_RESUME"),
@@ -690,7 +818,7 @@ function Get-IrS1RecordContractManifest {
         $specifications.Count -ne 41 -or
         $compactRecordContractBytes.Length -ne 5076 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E"
+            "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
     ) {
         throw "The compact Candidate 10 record-contract tuple registry identity is invalid."
     }
@@ -2149,15 +2277,29 @@ if (
         $authorizationEnvelopeSha256
 ) {
     if ([string]$payload.scenario -ceq "authorization_file_mismatch") {
+        $authorizationFailureException = [System.InvalidOperationException]::new(
+            "The retained authorization record does not match the request."
+        )
+        $authorizationFailureDiagnostic = New-BrokerFailureDiagnostic `
+            -Exception $authorizationFailureException `
+            -Stage "VALIDATE_AUTHORIZATION_RECORD"
         Write-CreateOnceJson -Path (Join-Path $stateRoot "failure.json") -Value ([ordered]@{
             authorization_envelope_sha256 = $authorizationEnvelopeSha256
             authorization_id = [string]$payload.authorization_id
             authorization_payload_sha256 = $payloadSha256
             detail = "AUTHORIZATION_FILE_MISMATCH"
+            failure_diagnostic = $authorizationFailureDiagnostic
             mode = "REHEARSE_TOOL"
-            schema = "mrie.ir_s1_boundary_tool_failure.v1"
+            schema = "mrie.ir_s1_boundary_tool_failure.v2"
             status = "FAIL_SYNTHETIC"
         })
+        try {
+            Write-BrokerFailureDiagnosticToStandardError `
+                -Diagnostic $authorizationFailureDiagnostic
+        }
+        catch {
+        }
+        exit 1
     }
     throw "The retained authorization record does not match the request."
 }
@@ -2182,7 +2324,7 @@ $expectedRecordContractBytes = ConvertTo-CanonicalBytes -Value $expectedRecordCo
 if (
     $expectedRecordContractBytes.Length -ne 10848 -or
     (Get-Sha256Hex -Bytes $expectedRecordContractBytes) -cne
-        "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9"
+        "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC"
 ) {
         throw "The expanded Candidate 10 record-contract manifest identity is invalid."
 }
@@ -2253,15 +2395,29 @@ $candidateIdentityMismatch = (
 )
 if ($candidateIdentityMismatch) {
     if ([string]$payload.scenario -ceq "identity_manifest_mismatch") {
+        $identityFailureException = [System.InvalidOperationException]::new(
+            "The retained candidate identity record is not the canonical authorized manifest."
+        )
+        $identityFailureDiagnostic = New-BrokerFailureDiagnostic `
+            -Exception $identityFailureException `
+            -Stage "VALIDATE_GOVERNING_IDENTITY_RECORD"
         Write-CreateOnceJson -Path (Join-Path $stateRoot "failure.json") -Value ([ordered]@{
             authorization_envelope_sha256 = $authorizationEnvelopeSha256
             authorization_id = [string]$payload.authorization_id
             authorization_payload_sha256 = $payloadSha256
             detail = "GOVERNING_IDENTITY_MISMATCH"
+            failure_diagnostic = $identityFailureDiagnostic
             mode = "REHEARSE_TOOL"
-            schema = "mrie.ir_s1_boundary_tool_failure.v1"
+            schema = "mrie.ir_s1_boundary_tool_failure.v2"
             status = "FAIL_SYNTHETIC"
         })
+        try {
+            Write-BrokerFailureDiagnosticToStandardError `
+                -Diagnostic $identityFailureDiagnostic
+        }
+        catch {
+        }
+        exit 1
     }
     throw "The retained candidate identity record is not the canonical authorized manifest."
 }
@@ -2426,6 +2582,8 @@ $fakeReconciledProfilesSha256 = "NONE"
 $fakeReconciledRuleFilterFingerprintSha256 = "NONE"
 $fakeReconciledServiceProfileFingerprintSha256 = "NONE"
 $script:failureDetail = "BOUNDED_BROKER_FAILURE"
+$script:brokerStage = "ORCHESTRATE_REHEARSAL"
+$script:brokerFailureDiagnosticEmitted = $false
 $terminalWritten = $false
 $jobTerminated = $false
 $barrierReady = $false
@@ -6980,6 +7138,7 @@ try {
                 default { $null }
             }
             $returnAfterSamples = if ($scenario -eq "cleanup_while_active") { 2 } else { 0 }
+            $script:brokerStage = "CONTINUOUS_CHILD_MONITORING"
             if ($scenario -ceq "fast_schedule_capacity_boundary") {
                 $monitorResult = Invoke-SyntheticCapacityBoundarySamples `
                     -CommandOrdinal $ordinal `
@@ -7000,6 +7159,7 @@ try {
                     -ForceOverrunAfterFullBatch:($scenario -eq "monitor_overrun") `
                     -ForceDeadlineCollisionAfterSecondSample:($scenario -eq "deadline_cadence_collision")
             }
+            $script:brokerStage = "COMMAND_COMPLETION_HANDOFF"
             if ($monitorResult.Outcome -ceq "TIMEOUT") {
                 if ($script:observationState.BatchBuffer.Count -gt 0) {
                     $script:observationState.UncommittedTailDisposition = "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
@@ -7319,6 +7479,7 @@ try {
         }
     }
 
+    $script:brokerStage = "TERMINATE_AND_CLEANUP"
     Assert-RetainedPathIdentities
     Stop-And-ReconcileJob
     if ($null -eq $script:lastJobReconciliationReceipt) {
@@ -7502,12 +7663,68 @@ try {
                 schema = "mrie.ir_s1_uncontracted_fixture.v1"
             })
     }
+    $script:brokerStage = "PUBLISH_INVENTORY"
     $inventory = Write-EvidenceInventory
     Assert-RetainedPathIdentities
+    $script:brokerStage = "PUBLISH_TERMINAL"
     Write-Terminal -Reason $terminalReason -Inventory $inventory
     exit 0
 }
 catch {
+    $brokerFailure = $_
+    $brokerFailureException = $brokerFailure.Exception
+    $brokerFailureStage = [string]$script:brokerStage
+    $brokerFailureOriginalMessage = [string]$brokerFailureException.Message
+    $brokerFailureScalarMessage = ConvertTo-BrokerDiagnosticScalarMessage `
+        -Message $brokerFailureOriginalMessage
+    $brokerFailureNormalizedMessage = [string]$brokerFailureScalarMessage.Message
+    $brokerFailureOriginalMessageSha256 = Get-Sha256Hex -Bytes (
+        $utf8.GetBytes($brokerFailureNormalizedMessage)
+    )
+    try {
+        $brokerFailureDiagnostic = New-BrokerFailureDiagnostic `
+            -Exception $brokerFailureException `
+            -Stage $brokerFailureStage
+    }
+    catch {
+        $fallbackDiagnosticMessage = $brokerFailureNormalizedMessage
+        if ($fallbackDiagnosticMessage.Length -eq 0) {
+            $fallbackDiagnosticMessage = "Exception message was empty."
+        }
+        $fallbackDiagnosticMessage = $fallbackDiagnosticMessage.Replace(
+            $stateRoot,
+            "<STATE_ROOT>"
+        ).Replace($projectRoot, "<PROJECT_ROOT>")
+        $fallbackDiagnosticMessage = [regex]::Replace(
+            $fallbackDiagnosticMessage,
+            '[\p{Cc}]',
+            "?"
+        )
+        $fallbackDiagnosticTruncated = $fallbackDiagnosticMessage.Length -gt 256
+        if ($fallbackDiagnosticTruncated) {
+            $fallbackPrefixLength = 256
+            if (
+                [char]::IsHighSurrogate($fallbackDiagnosticMessage[$fallbackPrefixLength - 1]) -and
+                [char]::IsLowSurrogate($fallbackDiagnosticMessage[$fallbackPrefixLength])
+            ) {
+                $fallbackPrefixLength--
+            }
+            $fallbackDiagnosticMessage = $fallbackDiagnosticMessage.Substring(
+                0,
+                $fallbackPrefixLength
+            )
+        }
+        $brokerFailureDiagnostic = [ordered]@{
+            exception_hresult = [int]$brokerFailureException.HResult
+            exception_message_prefix = $fallbackDiagnosticMessage
+            exception_message_scalar_repaired = [bool]$brokerFailureScalarMessage.Repaired
+            exception_message_sha256 = $brokerFailureOriginalMessageSha256
+            exception_message_truncated = $fallbackDiagnosticTruncated
+            exception_type = "System.Exception"
+            schema = "mrie.ir_s1_broker_failure_diagnostic.v2"
+            stage = $brokerFailureStage
+        }
+    }
     $physicalInventorySealExists = (
         $null -ne $stateRoot -and
         [System.IO.File]::Exists((Join-Path $stateRoot "evidence-inventory.json"))
@@ -7544,8 +7761,9 @@ catch {
                 authorization_id = [string]$payload.authorization_id
                 authorization_payload_sha256 = $payloadSha256
                 detail = $failureDetail
+                failure_diagnostic = $brokerFailureDiagnostic
                 mode = "REHEARSE_TOOL"
-                schema = "mrie.ir_s1_boundary_tool_failure.v1"
+                schema = "mrie.ir_s1_boundary_tool_failure.v2"
                 status = "FAIL_SYNTHETIC"
             }
             Write-CreateOnceJson -Path (Join-Path $stateRoot "failure.json") -Value $failure
@@ -7556,8 +7774,18 @@ catch {
     elseif ($postSealFailure) {
         $script:failureDetail = "POST_SEAL_NONPASS_INCOMPLETE"
     }
-    if ($scenario -cne "inventory_seal_failure") {
-        [Console]::Error.WriteLine("IR-S1 broker failed closed.")
+    if (
+        $scenario -cne "inventory_seal_failure" -and
+        -not $postSealFailure -and
+        -not $script:brokerFailureDiagnosticEmitted
+    ) {
+        try {
+            Write-BrokerFailureDiagnosticToStandardError `
+                -Diagnostic $brokerFailureDiagnostic
+            $script:brokerFailureDiagnosticEmitted = $true
+        }
+        catch {
+        }
     }
     exit 1
 }

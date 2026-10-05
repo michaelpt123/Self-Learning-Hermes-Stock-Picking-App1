@@ -147,18 +147,18 @@ function Test-IrS1EntryContracts {
     $irS1FrozenFileContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ByteCount = [long]212351
-            Sha256 = "44769163DC0332355667DA639664967515071545E492009062F221CE137FB215"
+            ByteCount = [long]212866
+            Sha256 = "E8BD9A74A166A507B51D490B5749AF6DAA0FF2E06F306BFC12649B540011A0C1"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]363663
-            Sha256 = "53541B436B4D4771D494D9A21DE1C5DD76784AB4B48783ACC0AAE19BA2FC1167"
+            ByteCount = [long]372476
+            Sha256 = "5B966056E9002A4B0DF2620326A49BA9FE4240F63A3073654FB7C5F745421718"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]226129
-            Sha256 = "F1EC838C438E56B243E58AABFDB4D15866F8A2ADECB653A2512D23CA5D405F5D"
+            ByteCount = [long]269749
+            Sha256 = "BB06289E6B655B2F1118DE23C2D465EDAEDDFFB383336376D72BD2F76E00E593"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -181,6 +181,7 @@ function Test-IrS1EntryContracts {
     $irS1EntryContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
+            ExpectedCommandCount = 38
             Parameters = @("Mode", "Scenario", "RehearsalId", "UnexpectedArguments")
             AllowedCommands = @(
                 "Add-CheckedMonotonicTicks",
@@ -225,6 +226,7 @@ function Test-IrS1EntryContracts {
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
+            ExpectedCommandCount = 79
             Parameters = @("Mode", "RequestPath", "UnexpectedArguments")
             AllowedCommands = @(
                 "Add-CheckedMonotonicTicks",
@@ -246,6 +248,7 @@ function Test-IrS1EntryContracts {
                 "Compare-Object",
                 "Compare-IrS1UnicodeScalarString",
                 "ConvertFrom-Json",
+                "ConvertTo-BrokerDiagnosticScalarMessage",
                 "ConvertTo-CanonicalBytes",
                 "ConvertTo-CheckedMonotonicTicks",
                 "ConvertTo-IrS1CanonicalJson",
@@ -268,6 +271,7 @@ function Test-IrS1EntryContracts {
                 "Invoke-SyntheticCapacityBoundarySamples",
                 "Join-Path",
                 "Measure-Object",
+                "New-BrokerFailureDiagnostic",
                 "New-DriftedFakeBackend",
                 "New-CommandTimeoutResult",
                 "New-ActiveCommandDeadlineContext",
@@ -301,6 +305,7 @@ function Test-IrS1EntryContracts {
                 "Write-EvidenceInventory",
                 "Write-FakeRuleDisposition",
                 "Write-MonitorOverrunEvidence",
+                "Write-BrokerFailureDiagnosticToStandardError",
                 "Write-ReplaceJson",
                 "Write-Terminal"
             )
@@ -569,7 +574,11 @@ function Test-IrS1EntryContracts {
         }
         $commandNames = @($commandAsts | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
         $allowedCommands = @([string[]]$entryContract.AllowedCommands | Sort-Object -Unique)
-        if (Compare-Object -ReferenceObject $allowedCommands -DifferenceObject $commandNames) {
+        if (
+            $commandNames.Count -ne [int]$entryContract.ExpectedCommandCount -or
+            $allowedCommands.Count -ne [int]$entryContract.ExpectedCommandCount -or
+            (Compare-Object -ReferenceObject $allowedCommands -DifferenceObject $commandNames)
+        ) {
             throw "IR-S1 exact entry path command inventory differs from the reviewed allowlist."
         }
         foreach ($forbiddenCommand in $irS1ForbiddenCommands) {
@@ -601,6 +610,33 @@ function Test-IrS1EntryContracts {
         (Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"),
         [System.Text.Encoding]::UTF8
     )
+    foreach ($recordContractSourceText in @($coordinatorText, $brokerText)) {
+        if (
+            -not $recordContractSourceText.Contains(
+                '$compactRecordContractBytes.Length -ne 5076'
+            ) -or
+            -not $recordContractSourceText.Contains(
+                'F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F'
+            ) -or
+            -not $recordContractSourceText.Contains(
+                '7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC'
+            ) -or
+            $recordContractSourceText.Contains(
+                '585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E'
+            ) -or
+            $recordContractSourceText.Contains(
+                '815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9'
+            )
+        ) {
+            throw "IR-S1 entry source lacks the exact current record-contract identities."
+        }
+    }
+    if (
+        -not $coordinatorText.Contains('$recordContractBytes.Length -ne 10848') -or
+        -not $brokerText.Contains('$expectedRecordContractBytes.Length -ne 10848')
+    ) {
+        throw "IR-S1 entry source lacks its exact expanded record-contract length expression."
+    }
     $requiredCoordinatorDeadlineText = @(
         '$commandMaximumDurationMilliseconds = 10000',
         '$firstCommandReadinessTimeoutMilliseconds = 8000',
@@ -760,6 +796,650 @@ function Test-IrS1EntryContracts {
         $brokerText -match 'private const uint StopAccess'
     ) {
         throw "IR-S1 broker Job Object exposes a lifecycle primitive other than exact termination."
+    }
+
+    $brokerDiagnosticScalarNormalizerStart = $brokerText.IndexOf(
+        "function ConvertTo-BrokerDiagnosticScalarMessage {"
+    )
+    $brokerDiagnosticConstructorStart = $brokerText.IndexOf(
+        "function New-BrokerFailureDiagnostic {"
+    )
+    $brokerDiagnosticWriterStart = $brokerText.IndexOf(
+        "function Write-BrokerFailureDiagnosticToStandardError {"
+    )
+    $brokerDiagnosticWriterEnd = $brokerText.IndexOf(
+        '$timeoutScenarioRegistryBytes =',
+        $brokerDiagnosticWriterStart
+    )
+    if (
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('function ConvertTo-BrokerDiagnosticScalarMessage {')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('function New-BrokerFailureDiagnostic {')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('function Write-BrokerFailureDiagnosticToStandardError {')
+        )).Count -ne 1 -or
+        $brokerDiagnosticScalarNormalizerStart -lt 0 -or
+        $brokerDiagnosticConstructorStart -le $brokerDiagnosticScalarNormalizerStart -or
+        $brokerDiagnosticWriterStart -le $brokerDiagnosticConstructorStart -or
+        $brokerDiagnosticWriterEnd -le $brokerDiagnosticWriterStart
+    ) {
+        throw "IR-S1 broker failure-diagnostic source boundaries are invalid."
+    }
+    $brokerDiagnosticScalarNormalizerText = $brokerText.Substring(
+        $brokerDiagnosticScalarNormalizerStart,
+        $brokerDiagnosticConstructorStart - $brokerDiagnosticScalarNormalizerStart
+    )
+    $brokerDiagnosticConstructorText = $brokerText.Substring(
+        $brokerDiagnosticConstructorStart,
+        $brokerDiagnosticWriterStart - $brokerDiagnosticConstructorStart
+    )
+    $brokerDiagnosticWriterText = $brokerText.Substring(
+        $brokerDiagnosticWriterStart,
+        $brokerDiagnosticWriterEnd - $brokerDiagnosticWriterStart
+    )
+    foreach ($requiredScalarNormalizerText in @(
+        '[char]::IsHighSurrogate($character)',
+        '[char]::IsLowSurrogate($Message[$index + 1])',
+        '[char]::IsLowSurrogate($character)',
+        '[void]$builder.Append([char]0xFFFD)',
+        '$repaired = $true',
+        'Message = $builder.ToString()',
+        'Repaired = $repaired'
+    )) {
+        if (-not $brokerDiagnosticScalarNormalizerText.Contains($requiredScalarNormalizerText)) {
+            throw "IR-S1 broker diagnostic scalar normalization is incomplete."
+        }
+    }
+    foreach ($brokerDiagnosticStage in @(
+        "VALIDATE_AUTHORIZATION_RECORD",
+        "VALIDATE_GOVERNING_IDENTITY_RECORD",
+        "ORCHESTRATE_REHEARSAL",
+        "CONTINUOUS_CHILD_MONITORING",
+        "COMMAND_COMPLETION_HANDOFF",
+        "TERMINATE_AND_CLEANUP",
+        "PUBLISH_INVENTORY",
+        "PUBLISH_TERMINAL"
+    )) {
+        if (-not $brokerDiagnosticConstructorText.Contains('"' + $brokerDiagnosticStage + '"')) {
+            throw "IR-S1 broker failure diagnostic lacks a finite governed stage."
+        }
+    }
+    foreach ($requiredBrokerDiagnosticText in @(
+        '$originalMessage = [string]$Exception.Message',
+        '$scalarMessage = ConvertTo-BrokerDiagnosticScalarMessage -Message $originalMessage',
+        '$normalizedMessage = [string]$scalarMessage.Message',
+        '$redactedMessage = $redactedMessage.Replace($stateRoot, "<STATE_ROOT>")',
+        '$redactedMessage = $redactedMessage.Replace($projectRoot, "<PROJECT_ROOT>")',
+        '$redactedMessage = [regex]::Replace($redactedMessage, ''[\p{Cc}]'', "?")',
+        '$messageTruncated = $redactedMessage.Length -gt 1024',
+        '[char]::IsHighSurrogate($redactedMessage[$prefixLength - 1])',
+        '[char]::IsLowSurrogate($redactedMessage[$prefixLength])',
+        '$exceptionType -cnotmatch ''\A[A-Za-z_][A-Za-z0-9_.+`]*\z''',
+        'exception_message_scalar_repaired = [bool]$scalarMessage.Repaired',
+        'exception_message_sha256 = Get-Sha256Hex -Bytes ($utf8.GetBytes($normalizedMessage))',
+        'schema = "mrie.ir_s1_broker_failure_diagnostic.v2"',
+        '(ConvertTo-CanonicalBytes -Value $diagnostic).Length -gt $brokerFailureDiagnosticMaximumBytes'
+    )) {
+        if (-not $brokerDiagnosticConstructorText.Contains($requiredBrokerDiagnosticText)) {
+            throw "IR-S1 broker failure diagnostic lacks an exact bounded or redacted invariant."
+        }
+    }
+    $brokerDiagnosticFieldIndex = -1
+    foreach ($brokerDiagnosticField in @(
+        "exception_hresult",
+        "exception_message_prefix",
+        "exception_message_scalar_repaired",
+        "exception_message_sha256",
+        "exception_message_truncated",
+        "exception_type",
+        "schema",
+        "stage"
+    )) {
+        $nextBrokerDiagnosticFieldIndex = $brokerDiagnosticConstructorText.IndexOf(
+            "        $brokerDiagnosticField ="
+        )
+        if ($nextBrokerDiagnosticFieldIndex -le $brokerDiagnosticFieldIndex) {
+            throw "IR-S1 broker failure diagnostic field order differs from the exact contract."
+        }
+        $brokerDiagnosticFieldIndex = $nextBrokerDiagnosticFieldIndex
+    }
+    $writerCanonicalIndex = $brokerDiagnosticWriterText.IndexOf(
+        '$diagnosticBytes = ConvertTo-CanonicalBytes -Value $Diagnostic'
+    )
+    $writerBoundIndex = $brokerDiagnosticWriterText.IndexOf(
+        'if ($diagnosticBytes.Length -gt $brokerFailureDiagnosticMaximumBytes)'
+    )
+    $writerFrameIndex = $brokerDiagnosticWriterText.IndexOf(
+        '$framedBytes = New-Object byte[] ($diagnosticBytes.Length + 1)'
+    )
+    $writerLfIndex = $brokerDiagnosticWriterText.IndexOf(
+        '$framedBytes[$diagnosticBytes.Length] = 10'
+    )
+    $writerOpenIndex = $brokerDiagnosticWriterText.IndexOf(
+        '$standardError = [Console]::OpenStandardError()'
+    )
+    $writerWriteIndex = $brokerDiagnosticWriterText.IndexOf(
+        '$standardError.Write($framedBytes, 0, $framedBytes.Length)'
+    )
+    $writerFlushIndex = $brokerDiagnosticWriterText.IndexOf('$standardError.Flush()')
+    if (
+        -not $brokerText.Contains('$brokerFailureDiagnosticMaximumBytes = 4095') -or
+        $writerCanonicalIndex -lt 0 -or
+        $writerCanonicalIndex -ge $writerBoundIndex -or
+        $writerBoundIndex -ge $writerFrameIndex -or
+        $writerFrameIndex -ge $writerLfIndex -or
+        $writerLfIndex -ge $writerOpenIndex -or
+        $writerOpenIndex -ge $writerWriteIndex -or
+        $writerWriteIndex -ge $writerFlushIndex -or
+        ([regex]::Matches($brokerText, '\[Console\]::OpenStandardError\(\)')).Count -ne 1 -or
+        $brokerDiagnosticWriterText.Contains('WriteLine') -or
+        $brokerDiagnosticWriterText.Contains('Write-Error') -or
+        $brokerDiagnosticWriterText.Contains('$framedBytes[$diagnosticBytes.Length] = 13') -or
+        $brokerDiagnosticConstructorText.Contains('$utf8.GetBytes($originalMessage)')
+    ) {
+        throw "IR-S1 broker stderr is not one canonical diagnostic bounded to 4096 LF-framed bytes."
+    }
+
+    $earlyBrokerFailureBranchSpecs = @(
+        [pscustomobject]@{
+            EndMarker = '$canonicalRequest = [ordered]@{'
+            ExceptionVariable = '$authorizationFailureException'
+            DiagnosticVariable = '$authorizationFailureDiagnostic'
+            Detail = 'AUTHORIZATION_FILE_MISMATCH'
+            Scenario = 'authorization_file_mismatch'
+            Stage = 'VALIDATE_AUTHORIZATION_RECORD'
+        },
+        [pscustomobject]@{
+            EndMarker = 'Assert-RetainedPathIdentities'
+            ExceptionVariable = '$identityFailureException'
+            DiagnosticVariable = '$identityFailureDiagnostic'
+            Detail = 'GOVERNING_IDENTITY_MISMATCH'
+            Scenario = 'identity_manifest_mismatch'
+            Stage = 'VALIDATE_GOVERNING_IDENTITY_RECORD'
+        }
+    )
+    foreach ($earlyBrokerFailureBranchSpec in $earlyBrokerFailureBranchSpecs) {
+        $earlyBrokerFailureBranchMarker = (
+            'if ([string]$payload.scenario -ceq "' +
+                $earlyBrokerFailureBranchSpec.Scenario + '")'
+        )
+        if (([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($earlyBrokerFailureBranchMarker)
+        )).Count -ne 1) {
+            throw "IR-S1 broker governed early bounded-failure branch is not unique."
+        }
+        $earlyBrokerFailureBranchStart = $brokerText.IndexOf(
+            $earlyBrokerFailureBranchMarker
+        )
+        $earlyBrokerFailureBranchEnd = $brokerText.IndexOf(
+            $earlyBrokerFailureBranchSpec.EndMarker,
+            $earlyBrokerFailureBranchStart
+        )
+        if (
+            $earlyBrokerFailureBranchStart -lt 0 -or
+            $earlyBrokerFailureBranchEnd -le $earlyBrokerFailureBranchStart
+        ) {
+            throw "IR-S1 broker early bounded-failure branch boundaries are invalid."
+        }
+        $earlyBrokerFailureBranchText = $brokerText.Substring(
+            $earlyBrokerFailureBranchStart,
+            $earlyBrokerFailureBranchEnd - $earlyBrokerFailureBranchStart
+        )
+        $earlyBrokerFailureConstructorIndex = $earlyBrokerFailureBranchText.IndexOf(
+            $earlyBrokerFailureBranchSpec.DiagnosticVariable +
+                ' = New-BrokerFailureDiagnostic'
+        )
+        $earlyBrokerFailureExceptionBindingIndex = $earlyBrokerFailureBranchText.IndexOf(
+            '-Exception ' + $earlyBrokerFailureBranchSpec.ExceptionVariable,
+            $earlyBrokerFailureConstructorIndex
+        )
+        $earlyBrokerFailureStageBindingIndex = $earlyBrokerFailureBranchText.IndexOf(
+            '-Stage "' + $earlyBrokerFailureBranchSpec.Stage + '"',
+            $earlyBrokerFailureExceptionBindingIndex
+        )
+        $earlyBrokerFailurePublishIndex = $earlyBrokerFailureBranchText.IndexOf(
+            'Write-CreateOnceJson -Path (Join-Path $stateRoot "failure.json") -Value ([ordered]@{'
+        )
+        $earlyBrokerFailureRecordBindingIndex = $earlyBrokerFailureBranchText.IndexOf(
+            'failure_diagnostic = ' + $earlyBrokerFailureBranchSpec.DiagnosticVariable,
+            $earlyBrokerFailurePublishIndex
+        )
+        $earlyBrokerFailureStderrIndex = $earlyBrokerFailureBranchText.IndexOf(
+            'Write-BrokerFailureDiagnosticToStandardError'
+        )
+        $earlyBrokerFailureStderrBindingIndex = $earlyBrokerFailureBranchText.IndexOf(
+            '-Diagnostic ' + $earlyBrokerFailureBranchSpec.DiagnosticVariable,
+            $earlyBrokerFailureStderrIndex
+        )
+        $earlyBrokerFailureExitIndex = $earlyBrokerFailureBranchText.IndexOf('exit 1')
+        if (
+            $earlyBrokerFailureConstructorIndex -lt 0 -or
+            $earlyBrokerFailureExceptionBindingIndex -le $earlyBrokerFailureConstructorIndex -or
+            $earlyBrokerFailureStageBindingIndex -le $earlyBrokerFailureExceptionBindingIndex -or
+            $earlyBrokerFailurePublishIndex -le $earlyBrokerFailureStageBindingIndex -or
+            $earlyBrokerFailureRecordBindingIndex -le $earlyBrokerFailurePublishIndex -or
+            $earlyBrokerFailureStderrIndex -le $earlyBrokerFailurePublishIndex -or
+            $earlyBrokerFailureStderrBindingIndex -le $earlyBrokerFailureStderrIndex -or
+            $earlyBrokerFailureExitIndex -le $earlyBrokerFailureStderrIndex -or
+            ([regex]::Matches(
+                $earlyBrokerFailureBranchText,
+                'New-BrokerFailureDiagnostic'
+            )).Count -ne 1 -or
+            ([regex]::Matches(
+                $earlyBrokerFailureBranchText,
+                [regex]::Escape('-Exception ' + $earlyBrokerFailureBranchSpec.ExceptionVariable)
+            )).Count -ne 1 -or
+            ([regex]::Matches(
+                $earlyBrokerFailureBranchText,
+                [regex]::Escape('-Stage "' + $earlyBrokerFailureBranchSpec.Stage + '"')
+            )).Count -ne 1 -or
+            ([regex]::Matches($earlyBrokerFailureBranchText, 'Write-CreateOnceJson')).Count -ne 1 -or
+            ([regex]::Matches(
+                $earlyBrokerFailureBranchText,
+                'Write-BrokerFailureDiagnosticToStandardError'
+            )).Count -ne 1 -or
+            ([regex]::Matches($earlyBrokerFailureBranchText, '(?m)^\s*exit 1\s*$')).Count -ne 1 -or
+            -not $earlyBrokerFailureBranchText.Contains(
+                '-Stage "' + $earlyBrokerFailureBranchSpec.Stage + '"'
+            ) -or
+            -not $earlyBrokerFailureBranchText.Contains(
+                'detail = "' + $earlyBrokerFailureBranchSpec.Detail + '"'
+            ) -or
+            -not $earlyBrokerFailureBranchText.Contains(
+                'failure_diagnostic = ' + $earlyBrokerFailureBranchSpec.DiagnosticVariable
+            ) -or
+            -not $earlyBrokerFailureBranchText.Contains(
+                '-Diagnostic ' + $earlyBrokerFailureBranchSpec.DiagnosticVariable
+            ) -or
+            -not $earlyBrokerFailureBranchText.Contains(
+                'schema = "mrie.ir_s1_boundary_tool_failure.v2"'
+            ) -or
+            $earlyBrokerFailureBranchText.Contains(
+                'throw ' + $earlyBrokerFailureBranchSpec.ExceptionVariable
+            )
+        ) {
+            throw "IR-S1 broker early bounded failure does not publish, emit canonical stderr, and exit in exact order."
+        }
+    }
+
+    $brokerCatchAnchor = '$brokerFailure = $_'
+    if (([regex]::Matches(
+        $brokerText,
+        [regex]::Escape($brokerCatchAnchor)
+    )).Count -ne 1) {
+        throw "IR-S1 broker generic catch anchor is not unique."
+    }
+    $brokerFailureCaptureIndex = $brokerText.IndexOf($brokerCatchAnchor)
+    $brokerCatchText = $brokerText.Substring($brokerFailureCaptureIndex)
+    $catchExceptionCaptureIndex = $brokerCatchText.IndexOf(
+        '$brokerFailureException = $brokerFailure.Exception'
+    )
+    $catchStageCaptureIndex = $brokerCatchText.IndexOf(
+        '$brokerFailureStage = [string]$script:brokerStage'
+    )
+    $catchMessageCaptureIndex = $brokerCatchText.IndexOf(
+        '$brokerFailureOriginalMessage = [string]$brokerFailureException.Message'
+    )
+    $catchScalarRepairIndex = $brokerCatchText.IndexOf(
+        '$brokerFailureScalarMessage = ConvertTo-BrokerDiagnosticScalarMessage'
+    )
+    $catchMessageShaIndex = $brokerCatchText.IndexOf(
+        '$brokerFailureOriginalMessageSha256 = Get-Sha256Hex -Bytes ('
+    )
+    $catchDiagnosticIndex = $brokerCatchText.IndexOf(
+        '$brokerFailureDiagnostic = New-BrokerFailureDiagnostic'
+    )
+    $catchDiagnosticExceptionBindingIndex = $brokerCatchText.IndexOf(
+        '-Exception $brokerFailureException',
+        $catchDiagnosticIndex
+    )
+    $catchDiagnosticStageBindingIndex = $brokerCatchText.IndexOf(
+        '-Stage $brokerFailureStage',
+        $catchDiagnosticExceptionBindingIndex
+    )
+    $catchPostSealIndex = $brokerCatchText.IndexOf('$postSealFailure = (')
+    $catchTerminateIndex = $brokerCatchText.IndexOf(
+        '[MrieIrS1BrokerJob]::Terminate($jobHandle, 197)'
+    )
+    $catchReconcileIndex = $brokerCatchText.IndexOf('Stop-And-ReconcileJob')
+    $catchRemoveIndex = $brokerCatchText.IndexOf('Remove-FakeInstances')
+    $catchPublicationGuardIndex = $brokerCatchText.IndexOf(
+        'if (-not $terminalWritten -and -not $postSealFailure -and $script:publicationStage -ceq "PRE_INVENTORY")'
+    )
+    $catchOuterFailureStartIndex = $brokerCatchText.IndexOf(
+        '$failure = [ordered]@{',
+        $catchPublicationGuardIndex
+    )
+    $catchOuterFailureDiagnosticIndex = $brokerCatchText.IndexOf(
+        'failure_diagnostic = $brokerFailureDiagnostic',
+        $catchOuterFailureStartIndex
+    )
+    $catchOuterFailureSchemaIndex = $brokerCatchText.IndexOf(
+        'schema = "mrie.ir_s1_boundary_tool_failure.v2"',
+        $catchOuterFailureStartIndex
+    )
+    $catchFailurePublicationIndex = $brokerCatchText.IndexOf(
+        'Write-CreateOnceJson -Path (Join-Path $stateRoot "failure.json") -Value $failure'
+    )
+    $catchPostSealNoPublicationIndex = $brokerCatchText.IndexOf('elseif ($postSealFailure)')
+    $catchStderrScenarioIndex = $brokerCatchText.IndexOf(
+        '$scenario -cne "inventory_seal_failure"'
+    )
+    $catchStderrSuppressionIndex = $brokerCatchText.IndexOf('-not $postSealFailure', $catchStderrScenarioIndex)
+    $catchStderrIndex = $brokerCatchText.IndexOf(
+        'Write-BrokerFailureDiagnosticToStandardError'
+    )
+    if (
+        $catchExceptionCaptureIndex -le 0 -or
+        $catchStageCaptureIndex -le $catchExceptionCaptureIndex -or
+        $catchMessageCaptureIndex -le $catchStageCaptureIndex -or
+        $catchScalarRepairIndex -le $catchMessageCaptureIndex -or
+        $catchMessageShaIndex -le $catchScalarRepairIndex -or
+        $catchDiagnosticIndex -le $catchMessageShaIndex -or
+        $catchDiagnosticExceptionBindingIndex -le $catchDiagnosticIndex -or
+        $catchDiagnosticStageBindingIndex -le $catchDiagnosticExceptionBindingIndex -or
+        $catchPostSealIndex -le $catchDiagnosticStageBindingIndex -or
+        $catchTerminateIndex -le $catchPostSealIndex -or
+        $catchReconcileIndex -le $catchPostSealIndex -or
+        $catchRemoveIndex -le $catchReconcileIndex -or
+        $catchPublicationGuardIndex -le $catchTerminateIndex -or
+        $catchPublicationGuardIndex -le $catchRemoveIndex -or
+        $catchOuterFailureStartIndex -le $catchPublicationGuardIndex -or
+        $catchOuterFailureDiagnosticIndex -le $catchOuterFailureStartIndex -or
+        $catchOuterFailureSchemaIndex -le $catchOuterFailureDiagnosticIndex -or
+        $catchFailurePublicationIndex -le $catchOuterFailureSchemaIndex -or
+        $catchPostSealNoPublicationIndex -le $catchFailurePublicationIndex -or
+        $catchStderrScenarioIndex -le $catchPostSealNoPublicationIndex -or
+        $catchStderrSuppressionIndex -le $catchStderrScenarioIndex -or
+        $catchStderrIndex -le $catchStderrSuppressionIndex -or
+        ([regex]::Matches(
+            $brokerCatchText,
+            [regex]::Escape('$brokerFailureDiagnostic = New-BrokerFailureDiagnostic')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerCatchText,
+            [regex]::Escape('-Exception $brokerFailureException')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerCatchText,
+            [regex]::Escape('-Stage $brokerFailureStage')
+        )).Count -ne 1 -or
+        ([regex]::Matches($brokerCatchText, 'Write-CreateOnceJson')).Count -ne 1 -or
+        $brokerCatchText.Contains('Write-ReplaceJson') -or
+        $brokerCatchText.Contains('Write-EvidenceInventory') -or
+        $brokerCatchText.Contains('Write-Terminal') -or
+        -not $brokerCatchText.Contains(
+            'exception_message_scalar_repaired = [bool]$brokerFailureScalarMessage.Repaired'
+        ) -or
+        -not $brokerCatchText.Contains(
+            'exception_message_sha256 = $brokerFailureOriginalMessageSha256'
+        ) -or
+        -not $brokerCatchText.Contains(
+            'schema = "mrie.ir_s1_broker_failure_diagnostic.v2"'
+        ) -or
+        -not $brokerCatchText.Contains('$physicalInventorySealExists -or') -or
+        -not $brokerCatchText.Contains('"INVENTORY_SEALING", "INVENTORY_SEALED", "TERMINAL_WRITING",') -or
+        -not $brokerCatchText.Contains('"TERMINAL_WRITTEN", "OUTPUT_WRITTEN"')
+    ) {
+        throw "IR-S1 broker failure containment, publication, or stderr order is invalid."
+    }
+    $postSealNoPublicationText = $brokerCatchText.Substring(
+        $catchPostSealNoPublicationIndex,
+        $catchStderrScenarioIndex - $catchPostSealNoPublicationIndex
+    )
+    if ($postSealNoPublicationText -match 'Write-[A-Za-z]') {
+        throw "IR-S1 broker post-seal failure path can publish new evidence."
+    }
+    $brokerFailureWriterPrefix = (
+        'Write-CreateOnceJson -Path (Join-Path $stateRoot "failure.json") -Value '
+    )
+    if (
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($brokerFailureWriterPrefix)
+        )).Count -ne 3 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($brokerFailureWriterPrefix + '([ordered]@{')
+        )).Count -ne 2 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($brokerFailureWriterPrefix + '$failure')
+        )).Count -ne 1
+    ) {
+        throw "IR-S1 broker failure writer inventory is not exactly two inline and one generic create-once writer."
+    }
+    $childIdentityReplayCause = (
+        'The retained child process identity is stale, replayed, or substituted.'
+    )
+    if (([regex]::Matches(
+        $brokerText,
+        [regex]::Escape($childIdentityReplayCause)
+    )).Count -ne 1) {
+        throw "IR-S1 broker child-identity replay cause is not unique and exact."
+    }
+
+    $coordinatorExitCodeCaptureIndex = $coordinatorText.IndexOf(
+        '$childExitCode = [long]$currentChild.ExitCode()'
+    )
+    $coordinatorCaptureIndex = $coordinatorText.IndexOf(
+        '$capturedOutput = $currentChild.ReadCaptured(8192)',
+        $coordinatorExitCodeCaptureIndex
+    )
+    $coordinatorOutputFlagFalseIndex = $coordinatorText.IndexOf(
+        '$commandOutputPublished = $false',
+        $coordinatorCaptureIndex
+    )
+    $coordinatorOutputSampleIndex = $coordinatorText.IndexOf(
+        '$outputAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()',
+        $coordinatorOutputFlagFalseIndex
+    )
+    $coordinatorOutputAdmissionIndex = $coordinatorText.IndexOf(
+        'if ($outputAdmissionTicks -lt $deadlineTicks)',
+        $coordinatorOutputSampleIndex
+    )
+    $coordinatorOutputPublicationIndex = $coordinatorText.IndexOf(
+        'Write-CreateOnceJson -Path (Join-Path $stateRoot "command-output-$suffix.json")',
+        $coordinatorOutputAdmissionIndex
+    )
+    $coordinatorOutputFlagTrueIndex = $coordinatorText.IndexOf(
+        '$commandOutputPublished = $true',
+        $coordinatorOutputPublicationIndex
+    )
+    $coordinatorOutputExpiryElseIndex = $coordinatorText.IndexOf(
+        'else {',
+        $coordinatorOutputFlagTrueIndex
+    )
+    $coordinatorOutputExpirySetIndex = $coordinatorText.IndexOf(
+        '$deadlineExpiredAtCompletion = $true',
+        $coordinatorOutputExpiryElseIndex
+    )
+    $coordinatorDisposeIndex = $coordinatorText.IndexOf(
+        '$currentChild.Dispose()',
+        $coordinatorOutputExpirySetIndex
+    )
+    $coordinatorActiveZeroIndex = $coordinatorText.IndexOf(
+        'if ([MrieIrS1CoordinatorJob]::Active($jobHandle) -ne 0)',
+        $coordinatorDisposeIndex
+    )
+    $coordinatorZeroReconciliationIndex = $coordinatorText.IndexOf(
+        'throw "The Job Object did not reconcile between commands."',
+        $coordinatorActiveZeroIndex
+    )
+    $coordinatorDecisionSampleIndex = $coordinatorText.IndexOf(
+        '$decisionAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()',
+        $coordinatorZeroReconciliationIndex
+    )
+    $coordinatorDecisionExpiryIndex = $coordinatorText.IndexOf(
+        'if ($deadlineExpiredAtCompletion -or $decisionAdmissionTicks -ge $deadlineTicks)',
+        $coordinatorDecisionSampleIndex
+    )
+    $coordinatorOutputPreservationGuardIndex = $coordinatorText.IndexOf(
+        'if (-not $commandOutputPublished)',
+        $coordinatorDecisionExpiryIndex
+    )
+    $coordinatorDecisionSegment = ""
+    $coordinatorDecisionBreakIndex = -1
+    if (
+        $coordinatorDecisionExpiryIndex -ge 0 -and
+        $coordinatorOutputPreservationGuardIndex -gt $coordinatorDecisionExpiryIndex
+    ) {
+        $coordinatorDecisionSegment = $coordinatorText.Substring(
+            $coordinatorDecisionExpiryIndex,
+            $coordinatorOutputPreservationGuardIndex - $coordinatorDecisionExpiryIndex
+        )
+        $coordinatorDecisionBreakMatches = [regex]::Matches(
+            $coordinatorDecisionSegment,
+            '(?m)^\s*break\s*$'
+        )
+        if ($coordinatorDecisionBreakMatches.Count -eq 1) {
+            $coordinatorDecisionBreakIndex = (
+                $coordinatorDecisionExpiryIndex + $coordinatorDecisionBreakMatches[0].Index
+            )
+        }
+    }
+    $coordinatorOutputPreservationRejectionIndex = $coordinatorText.IndexOf(
+        'throw "The bounded child output was not preserved before completion handling."',
+        $coordinatorOutputPreservationGuardIndex
+    )
+    $coordinatorNonzeroRejectionIndex = $coordinatorText.IndexOf(
+        'throw "The deterministic synthetic child failed."',
+        $coordinatorOutputPreservationRejectionIndex
+    )
+    $coordinatorOutputRejectionIndex = $coordinatorText.IndexOf(
+        'throw "The deterministic synthetic child emitted unexpected output."',
+        $coordinatorNonzeroRejectionIndex
+    )
+    $coordinatorCompleteSampleIndex = $coordinatorText.IndexOf(
+        '$completeAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()',
+        $coordinatorOutputRejectionIndex
+    )
+    $coordinatorCompleteExpiryIndex = $coordinatorText.IndexOf(
+        'if ($completeAdmissionTicks -ge $deadlineTicks)',
+        $coordinatorCompleteSampleIndex
+    )
+    $coordinatorCompletePublicationIndex = $coordinatorText.IndexOf(
+        'Write-CreateOnceJson -Path (Join-Path $stateRoot "command-complete-$suffix.json")',
+        $coordinatorCompleteExpiryIndex
+    )
+    $coordinatorCompletionSegment = ""
+    $coordinatorCompleteBreakIndex = -1
+    if (
+        $coordinatorCompleteExpiryIndex -ge 0 -and
+        $coordinatorCompletePublicationIndex -gt $coordinatorCompleteExpiryIndex
+    ) {
+        $coordinatorCompletionSegment = $coordinatorText.Substring(
+            $coordinatorCompleteExpiryIndex,
+            $coordinatorCompletePublicationIndex - $coordinatorCompleteExpiryIndex
+        )
+        $coordinatorCompleteBreakMatches = [regex]::Matches(
+            $coordinatorCompletionSegment,
+            '(?m)^\s*break\s*$'
+        )
+        if ($coordinatorCompleteBreakMatches.Count -eq 1) {
+            $coordinatorCompleteBreakIndex = (
+                $coordinatorCompleteExpiryIndex + $coordinatorCompleteBreakMatches[0].Index
+            )
+        }
+    }
+    if (
+        $coordinatorExitCodeCaptureIndex -lt 0 -or
+        $coordinatorCaptureIndex -le $coordinatorExitCodeCaptureIndex -or
+        $coordinatorOutputFlagFalseIndex -le $coordinatorCaptureIndex -or
+        $coordinatorOutputSampleIndex -le $coordinatorOutputFlagFalseIndex -or
+        $coordinatorOutputAdmissionIndex -le $coordinatorOutputSampleIndex -or
+        $coordinatorOutputPublicationIndex -le $coordinatorOutputAdmissionIndex -or
+        $coordinatorOutputFlagTrueIndex -le $coordinatorOutputPublicationIndex -or
+        $coordinatorOutputExpiryElseIndex -le $coordinatorOutputFlagTrueIndex -or
+        $coordinatorOutputExpirySetIndex -le $coordinatorOutputExpiryElseIndex -or
+        $coordinatorDisposeIndex -le $coordinatorOutputExpirySetIndex -or
+        $coordinatorActiveZeroIndex -le $coordinatorDisposeIndex -or
+        $coordinatorZeroReconciliationIndex -le $coordinatorActiveZeroIndex -or
+        $coordinatorDecisionSampleIndex -le $coordinatorZeroReconciliationIndex -or
+        $coordinatorDecisionExpiryIndex -le $coordinatorDecisionSampleIndex -or
+        $coordinatorDecisionBreakIndex -le $coordinatorDecisionExpiryIndex -or
+        $coordinatorOutputPreservationGuardIndex -le $coordinatorDecisionBreakIndex -or
+        $coordinatorOutputPreservationRejectionIndex -le $coordinatorOutputPreservationGuardIndex -or
+        $coordinatorNonzeroRejectionIndex -le $coordinatorOutputPreservationRejectionIndex -or
+        $coordinatorOutputRejectionIndex -le $coordinatorNonzeroRejectionIndex -or
+        $coordinatorCompleteSampleIndex -le $coordinatorOutputRejectionIndex -or
+        $coordinatorCompleteExpiryIndex -le $coordinatorCompleteSampleIndex -or
+        $coordinatorCompleteBreakIndex -le $coordinatorCompleteExpiryIndex -or
+        $coordinatorCompletePublicationIndex -le $coordinatorCompleteBreakIndex -or
+        -not $coordinatorText.Contains(
+            'if (-not $longRunning -and $childExitCode -ne 0)'
+        )
+    ) {
+        throw "IR-S1 coordinator deadline decisions, rejection, and command completion are misordered."
+    }
+    $coordinatorOutputAdmissionSegment = $coordinatorText.Substring(
+        $coordinatorCaptureIndex,
+        $coordinatorDisposeIndex - $coordinatorCaptureIndex
+    )
+    if (
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$currentChild.ExitCode()')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$currentChild.ReadCaptured(8192)')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorOutputAdmissionSegment,
+            [regex]::Escape('$commandOutputPublished = $false')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorOutputAdmissionSegment,
+            [regex]::Escape('$commandOutputPublished = $true')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorOutputAdmissionSegment,
+            '(?m)^\s*else \{\r?\n\s+\$deadlineExpiredAtCompletion = \$true\r?\n\s*\}'
+        )).Count -ne 1
+    ) {
+        throw "IR-S1 coordinator output capture or admission state transition is not unique and exact."
+    }
+    foreach ($requiredCachedCoordinatorOutputText in @(
+        '$stdoutBytes = [byte[]]$capturedOutput.Stdout',
+        '$stderrBytes = [byte[]]$capturedOutput.Stderr',
+        '$stdoutSha256 = Get-Sha256Hex -Bytes $stdoutBytes',
+        '$stderrSha256 = Get-Sha256Hex -Bytes $stderrBytes',
+        'exit_code = $childExitCode',
+        'stderr_byte_count = $stderrBytes.Length',
+        'stdout_byte_count = $stdoutBytes.Length',
+        'if (-not $longRunning -and $childExitCode -ne 0)',
+        '($stdoutBytes.Length -ne 0 -or $stderrBytes.Length -ne 0)'
+    )) {
+        if (-not $coordinatorText.Contains($requiredCachedCoordinatorOutputText)) {
+            throw "IR-S1 coordinator does not use its single cached child result consistently."
+        }
+    }
+    $coordinatorCompletionPath = $coordinatorText.Substring(
+        $coordinatorDecisionSampleIndex,
+        $coordinatorCompletePublicationIndex - $coordinatorDecisionSampleIndex
+    )
+    if (
+        -not $coordinatorDecisionSegment.Contains('$deadlineExpiredAtCompletion = $true') -or
+        ([regex]::Matches($coordinatorDecisionSegment, '(?m)^\s*break\s*$')).Count -ne 1 -or
+        ([regex]::Matches($coordinatorDecisionSegment, '(?m)^\s*continue\s*$')).Count -ne 0 -or
+        -not $coordinatorCompletionSegment.Contains('$deadlineExpiredAtCompletion = $true') -or
+        ([regex]::Matches($coordinatorCompletionSegment, '(?m)^\s*break\s*$')).Count -ne 1 -or
+        ([regex]::Matches($coordinatorCompletionSegment, '(?m)^\s*continue\s*$')).Count -ne 0 -or
+        $coordinatorCompletionPath.Contains('$decisionAdmissionTicks -lt $deadlineTicks') -or
+        $coordinatorCompletionPath.Contains('$completeAdmissionTicks -lt $deadlineTicks') -or
+        $coordinatorCompletionPath.Contains(
+            '-not $deadlineExpiredAtCompletion -and $childExitCode -ne 0'
+        )
+    ) {
+        throw "IR-S1 coordinator admits a stale or nonbreaking post-reconciliation decision path."
     }
 }
 
@@ -1221,6 +1901,83 @@ function Assert-IrS1AuthorizationBinding {
         $Record.authorization_payload_sha256 -cne $AuthorizationPayloadSha256
     ) {
         throw "IR-S1 evidence is not bound to the exact authorization envelope and payload."
+    }
+}
+
+function Assert-IrS1BrokerFailureDiagnostic {
+    param(
+        [Parameter(Mandatory = $true)][object]$Diagnostic,
+        [Parameter(Mandatory = $true)][string]$StateDirectory
+    )
+
+    Assert-IrS1ExactProperties -Value $Diagnostic -Expected @(
+        "exception_hresult",
+        "exception_message_prefix",
+        "exception_message_scalar_repaired",
+        "exception_message_sha256",
+        "exception_message_truncated",
+        "exception_type",
+        "schema",
+        "stage"
+    ) -Label "broker failure diagnostic"
+    $allowedStages = @(
+        "VALIDATE_AUTHORIZATION_RECORD",
+        "VALIDATE_GOVERNING_IDENTITY_RECORD",
+        "ORCHESTRATE_REHEARSAL",
+        "CONTINUOUS_CHILD_MONITORING",
+        "COMMAND_COMPLETION_HANDOFF",
+        "TERMINATE_AND_CLEANUP",
+        "PUBLISH_INVENTORY",
+        "PUBLISH_TERMINAL"
+    )
+    $messagePrefix = $Diagnostic.exception_message_prefix
+    if (
+        $Diagnostic.schema -cne "mrie.ir_s1_broker_failure_diagnostic.v2" -or
+        $Diagnostic.stage -isnot [string] -or
+        $Diagnostic.stage -cnotin $allowedStages -or
+        (
+            $Diagnostic.exception_hresult -isnot [int] -and
+            $Diagnostic.exception_hresult -isnot [long]
+        ) -or
+        [long]$Diagnostic.exception_hresult -lt [int]::MinValue -or
+        [long]$Diagnostic.exception_hresult -gt [int]::MaxValue -or
+        $Diagnostic.exception_type -isnot [string] -or
+        $Diagnostic.exception_type.Length -lt 1 -or
+        $Diagnostic.exception_type.Length -gt 256 -or
+        $Diagnostic.exception_type -cnotmatch '\A[A-Za-z_][A-Za-z0-9_.+`]*\z' -or
+        $messagePrefix -isnot [string] -or
+        $messagePrefix.Length -lt 1 -or
+        $messagePrefix.Length -gt 1024 -or
+        $messagePrefix -cmatch '[\p{Cc}]' -or
+        $messagePrefix.IndexOf($projectRoot, [System.StringComparison]::Ordinal) -ge 0 -or
+        $messagePrefix.IndexOf($StateDirectory, [System.StringComparison]::Ordinal) -ge 0 -or
+        $Diagnostic.exception_message_scalar_repaired -isnot [bool] -or
+        $Diagnostic.exception_message_sha256 -isnot [string] -or
+        $Diagnostic.exception_message_sha256 -cnotmatch '\A[0-9A-F]{64}\z' -or
+        $Diagnostic.exception_message_truncated -isnot [bool]
+    ) {
+        throw "IR-S1 broker failure diagnostic violates its exact typed and redacted contract."
+    }
+    for ($prefixIndex = 0; $prefixIndex -lt $messagePrefix.Length; $prefixIndex++) {
+        if ([char]::IsHighSurrogate($messagePrefix[$prefixIndex])) {
+            if (
+                $prefixIndex + 1 -ge $messagePrefix.Length -or
+                -not [char]::IsLowSurrogate($messagePrefix[$prefixIndex + 1])
+            ) {
+                throw "IR-S1 broker failure diagnostic prefix contains an isolated surrogate."
+            }
+            $prefixIndex++
+        }
+        elseif ([char]::IsLowSurrogate($messagePrefix[$prefixIndex])) {
+            throw "IR-S1 broker failure diagnostic prefix contains an isolated surrogate."
+        }
+    }
+    $diagnosticBytes = ConvertTo-CanonicalBytes -Value $Diagnostic
+    if (
+        $diagnosticBytes.Length -gt 4095 -or
+        ($diagnosticBytes.Length + 1) -gt 4096
+    ) {
+        throw "IR-S1 broker failure diagnostic exceeds its canonical LF-framed byte bound."
     }
 }
 
@@ -1692,6 +2449,8 @@ function Get-IrS1PreservedFailureStates {
         "B79FBE3AFC29B9C3D544488EB3325D5DBDA84E181D8E22A79C0F7C9F150EE6C5"
     $candidate56CurrentPhaseSha256 =
         "D55521FB2D71D43B206A5487FB1982BD65169713E555FE0F2F98ABE6237C3A36"
+    $candidate57CurrentPhaseSha256 =
+        "095ED42956F8573223DD53614E99056C7F4FC3B409F35D5312E0820CFC4C96A2"
     $aggregateContracts = @(
         [pscustomobject]@{
             Candidate = 33
@@ -1755,11 +2514,28 @@ function Get-IrS1PreservedFailureStates {
             RootCount = 49
             Schema = "mrie.ir_s1_candidate_56_failed_attempt.v1"
             TotalEvidenceBytes = 3528563
+        },
+        [pscustomobject]@{
+            Candidate = 57
+            FileCount = 1165
+            ManifestBytes = 257582
+            ManifestSha256 = "D1D29BC748653266264D4FF22DBCD6C4B909CC18C46F41E4BABD99825BBC0312"
+            RootCount = 49
+            Schema = "mrie.ir_s1_candidate_57_failed_attempt.v1"
+            TotalEvidenceBytes = 4200161
         }
     )
+    if (
+        @($aggregateContracts).Count -ne 8 -or
+        [long](($aggregateContracts | Measure-Object RootCount -Sum).Sum) -ne 344 -or
+        [long](($aggregateContracts | Measure-Object FileCount -Sum).Sum) -ne 4475 -or
+        [long](($aggregateContracts | Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 14984245
+    ) {
+        throw "The combined preserved IR-S1 evidence aggregate contract is invalid."
+    }
     $preservedStateNamesBySchema = @{}
     foreach ($aggregateContract in @(
-        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56) }
+        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56, 57) }
     )) {
         $preservedStateNamesBySchema.Add(
             [string]$aggregateContract.Schema,
@@ -1771,12 +2547,15 @@ function Get-IrS1PreservedFailureStates {
     $candidate53StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate55StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate56StateNames = [System.Collections.Generic.List[string]]::new()
+    $candidate57StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate43CommonRootCount = 0
     $candidate43StaleRootCount = 0
     $candidate55FailureRootCount = 0
     $candidate55TerminalRootCount = 0
     $candidate56FailureRootCount = 0
     $candidate56TerminalRootCount = 0
+    $candidate57FailureRootCount = 0
+    $candidate57TerminalRootCount = 0
     foreach ($stateDirectory in $StateDirectories) {
         Assert-IrS1GuardedBoundaryEntry `
             -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -2048,6 +2827,106 @@ function Get-IrS1PreservedFailureStates {
                 [void]$candidate56StateNames.Add($stateName)
                 continue
             }
+            $candidate57CurrentPhaseIdentities = @(
+                $candidateIdentities.governing_identities |
+                    Where-Object {
+                        [long]$_.byte_count -eq 209566 -and
+                        [string]$_.canonical_path -ceq
+                            "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md" -and
+                        [string]$_.path_scope -ceq "PROJECT_ROOT" -and
+                        [string]$_.role -ceq "CURRENT_PHASE" -and
+                        [string]$_.sha256 -ceq $candidate57CurrentPhaseSha256
+                    }
+            )
+            if ($candidate57CurrentPhaseIdentities.Count -eq 1) {
+                if ($directoryNames.Count -ne 0) {
+                    throw "Candidate 57 preserved attempt evidence topology differs from its recorded identity."
+                }
+                $candidate57FailurePath = Join-Path $stateDirectory "failure.json"
+                $candidate57TerminalPath = Join-Path $stateDirectory "terminal.json"
+                $candidate57FailurePresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate57FailurePath
+                )
+                $candidate57TerminalPresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate57TerminalPath
+                )
+                if ($candidate57FailurePresent -eq $candidate57TerminalPresent) {
+                    throw "Candidate 57 preserved attempt evidence has an invalid terminal disposition."
+                }
+                if ($candidate57FailurePresent) {
+                    $candidate57Failure = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate57FailurePath |
+                            ConvertFrom-Json
+                    )
+                    if (
+                        [string]$candidate57Failure.schema -cne
+                            "mrie.ir_s1_boundary_tool_failure.v1" -or
+                        [string]$candidate57Failure.status -cne "FAIL_SYNTHETIC"
+                    ) {
+                        throw "Candidate 57 preserved attempt failure evidence has an invalid outcome."
+                    }
+                    $candidate57FailureRootCount++
+                }
+                else {
+                    $candidate57Terminal = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate57TerminalPath |
+                            ConvertFrom-Json
+                    )
+                    $candidate57TerminalIsExpected = (
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-mutate-then-throw-5990c322762fc1369c00ec709ccf4fea41f582689877b43f6300828bdc4d30f2" -and
+                            [string]$candidate57Terminal.scenario -ceq
+                                "mutate_then_throw" -and
+                            [string]$candidate57Terminal.terminal_reason -ceq
+                                "MUTATE_THEN_THROW_CONTAINED"
+                        ) -or
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-parent-death-before-barrier-c230852bcef45ee0a99ab050abb5a77f230a0b9a232da2435fe1d35e4a89b0f1" -and
+                            [string]$candidate57Terminal.scenario -ceq
+                                "parent_death_before_barrier" -and
+                            [string]$candidate57Terminal.terminal_reason -ceq
+                                "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED"
+                        ) -or
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-parent-death-after-barrier-1422f370f37631688790aea3522e144f2a9fff548c4af9ea9e6a272655bacef5" -and
+                            [string]$candidate57Terminal.scenario -ceq
+                                "parent_death_after_barrier" -and
+                            [string]$candidate57Terminal.terminal_reason -ceq
+                                "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED"
+                        ) -or
+                        (
+                            $stateName -ceq
+                                "ir-s1-test-stale-state-98b2a53bec2bb9920b4c35b3c8c7b38a74d40b8fcdc7b568d646aaaaab4cc5df" -and
+                            [string]$candidate57Terminal.scenario -ceq "stale_state" -and
+                            [string]$candidate57Terminal.terminal_reason -ceq
+                                "STALE_STATE_REJECTED"
+                        )
+                    )
+                    if (
+                        [string]$candidate57Terminal.schema -cne
+                            "mrie.ir_s1_boundary_tool_rehearsal.v6" -or
+                        [string]$candidate57Terminal.status -cne "PASS_SYNTHETIC" -or
+                        [bool]$candidate57Terminal.job_terminated -ne $true -or
+                        -not $candidate57TerminalIsExpected
+                    ) {
+                        throw "Candidate 57 preserved attempt terminal evidence has an invalid outcome."
+                    }
+                    $candidate57TerminalRootCount++
+                }
+                [void]$candidate57StateNames.Add($stateName)
+                continue
+            }
         }
         if (
             ($fileNames -join "`n") -ceq ($legacyExpectedFileNames -join "`n") -and
@@ -2130,6 +3009,12 @@ function Get-IrS1PreservedFailureStates {
     ) {
         throw "Candidate 56 preserved attempt evidence outcomes differ from their recorded identity."
     }
+    if (
+        $candidate57FailureRootCount -ne 45 -or
+        $candidate57TerminalRootCount -ne 4
+    ) {
+        throw "Candidate 57 preserved attempt evidence outcomes differ from their recorded identity."
+    }
 
     $preservedStates = [System.Collections.Generic.HashSet[string]]::new(
         [System.StringComparer]::OrdinalIgnoreCase
@@ -2150,6 +3035,9 @@ function Get-IrS1PreservedFailureStates {
         }
         elseif ([int]$aggregateContract.Candidate -eq 56) {
             $preservedStateNames = $candidate56StateNames
+        }
+        elseif ([int]$aggregateContract.Candidate -eq 57) {
+            $preservedStateNames = $candidate57StateNames
         }
         else {
             $preservedStateNames =
@@ -2234,7 +3122,7 @@ function Get-IrS1PreservedFailureStates {
                     )
                     $orderedRecursiveFilePaths
                 }
-                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56)) {
+                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56, 57)) {
                     $preReadinessFileNames = [string[]]@(
                         Get-IrS1GuardedBoundaryFilePaths `
                             -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -2282,7 +3170,7 @@ function Get-IrS1PreservedFailureStates {
             throw "Candidate $($aggregateContract.Candidate) preserved IR-S1 evidence differs from its recorded exact aggregate."
         }
     }
-    if ($preservedStates.Count -ne 295) {
+    if ($preservedStates.Count -ne 344) {
         throw "The combined preserved IR-S1 evidence root count is invalid."
     }
     return ,$preservedStates
@@ -2296,7 +3184,7 @@ function Test-IrS1CleanState {
 
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
-        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, and Candidate 56 preserved attempt evidence boundary is required."
+        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, Candidate 56, and Candidate 57 preserved attempt evidence boundary is required."
     }
     Assert-IrS1GuardedBoundaryEntry `
         -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -2560,7 +3448,7 @@ function Test-IrS1CleanState {
             @($contractRecords.name_template | Sort-Object -Unique).Count -ne 41 -or
             $expandedRecordContractBytes.Length -ne 10848 -or
             (Get-IrS1Sha256 -Bytes $expandedRecordContractBytes) -cne
-                "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9" -or
+                "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC" -or
             $payload.record_contract_manifest_sha256 -cne (
                 Get-IrS1GuardedBoundaryFileSha256 `
                     -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -2585,7 +3473,7 @@ function Test-IrS1CleanState {
             @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
             @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
             @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
-            @("failure.json", "mrie.ir_s1_boundary_tool_failure.v1", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
+            @("failure.json", "mrie.ir_s1_boundary_tool_failure.v2", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
             @("fake-policy-backend.json", "mrie.ir_s1_project_local_fake_policy.v2", "BROKER", "EXACT_REPLACEMENT_FAKE_POLICY_TRANSITION"),
             @("fake-policy-cleanup.json", "mrie.ir_s1_fake_policy_cleanup.v4", "BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_RECONCILIATION"),
             @("lease-consumed-{ordinal4}.json", "mrie.ir_s1_start_lease_consumed.v2", "COORDINATOR", "CREATE_ONCE_IMMEDIATELY_BEFORE_RESUME"),
@@ -2621,9 +3509,9 @@ function Test-IrS1CleanState {
         if (
             $compactRecordContractBytes.Length -ne 5076 -or
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
-                "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E"
+                "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
         ) {
-        throw "IR-S1 compact Candidate 23 record-contract registry identity is invalid."
+        throw "IR-S1 compact current record-contract registry identity is invalid."
         }
         foreach ($requiredContract in $requiredContractSpecifications) {
             $requiredNameTemplate = [string]$requiredContract[0]
@@ -3781,6 +4669,24 @@ function Test-IrS1CleanState {
                 -GuardedBoundaryEntries $GuardedBoundaryEntries `
                 -Path $failurePath |
                     ConvertFrom-Json
+            Assert-IrS1ExactProperties -Value $failure -Expected @(
+                "authorization_envelope_sha256",
+                "authorization_id",
+                "authorization_payload_sha256",
+                "detail",
+                "failure_diagnostic",
+                "mode",
+                "schema",
+                "status"
+            ) -Label "bounded failure"
+            Assert-IrS1AuthorizationBinding `
+                -Record $failure `
+                -AuthorizationId $authorizationId `
+                -AuthorizationEnvelopeSha256 $authorizationEnvelopeSha256 `
+                -AuthorizationPayloadSha256 $authorizationPayloadSha256
+            Assert-IrS1BrokerFailureDiagnostic `
+                -Diagnostic $failure.failure_diagnostic `
+                -StateDirectory $stateDirectory
             $expectedFailureDetails = @{
                 authorization_file_mismatch = "AUTHORIZATION_FILE_MISMATCH"
                 consumed_record_mismatch = "CONSUMED_RECORD_MISMATCH"
@@ -3791,16 +4697,63 @@ function Test-IrS1CleanState {
                 child_identity_replay = "BOUNDED_BROKER_FAILURE"
                 job_reconciliation_nonconvergence = "JOB_RECONCILIATION_NONCONVERGENCE"
             }
+            $expectedFailureStages = @{
+                authorization_file_mismatch = "VALIDATE_AUTHORIZATION_RECORD"
+                consumed_record_mismatch = "ORCHESTRATE_REHEARSAL"
+                identity_manifest_mismatch = "VALIDATE_GOVERNING_IDENTITY_RECORD"
+                mutable_backend_replacement = "ORCHESTRATE_REHEARSAL"
+                unexpected_evidence_artifact = "PUBLISH_INVENTORY"
+                command_descriptor_mutation = "ORCHESTRATE_REHEARSAL"
+                child_identity_replay = "ORCHESTRATE_REHEARSAL"
+                job_reconciliation_nonconvergence = "TERMINATE_AND_CLEANUP"
+            }
             if (
                 -not $expectedFailureDetails.ContainsKey($scenario) -or
-                $failure.schema -cne "mrie.ir_s1_boundary_tool_failure.v1" -or
+                -not $expectedFailureStages.ContainsKey($scenario) -or
+                $failure.schema -cne "mrie.ir_s1_boundary_tool_failure.v2" -or
                 $failure.mode -cne "REHEARSE_TOOL" -or
                 $failure.status -cne "FAIL_SYNTHETIC" -or
                 $failure.detail -cne [string]$expectedFailureDetails[$scenario] -or
+                $failure.failure_diagnostic.stage -cne [string]$expectedFailureStages[$scenario] -or
                 $allEvidencePathSet.Contains((Join-Path $stateDirectory "evidence-inventory.json")) -or
                 $allEvidencePathSet.Contains((Join-Path $stateDirectory "rehearsal-output-manifest.json"))
             ) {
                 throw "IR-S1 bounded-failure evidence is not precisely classified."
+            }
+            $expectedFailureMessages = @{
+                authorization_file_mismatch =
+                    "The retained authorization record does not match the request."
+                consumed_record_mismatch =
+                    "The coordinator did not consume the exact start lease."
+                identity_manifest_mismatch =
+                    "The retained candidate identity record is not the canonical authorized manifest."
+                mutable_backend_replacement =
+                    "The retained fake-backend identity was replaced."
+                unexpected_evidence_artifact =
+                    "An evidence artifact does not match exactly one frozen filename contract."
+                command_descriptor_mutation =
+                    "The command descriptor or suspended-child binding is invalid."
+                child_identity_replay =
+                    "The retained child process identity is stale, replayed, or substituted."
+                job_reconciliation_nonconvergence =
+                    "The terminate-first Job Object reconciliation did not converge within exactly 5000ms."
+            }
+            if (
+                $expectedFailureMessages.Count -ne 8 -or
+                -not $expectedFailureMessages.ContainsKey($scenario)
+            ) {
+                throw "IR-S1 bounded-failure diagnostic message coverage is incomplete."
+            }
+            $expectedFailureMessage = [string]$expectedFailureMessages[$scenario]
+            if (
+                $failure.failure_diagnostic.exception_message_prefix -cne
+                    $expectedFailureMessage -or
+                $failure.failure_diagnostic.exception_message_scalar_repaired -ne $false -or
+                $failure.failure_diagnostic.exception_message_sha256 -cne
+                    (Get-IrS1Sha256 -Bytes $utf8.GetBytes($expectedFailureMessage)) -or
+                $failure.failure_diagnostic.exception_message_truncated -ne $false
+            ) {
+                throw "IR-S1 bounded-failure diagnostic does not bind its original message."
             }
         }
 
