@@ -32,6 +32,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_55_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_56_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_57_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_58_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -6076,6 +6077,9 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
         elseif ([int]$aggregateContract.Candidate -eq 56) {
             $preservedStateNames = $candidate56StateNames
         }
+        elseif ([int]$aggregateContract.Candidate -eq 57) {
+            $preservedStateNames = $candidate57StateNames
+        }
         else {
             $preservedStateNames =
                 $preservedStateNamesBySchema[[string]$aggregateContract.Schema]
@@ -7713,6 +7717,18 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
             1,
         )
     )
+    candidate_57_preserved_state_branch = """        elseif ([int]$aggregateContract.Candidate -eq 57) {
+            $preservedStateNames = $candidate57StateNames
+        }
+"""
+    assert security_source.count(candidate_57_preserved_state_branch) == 1
+    assert not _candidate27_security_contract_surface_is_exact(
+        _replace_once(
+            security_source,
+            candidate_57_preserved_state_branch,
+            "",
+        )
+    )
     guarded_entry_membership = """    if (
         -not $GuardedBoundaryEntries.ContainsKey($fullPath) -or
         [bool]$GuardedBoundaryEntries[$fullPath] -ne $Directory
@@ -9281,6 +9297,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -9328,9 +9345,11 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 57 execution-outcome, Candidate 56 "\n'
-        '            "execution-outcome, Candidate 55 execution-outcome, Candidate 54 rejection, and "'
-        in doctor_source
+        '"normalized template with fixed Candidate 58 rejection, Candidate 57 execution-"\n'
+        '            "outcome, Candidate 56 "' in doctor_source
+    )
+    assert '"execution-outcome, Candidate 55 execution-outcome, Candidate 54 rejection, and "' in (
+        doctor_source
     )
     assert '"Candidate 53 execution-outcome anchors, fixed Candidate 52, "' in (doctor_source)
     assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
@@ -9348,6 +9367,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -9359,7 +9379,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 58 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 59 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

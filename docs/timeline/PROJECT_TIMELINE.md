@@ -5837,3 +5837,72 @@ This file is append-only after its initial creation. Future entries may add veri
   Candidate 58 execution, acceptance, Tier 1, network/source access, `M:`, live
   raw/private data, dependency/environment mutation, elevation, migration,
   Checkpoint 3C, `IR-A1`, and Phases 6–11 remain unauthorized.
+
+## October 4, 2026 — Candidate 58 exact-byte static review rejected
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation reviewed exact commit
+  `e03b047c8a92f34464975fde48899a072403b87d`, parent
+  `0d53f685689b3157f0518f521e9f4d4f238ba821`, tree
+  `dd971c81390db2eed86491277a7ec0db191efa12`, all nine ordinary Git blobs
+  and worktree bytes, and the exact 1,175-byte ordered-manifest SHA-256
+  `59CA1A6A6291FDD41D3CB535FD38DDD75BE8C5E2684CAF37099DBB5BADE65AA8`.
+- All three tracks returned `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`.
+- The sole P1 is a stale static source mirror in
+  `_candidate27_security_contract_surface_is_exact()`. Its exact
+  `preserved_state_selection` block stopped after Candidate 56, while the
+  frozen security source correctly included Candidate 57's branch. The helper
+  therefore returned false, and mandatory focused selector
+  `test_ir_s1_candidate23_security_contract_is_behaviorally_bound` could not
+  pass.
+- Exact Git identity, normalized lifecycle template and all seven
+  substitutions, semantic/source fingerprints, bounded output and broker
+  diagnostics, deadline ordering, Candidate 46 atomic publication, strict
+  final retention, shared-writer removal, 228/236/240 path capacity, selector
+  and command inventories, coverage/no-omit policy, all eight exact aggregates,
+  Git whitespace, append-only history, residue, and the clean checkout
+  otherwise reconciled.
+- No Candidate 58 test, gate, Doctor, project script, entry path, harness,
+  coordinator, broker, child, rehearsal, or embedded C# compiler ran.
+  Candidate 58 is `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED`.
+- The bounded next action is Candidate 59's project-local static mirror
+  correction, lifecycle rotation, exact freeze, evidence commit, and fresh
+  independent exact-byte review only. This creates no acceptance, execution,
+  retry, Tier 1, network/source, `M:`, protected-data,
+  dependency/environment, elevation, or later-checkpoint authority.
+
+## October 4, 2026 — Candidate 59 corrected and frozen for independent static review
+
+- Candidate 59 adds the exact Candidate 57 preserved-state routing branch to
+  the stale helper mirror and binds a direct counterfactual that removes only
+  that branch and must be rejected. No production PowerShell runtime byte
+  changed.
+- Candidate 58's exact rejection is now a fixed whole-document governance
+  anchor. The current lifecycle is rotated to Candidate 59, all seven states
+  normalize byte-identically, and each retains exactly five Candidate 59
+  semantic lines.
+- The normalized phase template is exactly 215,690 bytes at SHA-256
+  `3028F0776EFCEC5389B1D41EC8F57B85CEAF863EFDF666C4F9E5AA8A905FC4D3`;
+  the pending phase document is 215,736 bytes at SHA-256
+  `72F163A50EE7416A37D0245DEF95544ABA395F72ECE0A91D859EA6BF5C2B0CC3`.
+- Candidate 59's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `EB5F7862C0A677EB6C72F3DF20C3404A5B1C0DEE7813090C64B09BEF4C2997EC`.
+  Only the doctor, CLI test, doctor test, and synthetic-gate identities changed
+  from Candidate 58; all five unchanged frozen-core identities remain exact.
+- Isolated AST parsing passed for all five Python files, parser-only
+  PowerShell validation returned zero errors for all four scripts, and
+  cache-disabled locked Ruff lint and format checks passed. No test, gate,
+  Doctor, project script, entry path, harness, coordinator, broker, child,
+  rehearsal, or embedded C# compiler ran.
+- All eight failed-attempt aggregates remain exact at 344 roots / 4,475 files
+  / 14,984,245 evidence bytes. Candidate 46's same-directory `.pending`
+  write/flush/close, no-replace `MOVEFILE_WRITE_THROUGH` atomic publication,
+  strict final retention, and complete shared-writer removal remain unchanged.
+- Candidate 59 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. The next bounded action is a
+  fresh independent GPT-5.6 Sol / Ultra read-only exact-commit static review.
+  Candidate 59 execution, acceptance, Tier 1, network/source access, `M:`, live
+  raw/private data, dependency/environment mutation, elevation, migration,
+  Checkpoint 3C, `IR-A1`, and Phases 6–11 remain unauthorized.
