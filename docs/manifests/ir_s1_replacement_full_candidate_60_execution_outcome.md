@@ -217,7 +217,7 @@ fault fixture held the active count at one for the exact 5,000-millisecond
 reconciliation bound after the child had been terminated with exit 409. The
 coordinator observed exit 409, published command output, emitted a stop request
 whose message SHA-256 is
-`CC14B271E8C810EB65BD00F1CD53E95889E7204520C957096BF5D95C1E9AA3D5`,
+`CC14B271F9D21B9FA659E1CB10F4D816BEBC80B5120B782D821D4B88F222E649`,
 and waited exactly the same 5,000 milliseconds for the broker.
 
 The broker could not complete its full bounded wait, throw, catch cleanup, and
