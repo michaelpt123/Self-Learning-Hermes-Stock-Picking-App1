@@ -5940,3 +5940,40 @@ This file is append-only after its initial creation. Future entries may add veri
   and committed authorization record are required before any command starts.
 - Exact acceptance evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_59_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_59_acceptance.md).
+
+## October 5, 2026 — Candidate 59 separately authorized for one exact bounded offline execution
+
+- After Candidate 59's exact approval and acceptance, the candidate commit,
+  acceptance commit, ordered-manifest identity, exact command, one-attempt
+  semantics, and exclusions were stated. The user then stated exactly
+  “continue.” In that immediate exact context, this separately authorizes one
+  invocation of:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The authorization is bound to accepted Candidate 59 commit
+  `108ee14a06977d1414fb3d1e769593c17b6c741a`, acceptance commit
+  `aed39dbad6147accdef2b8c51d394120a7acf3ce`, exact 1,175-byte manifest
+  SHA-256
+  `EB5F7862C0A677EB6C72F3DF20C3404A5B1C0DEE7813090C64B09BEF4C2997EC`,
+  and normalized phase-template SHA-256
+  `3028F0776EFCEC5389B1D41EC8F57B85CEAF863EFDF666C4F9E5AA8A905FC4D3`.
+- Candidate 59 is `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. Once Windows PowerShell or project
+  code begins, every terminal result closes the attempt; no retry, workaround,
+  alternate invocation, or diagnostic execution is authorized.
+- Mandatory preflight requires the clean authorization commit at `HEAD`, all
+  nine exact candidate identities and manifest, the authorized lifecycle's
+  exact normalized template, absent focused and `.pending` residue, all eight
+  preserved aggregates at exactly 344 roots / 4,475 files / 14,984,245 bytes,
+  and unchanged dependencies and project-local environment.
+- Exact scope, success evidence, stop conditions, and exclusions are in
+  [`../manifests/ir_s1_replacement_full_candidate_59_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_59_execution_authorization.md).
+- No Candidate 59 execution, test, Doctor command, project script, gate, entry
+  path, harness, coordinator, broker, child, rehearsal, or compiler ran while
+  this documentation-only authorization was recorded. No network/source,
+  live raw/private, `M:`, dependency/environment, elevation, real host-
+  security, later-checkpoint, or Tier 1 action ran or became authorized.
