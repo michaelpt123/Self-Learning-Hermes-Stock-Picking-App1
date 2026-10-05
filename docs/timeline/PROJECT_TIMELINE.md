@@ -6130,3 +6130,66 @@ This file is append-only after its initial creation. Future entries may add veri
   is created or consumed.
 - Exact authorization and mandatory preflight evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_60_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_60_execution_authorization.md).
+
+## October 5, 2026 — Candidate 60 one exact bounded offline execution failed and retired
+
+- The complete mandatory preflight passed at
+  `2026-10-05T12:39:59.8263608-04:00`. The exact separately authorized
+  Candidate 60 command then started once during the agent-recorded minute
+  `2026-10-05T12:40-04:00` from clean authorization commit
+  `7f42b7dd4af7735864dadc22c960c188294f656b`; seconds were not separately
+  captured and no finer launch precision is claimed:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- Its one-shot authority was consumed when Windows PowerShell started. The
+  command exited 1; the runner reported 782.5 seconds elapsed.
+- Initial security and secret checks passed, Git-history signatures were
+  clear across 491 tracked files, and the dependency check reported no broken
+  requirements.
+- The frozen focused gate reported 34 passed and 34 failed in 646.42 seconds.
+  `scripts/check.ps1` stopped at line 161. No later check stage ran.
+- Candidate 60 produced exactly 49 new flat roots / 1,233 files / 4,436,611
+  bytes. Their 273,022-byte deterministic compact recursive manifest has
+  SHA-256
+  `21B910FDC05FDD5611D139AEEB861D3978500461FF058B9A2B4B1098FB0F9A2D`.
+- Thirty-two roots ended in `FAIL_SYNTHETIC`, 15 narrow roots ended in valid
+  `PASS_SYNTHETIC` terminals, and `fast_schedule_capacity_boundary` plus
+  `job_reconciliation_nonconvergence` ended with neither final record.
+- Four P1 classes reconcile all 34 failed nodes: the first frozen 50-
+  millisecond monitoring interval was infeasible and its zero-sample overrun
+  was masked by the later minimum-sample guard; Windows newline translation
+  made the isolated behavioral harness's exact LF source predicate fail;
+  coordinator command 2 called undefined `Get-FileSha256`; and equal 5,000-
+  millisecond broker-reconciliation and coordinator-wait bounds let teardown
+  preempt nonconvergence failure publication. Severity is
+  `FOUR_P1 / ZERO_P2 / ZERO_P3`; downstream evidence remains
+  `DATA_INSUFFICIENT`.
+- Atomic publication was not implicated. Every Candidate 60 evidence file is
+  valid JSON, with zero `.pending` and zero empty files; reached final records
+  are complete. The undefined helper and timeout-composition race explain the
+  two roots without final records.
+- Independent rehash preserved every earlier aggregate exactly. The ten
+  disjoint aggregates now total 442 roots / 6,893 files / 23,663,732 bytes.
+- Safe post-stop reconciliation found no Candidate 60 process survivor,
+  reparse entry, staged residue, focused temporary, coverage artifact, loose
+  boundary file, candidate-byte drift, or Git drift. No network/source, live
+  raw/private, `M:`, dependency/environment, elevation, real host-security,
+  later-checkpoint, or Tier 1 action occurred.
+- Candidate 45's historical defect remains distinct: it exposed final names
+  before bytes were fully written, durably flushed, and closed while readers
+  allowed the live writer. Candidate 60 retained same-directory `.pending`
+  writes, durable flush, close-before-publish, no-replace
+  `MOVEFILE_WRITE_THROUGH`, and strict final retention.
+- Candidate 60 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED /
+  NO_TIER_1_AUTHORITY`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_60_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_60_execution_outcome.md).
+- The next bounded action is Candidate 61's reversible offline correction of
+  the four P1 classes, exact repinning and freeze, and fresh independent
+  static review. Candidate 60 retry, workaround, alternate or diagnostic
+  execution, Candidate 61 execution, Tier 1 action, network/source access,
+  `M:`, live raw/private data, dependency changes, real host-security action,
+  Checkpoint 3C, `IR-A1`, and Phases 6–11 remain unauthorized.
