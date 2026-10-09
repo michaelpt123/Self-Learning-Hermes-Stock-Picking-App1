@@ -6255,3 +6255,76 @@ This file is append-only after its initial creation. Future entries may add veri
   fingerprints, implementation/static invariants, all ten aggregates, Git
   history, residue, and clean checkout. Freeze preparation creates no
   acceptance or execution authority.
+
+## October 9, 2026 — Candidate 61 fresh independent static review rejected the exact bytes
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation reviewed exact commit
+  `1035c06c51992e3884112e780cc269459291c87c`, parent
+  `a42606431a1e95b68d9569009db87a99adc3a410`, tree
+  `0eff7d73d164692f69143de4c6a37fa7f951d3a0`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `9295714901782DFB213F22B23529E50826607AE981C1680F36B8E501DEC3C2DF`.
+- The reconciled verdict is `REJECT / ONE_P1 / ZERO_P2 / ZERO_P3`.
+  Candidate 60's exact 49-root / 1,233-file aggregate was correctly selected
+  and contracted, but its later file-manifest branch omitted Candidate 60 from
+  direct guarded-file enumeration. It fell through to a six-file legacy list,
+  so mandatory security could not validate the admitted aggregate.
+- Every other reviewed Candidate 61 property reconciled: all nine ordinary
+  Git blobs and worktree bytes, lifecycle template and substitutions,
+  lifecycle/semantic/source fingerprints, four Candidate 60 runtime
+  corrections, atomic staged publication, strict final retention, complete
+  shared-writer removal, 228/236/240 path limits, 68 selectors, 37/80 commands,
+  90% coverage/no-omit policy, all ten aggregates, Git whitespace, append-only
+  history, residue, and clean checkout.
+- No test, Doctor, project script, gate, entry path, harness, coordinator,
+  broker, child, embedded C# compiler, or Candidate 61 behavior ran during
+  review. No network/source, live raw/private, `M:`, dependency/environment,
+  elevation, real host-security, later-checkpoint, or Tier 1 action occurred.
+- Candidate 61 is `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED`. Exact evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_61_rejection.md`](../manifests/ir_s1_replacement_full_candidate_61_rejection.md).
+
+## October 9, 2026 — Candidate 62 exact static freeze prepared pending fresh independent review
+
+- Candidate 62 corrects only Candidate 61's P1: mandatory security's exact
+  direct-file aggregate set is now `@(43, 49, 55, 56, 57, 59, 60)`, so
+  Candidate 60's exact 1,233 direct files reach the existing count, byte,
+  manifest-length, and manifest-digest checks.
+- The mandatory synthetic surface binds the complete branch source and an
+  exact removal counterfactual that deletes Candidate 60 and must fail. The
+  whole 451,012-byte security source is repinned at SHA-256
+  `5F08D3299B8E50F222FDE06B3E4882F08CD00A48BDB4A802A1ED25258AE4A765`.
+- Candidate 61's fixed rejection is added to whole-document governance and the
+  lifecycle is rotated to Candidate 62. The normalized complete phase template
+  is exactly 223,412 bytes at SHA-256
+  `94877233EADCEE6E3777CE9F532F7416F3D70FA1A0B5E64FE46D92BA5EFF83BC`;
+  all seven substitutions normalize byte-identically and preserve exactly five
+  Candidate 62 semantic lines.
+- The exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `FC2E3A3DF818AF6FF026025DFF14B6CBF959A30E901919FA706A9F905727870A`.
+  All ten disjoint failed-attempt aggregates remain exact at 442 roots / 6,893
+  files / 23,663,732 evidence bytes.
+- Candidate 61's four runtime corrections and every Candidate 46-and-later
+  atomic-publication invariant remain unchanged: feasible timing and deadline
+  composition, LF-exact transport, retained predecessor hashing, same-directory
+  exclusive `.pending` writes, durable flush and writer close, no-replace
+  `MOVEFILE_WRITE_THROUGH`, strict final retention, complete shared-writer
+  removal, and the 228/236/240 path-capacity chain.
+- Preparation used only exact hashing, Python AST parsing, Windows PowerShell
+  parser-only validation, locked Ruff lint/format checks, source/AST extraction,
+  inventory reconciliation, Git whitespace review, append-only history review,
+  and residue review. No pytest test, project script, gate, Doctor command,
+  entry path, behavior harness, coordinator, broker, fake backend, child,
+  rehearsal, Candidate 62 execution, or embedded C# compiler ran.
+- Candidate 62 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact preparation evidence is
+  in
+  [`../manifests/ir_s1_replacement_full_candidate_62_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_62_static_freeze.md).
+- The next bounded action is a fresh independent GPT-5.6 Sol / Ultra read-only
+  exact-byte review of the final evidence commit, parent, tree, all nine blobs
+  and worktree bytes, compact manifest, lifecycle template and substitutions,
+  Candidate 61 rejection, corrected aggregate route and counterfactual,
+  fingerprints, preserved runtime/atomic invariants, all ten aggregates,
+  inventories, history, residue, and clean checkout. Freeze preparation grants
+  no acceptance or execution authority.

@@ -35,6 +35,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_58_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_59_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_60_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_61_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -6692,7 +6693,7 @@ def _candidate55_boundary_pre_read_inventory_is_exact(security_source: str) -> b
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "A4E0650274161875FD8AD6F6D982B75B11911D99B9E6B928FBD20691EEC49ECA"
+        "5F08D3299B8E50F222FDE06B3E4882F08CD00A48BDB4A802A1ED25258AE4A765"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -6729,6 +6730,22 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
         }
 """
     if security_source.count(preserved_state_selection) != 1:
+        return False
+    direct_file_manifest_branch = """                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56, 57, 59, 60)) {
+                    $preReadinessFileNames = [string[]]@(
+                        Get-IrS1GuardedBoundaryFilePaths `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -DirectoryPath $stateDirectory |
+                            ForEach-Object { [System.IO.Path]::GetFileName($_) }
+                    )
+                    [System.Array]::Sort(
+                        $preReadinessFileNames,
+                        [System.StringComparer]::Ordinal
+                    )
+                    $preReadinessFileNames
+                }
+"""
+    if security_source.count(direct_file_manifest_branch) != 1:
         return False
     if not _candidate55_boundary_pre_read_inventory_is_exact(security_source):
         return False
@@ -10497,6 +10514,18 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
             "",
         )
     )
+    candidate_60_direct_file_manifest_branch = (
+        "                elseif ([int]$aggregateContract.Candidate -in "
+        "@(43, 49, 55, 56, 57, 59, 60)) {\n"
+    )
+    assert security_source.count(candidate_60_direct_file_manifest_branch) == 1
+    assert not _candidate27_security_contract_surface_is_exact(
+        _replace_once(
+            security_source,
+            candidate_60_direct_file_manifest_branch,
+            candidate_60_direct_file_manifest_branch.replace(", 60", "", 1),
+        )
+    )
     guarded_entry_membership = """    if (
         -not $GuardedBoundaryEntries.ContainsKey($fullPath) -or
         [bool]$GuardedBoundaryEntries[$fullPath] -ne $Directory
@@ -12187,6 +12216,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -12234,7 +12264,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 60 execution-outcome and Candidate "\n'
+        '"normalized template with fixed Candidate 61 rejection, Candidate 60 execution-"\n'
+        '            "outcome and Candidate "\n'
         '            "59 execution-outcome, Candidate 58 "' in doctor_source
     )
     assert '"execution-outcome, Candidate 55 execution-outcome, Candidate 54 rejection, and "' in (
@@ -12259,6 +12290,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -12270,7 +12302,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 61 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 62 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
