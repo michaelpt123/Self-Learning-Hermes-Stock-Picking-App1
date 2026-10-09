@@ -83,12 +83,15 @@ $maxGoverningIdentityBytes = 16777216
 $commandMaximumDurationMilliseconds = 10000
 $firstCommandReadinessTimeoutMilliseconds = 8000
 $jobReconciliationTimeoutMilliseconds = 5000
+$monitorOverrunReconciliationTimeoutMilliseconds = 1000
+$failurePublicationExitBudgetMilliseconds = 13000
 $commandDescriptorSchema = "mrie.ir_s1_command_descriptor.v1"
 $deadlineTransitionPermitSchema = "mrie.ir_s1_deadline_transition_permit.v2"
 $childIdentityScheme = "PID_AND_PROCESS_CREATION_FILETIME_UTC"
 $frozenCommandProfileId = "WINDOWS_POWERSHELL_NO_PROFILE_NONINTERACTIVE_V1"
 $frozenCommandCreationFlags = 134218756
-$shortFixtureDeadlineMilliseconds = 1000
+$shortFixtureDeadlineMilliseconds = 2500
+$batchFlushFixtureDeadlineMilliseconds = 6000
 $timeoutScenarioRegistrySha256 = "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052"
 $timeoutScenarios = @(
     "batch_flush_deadline_crossing",
@@ -111,7 +114,7 @@ $shortFixtureDeadlineScenarios = @(
     "next_deadline_transition_pause",
     "posttermination_observation_failure"
 )
-$continuousCadenceMilliseconds = 50
+$continuousCadenceMilliseconds = 500
 $capacityMaximumCommands = 2
 $capacityMaximumSamplesPerCommand = 200
 $capacityMaximumSamplesTotal = 400
@@ -141,7 +144,10 @@ $capacityHardPathCharacters = 240
 $capacityRetainedIdentityCapPerProcess = 128
 $capacityAuxiliaryHandleCapPerProcess = 16
 $capacityAggregateSupervisoryHandleCap = 288
-$commandDeadlineDurationMilliseconds = if ($Scenario -in $shortFixtureDeadlineScenarios) {
+$commandDeadlineDurationMilliseconds = if ($Scenario -ceq "batch_flush_deadline_crossing") {
+    $batchFlushFixtureDeadlineMilliseconds
+}
+elseif ($Scenario -in $shortFixtureDeadlineScenarios) {
     $shortFixtureDeadlineMilliseconds
 }
 else {
@@ -166,11 +172,22 @@ $syntheticDestination = $null
 $syntheticDestinationIdentity = $null
 $coordinatorStage = "PREFLIGHT"
 $pathIdentityRegistry = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+$script:createOnceCommittedFailure = $false
+$script:createOnceRecoveryIdentities = @()
+$script:pendingCreateOnceRecoveryIdentity = $null
 $script:retainedIdentityPeak = 0
 $script:retainedIdentityNewAcquisitions = 0
 $script:retainedIdentityReleases = 0
 $script:retainedIdentityReuses = 0
 
+if (
+    $failurePublicationExitBudgetMilliseconds -ne
+        ($monitorOverrunReconciliationTimeoutMilliseconds +
+            (2 * $jobReconciliationTimeoutMilliseconds) + 2000) -or
+    $failurePublicationExitBudgetMilliseconds -le $jobReconciliationTimeoutMilliseconds
+) {
+    throw "The failure-publication exit budget is inconsistent."
+}
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch."
 }
@@ -755,7 +772,7 @@ function Get-IrS1RecordContractManifest {
         @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
         @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
         @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
-        @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v6", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
+        @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v7", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
         @("unexpected-state.json", "mrie.ir_s1_stale_state_fixture.v1", "COORDINATOR", "CREATE_ONCE_FOR_STALE_STATE_FIXTURE")
     )
     $compactRecordContractBytes = ConvertTo-CanonicalBytes -Value @($specifications)
@@ -763,9 +780,9 @@ function Get-IrS1RecordContractManifest {
         $specifications.Count -ne 41 -or
         $compactRecordContractBytes.Length -ne 5076 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
+            "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD"
     ) {
-        throw "The compact Candidate 10 record-contract tuple registry identity is invalid."
+        throw "The compact IR-S1 record-contract tuple registry identity is invalid."
     }
     $records = @(
         foreach ($specification in $specifications) {
@@ -942,15 +959,6 @@ function Write-CreateOnceJson {
     if ($bytes.Length -gt $maxRecordBytes) {
         throw "A governed record exceeds its size bound."
     }
-    if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal)) {
-        $stream = New-Object System.IO.FileStream(
-            $Path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write,
-            [System.IO.FileShare]::None
-        )
-        try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
-        finally { $stream.Dispose() }
-        return
-    }
     $canonicalPath = [System.IO.Path]::GetFullPath($Path).TrimEnd("\")
     if ($script:pathIdentityRegistry.ContainsKey($canonicalPath)) {
         throw "Create-once publication targeted an already retained path."
@@ -958,20 +966,90 @@ function Write-CreateOnceJson {
     if ($script:pathIdentityRegistry.Count -ge $capacityRetainedIdentityCapPerProcess) {
         throw "Create-once publication exceeded retained capacity before handle acquisition."
     }
-    $createdIdentity = [MrieIrS1RetainedPath]::CreateWriteFlush(
+    $publication = [MrieIrS1RetainedPath]::CreateWriteFlush(
         $canonicalPath, $bytes, $true, $false
     )
+    $createdIdentity = $null
+    if ($publication.Disposition -ceq "PUBLISHED_STRICT_RETAINED") {
+        if (
+            $null -eq $publication.Identity -or
+            $null -ne $publication.RecoveryIdentity -or
+            $publication.AdmissionTicks -ne 0 -or
+            $publication.FailureHResult -ne 0
+        ) {
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            throw "Coordinator create-once publication returned an invalid strict-retention result."
+        }
+        $createdIdentity = $publication.Identity
+    }
+    elseif ($publication.Disposition -in @(
+        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+        "PUBLISHED_UNACCEPTED_UNVERIFIED"
+    )) {
+        if (
+            $null -ne $publication.Identity -or
+            $publication.AdmissionTicks -ne 0 -or
+            $publication.FailureHResult -eq 0 -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and
+                $null -eq $publication.RecoveryIdentity
+            ) -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_UNVERIFIED" -and
+                $null -ne $publication.RecoveryIdentity
+            )
+        ) {
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            throw "Coordinator create-once committed-failure result is invalid."
+        }
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        throw "Coordinator create-once publication committed without strict final retention."
+    }
+    else {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.Identity) {
+            $script:createOnceRecoveryIdentities += $publication.Identity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        throw "Coordinator create-once publication returned an unknown disposition."
+    }
+    $script:pendingCreateOnceRecoveryIdentity = $createdIdentity
     try {
         $script:pathIdentityRegistry.Add($canonicalPath, [pscustomobject]@{
             CanonicalPath = $canonicalPath; Deletable = $false; Directory = $false
             Identity = $createdIdentity; RequireSingleLink = $true
         })
+        $script:pendingCreateOnceRecoveryIdentity = $null
         $script:retainedIdentityNewAcquisitions++
         $script:retainedIdentityPeak = [System.Math]::Max(
             $script:retainedIdentityPeak, $script:pathIdentityRegistry.Count
         )
     }
-    catch { $createdIdentity.Dispose(); throw }
+    catch {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $script:pendingCreateOnceRecoveryIdentity
+            $script:pendingCreateOnceRecoveryIdentity = $null
+        }
+        throw
+    }
 }
 
 function Read-StrictJson {
@@ -1161,9 +1239,9 @@ function New-IrS1CommandDescriptor {
     )
 
     if ($CommandProfileId -cnotin @(
-        "WINDOWS_POWERSHELL_SHORT_250MS_V1",
+        "WINDOWS_POWERSHELL_SHORT_1500MS_V1",
         "WINDOWS_POWERSHELL_LONG_30000MS_V1",
-        "WINDOWS_POWERSHELL_OVERRUN_2000MS_V1"
+        "WINDOWS_POWERSHELL_OVERRUN_8000MS_V1"
     )) { throw "The command profile is not one of the three governed profiles." }
     $runtimeIdentity = @($governingIdentities | Where-Object { $_.role -ceq "WINDOWS_POWERSHELL_RUNTIME" })
     if ($runtimeIdentity.Count -ne 1) { throw "The command executable governing identity is unavailable." }
@@ -1195,6 +1273,28 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
+public sealed class MrieIrS1CreateOnceDeadlineResult
+{
+    public string Disposition { get; private set; }
+    public long AdmissionTicks { get; private set; }
+    public MrieIrS1RetainedPath Identity { get; private set; }
+    public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }
+    public int FailureHResult { get; private set; }
+
+    internal MrieIrS1CreateOnceDeadlineResult(
+        string disposition,
+        long admissionTicks,
+        MrieIrS1RetainedPath identity,
+        MrieIrS1RetainedPath recoveryIdentity,
+        int failureHResult)
+    {
+        Disposition = disposition;
+        AdmissionTicks = admissionTicks;
+        Identity = identity;
+        RecoveryIdentity = recoveryIdentity;
+        FailureHResult = failureHResult;
+    }
+}
 
 public sealed class MrieIrS1RetainedPath : IDisposable
 {
@@ -1378,7 +1478,17 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         return Open(path, isDirectory, requireSingleLink, false);
     }
 
-    public static MrieIrS1RetainedPath CreateWriteFlush(
+    public static MrieIrS1CreateOnceDeadlineResult CreateWriteFlush(
+        string path,
+        byte[] bytes,
+        bool requireSingleLink,
+        bool allowDelete)
+    {
+        return CreateWriteFlushCore(
+            path, bytes, requireSingleLink, allowDelete);
+    }
+
+    private static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushCore(
         string path,
         byte[] bytes,
         bool requireSingleLink,
@@ -1388,11 +1498,12 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             throw new InvalidOperationException("Create-once bytes are absent.");
         string finalPath = Normalize(path);
         string stagingPath = finalPath + ".pending";
-        uint access = GenericRead | GenericWrite;
+        uint access = GenericRead | GenericWrite | DeleteAccess;
         SafeFileHandle handle = CreateFile(
             stagingPath, access, 0, IntPtr.Zero, CreateNew, OpenReparsePoint, IntPtr.Zero);
         if (handle.IsInvalid)
             throw new Win32Exception(Marshal.GetLastWin32Error());
+        FileInformation stagedInformation;
         try
         {
             int offset = 0;
@@ -1408,22 +1519,229 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             }
             if (!FlushFileBuffers(handle))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
-            FileInformation information = Information(handle);
+            stagedInformation = Information(handle);
             if (
-                (information.FileAttributes & (AttributeDirectory | AttributeReparsePoint)) != 0 ||
-                (requireSingleLink && information.NumberOfLinks != 1) ||
+                (stagedInformation.FileAttributes & (AttributeDirectory | AttributeReparsePoint)) != 0 ||
+                (requireSingleLink && stagedInformation.NumberOfLinks != 1) ||
                 !String.Equals(stagingPath, FinalPath(handle), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Staged create-once path identity is invalid.");
         }
         catch
         {
-            handle.Dispose();
+            try
+            {
+                var disposition = new FileDispositionInformation { DeleteFile = true };
+                if (!SetFileInformationByHandle(
+                    handle,
+                    FileDispositionInfo,
+                    ref disposition,
+                    (uint)Marshal.SizeOf(typeof(FileDispositionInformation))))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally
+            {
+                handle.Dispose();
+            }
+            if (
+                System.IO.File.Exists(stagingPath) ||
+                System.IO.Directory.Exists(stagingPath))
+                throw new InvalidOperationException("Failed staged create-once write left namespace residue.");
             throw;
         }
         handle.Dispose();
-        if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))
-            throw new Win32Exception(Marshal.GetLastWin32Error());
-        return Open(finalPath, false, requireSingleLink, allowDelete);
+        SafeFileHandle stagedReadHandle = CreateFile(
+            stagingPath,
+            GenericRead,
+            ShareRead | ShareDelete,
+            IntPtr.Zero,
+            OpenExisting,
+            OpenReparsePoint,
+            IntPtr.Zero);
+        if (stagedReadHandle.IsInvalid)
+        {
+            int bridgeOpenError = Marshal.GetLastWin32Error();
+            stagedReadHandle.Dispose();
+            try
+            {
+                using (MrieIrS1RetainedPath stagedCleanupIdentity = OpenWithCapabilities(
+                    stagingPath, false, requireSingleLink, true, false, true))
+                {
+                    if (
+                        !Same(stagedInformation, stagedCleanupIdentity.snapshot, false) ||
+                        !String.Equals(stagingPath, FinalPath(stagedCleanupIdentity.retained), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Failed staged bridge acquisition cannot authorize cleanup.");
+                    stagedCleanupIdentity.DeleteExact();
+                }
+                if (
+                    System.IO.File.Exists(stagingPath) ||
+                    System.IO.Directory.Exists(stagingPath) ||
+                    System.IO.File.Exists(finalPath) ||
+                    System.IO.Directory.Exists(finalPath))
+                    throw new InvalidOperationException("Failed staged bridge acquisition left namespace residue.");
+            }
+            catch (Exception cleanupFailure)
+            {
+                throw new InvalidOperationException(
+                    "Failed staged bridge acquisition cleanup was not exact.",
+                    cleanupFailure);
+            }
+            throw new Win32Exception(bridgeOpenError);
+        }
+        bool moved = false;
+        try
+        {
+            FileInformation retainedStagedInformation = Information(stagedReadHandle);
+            if (
+                !Same(stagedInformation, retainedStagedInformation, false) ||
+                !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staged read identity changed before publication admission.");
+            if (
+                !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staged create-once identity changed immediately before publication.");
+            if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            moved = true;
+            MrieIrS1RetainedPath finalIdentity = null;
+            try
+            {
+                if (
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Published create-once identity changed across atomic rename.");
+                finalIdentity = Open(
+                    finalPath, false, requireSingleLink, allowDelete);
+                if (
+                    !Same(stagedInformation, finalIdentity.snapshot, false) ||
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Strict final identity disagrees with the staged publication identity.");
+                stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                return new MrieIrS1CreateOnceDeadlineResult(
+                    "PUBLISHED_STRICT_RETAINED", 0, finalIdentity, null, 0);
+            }
+            catch (Exception strictRetentionFailure)
+            {
+                if (finalIdentity != null)
+                {
+                    finalIdentity.Dispose();
+                    finalIdentity = null;
+                }
+                try
+                {
+                    FileInformation recoveryInformation = Information(stagedReadHandle);
+                    if (
+                        !Same(stagedInformation, recoveryInformation, false) ||
+                        !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("The committed create-once identity is not recoverable.");
+                    MrieIrS1RetainedPath recoveryIdentity = new MrieIrS1RetainedPath(
+                        stagedReadHandle,
+                        finalPath,
+                        false,
+                        requireSingleLink,
+                        false,
+                        stagedInformation);
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+                        0,
+                        null,
+                        recoveryIdentity,
+                        strictRetentionFailure.HResult);
+                }
+                catch (Exception recoveryFailure)
+                {
+                    if (stagedReadHandle != null) stagedReadHandle.Dispose();
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_UNVERIFIED",
+                        0,
+                        null,
+                        null,
+                        recoveryFailure.HResult);
+                }
+            }
+        }
+        catch (Exception publicationFailure)
+        {
+            if (moved)
+            {
+                try
+                {
+                    FileInformation recoveryInformation = Information(stagedReadHandle);
+                    if (
+                        !Same(stagedInformation, recoveryInformation, false) ||
+                        !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("The committed create-once identity is not recoverable.");
+                    MrieIrS1RetainedPath recoveryIdentity = new MrieIrS1RetainedPath(
+                        stagedReadHandle,
+                        finalPath,
+                        false,
+                        requireSingleLink,
+                        false,
+                        stagedInformation);
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+                        0,
+                        null,
+                        recoveryIdentity,
+                        publicationFailure.HResult);
+                }
+                catch (Exception recoveryFailure)
+                {
+                    if (stagedReadHandle != null) stagedReadHandle.Dispose();
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_UNVERIFIED",
+                        0,
+                        null,
+                        null,
+                        recoveryFailure.HResult);
+                }
+            }
+            try
+            {
+                if (
+                    stagedReadHandle != null &&
+                    !stagedReadHandle.IsInvalid &&
+                    !stagedReadHandle.IsClosed)
+                {
+                    FileInformation bridgeInformation = Information(stagedReadHandle);
+                    if (
+                        !Same(stagedInformation, bridgeInformation, false) ||
+                        !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Failed prepublication bridge identity cannot authorize cleanup.");
+                    using (MrieIrS1RetainedPath stagedCleanupIdentity = OpenWithCapabilities(
+                        stagingPath, false, requireSingleLink, true, false, true))
+                    {
+                        if (
+                            !Same(stagedInformation, stagedCleanupIdentity.snapshot, false) ||
+                            !Same(bridgeInformation, stagedCleanupIdentity.snapshot, false))
+                            throw new InvalidOperationException("Failed prepublication cleanup identity is invalid.");
+                        stagedCleanupIdentity.DeleteExact();
+                    }
+                    stagedReadHandle.Dispose();
+                    stagedReadHandle = null;
+                }
+                if (
+                    System.IO.File.Exists(stagingPath) ||
+                    System.IO.Directory.Exists(stagingPath) ||
+                    System.IO.File.Exists(finalPath) ||
+                    System.IO.Directory.Exists(finalPath))
+                    throw new InvalidOperationException("Failed prepublication create-once attempt left namespace residue.");
+            }
+            catch (Exception cleanupFailure)
+            {
+                if (stagedReadHandle != null) stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                throw new InvalidOperationException(
+                    "Failed prepublication create-once cleanup was not exact.",
+                    cleanupFailure);
+            }
+            throw;
+        }
     }
 
     public static MrieIrS1RetainedPath Open(
@@ -2220,9 +2538,9 @@ try {
     if (
         $recordContractBytes.Length -ne 10848 -or
         $recordContractSha256 -cne
-            "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC"
+            "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6"
     ) {
-        throw "The expanded Candidate 10 record-contract manifest identity is invalid."
+        throw "The expanded IR-S1 record-contract manifest identity is invalid."
     }
     $payload = [ordered]@{
         authorization_id = $RehearsalId
@@ -2282,13 +2600,13 @@ try {
         slot_name = "stop-request.json"
         token_schema = "mrie.ir_s1_output_slot_token.v1"
     }))).Substring(0, 32).ToLowerInvariant()
+    $ownsStateRoot = $true
     $coordinatorStage = "WRITE_BOOTSTRAP_RECORDS"
     Write-CreateOnceJson -Path (Join-Path $stateRoot "state-root-reservation.json") -Value ([ordered]@{
         authorization_payload_sha256 = $payloadSha256
         coordinator_pid = $PID
         schema = "mrie.ir_s1_state_root_reservation.v1"
     })
-    $ownsStateRoot = $true
     Write-CreateOnceJson -Path (Join-Path $stateRoot "terminal-slot-claim.json") -Value ([ordered]@{
         authorization_payload_sha256 = $payloadSha256
         coordinator_pid = $PID
@@ -2538,23 +2856,23 @@ try {
                 "cleanup_while_active"
             )
             $program = if ($Scenario -eq "monitor_overrun") {
-                "[System.Threading.Thread]::Sleep(2000)"
+                "[System.Threading.Thread]::Sleep(8000)"
             }
             elseif ($longRunning) {
                 "[System.Threading.Thread]::Sleep(30000)"
             }
             else {
-                "[System.Threading.Thread]::Sleep(250)"
+                "[System.Threading.Thread]::Sleep(1500)"
             }
             $arguments = @("-NoLogo", "-NoProfile", "-NonInteractive", "-Command", $program)
             $commandProfileId = if ($Scenario -eq "monitor_overrun") {
-                "WINDOWS_POWERSHELL_OVERRUN_2000MS_V1"
+                "WINDOWS_POWERSHELL_OVERRUN_8000MS_V1"
             }
             elseif ($longRunning) {
                 "WINDOWS_POWERSHELL_LONG_30000MS_V1"
             }
             else {
-                "WINDOWS_POWERSHELL_SHORT_250MS_V1"
+                "WINDOWS_POWERSHELL_SHORT_1500MS_V1"
             }
             $commandDescriptor = New-IrS1CommandDescriptor `
                 -CommandOrdinal $ordinal `
@@ -2580,7 +2898,7 @@ try {
                 foreach ($descriptorKey in @($commandDescriptor.Keys)) {
                     $publishedDescriptor[[string]$descriptorKey] = $commandDescriptor[$descriptorKey]
                 }
-                $publishedDescriptor.arguments = @($arguments[0..3]) + @("[System.Threading.Thread]::Sleep(251)")
+                $publishedDescriptor.arguments = @($arguments[0..3]) + @("[System.Threading.Thread]::Sleep(1501)")
             }
             $publishedProcessId = [int]$currentChild.ProcessId
             $publishedCreationFileTimeUtc = [string]$currentChild.ProcessCreationFileTimeUtc
@@ -2782,9 +3100,9 @@ try {
                     $predecessorRecords[$predecessorName] = Read-StrictJson `
                         -Path $predecessorPath `
                         -Identity $predecessorIdentity
-                    $predecessorHashes[$predecessorName] = Get-FileSha256 `
-                        -Path $predecessorPath `
-                        -Identity $predecessorIdentity
+                    $predecessorHashes[$predecessorName] = Get-Sha256Hex -Bytes (
+                        $predecessorIdentity.ReadAllBytes($maxRecordBytes)
+                    )
                     if ($predecessorRecords[$predecessorName].command_ordinal -ne $predecessorOrdinal) {
                         throw "A deadline predecessor has the wrong command ordinal."
                     }
@@ -3157,8 +3475,20 @@ try {
             $stderrBytes = [byte[]]$capturedOutput.Stderr
             $stdoutSha256 = Get-Sha256Hex -Bytes $stdoutBytes
             $stderrSha256 = Get-Sha256Hex -Bytes $stderrBytes
+            $monitorOverrunTerminationObserved = (
+                $Scenario -ceq "monitor_overrun" -and
+                $longRunning -and
+                $ordinal -eq 1 -and
+                $childExitCode -eq 409 -and
+                $completionObservedTicks -gt [long]$deadline.issued_monotonic_ticks -and
+                $stdoutBytes.Length -eq 0 -and
+                $stderrBytes.Length -eq 0
+            )
+            if ($Scenario -ceq "monitor_overrun" -and -not $monitorOverrunTerminationObserved) {
+                throw "The monitor-overrun child did not preserve its exact termination contract."
+            }
             $commandOutputPublished = $false
-            if (-not $deadlineExpiredAtCompletion) {
+            if (-not $deadlineExpiredAtCompletion -and -not $monitorOverrunTerminationObserved) {
                 $outputAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
                 if ($outputAdmissionTicks -lt $deadlineTicks) {
                     Write-CreateOnceJson -Path (Join-Path $stateRoot "command-output-$suffix.json") -Value ([ordered]@{
@@ -3199,7 +3529,7 @@ try {
                 $deadlineExpiredAtCompletion = $true
                 break
             }
-            if (-not $commandOutputPublished) {
+            if (-not $commandOutputPublished -and -not $monitorOverrunTerminationObserved) {
                 throw "The bounded child output was not preserved before completion handling."
             }
             if (-not $longRunning -and $childExitCode -ne 0) {
@@ -3839,11 +4169,196 @@ try {
     elseif ($noTerminalPermitContext) {
         "NOT_APPLICABLE_NO_COMMAND_CONTEXT"
     }
+    elseif ($Scenario -ceq "monitor_overrun") {
+        $terminalPermitCheckedTicks = 0L
+        $terminalDeadlinePaths = @(
+            [System.IO.Directory]::GetFiles(
+                $stateRoot,
+                "command-deadline-*.json",
+                [System.IO.SearchOption]::TopDirectoryOnly
+            ) | Sort-Object
+        )
+        $monitorOverrunTerminalPermitShapeValid = if ($terminalDeadlinePaths.Count -ne 1) {
+            $false
+        }
+        else {
+            $terminalContextDeadlinePath = $terminalDeadlinePaths[0]
+            $terminalContextDeadlineIdentity = Add-RetainedPathIdentity `
+                -Path $terminalContextDeadlinePath `
+                -Directory $false `
+                -PassThru
+            $terminalContextDeadlineBytes = $terminalContextDeadlineIdentity.ReadAllBytes($maxRecordBytes)
+            $terminalContextDeadlineSha256 = Get-Sha256Hex -Bytes $terminalContextDeadlineBytes
+            $terminalContextDeadline = Read-StrictJson `
+                -Path $terminalContextDeadlinePath `
+                -Identity $terminalContextDeadlineIdentity
+            $terminalContextOrdinal = [int]$terminalContextDeadline.command_ordinal
+            $terminalContextSuffix = $terminalContextOrdinal.ToString("0000")
+            $terminalContextChildReadyPath = Join-Path $stateRoot "child-ready-$terminalContextSuffix.json"
+            $terminalContextLeasePath = Join-Path $stateRoot "start-lease-$terminalContextSuffix.json"
+            $terminalContextConsumedPath = Join-Path $stateRoot "lease-consumed-$terminalContextSuffix.json"
+            $terminalContextOverrunPath = Join-Path $stateRoot "monitor-overrun-observed-$terminalContextSuffix.json"
+            $terminalContextTimeoutPath = Join-Path $stateRoot "command-timeout-observed-$terminalContextSuffix.json"
+            $terminalContextOutputPath = Join-Path $stateRoot "command-output-$terminalContextSuffix.json"
+            $terminalContextCompletePath = Join-Path $stateRoot "command-complete-$terminalContextSuffix.json"
+            if (
+                $terminalContextOrdinal -ne 1 -or
+                -not [System.IO.File]::Exists($terminalContextChildReadyPath) -or
+                -not [System.IO.File]::Exists($terminalContextLeasePath) -or
+                -not [System.IO.File]::Exists($terminalContextConsumedPath) -or
+                -not [System.IO.File]::Exists($terminalContextOverrunPath) -or
+                [System.IO.File]::Exists($terminalContextTimeoutPath) -or
+                [System.IO.Directory]::Exists($terminalContextTimeoutPath) -or
+                [System.IO.File]::Exists($terminalContextOutputPath) -or
+                [System.IO.Directory]::Exists($terminalContextOutputPath) -or
+                [System.IO.File]::Exists($terminalContextCompletePath) -or
+                [System.IO.Directory]::Exists($terminalContextCompletePath)
+            ) { $false }
+            else {
+                $terminalContextChildReadyIdentity = Add-RetainedPathIdentity `
+                    -Path $terminalContextChildReadyPath -Directory $false -PassThru
+                $terminalContextLeaseIdentity = Add-RetainedPathIdentity `
+                    -Path $terminalContextLeasePath -Directory $false -PassThru
+                $terminalContextConsumedIdentity = Add-RetainedPathIdentity `
+                    -Path $terminalContextConsumedPath -Directory $false -PassThru
+                $terminalContextOverrunIdentity = Add-RetainedPathIdentity `
+                    -Path $terminalContextOverrunPath -Directory $false -PassThru
+                $terminalContextChildReadySha256 = Get-Sha256Hex -Bytes (
+                    $terminalContextChildReadyIdentity.ReadAllBytes($maxRecordBytes)
+                )
+                $terminalContextLeaseSha256 = Get-Sha256Hex -Bytes (
+                    $terminalContextLeaseIdentity.ReadAllBytes($maxRecordBytes)
+                )
+                $terminalContextConsumedSha256 = Get-Sha256Hex -Bytes (
+                    $terminalContextConsumedIdentity.ReadAllBytes($maxRecordBytes)
+                )
+                $terminalContextOverrunBytes = $terminalContextOverrunIdentity.ReadAllBytes($maxRecordBytes)
+                $terminalContextOverrunSha256 = Get-Sha256Hex -Bytes $terminalContextOverrunBytes
+                $terminalContextOverrun = Read-StrictJson `
+                    -Path $terminalContextOverrunPath `
+                    -Identity $terminalContextOverrunIdentity
+                Assert-ExactProperties -Value $terminalContextOverrun -Expected @(
+                    "active_processes_at_terminal_observation",
+                    "authorization_envelope_sha256",
+                    "authorization_id",
+                    "authorization_payload_sha256",
+                    "cadence_milliseconds",
+                    "cadence_ticks",
+                    "capacity_contract_sha256",
+                    "command_deadline_monotonic_ticks",
+                    "command_deadline_sha256",
+                    "command_ordinal",
+                    "deadline_precedence_checked",
+                    "fixture_child_terminated",
+                    "last_admitted_cadence_sequence",
+                    "missed_interval_deadline_ticks",
+                    "observed_monotonic_ticks",
+                    "observed_terminal_signal",
+                    "sample_admitted",
+                    "scheduled_monotonic_ticks",
+                    "schema",
+                    "termination_exit_code"
+                ) -Label "coordinator monitor-overrun evidence"
+                $overrunScheduledTicks = 0L
+                $overrunMissedTicks = 0L
+                $overrunObservedTicks = 0L
+                $terminalPermitTickValid = [Int64]::TryParse(
+                    [string]$terminal.terminal_permit_final_checked_monotonic_ticks,
+                    [ref]$terminalPermitCheckedTicks
+                )
+                $overrunTimingValid = (
+                    [Int64]::TryParse(
+                        [string]$terminalContextOverrun.scheduled_monotonic_ticks,
+                        [ref]$overrunScheduledTicks
+                    ) -and
+                    [Int64]::TryParse(
+                        [string]$terminalContextOverrun.missed_interval_deadline_ticks,
+                        [ref]$overrunMissedTicks
+                    ) -and
+                    [Int64]::TryParse(
+                        [string]$terminalContextOverrun.observed_monotonic_ticks,
+                        [ref]$overrunObservedTicks
+                    )
+                )
+                $expectedTerminalTransitionBindingSha256 = Get-Sha256Hex -Bytes (
+                    ConvertTo-CanonicalBytes -Value ([ordered]@{
+                        authorization_envelope_sha256 = $authorizationEnvelopeSha256
+                        authorization_id = [string]$terminal.authorization_id
+                        authorization_payload_sha256 = $payloadSha256
+                        capacity_contract_sha256 = [string]$capacityPreflight.Sha256
+                        child_process_creation_filetime_utc = [string]$terminalContextDeadline.child_process_creation_filetime_utc
+                        child_process_id = [int]$terminalContextDeadline.child_process_id
+                        child_process_image_path = [string]$terminalContextDeadline.child_process_image_path
+                        child_ready_sha256 = $terminalContextChildReadySha256
+                        command_binding_sha256 = [string]$terminalContextDeadline.command_binding_sha256
+                        command_complete_sha256 = "NONE"
+                        command_deadline_issued_monotonic_ticks = [string]$terminalContextDeadline.issued_monotonic_ticks
+                        command_deadline_monotonic_ticks = [string]$terminalContextDeadline.deadline_monotonic_ticks
+                        command_deadline_sha256 = $terminalContextDeadlineSha256
+                        command_descriptor_sha256 = [string]$terminalContextDeadline.command_descriptor_sha256
+                        command_ordinal = $terminalContextOrdinal
+                        command_output_sha256 = "NONE"
+                        gate_sequence = [int]$terminal.terminal_permit_gate_sequence
+                        lease_binding_state = "CONSUMED"
+                        lease_consumed_sha256 = $terminalContextConsumedSha256
+                        lease_sha256 = $terminalContextLeaseSha256
+                        monitor_overrun_admission_monotonic_ticks = [string]$terminal.terminal_permit_final_checked_monotonic_ticks
+                        monitor_overrun_evidence_name = [System.IO.Path]::GetFileName($terminalContextOverrunPath)
+                        monitor_overrun_evidence_sha256 = $terminalContextOverrunSha256
+                        next_command_binding_sha256 = "NONE"
+                        stage = "MONITOR_OVERRUN_PUBLICATION_ADMISSION"
+                        transition = "COMMIT_MONITOR_OVERRUN"
+                    })
+                )
+                (
+                    $terminal.terminal_permit_consumed -eq $true -and
+                    $terminalPermitTickValid -and
+                    $terminalPermitCheckedTicks -gt [long]$terminalContextDeadline.issued_monotonic_ticks -and
+                    $terminalPermitCheckedTicks -lt [long]$terminalContextDeadline.deadline_monotonic_ticks -and
+                    $terminal.terminal_permit_gate_sequence -eq 2 -and
+                    $terminal.terminal_permit_transition_binding_sha256 -ceq
+                        $expectedTerminalTransitionBindingSha256 -and
+                    $terminalContextChildReadySha256 -ceq [string]$terminalContextDeadline.child_ready_sha256 -and
+                    $terminalContextOverrunSha256 -ceq (Get-Sha256Hex -Bytes (
+                        ConvertTo-CanonicalBytes -Value $terminalContextOverrun
+                    )) -and
+                    $terminalContextOverrun.schema -ceq "mrie.ir_s1_monitor_overrun.v6" -and
+                    $terminalContextOverrun.authorization_id -ceq [string]$terminal.authorization_id -and
+                    $terminalContextOverrun.authorization_envelope_sha256 -ceq $authorizationEnvelopeSha256 -and
+                    $terminalContextOverrun.authorization_payload_sha256 -ceq $payloadSha256 -and
+                    $terminalContextOverrun.capacity_contract_sha256 -ceq [string]$capacityPreflight.Sha256 -and
+                    $terminalContextOverrun.active_processes_at_terminal_observation -eq 0 -and
+                    $terminalContextOverrun.cadence_milliseconds -eq $continuousCadenceMilliseconds -and
+                    $terminalContextOverrun.cadence_ticks -ceq [string]$capacityPreflight.Contract.cadence_ticks -and
+                    $terminalContextOverrun.command_deadline_monotonic_ticks -ceq [string]$terminalContextDeadline.deadline_monotonic_ticks -and
+                    $terminalContextOverrun.command_deadline_sha256 -ceq $terminalContextDeadlineSha256 -and
+                    $terminalContextOverrun.command_ordinal -eq 1 -and
+                    $terminalContextOverrun.deadline_precedence_checked -eq $true -and
+                    $terminalContextOverrun.fixture_child_terminated -eq $true -and
+                    $terminalContextOverrun.last_admitted_cadence_sequence -eq $capacitySamplesPerBatch -and
+                    $overrunTimingValid -and
+                    $overrunScheduledTicks -gt 0 -and
+                    $overrunMissedTicks -eq ($overrunScheduledTicks + [long]$capacityPreflight.Contract.cadence_ticks) -and
+                    $overrunObservedTicks -ge $overrunMissedTicks -and
+                    $overrunObservedTicks -lt [long]$terminalContextDeadline.deadline_monotonic_ticks -and
+                    $terminalContextOverrun.observed_terminal_signal -ceq "CHILD_EXITED" -and
+                    $terminalContextOverrun.sample_admitted -eq $false -and
+                    $terminalContextOverrun.termination_exit_code -eq 409
+                )
+            }
+        }
+        "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"
+    }
     else {
         "FRESH_PERMIT_CONSUMED"
     }
     $expectedTerminalCompetingOutcome = if ($timeoutScenario) { "TIMEOUT" } else { "NONE" }
-    $terminalPermitShapeValid = if ($expectedTerminalPermitDisposition -ceq "FRESH_PERMIT_CONSUMED") {
+    $terminalPermitShapeValid = if (
+        $expectedTerminalPermitDisposition -ceq "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"
+    ) {
+        [bool]$monitorOverrunTerminalPermitShapeValid
+    }
+    elseif ($expectedTerminalPermitDisposition -ceq "FRESH_PERMIT_CONSUMED") {
         $terminalPermitCheckedTicks = 0L
         $terminalDeadlinePaths = @(
             [System.IO.Directory]::GetFiles(
@@ -3991,7 +4506,7 @@ try {
         "EXACT_INSTANCES_REMOVED"
     }
     if (
-        $terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v6" -or
+        $terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v7" -or
         $terminal.authorization_id -cne $RehearsalId -or
         $terminal.authorization_envelope_sha256 -cne $authorizationEnvelopeSha256 -or
         $terminal.authorization_payload_sha256 -cne $payloadSha256 -or
@@ -4317,7 +4832,7 @@ catch {
     }
     if ($null -ne $brokerProcess -and -not $brokerProcess.HasExited) {
         try {
-            if (-not $brokerProcess.WaitForExit(5000)) {
+            if (-not $brokerProcess.WaitForExit($failurePublicationExitBudgetMilliseconds)) {
                 $brokerProcess.Kill()
                 $brokerProcess.WaitForExit()
             }
@@ -4448,6 +4963,14 @@ finally {
     }
     if ($null -ne $jobHandle) {
         $jobHandle.Dispose()
+    }
+    if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {
+        $script:pendingCreateOnceRecoveryIdentity.Dispose()
+    }
+    foreach ($recoveryIdentity in @($script:createOnceRecoveryIdentities)) {
+        if ($null -ne $recoveryIdentity) {
+            $recoveryIdentity.Dispose()
+        }
     }
     foreach ($entry in @($script:pathIdentityRegistry.Values)) {
         if ($null -ne $entry.Identity) {

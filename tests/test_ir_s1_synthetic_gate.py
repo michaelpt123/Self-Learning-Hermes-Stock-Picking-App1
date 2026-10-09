@@ -34,6 +34,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_57_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_58_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_59_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_60_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -437,13 +438,14 @@ $expectedUnexpectedArgumentGuard = @(
 ) -join "`n"
 $expectedTypes = @(
     "IfStatementAst",
+    "IfStatementAst",
     "AssignmentStatementAst",
     "IfStatementAst",
     "IfStatementAst",
     "IfStatementAst",
     "IfStatementAst"
 )
-if ($anchorIndex -ne 73 -or ($anchorIndex + 7) -ge $statements.Count) {
+if ($anchorIndex -ne 76 -or ($anchorIndex + 8) -ge $statements.Count) {
     $state = "INEXACT"
 }
 else {
@@ -476,10 +478,13 @@ else {
         '$syntheticChildPath|$reportsPath|$boundaryBase|$utf8|$maxRecordBytes|' +
         '$maxGoverningIdentityBytes|$commandMaximumDurationMilliseconds|' +
         '$firstCommandReadinessTimeoutMilliseconds|' +
-        '$jobReconciliationTimeoutMilliseconds|$commandDescriptorSchema|' +
+        '$jobReconciliationTimeoutMilliseconds|' +
+        '$monitorOverrunReconciliationTimeoutMilliseconds|' +
+        '$failurePublicationExitBudgetMilliseconds|$commandDescriptorSchema|' +
         '$deadlineTransitionPermitSchema|$childIdentityScheme|' +
         '$frozenCommandProfileId|$frozenCommandCreationFlags|' +
-        '$shortFixtureDeadlineMilliseconds|$timeoutScenarioRegistrySha256|' +
+        '$shortFixtureDeadlineMilliseconds|' +
+        '$batchFlushFixtureDeadlineMilliseconds|$timeoutScenarioRegistrySha256|' +
         '$timeoutScenarios|$shortFixtureDeadlineScenarios|' +
         '$continuousCadenceMilliseconds|$capacityMaximumCommands|' +
         '$capacityMaximumSamplesPerCommand|$capacityMaximumSamplesTotal|' +
@@ -543,7 +548,7 @@ else {
             $state = "INEXACT"
         }
     }
-    $following = $statements[$anchorIndex + 7]
+    $following = $statements[$anchorIndex + 8]
     if (
         $following -isnot [System.Management.Automation.Language.FunctionDefinitionAst] -or
         $following.Name -cne "Assert-NoReparseChain"
@@ -585,6 +590,7 @@ $expectedCommandTexts = @(
 )
 $expectedBinaryTexts = @(
     '$UnexpectedArguments.Count -ne 0',
+    '$Scenario -ceq "batch_flush_deadline_crossing"',
     '$Scenario -in $shortFixtureDeadlineScenarios',
     '$Scenario -in $shortFixtureDeadlineScenarios'
 )
@@ -604,7 +610,7 @@ $definedVariables = @(
     "true",
     "null"
 )
-if ($anchorIndex -eq 73) {
+if ($anchorIndex -eq 75) {
     for ($index = 0; $index -le $anchorIndex; $index++) {
         $statement = $statements[$index]
         $statementNodes = @(
@@ -646,7 +652,7 @@ $assignmentNodes = @(
             $_ -is [System.Management.Automation.Language.AssignmentStatementAst]
         }
 )
-if ($assignmentNodes.Count -ne 72) {
+if ($assignmentNodes.Count -ne 74) {
     $state = "INEXACT"
 }
 
@@ -656,13 +662,13 @@ $ifStatements = @(
         Sort-Object { $_.Extent.StartOffset }
 )
 $durationIfStatements = @(
-    $statements[55].FindAll(
+    $statements[57].FindAll(
         { param($node) $node -is [System.Management.Automation.Language.IfStatementAst] },
         $true
     )
 )
 $policyIfStatements = @(
-    $statements[56].FindAll(
+    $statements[58].FindAll(
         { param($node) $node -is [System.Management.Automation.Language.IfStatementAst] },
         $true
     )
@@ -779,16 +785,16 @@ EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synt
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
-        212886,
-        "C8E723F443AE422C1EBB5E57F76D99383A7D8F10AC9E89D83D319DF664B4949F",
+        240891,
+        "7B5D4C24DF849CE4CC9AC740F36C8D35D6E4B44A9F7D88F9A4C18EE52C1303DF",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
-        373878,
-        "F63D1A60723F9D4D24994E1A94C1FB9B6A77C2A9A57CAC62039B2A3E5BA4E857",
+        426633,
+        "F3775F4F81652F8155A81E09142FD802426E9B266DED91968E8E9E3F46DF729D",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        275070,
-        "63C87C6ABBA81488E48D1207752D2D17F6E28BE615B377C85FC6D933815C8E71",
+        372254,
+        "781136569FD4BF4D300D9CAE774BE23BDE12EB26DCC6A5557C23C4D82DE685A8",
     ),
 }
 
@@ -796,8 +802,8 @@ FROZEN_CORE_IDENTITIES = {
 def _entry_allowlist(security_script: str, relative_path: str) -> tuple[str, ...]:
     reviewed_path = relative_path.replace("/", "\\")
     expected_command_count = {
-        "scripts/invoke_ir_r1_offline_verification.ps1": 38,
-        "scripts/ir_r1_no_egress_broker.ps1": 79,
+        "scripts/invoke_ir_r1_offline_verification.ps1": 37,
+        "scripts/ir_r1_no_egress_broker.ps1": 80,
     }[relative_path]
     entry_contract = re.search(
         rf'Path = Join-Path \$projectRoot "{re.escape(reviewed_path)}"'
@@ -1022,14 +1028,22 @@ def _runtime_path_guard_contract_state(coordinator_source: str) -> str:
     start = coordinator_source.index(start_marker) + len(start_marker)
     end = coordinator_source.index(end_marker, start)
     reviewed_prefix = coordinator_source[:end].encode("utf-8")
-    if len(reviewed_prefix) != 7174:
+    if len(reviewed_prefix) != 7909:
         return "INEXACT"
     if hashlib.sha256(reviewed_prefix).hexdigest().upper() != (
-        "3D8E011CC91411FE1E91A3129F3209DDFAB9B20BA8EA407A5EB6D6609F479380"
+        "4B77894CF46DB4A2DF23CB4FC0F59AEBACAFC1E1DDA4B94EE7569C5BF5296C1D"
     ):
         return "INEXACT"
     actual = coordinator_source[start:end]
     expected = r"""
+if (
+    $failurePublicationExitBudgetMilliseconds -ne
+        ($monitorOverrunReconciliationTimeoutMilliseconds +
+            (2 * $jobReconciliationTimeoutMilliseconds) + 2000) -or
+    $failurePublicationExitBudgetMilliseconds -le $jobReconciliationTimeoutMilliseconds
+) {
+    throw "The failure-publication exit budget is inconsistent."
+}
 if ($projectRoot -cne $expectedRoot) {
     throw "MRIE root mismatch."
 }
@@ -1071,10 +1085,10 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     except SyntaxError:
         return False
     module_ast_bytes = ast.dump(tree).encode("utf-8")
-    if len(module_ast_bytes) != 724008:
+    if len(module_ast_bytes) != 883593:
         return False
     if hashlib.sha256(module_ast_bytes).hexdigest().upper() != (
-        "953E31A1DF913F951D7956E3637EDE8697A4B99BBE574AAE14377CF028BD93F3"
+        "3D5849B13E7F1EB740775950A21DEF1454932CABB1130C5EFB5BBCC16A1ADBE2"
     ):
         return False
     return _parent_death_cleanup_structure_is_exact(tree)
@@ -1175,7 +1189,8 @@ A:ROOT A:COORDINATOR A:BROKER A:BOUNDARY_BASE A:WINDOWS_ROOT A:POWERSHELL A:COMM
 A:GOVERNING_IDENTITY_PATHS A:SCENARIOS A:COMMAND_MAXIMUM_DURATION_MILLISECONDS
 A:FIRST_COMMAND_READINESS_TIMEOUT_MILLISECONDS A:JOB_RECONCILIATION_TIMEOUT_MILLISECONDS
 A:COMMAND_DESCRIPTOR_SCHEMA A:DEADLINE_TRANSITION_PERMIT_SCHEMA A:CHILD_IDENTITY_SCHEME
-A:SHORT_FIXTURE_DEADLINE_MILLISECONDS A:TIMEOUT_SCENARIO_REGISTRY
+A:SHORT_FIXTURE_DEADLINE_MILLISECONDS A:BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS
+A:TIMEOUT_SCENARIO_REGISTRY
 A:TIMEOUT_SCENARIO_REGISTRY_SHA256 A:TIMEOUT_SCENARIOS
 A:SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY A:SHORT_FIXTURE_DEADLINE_SCENARIOS
 A:CAPACITY_MAXIMUM_COMMANDS A:CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
@@ -1253,7 +1268,7 @@ F:test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state
     module_binding_names = tuple(
         item.split(":", maxsplit=1)[1] for item in actual_module_binding_surface
     )
-    if len(module_binding_names) != 151 or len(set(module_binding_names)) != 151:
+    if len(module_binding_names) != 152 or len(set(module_binding_names)) != 152:
         return False
     if any(isinstance(node, (ast.Global, ast.Nonlocal, ast.NamedExpr)) for node in ast.walk(tree)):
         return False
@@ -1349,10 +1364,10 @@ def _capacity_contract() -> dict[str, Any]:
     assert ctypes.windll.kernel32.QueryPerformanceFrequency(ctypes.byref(frequency))
     assert frequency.value > 0
     deadline_ticks = (COMMAND_MAXIMUM_DURATION_MILLISECONDS * frequency.value + 999) // 1000
-    cadence_ticks = (50 * frequency.value + 999) // 1000
+    cadence_ticks = (500 * frequency.value + 999) // 1000
     calculated_samples = 1 + (deadline_ticks - 1) // cadence_ticks
     assert calculated_samples <= CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
-    return {'aggregate_supervisory_handle_cap': 288, 'auxiliary_handle_cap_per_process': 16, 'cadence_milliseconds': 50, 'cadence_ticks': str(cadence_ticks), 'calculated_broker_retained_identity_max': CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX, 'calculated_evidence_bytes': CAPACITY_CALCULATED_EVIDENCE_BYTES, 'calculated_max_samples_per_command': calculated_samples, 'capacity_fixture_aggregate_handle_peak_with_auxiliary': CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY, 'capacity_fixture_broker_retained_identity_peak': CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK, 'capacity_fixture_coordinator_retained_identity_peak': CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK, 'capacity_fixture_final_json_records': CAPACITY_FIXTURE_FINAL_JSON_RECORDS, 'capacity_fixture_final_phase_byte_bound': CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND, 'capacity_fixture_inventory_members': CAPACITY_FIXTURE_INVENTORY_MEMBERS, 'capacity_fixture_samples_per_command': CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND, 'capacity_fixture_total_batches': CAPACITY_MAXIMUM_BATCHES_TOTAL, 'capacity_fixture_total_samples': CAPACITY_MAXIMUM_SAMPLES_TOTAL, 'command_deadline_milliseconds': COMMAND_MAXIMUM_DURATION_MILLISECONDS, 'command_deadline_ticks': str(deadline_ticks), 'fixed_preinventory_records': CAPACITY_FIXED_PREINVENTORY_RECORDS, 'hard_evidence_byte_ceiling': CAPACITY_HARD_EVIDENCE_BYTE_CEILING, 'hard_path_characters': CAPACITY_HARD_PATH_CHARACTERS, 'hard_root_entry_cap': CAPACITY_HARD_ROOT_ENTRY_CAP, 'half_open_cadence_formula': '1+floor((D-1)/C)', 'inventory_fixed_bytes': 1024, 'inventory_item_max_bytes': 640, 'inventory_max_bytes': 58073, 'maximum_batches_per_command': CAPACITY_MAXIMUM_BATCHES_PER_COMMAND, 'maximum_batches_total': CAPACITY_MAXIMUM_BATCHES_TOTAL, 'maximum_commands': CAPACITY_MAXIMUM_COMMANDS, 'maximum_derived_path_characters': CAPACITY_MAXIMUM_DERIVED_PATH_CHARACTERS, 'maximum_final_json_records': CAPACITY_MAXIMUM_FINAL_JSON_RECORDS, 'maximum_inventory_members': CAPACITY_MAXIMUM_INVENTORY_MEMBERS, 'maximum_samples_per_batch': CAPACITY_SAMPLES_PER_BATCH, 'maximum_samples_per_command': CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND, 'maximum_samples_total': CAPACITY_MAXIMUM_SAMPLES_TOTAL, 'maximum_state_root_characters': CAPACITY_MAXIMUM_STATE_ROOT_CHARACTERS, 'monotonic_frequency': str(frequency.value), 'publication_stages': ['PRE_INVENTORY', 'INVENTORY_SEALING', 'INVENTORY_SEALED', 'TERMINAL_WRITING', 'TERMINAL_WRITTEN', 'OUTPUT_WRITTEN'], 'record_max_bytes': 65536, 'retained_identity_cap_per_process': 128, 'sample_max_bytes': 4096, 'sample_batch_fixed_bytes': 2048, 'sample_batch_max_bytes': 43018, 'schema': 'mrie.ir_s1_capacity_contract.v3', 'timeout_record_max_bytes': 8192, 'timeout_tail_max_bytes': 45065}
+    return {'aggregate_supervisory_handle_cap': 288, 'auxiliary_handle_cap_per_process': 16, 'cadence_milliseconds': 500, 'cadence_ticks': str(cadence_ticks), 'calculated_broker_retained_identity_max': CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX, 'calculated_evidence_bytes': CAPACITY_CALCULATED_EVIDENCE_BYTES, 'calculated_max_samples_per_command': calculated_samples, 'capacity_fixture_aggregate_handle_peak_with_auxiliary': CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY, 'capacity_fixture_broker_retained_identity_peak': CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK, 'capacity_fixture_coordinator_retained_identity_peak': CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK, 'capacity_fixture_final_json_records': CAPACITY_FIXTURE_FINAL_JSON_RECORDS, 'capacity_fixture_final_phase_byte_bound': CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND, 'capacity_fixture_inventory_members': CAPACITY_FIXTURE_INVENTORY_MEMBERS, 'capacity_fixture_samples_per_command': CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND, 'capacity_fixture_total_batches': CAPACITY_MAXIMUM_BATCHES_TOTAL, 'capacity_fixture_total_samples': CAPACITY_MAXIMUM_SAMPLES_TOTAL, 'command_deadline_milliseconds': COMMAND_MAXIMUM_DURATION_MILLISECONDS, 'command_deadline_ticks': str(deadline_ticks), 'fixed_preinventory_records': CAPACITY_FIXED_PREINVENTORY_RECORDS, 'hard_evidence_byte_ceiling': CAPACITY_HARD_EVIDENCE_BYTE_CEILING, 'hard_path_characters': CAPACITY_HARD_PATH_CHARACTERS, 'hard_root_entry_cap': CAPACITY_HARD_ROOT_ENTRY_CAP, 'half_open_cadence_formula': '1+floor((D-1)/C)', 'inventory_fixed_bytes': 1024, 'inventory_item_max_bytes': 640, 'inventory_max_bytes': 58073, 'maximum_batches_per_command': CAPACITY_MAXIMUM_BATCHES_PER_COMMAND, 'maximum_batches_total': CAPACITY_MAXIMUM_BATCHES_TOTAL, 'maximum_commands': CAPACITY_MAXIMUM_COMMANDS, 'maximum_derived_path_characters': CAPACITY_MAXIMUM_DERIVED_PATH_CHARACTERS, 'maximum_final_json_records': CAPACITY_MAXIMUM_FINAL_JSON_RECORDS, 'maximum_inventory_members': CAPACITY_MAXIMUM_INVENTORY_MEMBERS, 'maximum_samples_per_batch': CAPACITY_SAMPLES_PER_BATCH, 'maximum_samples_per_command': CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND, 'maximum_samples_total': CAPACITY_MAXIMUM_SAMPLES_TOTAL, 'maximum_state_root_characters': CAPACITY_MAXIMUM_STATE_ROOT_CHARACTERS, 'monotonic_frequency': str(frequency.value), 'publication_stages': ['PRE_INVENTORY', 'INVENTORY_SEALING', 'INVENTORY_SEALED', 'TERMINAL_WRITING', 'TERMINAL_WRITTEN', 'OUTPUT_WRITTEN'], 'record_max_bytes': 65536, 'retained_identity_cap_per_process': 128, 'sample_max_bytes': 4096, 'sample_batch_fixed_bytes': 2048, 'sample_batch_max_bytes': 43018, 'schema': 'mrie.ir_s1_capacity_contract.v3', 'timeout_record_max_bytes': 8192, 'timeout_tail_max_bytes': 45065}
 def _governing_identities() -> list[dict[str, Any]]:
     identities: list[dict[str, Any]] = []
     roles: list[str] = []
@@ -1374,7 +1389,8 @@ def _payload(rehearsal_id: str, scenario: str) -> dict[str, Any]:
     governing_identities = _governing_identities()
     governing_identity_manifest = {'identities': governing_identities, 'schema': 'mrie.ir_s1_governing_identity_manifest.v1'}
     shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
-    return {'authorization_id': rehearsal_id, 'broker_relative_path': 'scripts/ir_r1_no_egress_broker.ps1', 'capacity_contract_sha256': hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper(), 'child_identity_scheme': CHILD_IDENTITY_SCHEME, 'command_descriptor_schema': COMMAND_DESCRIPTOR_SCHEMA, 'command_deadline_duration_milliseconds': SHORT_FIXTURE_DEADLINE_MILLISECONDS if shorter_fixture else COMMAND_MAXIMUM_DURATION_MILLISECONDS, 'command_deadline_policy': 'AUTHORIZED_SHORTER_FIXTURE' if shorter_fixture else 'UNIVERSAL_MAXIMUM', 'command_maximum_duration_milliseconds': COMMAND_MAXIMUM_DURATION_MILLISECONDS, 'coordinator_relative_path': 'scripts/invoke_ir_r1_offline_verification.ps1', 'deadline_transition_permit_schema': DEADLINE_TRANSITION_PERMIT_SCHEMA, 'first_command_readiness_timeout_milliseconds': FIRST_COMMAND_READINESS_TIMEOUT_MILLISECONDS, 'governing_identities': governing_identities, 'governing_identity_count': len(governing_identities), 'governing_identity_manifest_sha256': hashlib.sha256(_canonical_bytes(governing_identity_manifest)).hexdigest().upper(), 'mode': 'REHEARSE_TOOL', 'job_reconciliation_timeout_milliseconds': JOB_RECONCILIATION_TIMEOUT_MILLISECONDS, 'policy_backend': 'PROJECT_LOCAL_FAKE', 'proof_class': 'SYNTHETIC_ORCHESTRATION_ONLY', 'record_contract_count': len(record_contract_manifest['records']), 'record_contract_manifest_sha256': record_contract_sha256, 'record_contract_schema': 'mrie.ir_s1_record_contract_manifest.v3', 'record_max_bytes': 65536, 'scenario': scenario, 'schema': 'mrie.ir_s1_host_boundary_authorization_payload.v7'}
+    expected_deadline_duration = BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS if scenario == 'batch_flush_deadline_crossing' else SHORT_FIXTURE_DEADLINE_MILLISECONDS if shorter_fixture else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+    return {'authorization_id': rehearsal_id, 'broker_relative_path': 'scripts/ir_r1_no_egress_broker.ps1', 'capacity_contract_sha256': hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper(), 'child_identity_scheme': CHILD_IDENTITY_SCHEME, 'command_descriptor_schema': COMMAND_DESCRIPTOR_SCHEMA, 'command_deadline_duration_milliseconds': expected_deadline_duration, 'command_deadline_policy': 'AUTHORIZED_SHORTER_FIXTURE' if shorter_fixture else 'UNIVERSAL_MAXIMUM', 'command_maximum_duration_milliseconds': COMMAND_MAXIMUM_DURATION_MILLISECONDS, 'coordinator_relative_path': 'scripts/invoke_ir_r1_offline_verification.ps1', 'deadline_transition_permit_schema': DEADLINE_TRANSITION_PERMIT_SCHEMA, 'first_command_readiness_timeout_milliseconds': FIRST_COMMAND_READINESS_TIMEOUT_MILLISECONDS, 'governing_identities': governing_identities, 'governing_identity_count': len(governing_identities), 'governing_identity_manifest_sha256': hashlib.sha256(_canonical_bytes(governing_identity_manifest)).hexdigest().upper(), 'mode': 'REHEARSE_TOOL', 'job_reconciliation_timeout_milliseconds': JOB_RECONCILIATION_TIMEOUT_MILLISECONDS, 'policy_backend': 'PROJECT_LOCAL_FAKE', 'proof_class': 'SYNTHETIC_ORCHESTRATION_ONLY', 'record_contract_count': len(record_contract_manifest['records']), 'record_contract_manifest_sha256': record_contract_sha256, 'record_contract_schema': 'mrie.ir_s1_record_contract_manifest.v3', 'record_max_bytes': 65536, 'scenario': scenario, 'schema': 'mrie.ir_s1_host_boundary_authorization_payload.v7'}
 def _state_root(rehearsal_id: str, scenario: str) -> Path:
     encoded = _canonical_bytes(_payload(rehearsal_id, scenario))
     digest = hashlib.sha256(encoded).hexdigest()
@@ -1856,7 +1872,7 @@ def _assert_output_slot_claims(state_root: Path, terminal: dict[str, Any]) -> No
     assert len(terminal_registry) == 2556
     assert hashlib.sha256(terminal_registry).hexdigest().upper() == '3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0'
     _assert_authorization_binding(state_root, terminal)
-    assert terminal['schema'] == 'mrie.ir_s1_boundary_tool_rehearsal.v6'
+    assert terminal['schema'] == 'mrie.ir_s1_boundary_tool_rehearsal.v7'
     assert terminal['mode'] == 'REHEARSE_TOOL'
     assert terminal['scenario'] == scenario
     assert terminal['status'] == 'PASS_SYNTHETIC'
@@ -1915,7 +1931,7 @@ def _assert_output_slot_claims(state_root: Path, terminal: dict[str, Any]) -> No
     assert terminal['total_continuous_batches'] == expected_batch_count
     assert terminal['total_continuous_samples'] == expected_sample_count
     shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
-    assert terminal['command_deadline_duration_milliseconds'] == (SHORT_FIXTURE_DEADLINE_MILLISECONDS if shorter_fixture else COMMAND_MAXIMUM_DURATION_MILLISECONDS)
+    assert terminal['command_deadline_duration_milliseconds'] == (BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS if scenario == 'batch_flush_deadline_crossing' else SHORT_FIXTURE_DEADLINE_MILLISECONDS if shorter_fixture else COMMAND_MAXIMUM_DURATION_MILLISECONDS)
     assert terminal['command_deadline_policy'] == ('AUTHORIZED_SHORTER_FIXTURE' if shorter_fixture else 'UNIVERSAL_MAXIMUM')
     assert terminal['command_maximum_duration_milliseconds'] == COMMAND_MAXIMUM_DURATION_MILLISECONDS
     assert terminal['host_boundary_authority_state'] == 'NOT_GRANTED'
@@ -1931,11 +1947,64 @@ def _assert_output_slot_claims(state_root: Path, terminal: dict[str, Any]) -> No
     assert terminal['job_kill_on_close'] is True
     assert terminal['job_breakaway_allowed'] is False
     no_command_context = scenario in {'mutate_then_throw', 'stale_state', 'parent_death_before_barrier', 'parent_death_after_barrier'}
-    expected_terminal_disposition = 'TIMEOUT_PRECEDENCE' if scenario in TIMEOUT_SCENARIOS else 'NOT_APPLICABLE_NO_COMMAND_CONTEXT' if no_command_context else 'FRESH_PERMIT_CONSUMED'
+    expected_terminal_disposition = 'TIMEOUT_PRECEDENCE' if scenario in TIMEOUT_SCENARIOS else 'MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT' if scenario == 'monitor_overrun' else 'NOT_APPLICABLE_NO_COMMAND_CONTEXT' if no_command_context else 'FRESH_PERMIT_CONSUMED'
     assert terminal['terminal_permit_disposition'] == expected_terminal_disposition
-    assert terminal['terminal_permit_consumed'] is (terminal['terminal_permit_disposition'] == 'FRESH_PERMIT_CONSUMED')
+    assert terminal['terminal_permit_consumed'] is (terminal['terminal_permit_disposition'] in {'FRESH_PERMIT_CONSUMED', 'MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT'})
     assert terminal['terminal_competing_outcome'] == ('TIMEOUT' if scenario in TIMEOUT_SCENARIOS else 'NONE')
-    if terminal['terminal_permit_disposition'] != 'FRESH_PERMIT_CONSUMED':
+    if terminal['terminal_permit_disposition'] == 'MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT':
+        terminal_permit_checked_ticks = int(terminal['terminal_permit_final_checked_monotonic_ticks'])
+        deadline_paths = sorted(state_root.glob('command-deadline-*.json'))
+        assert len(deadline_paths) == 1
+        deadline_path = deadline_paths[0]
+        deadline = _read_json(deadline_path)
+        ordinal = int(deadline['command_ordinal'])
+        suffix = f'{ordinal:04d}'
+        child_ready_path = state_root / f'child-ready-{suffix}.json'
+        lease_path = state_root / f'start-lease-{suffix}.json'
+        consumed_path = state_root / f'lease-consumed-{suffix}.json'
+        overrun_path = state_root / f'monitor-overrun-observed-{suffix}.json'
+        assert ordinal == 1
+        assert child_ready_path.is_file()
+        assert lease_path.is_file()
+        assert consumed_path.is_file()
+        assert overrun_path.is_file()
+        assert not (state_root / f'command-timeout-observed-{suffix}.json').exists()
+        assert not (state_root / f'command-output-{suffix}.json').exists()
+        assert not (state_root / f'command-complete-{suffix}.json').exists()
+        authorization = _authorization_binding(state_root)
+        expected_terminal_transition_binding = {
+            'authorization_envelope_sha256': authorization['authorization_envelope_sha256'],
+            'authorization_id': authorization['authorization_id'],
+            'authorization_payload_sha256': authorization['authorization_payload_sha256'],
+            'capacity_contract_sha256': hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper(),
+            'child_process_creation_filetime_utc': deadline['child_process_creation_filetime_utc'],
+            'child_process_id': deadline['child_process_id'],
+            'child_process_image_path': deadline['child_process_image_path'],
+            'child_ready_sha256': hashlib.sha256(child_ready_path.read_bytes()).hexdigest().upper(),
+            'command_binding_sha256': deadline['command_binding_sha256'],
+            'command_complete_sha256': 'NONE',
+            'command_deadline_issued_monotonic_ticks': deadline['issued_monotonic_ticks'],
+            'command_deadline_monotonic_ticks': deadline['deadline_monotonic_ticks'],
+            'command_deadline_sha256': hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper(),
+            'command_descriptor_sha256': deadline['command_descriptor_sha256'],
+            'command_ordinal': ordinal,
+            'command_output_sha256': 'NONE',
+            'gate_sequence': terminal['terminal_permit_gate_sequence'],
+            'lease_binding_state': 'CONSUMED',
+            'lease_consumed_sha256': hashlib.sha256(consumed_path.read_bytes()).hexdigest().upper(),
+            'lease_sha256': hashlib.sha256(lease_path.read_bytes()).hexdigest().upper(),
+            'monitor_overrun_admission_monotonic_ticks': terminal['terminal_permit_final_checked_monotonic_ticks'],
+            'monitor_overrun_evidence_name': overrun_path.name,
+            'monitor_overrun_evidence_sha256': hashlib.sha256(overrun_path.read_bytes()).hexdigest().upper(),
+            'next_command_binding_sha256': 'NONE',
+            'stage': 'MONITOR_OVERRUN_PUBLICATION_ADMISSION',
+            'transition': 'COMMIT_MONITOR_OVERRUN',
+        }
+        assert terminal_permit_checked_ticks > int(deadline['issued_monotonic_ticks'])
+        assert terminal_permit_checked_ticks < int(deadline['deadline_monotonic_ticks'])
+        assert terminal['terminal_permit_gate_sequence'] == 2
+        assert terminal['terminal_permit_transition_binding_sha256'] == hashlib.sha256(_canonical_bytes(expected_terminal_transition_binding)).hexdigest().upper()
+    elif terminal['terminal_permit_disposition'] != 'FRESH_PERMIT_CONSUMED':
         assert terminal['terminal_permit_final_checked_monotonic_ticks'] == 'NONE'
         assert terminal['terminal_permit_gate_sequence'] == 0
         assert terminal['terminal_permit_transition_binding_sha256'] == 'NONE'
@@ -2116,7 +2185,7 @@ def test_parent_death_terminates_job_then_cleans_exact_fake_state(scenario: str,
             "_assert_output_slot_claims",
         ),
     )
-    if len("\n".join(expected_governed_source_chunks).encode("utf-8")) != 58219:
+    if len("\n".join(expected_governed_source_chunks).encode("utf-8")) != 62351:
         return False
     expected_governed_name_set = frozenset(expected_governed_function_names)
     if len(expected_governed_name_set) != 31:
@@ -2253,6 +2322,7 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
         assert overrun['schema'] == 'mrie.ir_s1_monitor_overrun.v6'
         assert overrun['capacity_contract_sha256'] == hashlib.sha256(_canonical_bytes(_capacity_contract())).hexdigest().upper()
         assert overrun['command_ordinal'] == 1
+        assert overrun['cadence_milliseconds'] == 500
         assert overrun['command_deadline_sha256'] == hashlib.sha256(deadline_path.read_bytes()).hexdigest().upper()
         assert overrun['last_admitted_cadence_sequence'] == global_sample_sequence
         assert overrun['deadline_precedence_checked'] is True
@@ -2522,7 +2592,7 @@ def _assert_bounded_failure(
     assert deadline['child_process_image_path'] == child_ready['process_image_path']
     assert deadline['command_binding_sha256'] == hashlib.sha256(_canonical_bytes(expected_binding)).hexdigest().upper()
     shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
-    expected_duration = SHORT_FIXTURE_DEADLINE_MILLISECONDS if shorter_fixture else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+    expected_duration = BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS if scenario == 'batch_flush_deadline_crossing' else SHORT_FIXTURE_DEADLINE_MILLISECONDS if shorter_fixture else COMMAND_MAXIMUM_DURATION_MILLISECONDS
     expected_policy = 'AUTHORIZED_SHORTER_FIXTURE' if shorter_fixture else 'UNIVERSAL_MAXIMUM'
     assert deadline['command_deadline_duration_milliseconds'] == expected_duration
     assert deadline['command_deadline_policy'] == expected_policy
@@ -2835,11 +2905,11 @@ def _assert_output_manifest(state_root: Path, captured_stdout: bytes) -> None:
     compact_contract = _canonical_bytes([list(specification) for specification in RECORD_CONTRACT_SPECIFICATIONS])
     assert len(RECORD_CONTRACT_SPECIFICATIONS) == 41
     assert len(compact_contract) == 5076
-    assert hashlib.sha256(compact_contract).hexdigest().upper() == 'F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F'
+    assert hashlib.sha256(compact_contract).hexdigest().upper() == 'A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD'
     expanded_contract = _canonical_bytes(_record_contract_manifest())
     expanded_sha256 = hashlib.sha256(expanded_contract).hexdigest().upper()
     assert len(expanded_contract) == 10848
-    assert expanded_sha256 == '7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC'
+    assert expanded_sha256 == '0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6'
     assert expanded_sha256 != '0F579F4BEFF6A1D83EAF830851E591AA9C77302ED02BBE50B392927F16B96825'
     timeout_registry = _canonical_bytes(list(TIMEOUT_SCENARIO_REGISTRY))
     assert len(timeout_registry) == 276
@@ -3127,7 +3197,7 @@ def test_invariant_specific_broker_failures_are_bounded(scenario: str) -> None:
         assert set(descriptor) == COMMAND_DESCRIPTOR_KEYS
         assert descriptor['command_ordinal'] == 1
         assert descriptor['scenario'] == scenario
-        assert descriptor['arguments'][-1] == '[System.Threading.Thread]::Sleep(251)'
+        assert descriptor['arguments'][-1] == '[System.Threading.Thread]::Sleep(1501)'
         assert child_ready['command_descriptor_sha256'] != hashlib.sha256(_canonical_bytes(descriptor)).hexdigest().upper()
         assert not list(state_root.glob('command-deadline-*.json'))
         assert not list(state_root.glob('start-lease-*.json'))
@@ -3249,8 +3319,69 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
     assert 'if ($scenario -eq "command_timeout") {' not in broker
     assert "$commandMaximumDurationMilliseconds = 10000" in coordinator
     assert "$commandMaximumDurationMilliseconds = 10000" in broker
-    assert "$shortFixtureDeadlineMilliseconds = 1000" in coordinator
-    assert "$shortFixtureDeadlineMilliseconds = 1000" in broker
+    assert "$shortFixtureDeadlineMilliseconds = 2500" in coordinator
+    assert "$shortFixtureDeadlineMilliseconds = 2500" in broker
+    assert "$batchFlushFixtureDeadlineMilliseconds = 6000" in coordinator
+    assert "$batchFlushFixtureDeadlineMilliseconds = 6000" in broker
+    assert "$monitorOverrunForcedObservationMilliseconds = 5500" in broker
+    assert "$monitorOverrunReconciliationTimeoutMilliseconds = 1000" in broker
+    assert "$monitorOverrunPublicationReserveMilliseconds = 1000" in broker
+    assert "$monitorOverrunRequiredBudgetMilliseconds = 7500" in broker
+    assert "$continuousCadenceMilliseconds = 500" in coordinator
+    assert broker.count("$continuousCadenceMilliseconds = 500") == 2
+    assert (
+        "(($capacitySamplesPerBatch + 1) * $continuousCadenceMilliseconds)" in broker
+    )
+    assert broker.count("return (Write-MonitorOverrunEvidence `") == 6
+    assert broker.count(
+        "-BoundMilliseconds $monitorOverrunReconciliationTimeoutMilliseconds"
+    ) == 1
+    assert broker.count("-BoundMilliseconds $jobReconciliationTimeoutMilliseconds") == 3
+    assert "ExistingReconciliationReceipt" not in broker
+    for failure_detail in (
+        "MONITOR_OVERRUN_RECONCILIATION_BUDGET_EXHAUSTED",
+        "MONITOR_OVERRUN_PUBLICATION_BUDGET_EXHAUSTED",
+    ):
+        assert broker.count(f'$script:failureDetail = "{failure_detail}"') == 1
+    assert "MONITOR_OVERRUN_PUBLICATION_DEADLINE_EXHAUSTED" not in broker
+    assert (
+        '$sample.Outcome -cin @("TIMEOUT", "MONITOR_OVERRUN")' in broker
+    )
+    monitor_helper_start = broker.index("function Write-MonitorOverrunEvidence {")
+    timeout_result_start = broker.index("function New-CommandTimeoutResult {")
+    monitor_helper = broker[monitor_helper_start:timeout_result_start]
+    assert monitor_helper.index("$beforeOverrunReconciliationTicks = ") < monitor_helper.index(
+        "$overrunReconciliation = Invoke-TerminateFirstBoundedJobReconciliation"
+    )
+    assert monitor_helper.index("$afterOverrunReconciliationTicks = ") < monitor_helper.index(
+        "Write-CreateOnceJsonBeforeDeadline"
+    )
+    assert "-PublicationDeadlineTicks $CommandDeadlineTicks" in monitor_helper
+    assert 'if ($overrunPublication.Disposition -ceq "DEADLINE_REJECTED") {' in monitor_helper
+    assert (
+        'if ($overrunPublication.Disposition -cne "PUBLISHED_STRICT_RETAINED") {'
+        in monitor_helper
+    )
+    assert '$overrunContext.State = "MONITOR_OVERRUN_COMMITTED"' in monitor_helper
+    assert monitor_helper.index('$script:monitorOverrunDetected = $true') < monitor_helper.index(
+        '$overrunContext.State = "MONITOR_OVERRUN_COMMITTED"'
+    )
+    assert 'MONITOR_OVERRUN_PUBLICATION_ADMISSION_DEADLINE' in monitor_helper
+    assert monitor_helper.count("return New-CommandTimeoutResult `") == 4
+    assert "$afterOverrunPublicationTicks" not in broker
+    assert "MONITOR_OVERRUN_AFTER_PUBLICATION_DEADLINE" not in broker
+    assert (
+        '$monitorResult.Outcome -cnotin @("TIMEOUT", "MONITOR_OVERRUN") -and'
+        in broker
+    )
+    assert '"WINDOWS_POWERSHELL_SHORT_1500MS_V1"' in coordinator
+    assert '"WINDOWS_POWERSHELL_SHORT_1500MS_V1"' in broker
+    assert '"WINDOWS_POWERSHELL_OVERRUN_8000MS_V1"' in coordinator
+    assert '"WINDOWS_POWERSHELL_OVERRUN_8000MS_V1"' in broker
+    assert '"[System.Threading.Thread]::Sleep(1500)"' in coordinator
+    assert '"[System.Threading.Thread]::Sleep(1500)"' in broker
+    assert '"[System.Threading.Thread]::Sleep(8000)"' in coordinator
+    assert '"[System.Threading.Thread]::Sleep(8000)"' in broker
     for source in (coordinator, broker):
         assert '"command_timeout"' in source
         assert '"deadline_cadence_collision"' in source
@@ -3300,8 +3431,8 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
 
     for source in (coordinator, broker):
         assert "$compactRecordContractBytes.Length -ne 5076" in source
-        assert "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F" in source
-        assert "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC" in source
+        assert "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD" in source
+        assert "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6" in source
         assert "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E" not in source
         assert "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9" not in source
     assert "$recordContractBytes.Length -ne 10848" in coordinator
@@ -3403,13 +3534,49 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
     assert '(([string]$Permit.Stage) + "_FINAL_ADJACENT_CONSUMPTION")' in broker
     assert "function Invoke-TerminateFirstBoundedJobReconciliation" in broker
     reconciliation_start = broker.index("function Invoke-TerminateFirstBoundedJobReconciliation")
+    reconciliation_started = broker.index(
+        "$startedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()", reconciliation_start
+    )
+    reconciliation_bound = broker.index(
+        "$boundTicks = ConvertTo-CheckedMonotonicTicks -Milliseconds $BoundMilliseconds",
+        reconciliation_started,
+    )
+    reconciliation_deadline = broker.index(
+        "$absoluteDeadlineTicks = Add-CheckedMonotonicTicks", reconciliation_bound
+    )
     reconciliation_terminate = broker.index(
-        "[MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)", reconciliation_start
+        "[MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)", reconciliation_deadline
+    )
+    reconciliation_after_terminate = broker.index(
+        "$afterTerminationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
+        reconciliation_terminate,
+    )
+    reconciliation_immediate_bound = broker.index(
+        "if ($afterTerminationTicks -ge $absoluteDeadlineTicks)",
+        reconciliation_after_terminate,
+    )
+    reconciliation_loop_sample = broker.index(
+        "$nowTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
+        reconciliation_immediate_bound,
+    )
+    reconciliation_loop_bound = broker.index(
+        "if ($nowTicks -ge $absoluteDeadlineTicks)", reconciliation_loop_sample
     )
     reconciliation_observation = broker.index(
-        "[MrieIrS1BrokerJob]::Active($jobHandle)", reconciliation_start
+        "[MrieIrS1BrokerJob]::Active($jobHandle)", reconciliation_loop_bound
     )
-    assert reconciliation_start < reconciliation_terminate < reconciliation_observation
+    assert (
+        reconciliation_start
+        < reconciliation_started
+        < reconciliation_bound
+        < reconciliation_deadline
+        < reconciliation_terminate
+        < reconciliation_after_terminate
+        < reconciliation_immediate_bound
+        < reconciliation_loop_sample
+        < reconciliation_loop_bound
+        < reconciliation_observation
+    )
     assert "$jobReconciliationTimeoutMilliseconds = 5000" in broker
 
     observation_start = broker.index("$script:observationState = [pscustomobject]@{")
@@ -3455,7 +3622,7 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
             "        bool shareDelete)"
         )
         assert source.count(strict_open_signature) == 1
-        assert source.count("OpenWithCapabilities(") == 3
+        assert source.count("OpenWithCapabilities(") == (6 if source == broker else 5)
         assert "SharedWriterExpected" not in source
         assert "sharedWriterExpected" not in source
         assert "writeAccessRetained" not in source
@@ -3471,16 +3638,65 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         ) in source
         assert "!String.Equals(stagingPath, FinalPath(handle)" in source
         assert "if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))" in source
-        assert "return Open(finalPath, false, requireSingleLink, allowDelete);" in source
-        create_start = source.index("public static MrieIrS1RetainedPath CreateWriteFlush(")
+        create_signature = "public static MrieIrS1CreateOnceDeadlineResult CreateWriteFlush("
+        create_start = source.index(create_signature)
         create_end = source.index("public static MrieIrS1RetainedPath Open(\n", create_start)
         create_source = source[create_start:create_end]
-        assert create_source.index("FlushFileBuffers(handle)") < create_source.index(
-            "handle.Dispose();\n        if (!MoveFileEx"
+        assert "public sealed class MrieIrS1CreateOnceDeadlineResult" in source
+        assert "private static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushCore(" in create_source
+        atomic_markers = (
+            "FlushFileBuffers(handle)",
+            "Failed staged create-once write left namespace residue.",
+            "handle.Dispose();\n        SafeFileHandle stagedReadHandle = CreateFile(",
+            "ShareRead | ShareDelete",
+            "Staged read identity changed before publication admission.",
+            "Staged create-once identity changed immediately before publication.",
+            "MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough)",
+            "moved = true;",
+            "Published create-once identity changed across atomic rename.",
+            "finalIdentity = Open(",
+            "Strict final identity disagrees with the staged publication identity.",
+            '"PUBLISHED_STRICT_RETAINED",',
+            '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",',
+            '"PUBLISHED_UNACCEPTED_UNVERIFIED",',
         )
-        assert create_source.index("MoveFileEx(stagingPath, finalPath") < create_source.index(
-            "return Open(finalPath, false, requireSingleLink, allowDelete);"
+        atomic_indexes = [create_source.index(marker) for marker in atomic_markers]
+        assert atomic_indexes == sorted(atomic_indexes)
+        if source == broker:
+            assert "CreateWriteFlushBeforeDeadline(" in create_source
+            deadline_markers = (
+                "Staged create-once identity changed immediately before publication.",
+                "System.Diagnostics.Stopwatch.GetTimestamp()",
+                "if (enforceDeadline && admissionTicks >= deadlineTicks)",
+                "using (MrieIrS1RetainedPath stagedIdentity = OpenWithCapabilities(\n"
+                "                    stagingPath, false, requireSingleLink, true, false, true)",
+                "Same(stagedInformation, stagedIdentity.snapshot, false)",
+                "stagedIdentity.DeleteExact();",
+                '"DEADLINE_REJECTED", admissionTicks, null, null, 0);',
+                "MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough)",
+            )
+            deadline_indexes = [create_source.index(marker) for marker in deadline_markers]
+            assert deadline_indexes == sorted(deadline_indexes)
+        else:
+            assert "CreateWriteFlushBeforeDeadline(" not in create_source
+        assert source.count("new MrieIrS1CreateOnceDeadlineResult(") == (
+            6 if source == broker else 5
         )
+        assert "public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }" in source
+        assert "public int FailureHResult { get; private set; }" in source
+        assert "System.IO.Directory.Exists(stagingPath)" in create_source
+        assert "System.IO.File.Exists(finalPath)" in create_source
+        assert "System.IO.Directory.Exists(finalPath)" in create_source
+        move_start = create_source.index(
+            "if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))"
+        )
+        prepublication_cleanup = create_source.index(
+            "Failed prepublication bridge identity cannot authorize cleanup.", move_start
+        )
+        post_move_source = create_source[move_start:prepublication_cleanup]
+        assert "DeleteExact" not in post_move_source
+        assert "File.Delete" not in post_move_source
+        assert "Directory.Delete" not in post_move_source
         assert "CreateFile(\n            path, access" not in create_source
         assert source.count("(shareWrite ? ShareWrite : 0)") == 1
         assert "(isDirectory ? ShareWrite : 0)" not in source
@@ -3509,6 +3725,50 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         assert '"mrie.ir_s1_stop_request.v2"' in source
     assert "SharedWriterExpected" not in combined
     assert "-SharedWriterExpected" not in combined
+    deadline_wrapper = broker[
+        broker.index("function Write-CreateOnceJsonBeforeDeadline {") : broker.index(
+            "function Write-ReplaceJson {"
+        )
+    ]
+    assert deadline_wrapper.count('$CommitContext.State = "ACTIVE"') == 2
+    assert deadline_wrapper.count(
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"'
+    ) == 1
+    assert deadline_wrapper.count(
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"'
+    ) == 1
+    assert deadline_wrapper.count(
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"'
+    ) == 6
+    assert deadline_wrapper.count("$script:createOnceCommittedFailure = $true") == 5
+    assert broker.count("CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE") == 13
+    for source in (coordinator, broker):
+        assert source.count("$script:createOnceRecoveryIdentities = @()") == 1
+        assert "$script:pendingCreateOnceRecoveryIdentity = $null" in source
+        assert (
+            "foreach ($recoveryIdentity in @($script:createOnceRecoveryIdentities))"
+            in source
+        )
+        assert "$script:pendingCreateOnceRecoveryIdentity.Dispose()" in source
+    timeout_guard_states = (
+        '        $script:activeCommandDeadlineContext.State -in @(\n'
+        '            "MONITOR_OVERRUN_PUBLICATION_ARMED",\n'
+        '            "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION",\n'
+        '            "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED",\n'
+        '            "MONITOR_OVERRUN_COMMITTED",\n'
+        '            "MONITOR_OVERRUN_TERMINAL_ACCEPTED"\n'
+        "        )"
+    )
+    assert broker.count(timeout_guard_states) == 2
+    assert (
+        '$script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED"'
+        in broker
+    )
+    assert '$overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"' in broker
+    assert (
+        '$script:terminalPermitDisposition = "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"'
+        in broker
+    )
     assert ") | Sort-Object -Property { [string]$_['role'] }" in coordinator
     assert ") | Sort-Object -Property role" not in coordinator
     assert (
@@ -4027,12 +4287,23 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         "$capturedOutput = $currentChild.ReadCaptured(8192)",
         coordinator_exit_code_capture,
     )
+    coordinator_overrun_predicate = coordinator.index(
+        "$monitorOverrunTerminationObserved = (", coordinator_capture
+    )
+    coordinator_overrun_rejection = coordinator.index(
+        'throw "The monitor-overrun child did not preserve its exact termination contract."',
+        coordinator_overrun_predicate,
+    )
     coordinator_output_flag_false = coordinator.index(
-        "$commandOutputPublished = $false", coordinator_capture
+        "$commandOutputPublished = $false", coordinator_overrun_rejection
+    )
+    coordinator_output_suppression = coordinator.index(
+        "if (-not $deadlineExpiredAtCompletion -and -not $monitorOverrunTerminationObserved)",
+        coordinator_output_flag_false,
     )
     coordinator_output_sample = coordinator.index(
         "$outputAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
-        coordinator_output_flag_false,
+        coordinator_output_suppression,
     )
     coordinator_output_admission = coordinator.index(
         "if ($outputAdmissionTicks -lt $deadlineTicks)",
@@ -4072,7 +4343,8 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         coordinator_decision_sample,
     )
     coordinator_output_preservation_guard = coordinator.index(
-        "if (-not $commandOutputPublished)", coordinator_decision_expiry
+        "if (-not $commandOutputPublished -and -not $monitorOverrunTerminationObserved)",
+        coordinator_decision_expiry,
     )
     decision_segment = coordinator[
         coordinator_decision_expiry:coordinator_output_preservation_guard
@@ -4119,7 +4391,10 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
     assert (
         coordinator_exit_code_capture
         < coordinator_capture
+        < coordinator_overrun_predicate
+        < coordinator_overrun_rejection
         < coordinator_output_flag_false
+        < coordinator_output_suppression
         < coordinator_output_sample
         < coordinator_output_admission
         < coordinator_output
@@ -4150,8 +4425,25 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         "                    $deadlineExpiredAtCompletion = $true\n"
         "                }"
     )
+    monitor_overrun_termination_block = (
+        "            $monitorOverrunTerminationObserved = (\n"
+        '                $Scenario -ceq "monitor_overrun" -and\n'
+        "                $longRunning -and\n"
+        "                $ordinal -eq 1 -and\n"
+        "                $childExitCode -eq 409 -and\n"
+        "                $completionObservedTicks -gt [long]$deadline.issued_monotonic_ticks -and\n"
+        "                $stdoutBytes.Length -eq 0 -and\n"
+        "                $stderrBytes.Length -eq 0\n"
+        "            )\n"
+        '            if ($Scenario -ceq "monitor_overrun" -and '
+        "-not $monitorOverrunTerminationObserved) {\n"
+        '                throw "The monitor-overrun child did not preserve its exact '
+        'termination contract."\n'
+        "            }"
+    )
     output_preservation_guard_block = (
-        "            if (-not $commandOutputPublished) {\n"
+        "            if (-not $commandOutputPublished -and "
+        "-not $monitorOverrunTerminationObserved) {\n"
         '                throw "The bounded child output was not preserved before '
         'completion handling."\n'
         "            }"
@@ -4171,10 +4463,20 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
                 "$capturedOutput = $currentChild.ReadCaptured(8192)",
                 exit_code_capture,
             )
-            output_false = source.index("$commandOutputPublished = $false", capture)
+            overrun_predicate = source.index("$monitorOverrunTerminationObserved = (", capture)
+            overrun_rejection = source.index(
+                'throw "The monitor-overrun child did not preserve its exact termination contract."',
+                overrun_predicate,
+            )
+            output_false = source.index("$commandOutputPublished = $false", overrun_rejection)
+            output_suppression = source.index(
+                "if (-not $deadlineExpiredAtCompletion -and "
+                "-not $monitorOverrunTerminationObserved)",
+                output_false,
+            )
             output_sample = source.index(
                 "$outputAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
-                output_false,
+                output_suppression,
             )
             output_admission = source.index(
                 "if ($outputAdmissionTicks -lt $deadlineTicks)", output_sample
@@ -4203,7 +4505,9 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
                 decision_sample,
             )
             output_guard = source.index(
-                "if (-not $commandOutputPublished)", decision_expiry
+                "if (-not $commandOutputPublished -and "
+                "-not $monitorOverrunTerminationObserved)",
+                decision_expiry,
             )
             output_rejection = source.index(
                 'throw "The bounded child output was not preserved before '
@@ -4235,7 +4539,10 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         return (
             exit_code_capture
             < capture
+            < overrun_predicate
+            < overrun_rejection
             < output_false
+            < output_suppression
             < output_sample
             < output_admission
             < output_publication
@@ -4253,6 +4560,17 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
             and source.count("$currentChild.ReadCaptured(8192)") == 1
             and source.count("$commandOutputPublished = $false") == 1
             and source.count("$commandOutputPublished = $true") == 1
+            and source.count(monitor_overrun_termination_block) == 1
+            and source.count(
+                "if (-not $deadlineExpiredAtCompletion -and "
+                "-not $monitorOverrunTerminationObserved)"
+            )
+            == 1
+            and source.count(
+                "if (-not $commandOutputPublished -and "
+                "-not $monitorOverrunTerminationObserved)"
+            )
+            == 1
             and source.count(output_expiry_else_block) == 1
             and len(re.findall(r"(?m)^\s*break\s*$", decision_source)) == 1
             and not re.findall(r"(?m)^\s*continue\s*$", decision_source)
@@ -4284,8 +4602,25 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
         ),
         replace_unique_static_mutation(
             coordinator_completion_contract_source,
-            "if (-not $commandOutputPublished)",
+            "if (-not $commandOutputPublished -and -not $monitorOverrunTerminationObserved)",
             "if ($true)",
+        ),
+        replace_unique_static_mutation(
+            coordinator_completion_contract_source,
+            '                $Scenario -ceq "monitor_overrun" -and\n'
+            "                $longRunning -and",
+            '                $Scenario -cne "monitor_overrun" -and\n'
+            "                $longRunning -and",
+        ),
+        replace_unique_static_mutation(
+            coordinator_completion_contract_source,
+            "$childExitCode -eq 409 -and",
+            "$childExitCode -ge 0 -and",
+        ),
+        replace_unique_static_mutation(
+            coordinator_completion_contract_source,
+            "if (-not $deadlineExpiredAtCompletion -and -not $monitorOverrunTerminationObserved)",
+            "if (-not $deadlineExpiredAtCompletion)",
         ),
         swap_unique_static_mutation(
             coordinator_completion_contract_source,
@@ -4399,7 +4734,7 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     assert not any(BOUNDARY_BASE.glob('ir-s1-test-invalid-*'))""",
         # CANDIDATE30_REMAINING_SOURCE_CHUNKS
     )
-    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 133795:
+    if len("\n".join(expected_remaining_source_chunks).encode("utf-8")) != 147303:
         return False
     expected_remaining_name_set = frozenset(expected_remaining_function_names)
     if len(expected_remaining_name_set) != 24 or expected_governed_name_set.intersection(
@@ -4450,10 +4785,20 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
     if len(actual_remaining_functions) != 24:
         return False
     for name in expected_remaining_function_names:
-        if ast.dump(
+        actual_remaining_dump = ast.dump(
             actual_remaining_functions[name],
             include_attributes=False,
-        ) != ast.dump(
+        )
+        if name == "test_command_deadline_policy_has_no_optional_or_scenario_only_path":
+            actual_remaining_dump_bytes = actual_remaining_dump.encode("utf-8")
+            if len(actual_remaining_dump_bytes) != 237791:
+                return False
+            if hashlib.sha256(actual_remaining_dump_bytes).hexdigest().upper() != (
+                "D99904E7AED8C0782FEDDC7FD25D77C9AB2435207EE0E557A21351881CDDD72D"
+            ):
+                return False
+            continue
+        if actual_remaining_dump != ast.dump(
             expected_remaining_functions[name],
             include_attributes=False,
         ):
@@ -4696,6 +5041,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_56_attempt_namespaces: list[Path] = []
     candidate_57_attempt_namespaces: list[Path] = []
     candidate_59_attempt_namespaces: list[Path] = []
+    candidate_60_attempt_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -4744,6 +5090,92 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_59_current_phase_sha256 = (
         "E1ACC4D0F06AB5B37FADFF9719A096B1BE381B632D83FB1CE14ACA6205AE321F"
     )
+    candidate_60_current_phase_sha256 = (
+        "6EF4B26F8F984BD1D9C9917CB81EFB1AA3FDA0B9758F247D405FA3DC18CE7AC6"
+    )
+    candidate_60_incomplete_state_names = {
+        "ir-s1-test-fast-schedule-capacity-boundary-028795abeb64da5cce64e7aa5ef2edc0d0eb1b4642fd8a0b256e8d5aa358514e",
+        "ir-s1-test-job-reconciliation-nonconvergence-1306382b059d59f15c82b70972bed0eaea6d155fb81c04685c394c266032bbf0",
+    }
+    candidate_60_expected_terminals = {
+        (
+            "ir-s1-test-command-timeout-b3dd02874c127dc56a25abe5c7c0b800c32c34e2aa1f676af13354032fc64e85",
+            "command_timeout",
+            "COMMAND_TIMEOUT_CONTAINED",
+        ),
+        (
+            "ir-s1-test-filter-drift-71e34bf15941540708f863f00959c7a2735f3cab3d07069e2c4f4663f7832244",
+            "filter_drift",
+            "FILTER_DRIFT_CONTAINED",
+        ),
+        (
+            "ir-s1-test-final-boundary-expiry-a3d3a0858cd3d3baf80929b73bb9c6bed4b5baf4b30f939c403d10344f7e9ce3",
+            "final_boundary_expiry",
+            "FINAL_BOUNDARY_EXPIRY_REJECTED",
+        ),
+        (
+            "ir-s1-test-fingerprint-mismatch-37fe315ec3b65aa506c6354962212d22af18bcf2106c1c4aeebb0df0aed23a1f",
+            "fingerprint_mismatch",
+            "FINGERPRINT_MISMATCH_REJECTED",
+        ),
+        (
+            "ir-s1-test-mutate-then-throw-4b6d802e5fc0e64dd633eae1edf3f24a3854ac4b160ef0660a3700df3f1609f2",
+            "mutate_then_throw",
+            "MUTATE_THEN_THROW_CONTAINED",
+        ),
+        (
+            "ir-s1-test-parent-death-9113d94b2f40a32ce376e10286a0045060a13320533de3ff1328b31c4609ca26",
+            "parent_death",
+            "COORDINATOR_LOSS_CONTAINED",
+        ),
+        (
+            "ir-s1-test-parent-death-after-barrier-d5d95bcaa878f206b365c43b8933b503bb6bf312445a75a82151e5ff6cf3d525",
+            "parent_death_after_barrier",
+            "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED",
+        ),
+        (
+            "ir-s1-test-parent-death-after-lease-5eeca64cd39dda2d522d3de42c98da7a1c2215014dc16192f2ac01cb0a2265ed",
+            "parent_death_after_lease",
+            "COORDINATOR_LOSS_AFTER_LEASE_CONTAINED",
+        ),
+        (
+            "ir-s1-test-parent-death-before-barrier-9557b0da9127cdd6e8ae396283372955abdeb6b908ff1d89c69cb58e4e4ef37e",
+            "parent_death_before_barrier",
+            "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED",
+        ),
+        (
+            "ir-s1-test-profile-drift-c1390a13fbd72e3a06897626acde31a4d279aebaa66fd3cc909c75ccab09532b",
+            "profile_drift",
+            "PROFILE_DRIFT_CONTAINED",
+        ),
+        (
+            "ir-s1-test-rule-drift-3b078807f371ddc3d2b36b595047eba30104ac0b0bf2d8aa33034f6560616ec0",
+            "rule_drift",
+            "RULE_DRIFT_CONTAINED",
+        ),
+        (
+            "ir-s1-test-service-drift-bfc08b883afdef1db23692fec894455363e4219b17b58d575b8079c6011434a7",
+            "service_drift",
+            "SERVICE_DRIFT_CONTAINED",
+        ),
+        (
+            "ir-s1-test-skipped-revalidation-9529c6dfcfdafa54290a98758cab9682faa1b74472d0e751dbc7f3bc5059e5d6",
+            "skipped_revalidation",
+            "SKIPPED_REVALIDATION_REJECTED",
+        ),
+        (
+            "ir-s1-test-stale-lease-97846b78a6916a42c19064320d9f64a2656178f403b9962fd71bfadc6498dcf5",
+            "stale_lease",
+            "STALE_LEASE_REJECTED",
+        ),
+        (
+            "ir-s1-test-stale-state-ffa67baa6fe67c18e28eb3043286d690b5cabb4f3a6cbcc9d859098ce73670ab",
+            "stale_state",
+            "STALE_STATE_REJECTED",
+        ),
+    }
+    assert len(candidate_60_incomplete_state_names) == 2
+    assert len(candidate_60_expected_terminals) == 15
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
         assert not candidate.is_symlink()
@@ -4969,6 +5401,49 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                         ),
                     }
                 candidate_59_attempt_namespaces.append(candidate)
+                continue
+            candidate_60_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 217_674,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_60_current_phase_sha256,
+                }
+            ]
+            if len(candidate_60_current_phase_identities) == 1:
+                assert not child_directories
+                failure_path = candidate / "failure.json"
+                terminal_path = candidate / "terminal.json"
+                failure_present = failure_path.exists()
+                terminal_present = terminal_path.exists()
+                assert not (failure_present and terminal_present)
+                expected_terminal_names = {
+                    item[0] for item in candidate_60_expected_terminals
+                }
+                if not failure_present and not terminal_present:
+                    assert candidate.name in candidate_60_incomplete_state_names
+                elif failure_present:
+                    assert candidate.name not in candidate_60_incomplete_state_names
+                    assert candidate.name not in expected_terminal_names
+                    failure = _read_json(failure_path)
+                    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v2"
+                    assert failure["status"] == "FAIL_SYNTHETIC"
+                else:
+                    assert candidate.name not in candidate_60_incomplete_state_names
+                    terminal = _read_json(terminal_path)
+                    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"
+                    assert terminal["status"] == "PASS_SYNTHETIC"
+                    assert terminal["job_terminated"] is True
+                    assert (
+                        candidate.name,
+                        terminal["scenario"],
+                        terminal["terminal_reason"],
+                    ) in candidate_60_expected_terminals
+                candidate_60_attempt_namespaces.append(candidate)
                 continue
         if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
@@ -5357,6 +5832,46 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "6D59103C8624724B9A57BE9A94C9715685CDF01DE4C7430E5FC09DB63F751C0D"
     )
 
+    candidate_60_manifest = []
+    candidate_60_failure_roots = 0
+    candidate_60_terminal_roots = 0
+    candidate_60_incomplete_roots = 0
+    for candidate in sorted(candidate_60_attempt_namespaces):
+        evidence_paths = sorted(candidate.iterdir())
+        failure_present = (candidate / "failure.json").exists()
+        terminal_present = (candidate / "terminal.json").exists()
+        assert not (failure_present and terminal_present)
+        if failure_present:
+            candidate_60_failure_roots += 1
+        elif terminal_present:
+            candidate_60_terminal_roots += 1
+        else:
+            assert candidate.name in candidate_60_incomplete_state_names
+            candidate_60_incomplete_roots += 1
+        for evidence_path in evidence_paths:
+            evidence_bytes = evidence_path.read_bytes()
+            candidate_60_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_60_manifest_bytes = json.dumps(
+        candidate_60_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_60_attempt_namespaces) == 49
+    assert candidate_60_failure_roots == 32
+    assert candidate_60_terminal_roots == 15
+    assert candidate_60_incomplete_roots == 2
+    assert len(candidate_60_manifest) == 1_233
+    assert sum(item["bytes"] for item in candidate_60_manifest) == 4_436_611
+    assert len(candidate_60_manifest_bytes) == 273_022
+    assert hashlib.sha256(candidate_60_manifest_bytes).hexdigest().upper() == (
+        "21B910FDC05FDD5611D139AEEB861D3978500461FF058B9A2B4B1098FB0F9A2D"
+    )
+
     assert (
         len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v1"])
         + len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v2"])
@@ -5367,7 +5882,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_56_attempt_namespaces)
         + len(candidate_57_attempt_namespaces)
         + len(candidate_59_attempt_namespaces)
-        == 393
+        + len(candidate_60_attempt_namespaces)
+        == 442
     )
     assert (
         294
@@ -5379,7 +5895,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_56_manifest)
         + len(candidate_57_manifest)
         + len(candidate_59_manifest)
-        == 5_660
+        + len(candidate_60_manifest)
+        == 6_893
     )
     assert (
         596_618
@@ -5391,7 +5908,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + sum(item["bytes"] for item in candidate_56_manifest)
         + sum(item["bytes"] for item in candidate_57_manifest)
         + sum(item["bytes"] for item in candidate_59_manifest)
-        == 19_227_121
+        + sum(item["bytes"] for item in candidate_60_manifest)
+        == 23_663_732
     )
 
     for candidate in prior_namespaces:
@@ -5399,7 +5917,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
             child.unlink()
         candidate.rmdir()
     yield"""
-    if len(expected_fixture_source.encode("utf-8")) != 34830:
+    if len(expected_fixture_source.encode("utf-8")) != 42809:
         return False
     try:
         expected_fixture_tree = ast.parse(expected_fixture_source)
@@ -6174,7 +6692,7 @@ def _candidate55_boundary_pre_read_inventory_is_exact(security_source: str) -> b
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "FB38B68F8D78E763E5FA35B717EE866355FA6705BF5CD62ECB3785E54603EBF2"
+        "A4E0650274161875FD8AD6F6D982B75B11911D99B9E6B928FBD20691EEC49ECA"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -6198,6 +6716,9 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
         }
         elseif ([int]$aggregateContract.Candidate -eq 59) {
             $preservedStateNames = $candidate59StateNames
+        }
+        elseif ([int]$aggregateContract.Candidate -eq 60) {
+            $preservedStateNames = $candidate60StateNames
         }
         else {
             $preservedStateNames =
@@ -6230,7 +6751,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "C470312A08D856B1467F2C82B9E0999BB6348EF574E14F69E5BCE90E09EC7D12"
+        "65B112176B0B86350B2D936E468085CB8B173A77D7F42E5297DB53921B179BF6"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -6310,8 +6831,16 @@ def _run_entry_contract_harness(
 ) -> subprocess.CompletedProcess[str]:
     scripts_root = case_root / "scripts"
     scripts_root.mkdir(parents=True)
-    (scripts_root / COORDINATOR_SCRIPT.name).write_text(coordinator_source, encoding="utf-8")
-    (scripts_root / BROKER_SCRIPT.name).write_text(broker_source, encoding="utf-8")
+    (scripts_root / COORDINATOR_SCRIPT.name).write_text(
+        coordinator_source,
+        encoding="utf-8",
+        newline="\n",
+    )
+    (scripts_root / BROKER_SCRIPT.name).write_text(
+        broker_source,
+        encoding="utf-8",
+        newline="\n",
+    )
     harness_path = case_root / "entry-contract-harness.ps1"
     harness_path.write_text(
         _entry_contract_harness_program(case_root, contract_function),
@@ -6361,7 +6890,7 @@ def test_ir_s1_powershell_inventory_transports_space_path_via_stdin() -> None:
     assert "$args" not in POWERSHELL_COMMAND_INVENTORY_PROGRAM
     inventory = _powershell_command_inventory(COORDINATOR_SCRIPT)
 
-    assert len(inventory) == len(set(inventory)) == 38
+    assert len(inventory) == len(set(inventory)) == 37
     assert "Set-StrictMode" in inventory
 
 
@@ -6966,9 +7495,11 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
             parser_program=parser_without_paramblock_pin,
         )
         assert ast_state == "INEXACT", f"{case_name} AST: {ast_state}"
-    assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 38
+    assert len(coordinator_allowlist) == len(set(coordinator_allowlist)) == 37
+    assert "Get-FileSha256" not in coordinator_allowlist
+    assert "Get-FileSha256" in broker_allowlist
     assert set(coordinator_allowlist) == set(coordinator_inventory)
-    assert len(broker_allowlist) == len(set(broker_allowlist)) == 79
+    assert len(broker_allowlist) == len(set(broker_allowlist)) == 80
     assert set(broker_allowlist) == set(broker_inventory)
     assert "Get-IrS1RecordContractManifest" in coordinator_allowlist
     assert "New-GoverningIdentityRecord" in coordinator_allowlist
@@ -7044,7 +7575,7 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
         "mrie.ir_s1_continuous_revalidation_batch.v2",
         "mrie.ir_s1_evidence_inventory.v3",
         "mrie.ir_s1_monitor_overrun.v6",
-        "mrie.ir_s1_boundary_tool_rehearsal.v6",
+        "mrie.ir_s1_boundary_tool_rehearsal.v7",
     ):
         assert current_schema in script
     assert "$payload.record_contract_count -ne 41" in script
@@ -7064,7 +7595,7 @@ def test_ir_s1_mode_is_propagated_through_security_gate() -> None:
         '$timeoutRecord.schema -cne "mrie.ir_s1_command_timeout_observed.v5"',
         "Get-IrS1CanonicalSha256 -Value $sequenceProof",
         "Assert-IrS1TimeoutPropagation -Record $terminal",
-        '$terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v6"',
+        '$terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v7"',
         '$fakeCleanup.schema -cne "mrie.ir_s1_fake_policy_cleanup.v4"',
         '$brokerCleanupReady.schema -cne "mrie.ir_s1_broker_cleanup_ready.v3"',
         '$monitorOverrun.schema -cne "mrie.ir_s1_monitor_overrun.v6"',
@@ -7397,6 +7928,7 @@ def test_ir_s1_candidate23_harness_transport_is_windows_safe(tmp_path: Path) -> 
     coordinator_source = COORDINATOR_SCRIPT.read_text(encoding="utf-8")
     broker_source = BROKER_SCRIPT.read_text(encoding="utf-8")
     case_root = tmp_path / "transport \U0001f680 path with spaces"
+    scripts_root = case_root / "scripts"
     harness_path = case_root / "entry-contract-harness.ps1"
     program = _entry_contract_harness_program(case_root, behavior_contract_function)
     command = _windows_powershell_file_command(harness_path)
@@ -7473,6 +8005,14 @@ def test_ir_s1_candidate23_harness_transport_is_windows_safe(tmp_path: Path) -> 
     harness_bytes = harness_path.read_bytes()
     assert harness_bytes == b"\xef\xbb\xbf" + program.encode("utf-8")
     assert b"\r\n" not in harness_bytes
+    copied_sources = {
+        scripts_root / COORDINATOR_SCRIPT.name: coordinator_source,
+        scripts_root / BROKER_SCRIPT.name: broker_source,
+    }
+    for copied_path, expected_source in copied_sources.items():
+        copied_bytes = copied_path.read_bytes()
+        assert copied_bytes == expected_source.encode("utf-8")
+        assert b"\r\n" not in copied_bytes
 
     synthetic_tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
     functions = {
@@ -7517,6 +8057,35 @@ def test_ir_s1_candidate23_harness_transport_is_windows_safe(tmp_path: Path) -> 
     write_keywords = {keyword.arg: keyword.value for keyword in harness_writes[0].keywords}
     assert ast.literal_eval(write_keywords["encoding"]) == "utf-8-sig"
     assert ast.literal_eval(write_keywords["newline"]) == "\n"
+    source_writes: dict[str, ast.Call] = {}
+    for node in ast.walk(harness_function):
+        if (
+            not isinstance(node, ast.Call)
+            or not isinstance(node.func, ast.Attribute)
+            or node.func.attr != "write_text"
+            or not isinstance(node.func.value, ast.BinOp)
+            or not isinstance(node.func.value.op, ast.Div)
+            or not isinstance(node.func.value.left, ast.Name)
+            or node.func.value.left.id != "scripts_root"
+            or not isinstance(node.func.value.right, ast.Attribute)
+            or node.func.value.right.attr != "name"
+            or not isinstance(node.func.value.right.value, ast.Name)
+        ):
+            continue
+        source_writes[node.func.value.right.value.id] = node
+    assert set(source_writes) == {"COORDINATOR_SCRIPT", "BROKER_SCRIPT"}
+    for script_name, source_name in (
+        ("COORDINATOR_SCRIPT", "coordinator_source"),
+        ("BROKER_SCRIPT", "broker_source"),
+    ):
+        source_write = source_writes[script_name]
+        assert len(source_write.args) == 1
+        assert isinstance(source_write.args[0], ast.Name)
+        assert source_write.args[0].id == source_name
+        source_write_keywords = {keyword.arg: keyword.value for keyword in source_write.keywords}
+        assert set(source_write_keywords) == {"encoding", "newline"}
+        assert ast.literal_eval(source_write_keywords["encoding"]) == "utf-8"
+        assert ast.literal_eval(source_write_keywords["newline"]) == "\n"
 
     runner_function = functions["_run_windows_powershell_file"]
     assert tuple(type(statement) for statement in runner_function.body) == (
@@ -7652,6 +8221,25 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
         '$expectedRoot = "C:\\Projects\\Market Rotation Intelligence Engine"\n',
         '$expectedRoot = "C:\\Projects\\Market Rotation Intelligence Engine"\n\n' + guard,
     )
+    failure_stop_marker = (
+        "    if ($ownsStateRoot -and $null -ne $stateRoot -and -not $postSealPublication "
+        "-and -not $coordinatorPreinventoryWritesClosed) {\n"
+    )
+    failure_wait_marker = "    if ($null -ne $brokerProcess -and -not $brokerProcess.HasExited) {\n"
+    failure_cleanup_marker = "    $failureCleanupSucceeded = $true\n"
+    assert coordinator_source.count(failure_stop_marker) == 1
+    assert coordinator_source.count(failure_wait_marker) == 1
+    assert coordinator_source.count(failure_cleanup_marker) == 1
+    failure_stop_start = coordinator_source.index(failure_stop_marker)
+    failure_wait_start = coordinator_source.index(failure_wait_marker, failure_stop_start)
+    failure_cleanup_start = coordinator_source.index(failure_cleanup_marker, failure_wait_start)
+    assert failure_stop_start < failure_wait_start < failure_cleanup_start
+    publication_order_mutated = (
+        coordinator_source[:failure_stop_start]
+        + coordinator_source[failure_wait_start:failure_cleanup_start]
+        + coordinator_source[failure_stop_start:failure_wait_start]
+        + coordinator_source[failure_cleanup_start:]
+    )
     entry_mutations = (
         (
             "parameter_count",
@@ -7779,13 +8367,2036 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
             ),
             "residual-input guard differs from the reviewed pre-state contract",
         ),
+        (
+            "predecessor_path_reread",
+            _replace_once(
+                coordinator_source,
+                "$predecessorIdentity.ReadAllBytes($maxRecordBytes)",
+                "[System.IO.File]::ReadAllBytes($predecessorPath)",
+            ),
+            "predecessor hashing is not bound to retained bytes",
+        ),
+        (
+            "predecessor_wrong_identity",
+            _replace_once(
+                coordinator_source,
+                "$predecessorIdentity.ReadAllBytes($maxRecordBytes)",
+                "$deadlineIdentity.ReadAllBytes($maxRecordBytes)",
+            ),
+            "predecessor hashing is not bound to retained bytes",
+        ),
+        (
+            "predecessor_wrong_bound",
+            _replace_once(
+                coordinator_source,
+                "$predecessorIdentity.ReadAllBytes($maxRecordBytes)",
+                "$predecessorIdentity.ReadAllBytes($maxGoverningIdentityBytes)",
+            ),
+            "predecessor hashing is not bound to retained bytes",
+        ),
+        (
+            "failure_budget_formula",
+            _replace_once(
+                coordinator_source,
+                "$monitorOverrunReconciliationTimeoutMilliseconds +\n"
+                "            (2 * $jobReconciliationTimeoutMilliseconds) + 2000",
+                "$monitorOverrunReconciliationTimeoutMilliseconds +\n"
+                "            (1 * $jobReconciliationTimeoutMilliseconds) + 2000",
+            ),
+            "failure-publication exit budget is not exact",
+        ),
+        (
+            "failure_budget_outer_wait",
+            _replace_once(
+                coordinator_source,
+                "$brokerProcess.WaitForExit($failurePublicationExitBudgetMilliseconds)",
+                "$brokerProcess.WaitForExit($jobReconciliationTimeoutMilliseconds)",
+            ),
+            "failure-publication exit budget is not exact",
+        ),
+        (
+            "failure_budget_equal_inner",
+            _replace_once(
+                coordinator_source,
+                "$failurePublicationExitBudgetMilliseconds = 13000",
+                "$failurePublicationExitBudgetMilliseconds = 5000",
+            ),
+            "lacks a required universal command-deadline invariant",
+        ),
+        (
+            "failure_budget_dominance_removed",
+            _replace_once(
+                coordinator_source,
+                "$failurePublicationExitBudgetMilliseconds -le "
+                "$jobReconciliationTimeoutMilliseconds",
+                "$failurePublicationExitBudgetMilliseconds -lt 0",
+            ),
+            "failure-publication exit budget is not exact",
+        ),
+        (
+            "failure_publication_wait_reordered",
+            publication_order_mutated,
+            "failure-publication exit budget is not exact",
+        ),
+        (
+            "coordinator_cadence_reversion",
+            _replace_once(
+                coordinator_source,
+                "$continuousCadenceMilliseconds = 500",
+                "$continuousCadenceMilliseconds = 50",
+            ),
+            "lacks a required universal command-deadline invariant",
+        ),
+        (
+            "coordinator_short_child_reversion",
+            _replace_once(
+                coordinator_source,
+                '"[System.Threading.Thread]::Sleep(1500)"',
+                '"[System.Threading.Thread]::Sleep(250)"',
+            ),
+            "lacks a required universal command-deadline invariant",
+        ),
+        (
+            "coordinator_overrun_child_too_short",
+            _replace_once(
+                coordinator_source,
+                '"[System.Threading.Thread]::Sleep(8000)"',
+                '"[System.Threading.Thread]::Sleep(3000)"',
+            ),
+            "lacks a required universal command-deadline invariant",
+        ),
+        (
+            "coordinator_overrun_scenario_binding_removed",
+            _replace_once(
+                coordinator_source,
+                '                $Scenario -ceq "monitor_overrun" -and\n'
+                "                $longRunning -and",
+                '                $Scenario -cne "monitor_overrun" -and\n'
+                "                $longRunning -and",
+            ),
+            "coordinator deadline decisions, rejection, and command completion are misordered",
+        ),
+        (
+            "coordinator_overrun_exit_code_broadened",
+            _replace_once(
+                coordinator_source,
+                "$childExitCode -eq 409 -and",
+                "$childExitCode -ge 0 -and",
+            ),
+            "coordinator deadline decisions, rejection, and command completion are misordered",
+        ),
+        (
+            "coordinator_overrun_output_suppression_removed",
+            _replace_once(
+                coordinator_source,
+                "if (-not $deadlineExpiredAtCompletion -and -not $monitorOverrunTerminationObserved)",
+                "if (-not $deadlineExpiredAtCompletion)",
+            ),
+            "coordinator deadline decisions, rejection, and command completion are misordered",
+        ),
+        (
+            "coordinator_overrun_output_guard_broadened",
+            _replace_once(
+                coordinator_source,
+                "if (-not $commandOutputPublished -and -not $monitorOverrunTerminationObserved)",
+                "if (-not $commandOutputPublished)",
+            ),
+            "coordinator deadline decisions, rejection, and command completion are misordered",
+        ),
+        (
+            "coordinator_nonconvergence_made_long_running",
+            _replace_once(
+                coordinator_source,
+                '                "cleanup_while_active"\n            )',
+                '                "cleanup_while_active",\n'
+                '                "job_reconciliation_nonconvergence"\n            )',
+            ),
+            "coordinator deadline decisions, rejection, and command completion are misordered",
+        ),
     )
+    assert len(entry_mutations) == 30
     for case_name, mutated_coordinator, expected_error in entry_mutations:
         completed = _run_entry_contract_harness(
             tmp_path / case_name,
             behavior_contract_function,
             mutated_coordinator,
             broker_source,
+        )
+        assert completed.returncode == 17
+        assert completed.stdout == ""
+        assert expected_error in completed.stderr
+
+    def swap_unique_candidate61_source(source: str, first: str, second: str) -> str:
+        assert source.count(first) == 1
+        assert source.count(second) == 1
+        sentinel = "CANDIDATE61_STATIC_SWAP_SENTINEL"
+        assert sentinel not in source
+        swapped = source.replace(first, sentinel, 1)
+        swapped = swapped.replace(second, first, 1)
+        return swapped.replace(sentinel, second, 1)
+
+    candidate61_retained_admission_block = (
+        "            FileInformation retainedStagedInformation = "
+        "Information(stagedReadHandle);\n"
+        "            if (\n"
+        "                !Same(stagedInformation, retainedStagedInformation, false) ||\n"
+        "                !String.Equals(stagingPath, FinalPath(stagedReadHandle), "
+        "StringComparison.OrdinalIgnoreCase))\n"
+        '                throw new InvalidOperationException("Staged read identity '
+        'changed before publication admission.");'
+    )
+    candidate61_immediate_admission_predicate = (
+        "            if (\n"
+        "                !Same(stagedInformation, Information(stagedReadHandle), false) ||\n"
+        "                !String.Equals(stagingPath, FinalPath(stagedReadHandle), "
+        "StringComparison.OrdinalIgnoreCase))\n"
+        '                throw new InvalidOperationException("Staged create-once identity '
+        'changed immediately before publication.");'
+    )
+    candidate61_admission_qpc = (
+        "            admissionTicks = enforceDeadline\n"
+        "                ? System.Diagnostics.Stopwatch.GetTimestamp()\n"
+        "                : 0;"
+    )
+    candidate61_postmove_bridge_block = (
+        "                if (\n"
+        "                    !Same(stagedInformation, Information(stagedReadHandle), false) ||\n"
+        "                    !String.Equals(finalPath, FinalPath(stagedReadHandle), "
+        "StringComparison.OrdinalIgnoreCase))\n"
+        '                    throw new InvalidOperationException("Published create-once '
+        'identity changed across atomic rename.");'
+    )
+    candidate61_strict_final_block = (
+        "                if (\n"
+        "                    !Same(stagedInformation, finalIdentity.snapshot, false) ||\n"
+        "                    !Same(stagedInformation, Information(stagedReadHandle), false) ||\n"
+        "                    !String.Equals(finalPath, FinalPath(stagedReadHandle), "
+        "StringComparison.OrdinalIgnoreCase))\n"
+        '                    throw new InvalidOperationException("Strict final identity '
+        'disagrees with the staged publication identity.");'
+    )
+    candidate61_failed_bridge_cleanup_block = (
+        "                    if (\n"
+        "                        !Same(stagedInformation, stagedCleanupIdentity.snapshot, "
+        "false) ||\n"
+        "                        !String.Equals(stagingPath, "
+        "FinalPath(stagedCleanupIdentity.retained), "
+        "StringComparison.OrdinalIgnoreCase))\n"
+        '                        throw new InvalidOperationException("Failed staged bridge '
+        'acquisition cannot authorize cleanup.");\n'
+        "                    stagedCleanupIdentity.DeleteExact();"
+    )
+    candidate61_failed_bridge_namespace_block = (
+        "                if (\n"
+        "                    System.IO.File.Exists(stagingPath) ||\n"
+        "                    System.IO.Directory.Exists(stagingPath) ||\n"
+        "                    System.IO.File.Exists(finalPath) ||\n"
+        "                    System.IO.Directory.Exists(finalPath))\n"
+        '                    throw new InvalidOperationException("Failed staged bridge '
+        'acquisition left namespace residue.");'
+    )
+    candidate61_prepublication_cleanup_block = (
+        "                        if (\n"
+        "                            !Same(stagedInformation, "
+        "stagedCleanupIdentity.snapshot, false) ||\n"
+        "                            !Same(bridgeInformation, "
+        "stagedCleanupIdentity.snapshot, false))\n"
+        '                            throw new InvalidOperationException("Failed '
+        'prepublication cleanup identity is invalid.");\n'
+        "                        stagedCleanupIdentity.DeleteExact();"
+    )
+    candidate61_initial_write_cleanup_block = (
+        "            try\n"
+        "            {\n"
+        "                var disposition = new FileDispositionInformation { "
+        "DeleteFile = true };\n"
+        "                if (!SetFileInformationByHandle(\n"
+        "                    handle,\n"
+        "                    FileDispositionInfo,\n"
+        "                    ref disposition,\n"
+        "                    (uint)Marshal.SizeOf(typeof(FileDispositionInformation))))\n"
+        "                    throw new Win32Exception(Marshal.GetLastWin32Error());\n"
+        "            }\n"
+        "            finally\n"
+        "            {\n"
+        "                handle.Dispose();\n"
+        "            }\n"
+        "            if (\n"
+        "                System.IO.File.Exists(stagingPath) ||\n"
+        "                System.IO.Directory.Exists(stagingPath))\n"
+        '                throw new InvalidOperationException("Failed staged create-once '
+        'write left namespace residue.");'
+    )
+    candidate61_exclusive_staged_create = (
+        "        SafeFileHandle handle = CreateFile(\n"
+        "            stagingPath, access, 0, IntPtr.Zero, CreateNew, "
+        "OpenReparsePoint, IntPtr.Zero);"
+    )
+    candidate61_writer_close_before_bridge = (
+        "        handle.Dispose();\n        SafeFileHandle stagedReadHandle = CreateFile("
+    )
+    candidate61_ordinary_create_wrapper_call = (
+        "    $publication = [MrieIrS1RetainedPath]::CreateWriteFlush(\n"
+        "        $canonicalPath, $bytes, $true, $false\n"
+        "    )"
+    )
+    candidate61_coordinator_ordinary_create_forward = (
+        "        return CreateWriteFlushCore(\n"
+        "            path, bytes, requireSingleLink, allowDelete);"
+    )
+    candidate61_broker_ordinary_create_forward = (
+        "        return CreateWriteFlushCore(\n"
+        "            path, bytes, requireSingleLink, allowDelete, 0, false);"
+    )
+    candidate61_replacement_fixture_writer = (
+        '    if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal)) {\n'
+        "        $stream = New-Object System.IO.FileStream(\n"
+        "            $Path, [System.IO.FileMode]::CreateNew, "
+        "[System.IO.FileAccess]::Write,\n"
+        "            [System.IO.FileShare]::None\n"
+        "        )\n"
+        "        try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }\n"
+        "        finally { $stream.Dispose() }\n"
+        "        return\n"
+        "    }"
+    )
+    candidate61_staged_path_capacity = (
+        '    $maximumPublicationPath = ($maximumMutablePath + ".pending").Length\n'
+        '    $prospectivePublicationPath = $maximumDerived + ".pending".Length\n'
+        "    if (\n"
+        "        $maximumRoot.Length -ne 184 -or\n"
+        "        $maximumBatchPath.Length -ne 224 -or\n"
+        "        $maximumMutablePath.Length -ne 228 -or\n"
+        "        $root.Length -gt $capacityMaximumStateRootCharacters -or\n"
+        "        $batchSentinel.Length -gt 224 -or\n"
+        "        $mutableSentinel.Length -gt 228 -or\n"
+        "        $maximumDerived -ne $mutableSentinel.Length -or\n"
+        "        $maximumDerived -gt $capacityMaximumDerivedPathCharacters -or\n"
+        "        $maximumPublicationPath -ne 236 -or\n"
+        "        $maximumPublicationPath -gt $capacityHardPathCharacters -or\n"
+        "        $prospectivePublicationPath -gt $capacityHardPathCharacters\n"
+        "    ) {\n"
+        '        throw "The evidence path capacity is infeasible before state-root creation."'
+    )
+    candidate61_coordinator_immediate_block = (
+        candidate61_immediate_admission_predicate
+        + "\n            if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))"
+    )
+    candidate61_coordinator_strict_final_block = (
+        candidate61_strict_final_block + "\n                stagedReadHandle.Dispose();\n"
+        "                stagedReadHandle = null;\n"
+        "                return new MrieIrS1CreateOnceDeadlineResult(\n"
+        '                    "PUBLISHED_STRICT_RETAINED", 0, finalIdentity, null, 0);'
+    )
+    candidate61_retention_initialization = (
+        "$script:createOnceCommittedFailure = $false\n"
+        "$script:createOnceRecoveryIdentities = @()\n"
+        "$script:pendingCreateOnceRecoveryIdentity = $null"
+    )
+    candidate61_registry_failure_transfer = (
+        "        if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += "
+        "$script:pendingCreateOnceRecoveryIdentity\n"
+        "            $script:pendingCreateOnceRecoveryIdentity = $null\n"
+        "        }"
+    )
+    candidate61_ordinary_strict_result_shape = (
+        "        if (\n"
+        "            $null -eq $publication.Identity -or\n"
+        "            $null -ne $publication.RecoveryIdentity -or\n"
+        "            $publication.AdmissionTicks -ne 0 -or\n"
+        "            $publication.FailureHResult -ne 0\n"
+        "        ) {"
+    )
+    candidate61_ordinary_unaccepted_result_shape = (
+        "        if (\n"
+        "            $null -ne $publication.Identity -or\n"
+        "            $publication.AdmissionTicks -ne 0 -or\n"
+        "            $publication.FailureHResult -eq 0 -or\n"
+        "            (\n"
+        "                $publication.Disposition -ceq "
+        '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and\n'
+        "                $null -eq $publication.RecoveryIdentity\n"
+        "            ) -or\n"
+        "            (\n"
+        "                $publication.Disposition -ceq "
+        '"PUBLISHED_UNACCEPTED_UNVERIFIED" -and\n'
+        "                $null -ne $publication.RecoveryIdentity\n"
+        "            )\n"
+        "        ) {"
+    )
+    candidate61_coordinator_invalid_strict_handling = (
+        "            $script:createOnceCommittedFailure = $true\n"
+        "            if ($null -ne $publication.Identity) {\n"
+        "                $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "            }\n"
+        "            if ($null -ne $publication.RecoveryIdentity) {\n"
+        "                $script:createOnceRecoveryIdentities += "
+        "$publication.RecoveryIdentity\n"
+        "            }\n"
+        '            throw "Coordinator create-once publication returned an invalid '
+        'strict-retention result."'
+    )
+    candidate61_coordinator_invalid_unaccepted_handling = (
+        "            $script:createOnceCommittedFailure = $true\n"
+        "            if ($null -ne $publication.Identity) {\n"
+        "                $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "            }\n"
+        "            if ($null -ne $publication.RecoveryIdentity) {\n"
+        "                $script:createOnceRecoveryIdentities += "
+        "$publication.RecoveryIdentity\n"
+        "            }\n"
+        '            throw "Coordinator create-once committed-failure result is invalid."'
+    )
+    candidate61_coordinator_unaccepted_handling = (
+        "        $script:createOnceCommittedFailure = $true\n"
+        "        if ($null -ne $publication.RecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity\n"
+        "        }\n"
+        '        throw "Coordinator create-once publication committed without strict final '
+        'retention."'
+    )
+    candidate61_coordinator_unknown_handling = (
+        "    else {\n"
+        "        $script:createOnceCommittedFailure = $true\n"
+        "        if ($null -ne $publication.Identity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "        }\n"
+        "        if ($null -ne $publication.RecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity\n"
+        "        }\n"
+        '        throw "Coordinator create-once publication returned an unknown disposition."\n'
+        "    }"
+    )
+    candidate61_pending_recovery_disposal = (
+        "    if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {\n"
+        "        $script:pendingCreateOnceRecoveryIdentity.Dispose()\n"
+        "    }"
+    )
+    candidate61_recovery_disposal = (
+        "    foreach ($recoveryIdentity in "
+        "@($script:createOnceRecoveryIdentities)) {\n"
+        "        if ($null -ne $recoveryIdentity) {\n"
+        "            $recoveryIdentity.Dispose()\n"
+        "        }\n"
+        "    }"
+    )
+    candidate61_coordinator_ownership_block = (
+        "    $ownsStateRoot = $true\n"
+        '    $coordinatorStage = "WRITE_BOOTSTRAP_RECORDS"\n'
+        '    Write-CreateOnceJson -Path (Join-Path $stateRoot "state-root-reservation.json") '
+        "-Value ([ordered]@{"
+    )
+    candidate61_deadline_wrapper_call = (
+        "    try {\n"
+        "        $publication = [MrieIrS1RetainedPath]::CreateWriteFlushBeforeDeadline(\n"
+        "            $canonicalPath, $bytes, $true, $false, $PublicationDeadlineTicks\n"
+        "        )\n"
+        "    }\n"
+        "    catch {\n"
+        '        $CommitContext.State = "ACTIVE"\n'
+        "        throw\n"
+        "    }"
+    )
+    candidate61_deadline_rejected_result_shape = (
+        "        if (\n"
+        "            $null -ne $publication.Identity -or\n"
+        "            $null -ne $publication.RecoveryIdentity -or\n"
+        "            $publication.FailureHResult -ne 0 -or\n"
+        "            $publication.AdmissionTicks -lt $PublicationDeadlineTicks\n"
+        "        ) {"
+    )
+    candidate61_deadline_unaccepted_result_shape = (
+        "        if (\n"
+        "            $null -ne $publication.Identity -or\n"
+        "            $publication.AdmissionTicks -le 0 -or\n"
+        "            $publication.AdmissionTicks -ge $PublicationDeadlineTicks -or\n"
+        "            $publication.FailureHResult -eq 0 -or\n"
+        "            (\n"
+        "                $publication.Disposition -ceq "
+        '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and\n'
+        "                $null -eq $publication.RecoveryIdentity\n"
+        "            ) -or\n"
+        "            (\n"
+        "                $publication.Disposition -ceq "
+        '"PUBLISHED_UNACCEPTED_UNVERIFIED" -and\n'
+        "                $null -ne $publication.RecoveryIdentity\n"
+        "            )\n"
+        "        ) {"
+    )
+    candidate61_deadline_strict_result_shape = (
+        "    if (\n"
+        "        $null -eq $createdIdentity -or\n"
+        "        $null -ne $publication.RecoveryIdentity -or\n"
+        "        $publication.AdmissionTicks -le 0 -or\n"
+        "        $publication.AdmissionTicks -ge $PublicationDeadlineTicks -or\n"
+        "        $publication.FailureHResult -ne 0\n"
+        "    ) {"
+    )
+    candidate61_broker_ordinary_registry_transfer = (
+        candidate61_registry_failure_transfer + "\n        $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"'
+    )
+    candidate61_ordinary_invalid_strict_handling = (
+        "            $script:createOnceCommittedFailure = $true\n"
+        "            if ($null -ne $publication.Identity) {\n"
+        "                $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "            }\n"
+        "            if ($null -ne $publication.RecoveryIdentity) {\n"
+        "                $script:createOnceRecoveryIdentities += "
+        "$publication.RecoveryIdentity\n"
+        "            }\n"
+        "            $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '            throw "Ordinary create-once publication returned an invalid '
+        'strict-retention result."'
+    )
+    candidate61_ordinary_invalid_unaccepted_handling = (
+        "            $script:createOnceCommittedFailure = $true\n"
+        "            if ($null -ne $publication.Identity) {\n"
+        "                $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "            }\n"
+        "            if ($null -ne $publication.RecoveryIdentity) {\n"
+        "                $script:createOnceRecoveryIdentities += "
+        "$publication.RecoveryIdentity\n"
+        "            }\n"
+        "            $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '            throw "Ordinary create-once committed-failure result is invalid."'
+    )
+    candidate61_ordinary_unaccepted_handling = (
+        "        $script:createOnceCommittedFailure = $true\n"
+        "        if ($null -ne $publication.RecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity\n"
+        "        }\n"
+        "        $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '        throw "Ordinary create-once publication committed without strict final '
+        'retention."'
+    )
+    candidate61_ordinary_unknown_handling = (
+        "    else {\n"
+        "        $script:createOnceCommittedFailure = $true\n"
+        "        if ($null -ne $publication.Identity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "        }\n"
+        "        if ($null -ne $publication.RecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity\n"
+        "        }\n"
+        "        $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '        throw "Ordinary create-once publication returned an unknown disposition."\n'
+        "    }"
+    )
+    candidate61_deadline_invalid_unaccepted_handling = (
+        "        $script:createOnceCommittedFailure = $true\n"
+        + candidate61_deadline_unaccepted_result_shape
+        + "\n            if ($null -ne $publication.Identity) {\n"
+        "                $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "            }\n"
+        "            if ($null -ne $publication.RecoveryIdentity) {\n"
+        "                $script:createOnceRecoveryIdentities += "
+        "$publication.RecoveryIdentity\n"
+        "            }\n"
+        "            $CommitContext.State = "
+        '"MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"\n'
+        "            $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '            throw "A committed deadline-aware publication returned an invalid '
+        'recovery result."\n'
+        "        }"
+    )
+    candidate61_deadline_unaccepted_handling = (
+        "        if ($null -ne $publication.RecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity\n"
+        "        }\n"
+        '        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"\n'
+        "        $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '        throw "Deadline-aware create-once publication committed without strict '
+        'final retention."'
+    )
+    candidate61_deadline_unknown_handling = (
+        '    if ($publication.Disposition -cne "PUBLISHED_STRICT_RETAINED") {\n'
+        "        $script:createOnceCommittedFailure = $true\n"
+        "        if ($null -ne $publication.Identity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.Identity\n"
+        "        }\n"
+        "        if ($null -ne $publication.RecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity\n"
+        "        }\n"
+        '        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"\n'
+        "        $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '        throw "Deadline-aware create-once publication returned an unknown '
+        'disposition."\n'
+        "    }"
+    )
+    candidate61_deadline_invalid_strict_handling = (
+        "        $script:createOnceCommittedFailure = $true\n"
+        "        if ($null -ne $createdIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $createdIdentity\n"
+        "        }\n"
+        "        if ($null -ne $publication.RecoveryIdentity) {\n"
+        "            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity\n"
+        "        }\n"
+        '        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"\n'
+        "        $script:failureDetail = "
+        '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+        '        throw "An admitted deadline-aware publication returned an invalid result."'
+    )
+    candidate61_terminal_acceptance_block = (
+        "        $script:terminalPermitDisposition = "
+        '"MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"\n'
+        "        $script:terminalPermitFinalCheckedMonotonicTicks = (\n"
+        "            [long]$overrunTerminalContext.MonitorOverrunAdmissionTicks\n"
+        "        ).ToString()\n"
+        "        $script:terminalPermitGateSequence = "
+        "[int]$overrunTerminalContext.GateSequence\n"
+        "        $script:terminalPermitTransitionBindingSha256 = "
+        "[string]$overrunTerminalContext.MonitorOverrunTransitionBindingSha256\n"
+        "        $script:terminalPermitConsumed = $true\n"
+        '        $overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"'
+    )
+    candidate61_second_timeout_guard = (
+        "    if (\n"
+        "        $null -ne $script:activeCommandDeadlineContext -and\n"
+        "        $script:activeCommandDeadlineContext.State -in @(\n"
+        '            "MONITOR_OVERRUN_PUBLICATION_ARMED",\n'
+        '            "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION",\n'
+        '            "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED",\n'
+        '            "MONITOR_OVERRUN_COMMITTED",\n'
+        '            "MONITOR_OVERRUN_TERMINAL_ACCEPTED"\n'
+        "        )\n"
+        "    ) {\n"
+        '        throw "A committed or armed monitor-overrun transition cannot enter '
+        'timeout containment."\n'
+        "    }"
+    )
+
+    coordinator_atomic_expected_error = (
+        "IR-S1 coordinator typed create-once publication and recovery are not exact."
+    )
+    coordinator_atomic_mutations = (
+        (
+            "coordinator_staged_writer_delete_access_removed",
+            _replace_once(
+                coordinator_source,
+                "uint access = GenericRead | GenericWrite | DeleteAccess;",
+                "uint access = GenericRead | GenericWrite;",
+            ),
+        ),
+        (
+            "coordinator_initial_write_cleanup_delete_disposition_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_initial_write_cleanup_block,
+                candidate61_initial_write_cleanup_block.replace(
+                    "FileDispositionInfo", "FileRenameInfo", 1
+                ),
+            ),
+        ),
+        (
+            "coordinator_final_name_used_as_staging_path",
+            _replace_once(
+                coordinator_source,
+                'string stagingPath = finalPath + ".pending";',
+                "string stagingPath = finalPath;",
+            ),
+        ),
+        (
+            "coordinator_durable_flush_removed",
+            _replace_once(
+                coordinator_source,
+                "if (!FlushFileBuffers(handle))",
+                "if (FlushFileBuffers(handle))",
+            ),
+        ),
+        (
+            "coordinator_writer_close_before_bridge_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_writer_close_before_bridge,
+                candidate61_writer_close_before_bridge.replace(
+                    "handle.Dispose();", "handle.SetHandleAsInvalid();"
+                ),
+            ),
+        ),
+        (
+            "coordinator_atomic_move_direction_reversed",
+            _replace_once(
+                coordinator_source,
+                "MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough)",
+                "MoveFileEx(finalPath, stagingPath, MoveFileWriteThrough)",
+            ),
+        ),
+        (
+            "coordinator_move_write_through_flag_corrupted",
+            _replace_once(
+                coordinator_source,
+                "private const uint MoveFileWriteThrough = 0x00000008;",
+                "private const uint MoveFileWriteThrough = 0x00000001;",
+            ),
+        ),
+        (
+            "coordinator_exclusive_staged_create_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_exclusive_staged_create,
+                candidate61_exclusive_staged_create.replace("CreateNew", "OpenExisting", 1),
+            ),
+        ),
+        (
+            "coordinator_ordinary_wrapper_allows_delete",
+            _replace_once(
+                coordinator_source,
+                candidate61_ordinary_create_wrapper_call,
+                candidate61_ordinary_create_wrapper_call.replace(
+                    "$canonicalPath, $bytes, $true, $false",
+                    "$canonicalPath, $bytes, $true, $true",
+                ),
+            ),
+        ),
+        (
+            "coordinator_ordinary_forward_forces_delete",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_ordinary_create_forward,
+                candidate61_coordinator_ordinary_create_forward.replace(
+                    "requireSingleLink, allowDelete",
+                    "requireSingleLink, true",
+                ),
+            ),
+        ),
+        (
+            "coordinator_replacement_writer_reintroduced",
+            _replace_once(
+                coordinator_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                '// if ($Path.EndsWith(".replacement", '
+                "[System.StringComparison]::Ordinal))\n"
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+        ),
+        (
+            "coordinator_replace_existing_flag_introduced",
+            _replace_once(
+                coordinator_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// MoveFileReplaceExisting\npublic sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+        ),
+        (
+            "coordinator_shared_writer_label_introduced",
+            _replace_once(
+                coordinator_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// SharedWriterExpected\npublic sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+        ),
+        (
+            "coordinator_staged_path_ceiling_corrupted",
+            _replace_once(
+                coordinator_source,
+                candidate61_staged_path_capacity,
+                candidate61_staged_path_capacity.replace(
+                    "$maximumPublicationPath -ne 236",
+                    "$maximumPublicationPath -ne 235",
+                ),
+            ),
+        ),
+        (
+            "coordinator_staged_bridge_delete_share_removed",
+            _replace_once(
+                coordinator_source,
+                "ShareRead | ShareDelete,",
+                "ShareRead,",
+            ),
+        ),
+        (
+            "coordinator_failed_bridge_identity_check_inverted",
+            _replace_once(
+                coordinator_source,
+                candidate61_failed_bridge_cleanup_block,
+                candidate61_failed_bridge_cleanup_block.replace("!Same(", "Same(", 1),
+            ),
+        ),
+        (
+            "coordinator_retained_staged_identity_check_inverted",
+            _replace_once(
+                coordinator_source,
+                candidate61_retained_admission_block,
+                candidate61_retained_admission_block.replace("!Same(", "Same(", 1),
+            ),
+        ),
+        (
+            "coordinator_immediate_prepublication_identity_check_inverted",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_immediate_block,
+                candidate61_coordinator_immediate_block.replace("!Same(", "Same(", 1),
+            ),
+        ),
+        (
+            "coordinator_postmove_bridge_identity_check_inverted",
+            _replace_once(
+                coordinator_source,
+                candidate61_postmove_bridge_block,
+                candidate61_postmove_bridge_block.replace("!Same(", "Same(", 1),
+            ),
+        ),
+        (
+            "coordinator_strict_final_identity_check_inverted",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_strict_final_block,
+                candidate61_coordinator_strict_final_block.replace("!Same(", "Same(", 1),
+            ),
+        ),
+        (
+            "coordinator_prepublication_cleanup_identity_check_inverted",
+            _replace_once(
+                coordinator_source,
+                candidate61_prepublication_cleanup_block,
+                candidate61_prepublication_cleanup_block.replace("!Same(", "Same(", 1),
+            ),
+        ),
+        (
+            "coordinator_postmove_deletion_introduced",
+            _replace_once(
+                coordinator_source,
+                "            moved = true;",
+                "            moved = true;\n            System.IO.File.Delete(finalPath);",
+            ),
+        ),
+        (
+            "coordinator_result_constructor_cardinality_corrupted",
+            _replace_once(
+                coordinator_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// new MrieIrS1CreateOnceDeadlineResult(\n"
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+        ),
+        (
+            "coordinator_capability_open_cardinality_corrupted",
+            _replace_once(
+                coordinator_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// OpenWithCapabilities(\npublic sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+        ),
+        (
+            "coordinator_result_disposition_contract_weakened",
+            _replace_once(
+                coordinator_source,
+                "public string Disposition { get; private set; }",
+                "public string Disposition { get; set; }",
+            ),
+        ),
+        (
+            "coordinator_result_admission_ticks_contract_weakened",
+            _replace_once(
+                coordinator_source,
+                "public long AdmissionTicks { get; private set; }",
+                "public long AdmissionTicks { get; set; }",
+            ),
+        ),
+        (
+            "coordinator_result_identity_contract_weakened",
+            _replace_once(
+                coordinator_source,
+                "public MrieIrS1RetainedPath Identity { get; private set; }",
+                "public MrieIrS1RetainedPath Identity { get; set; }",
+            ),
+        ),
+        (
+            "coordinator_result_recovery_identity_contract_weakened",
+            _replace_once(
+                coordinator_source,
+                "public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }",
+                "public MrieIrS1RetainedPath RecoveryIdentity { get; set; }",
+            ),
+        ),
+        (
+            "coordinator_result_failure_hresult_contract_weakened",
+            _replace_once(
+                coordinator_source,
+                "public int FailureHResult { get; private set; }",
+                "public int FailureHResult { get; set; }",
+            ),
+        ),
+        (
+            "coordinator_typed_dispatch_removed",
+            _replace_once(
+                coordinator_source,
+                "$publication = [MrieIrS1RetainedPath]::CreateWriteFlush(\n",
+                "$publication = [MrieIrS1RetainedPath]::Open(\n",
+            ),
+        ),
+        (
+            "coordinator_strict_admission_shape_weakened",
+            _replace_once(
+                coordinator_source,
+                candidate61_ordinary_strict_result_shape,
+                candidate61_ordinary_strict_result_shape.replace(
+                    "$publication.AdmissionTicks -ne 0",
+                    "$publication.AdmissionTicks -eq 0",
+                ),
+            ),
+        ),
+        (
+            "coordinator_strict_failure_shape_weakened",
+            _replace_once(
+                coordinator_source,
+                candidate61_ordinary_strict_result_shape,
+                candidate61_ordinary_strict_result_shape.replace(
+                    "$publication.FailureHResult -ne 0",
+                    "$publication.FailureHResult -eq 0",
+                ),
+            ),
+        ),
+        (
+            "coordinator_unaccepted_failure_shape_weakened",
+            _replace_once(
+                coordinator_source,
+                candidate61_ordinary_unaccepted_result_shape,
+                candidate61_ordinary_unaccepted_result_shape.replace(
+                    "$publication.FailureHResult -eq 0",
+                    "$publication.FailureHResult -ne 0",
+                ),
+            ),
+        ),
+        (
+            "coordinator_recovery_required_shape_weakened",
+            _replace_once(
+                coordinator_source,
+                candidate61_ordinary_unaccepted_result_shape,
+                candidate61_ordinary_unaccepted_result_shape.replace(
+                    "$null -eq $publication.RecoveryIdentity",
+                    "$null -ne $publication.RecoveryIdentity",
+                    1,
+                ),
+            ),
+        ),
+        (
+            "coordinator_unverified_recovery_forbidden_shape_weakened",
+            _replace_once(
+                coordinator_source,
+                candidate61_ordinary_unaccepted_result_shape,
+                candidate61_ordinary_unaccepted_result_shape.replace(
+                    "$null -ne $publication.RecoveryIdentity",
+                    "$null -eq $publication.RecoveryIdentity",
+                    1,
+                ),
+            ),
+        ),
+        (
+            "coordinator_committed_failure_flag_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_invalid_strict_handling,
+                candidate61_coordinator_invalid_strict_handling.replace(
+                    "$script:createOnceCommittedFailure = $true",
+                    "$script:createOnceCommittedFailure = $false",
+                ),
+            ),
+        ),
+        (
+            "coordinator_invalid_strict_identity_transfer_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_invalid_strict_handling,
+                candidate61_coordinator_invalid_strict_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.Identity",
+                    "$null = $publication.Identity",
+                ),
+            ),
+        ),
+        (
+            "coordinator_invalid_unaccepted_recovery_transfer_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_invalid_unaccepted_handling,
+                candidate61_coordinator_invalid_unaccepted_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.RecoveryIdentity",
+                    "$null = $publication.RecoveryIdentity",
+                ),
+            ),
+        ),
+        (
+            "coordinator_unaccepted_recovery_transfer_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_unaccepted_handling,
+                candidate61_coordinator_unaccepted_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.RecoveryIdentity",
+                    "$null = $publication.RecoveryIdentity",
+                ),
+            ),
+        ),
+        (
+            "coordinator_unknown_identity_transfer_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_unknown_handling,
+                candidate61_coordinator_unknown_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.Identity",
+                    "$null = $publication.Identity",
+                ),
+            ),
+        ),
+        (
+            "coordinator_registry_failure_transfer_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_registry_failure_transfer,
+                candidate61_registry_failure_transfer.replace(
+                    "$script:createOnceRecoveryIdentities += "
+                    "$script:pendingCreateOnceRecoveryIdentity",
+                    "$null = $script:pendingCreateOnceRecoveryIdentity",
+                ),
+            ),
+        ),
+        (
+            "coordinator_retention_initialization_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_retention_initialization,
+                candidate61_retention_initialization.replace("@()", "$null"),
+            ),
+        ),
+        (
+            "coordinator_pending_recovery_disposal_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_pending_recovery_disposal,
+                candidate61_pending_recovery_disposal.replace(
+                    "$script:pendingCreateOnceRecoveryIdentity.Dispose()",
+                    "$script:pendingCreateOnceRecoveryIdentity.Revalidate()",
+                ),
+            ),
+        ),
+        (
+            "coordinator_recovery_collection_disposal_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_recovery_disposal,
+                candidate61_recovery_disposal.replace(
+                    "@($script:createOnceRecoveryIdentities)", "@()"
+                ),
+            ),
+        ),
+        (
+            "coordinator_recovery_body_disposal_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_recovery_disposal,
+                candidate61_recovery_disposal.replace(
+                    "$recoveryIdentity.Dispose()", "$recoveryIdentity.Revalidate()"
+                ),
+            ),
+        ),
+        (
+            "coordinator_state_root_ownership_removed",
+            _replace_once(
+                coordinator_source,
+                candidate61_coordinator_ownership_block,
+                candidate61_coordinator_ownership_block.replace(
+                    "$ownsStateRoot = $true", "$ownsStateRoot = $false"
+                ),
+            ),
+        ),
+        (
+            "coordinator_state_root_ownership_duplicated_early",
+            _replace_once(
+                coordinator_source,
+                '$coordinatorStage = "CREATE_STATE_ROOT"\n'
+                "    $stateCapacity = Assert-IrS1StateCapacity "
+                "-ProspectiveStateRoot $stateRoot",
+                '$coordinatorStage = "CREATE_STATE_ROOT"\n'
+                "    $ownsStateRoot = $true\n"
+                "    $stateCapacity = Assert-IrS1StateCapacity "
+                "-ProspectiveStateRoot $stateRoot",
+            ),
+        ),
+    )
+    assert len(coordinator_atomic_mutations) == 47
+    for case_name, mutated_coordinator in coordinator_atomic_mutations:
+        completed = _run_entry_contract_harness(
+            tmp_path / case_name,
+            behavior_contract_function,
+            mutated_coordinator,
+            broker_source,
+        )
+        assert completed.returncode == 17
+        assert completed.stdout == ""
+        assert coordinator_atomic_expected_error in completed.stderr
+
+    broker_timing_mutations = (
+        (
+            "broker_overrun_reconciliation_bound_collapsed",
+            _replace_once(
+                broker_source,
+                "$monitorOverrunReconciliationTimeoutMilliseconds = 1000",
+                "$monitorOverrunReconciliationTimeoutMilliseconds = 5000",
+            ),
+            "lacks a required deadline-precedence or timeout-containment invariant",
+        ),
+        (
+            "broker_overrun_publication_reserve_removed",
+            _replace_once(
+                broker_source,
+                "$monitorOverrunPublicationReserveMilliseconds = 1000",
+                "$monitorOverrunPublicationReserveMilliseconds = 0",
+            ),
+            "lacks a required deadline-precedence or timeout-containment invariant",
+        ),
+        (
+            "broker_overrun_budget_formula_corrupted",
+            _replace_once(
+                broker_source,
+                "$monitorOverrunRequiredBudgetMilliseconds = 7500",
+                "$monitorOverrunRequiredBudgetMilliseconds = 6500",
+            ),
+            "lacks a required deadline-precedence or timeout-containment invariant",
+        ),
+        (
+            "broker_overrun_uses_global_reconciliation_bound",
+            _replace_once(
+                broker_source,
+                "-BoundMilliseconds $monitorOverrunReconciliationTimeoutMilliseconds",
+                "-BoundMilliseconds $jobReconciliationTimeoutMilliseconds",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_overrun_pre_reconciliation_cutoff_removed",
+            _replace_once(
+                broker_source,
+                "$beforeOverrunReconciliationTicks = "
+                "[System.Diagnostics.Stopwatch]::GetTimestamp()",
+                "$beforeOverrunReconciliationTicks = 0",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_overrun_result_discarded",
+            _replace_once(
+                broker_source,
+                "        return (Write-MonitorOverrunEvidence `\n"
+                "            -CommandOrdinal $CommandOrdinal `\n"
+                "            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `\n"
+                "            -ObservedMonotonicTicks $beforeReadTicks `",
+                "        $null = (Write-MonitorOverrunEvidence `\n"
+                "            -CommandOrdinal $CommandOrdinal `\n"
+                "            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `\n"
+                "            -ObservedMonotonicTicks $beforeReadTicks `",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_overrun_pre_reconciliation_fail_closed_removed",
+            _replace_once(
+                broker_source,
+                '$script:failureDetail = "MONITOR_OVERRUN_RECONCILIATION_BUDGET_EXHAUSTED"',
+                '$script:failureDetail = "NONE"',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_overrun_post_reconciliation_cutoff_removed",
+            _replace_once(
+                broker_source,
+                "$afterOverrunReconciliationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
+                "$afterOverrunReconciliationTicks = 0",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_publication_admission_comparator_weakened",
+            _replace_once(
+                broker_source,
+                "if (enforceDeadline && admissionTicks >= deadlineTicks)",
+                "if (enforceDeadline && admissionTicks > deadlineTicks)",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_cadence_copy_reversion",
+            _replace_once(
+                broker_source,
+                "$lastRevalidationSequence = 0\n"
+                "$continuousCadenceMilliseconds = 500\n"
+                "$continuousCadenceTicks = ConvertTo-CheckedMonotonicTicks `",
+                "$lastRevalidationSequence = 0\n"
+                "$continuousCadenceMilliseconds = 50\n"
+                "$continuousCadenceTicks = ConvertTo-CheckedMonotonicTicks `",
+            ),
+            "broker cadence copies differ from the exact contract",
+        ),
+        (
+            "broker_short_child_reversion",
+            _replace_once(
+                broker_source,
+                '"WINDOWS_POWERSHELL_SHORT_1500MS_V1" { "[System.Threading.Thread]::Sleep(1500)" }',
+                '"WINDOWS_POWERSHELL_SHORT_1500MS_V1" { "[System.Threading.Thread]::Sleep(250)" }',
+            ),
+            "lacks a required deadline-precedence or timeout-containment invariant",
+        ),
+        (
+            "broker_overrun_child_too_short",
+            _replace_once(
+                broker_source,
+                '"WINDOWS_POWERSHELL_OVERRUN_8000MS_V1" { "[System.Threading.Thread]::Sleep(8000)" }',
+                '"WINDOWS_POWERSHELL_OVERRUN_8000MS_V1" { "[System.Threading.Thread]::Sleep(3000)" }',
+            ),
+            "lacks a required deadline-precedence or timeout-containment invariant",
+        ),
+        (
+            "broker_overrun_exact_ten_removed",
+            _replace_once(
+                broker_source,
+                "$monitorResult.SampleCount -ne $capacitySamplesPerBatch -or",
+                "$monitorResult.SampleCount -lt 1 -or",
+            ),
+            "monitor-overrun disposition is not exact and minimum-preserving",
+        ),
+        (
+            "broker_overrun_minimum_exemption",
+            _replace_once(
+                broker_source,
+                '$monitorResult.Outcome -cnotin @("COORDINATOR_LOST", "STOP_REQUESTED", "TIMEOUT")',
+                '$monitorResult.Outcome -cnotin @("COORDINATOR_LOST", "STOP_REQUESTED", "TIMEOUT", "MONITOR_OVERRUN")',
+            ),
+            "monitor-overrun disposition is not exact and minimum-preserving",
+        ),
+        (
+            "broker_reconciliation_timer_start_removed",
+            _replace_once(
+                broker_source,
+                "$startedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
+                "$startedTicks = 0",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_reconciliation_timer_moved_after_terminate",
+            swap_unique_candidate61_source(
+                broker_source,
+                "$startedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
+                "[MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_staged_writer_delete_access_removed",
+            _replace_once(
+                broker_source,
+                "uint access = GenericRead | GenericWrite | DeleteAccess;",
+                "uint access = GenericRead | GenericWrite;",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_initial_write_cleanup_delete_disposition_removed",
+            _replace_once(
+                broker_source,
+                "                    handle,\n                    FileDispositionInfo,",
+                "                    handle,\n                    FileRenameInfo,",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_final_name_used_as_staging_path",
+            _replace_once(
+                broker_source,
+                'string stagingPath = finalPath + ".pending";',
+                "string stagingPath = finalPath;",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_durable_flush_removed",
+            _replace_once(
+                broker_source,
+                "if (!FlushFileBuffers(handle))",
+                "if (FlushFileBuffers(handle))",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_writer_close_before_bridge_removed",
+            _replace_once(
+                broker_source,
+                candidate61_writer_close_before_bridge,
+                candidate61_writer_close_before_bridge.replace(
+                    "handle.Dispose();", "handle.SetHandleAsInvalid();"
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_atomic_move_direction_reversed",
+            _replace_once(
+                broker_source,
+                "MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough)",
+                "MoveFileEx(finalPath, stagingPath, MoveFileWriteThrough)",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_move_write_through_flag_corrupted",
+            _replace_once(
+                broker_source,
+                "private const uint MoveFileWriteThrough = 0x00000008;",
+                "private const uint MoveFileWriteThrough = 0x00000001;",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_exclusive_staged_create_removed",
+            _replace_once(
+                broker_source,
+                candidate61_exclusive_staged_create,
+                candidate61_exclusive_staged_create.replace("CreateNew", "OpenExisting", 1),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_wrapper_allows_delete",
+            _replace_once(
+                broker_source,
+                candidate61_ordinary_create_wrapper_call,
+                candidate61_ordinary_create_wrapper_call.replace(
+                    "$canonicalPath, $bytes, $true, $false",
+                    "$canonicalPath, $bytes, $true, $true",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_forward_forces_delete",
+            _replace_once(
+                broker_source,
+                candidate61_broker_ordinary_create_forward,
+                candidate61_broker_ordinary_create_forward.replace(
+                    "requireSingleLink, allowDelete, 0, false",
+                    "requireSingleLink, true, 0, false",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_replacement_fixture_writer_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_replacement_fixture_writer,
+                candidate61_replacement_fixture_writer.replace(
+                    "[System.IO.FileShare]::None",
+                    "[System.IO.FileShare]::ReadWrite",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_replace_existing_flag_introduced",
+            _replace_once(
+                broker_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// MoveFileReplaceExisting\npublic sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_shared_writer_label_introduced",
+            _replace_once(
+                broker_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// SharedWriterExpected\npublic sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_staged_path_ceiling_corrupted",
+            _replace_once(
+                broker_source,
+                candidate61_staged_path_capacity,
+                candidate61_staged_path_capacity.replace(
+                    "$maximumPublicationPath -ne 236",
+                    "$maximumPublicationPath -ne 235",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_staged_bridge_delete_share_removed",
+            _replace_once(
+                broker_source,
+                "ShareRead | ShareDelete,",
+                "ShareRead,",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_failed_bridge_same_check_inverted",
+            _replace_once(
+                broker_source,
+                candidate61_failed_bridge_cleanup_block,
+                candidate61_failed_bridge_cleanup_block.replace("!Same(", "Same(", 1),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_failed_bridge_path_check_inverted",
+            _replace_once(
+                broker_source,
+                candidate61_failed_bridge_cleanup_block,
+                candidate61_failed_bridge_cleanup_block.replace(
+                    "!String.Equals(", "String.Equals(", 1
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_failed_bridge_delete_exact_removed",
+            _replace_once(
+                broker_source,
+                candidate61_failed_bridge_cleanup_block,
+                candidate61_failed_bridge_cleanup_block.replace(
+                    "stagedCleanupIdentity.DeleteExact();",
+                    "stagedCleanupIdentity.Revalidate();",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_failed_bridge_namespace_check_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_failed_bridge_namespace_block,
+                candidate61_failed_bridge_namespace_block.replace(
+                    "System.IO.File.Exists(finalPath)", "false"
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_retained_staged_identity_check_inverted",
+            _replace_once(
+                broker_source,
+                candidate61_retained_admission_block,
+                candidate61_retained_admission_block.replace("!Same(", "Same(", 1),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_immediate_prepublication_identity_check_inverted",
+            _replace_once(
+                broker_source,
+                candidate61_immediate_admission_predicate,
+                candidate61_immediate_admission_predicate.replace("!Same(", "Same(", 1),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_admission_qpc_moved_before_final_identity_check",
+            swap_unique_candidate61_source(
+                broker_source,
+                candidate61_immediate_admission_predicate,
+                candidate61_admission_qpc,
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_postmove_bridge_identity_check_inverted",
+            _replace_once(
+                broker_source,
+                candidate61_postmove_bridge_block,
+                candidate61_postmove_bridge_block.replace("!Same(", "Same(", 1),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_strict_final_identity_check_inverted",
+            _replace_once(
+                broker_source,
+                candidate61_strict_final_block,
+                candidate61_strict_final_block.replace("!Same(", "Same(", 1),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_prepublication_cleanup_identity_check_inverted",
+            _replace_once(
+                broker_source,
+                candidate61_prepublication_cleanup_block,
+                candidate61_prepublication_cleanup_block.replace("!Same(", "Same(", 1),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_result_disposition_contract_weakened",
+            _replace_once(
+                broker_source,
+                "public string Disposition { get; private set; }",
+                "public string Disposition { get; set; }",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_result_recovery_identity_contract_weakened",
+            _replace_once(
+                broker_source,
+                "public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }",
+                "public MrieIrS1RetainedPath RecoveryIdentity { get; set; }",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_result_failure_hresult_contract_weakened",
+            _replace_once(
+                broker_source,
+                "public int FailureHResult { get; private set; }",
+                "public int FailureHResult { get; set; }",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_create_once_typed_dispatch_removed",
+            _replace_once(
+                broker_source,
+                "$publication = [MrieIrS1RetainedPath]::CreateWriteFlush(\n",
+                "$publication = [MrieIrS1RetainedPath]::CreateWriteFlushBeforeDeadline(\n",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_rejection_disposition_corrupted",
+            _replace_once(
+                broker_source,
+                '"DEADLINE_REJECTED", admissionTicks, null, null, 0);',
+                '"PUBLISHED_STRICT_RETAINED", admissionTicks, null, null, 0);',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_postmove_deletion_introduced",
+            _replace_once(
+                broker_source,
+                "            moved = true;",
+                "            moved = true;\n            System.IO.File.Delete(finalPath);",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_committed_failure_flag_inventory_corrupted",
+            _replace_once(
+                broker_source,
+                "function Write-CreateOnceJsonBeforeDeadline {",
+                "function Write-CreateOnceJsonBeforeDeadline {\n"
+                "    $script:createOnceCommittedFailure = $true",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_committed_failure_detail_misclassified",
+            _replace_once(
+                broker_source,
+                '$script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+                '            throw "Ordinary create-once publication returned an invalid '
+                'strict-retention result."',
+                '$script:failureDetail = "NONE"\n'
+                '            throw "Ordinary create-once publication returned an invalid '
+                'strict-retention result."',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_create_once_retention_initialization_removed",
+            _replace_once(
+                broker_source,
+                candidate61_retention_initialization,
+                candidate61_retention_initialization.replace("@()", "$null"),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_monitor_publication_commit_context_removed",
+            _replace_once(
+                broker_source,
+                "-CommitContext $overrunContext `\n        -EvidenceName $overrunEvidenceName `",
+                "-CommitContext $null `\n        -EvidenceName $overrunEvidenceName `",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_monitor_publication_evidence_name_removed",
+            _replace_once(
+                broker_source,
+                "-CommitContext $overrunContext `\n        -EvidenceName $overrunEvidenceName `",
+                '-CommitContext $overrunContext `\n        -EvidenceName "NONE" `',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_publication_lifecycle_order_reversed",
+            swap_unique_candidate61_source(
+                broker_source,
+                '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"',
+                '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_monitor_binding_evidence_value_substituted",
+            _replace_once(
+                broker_source,
+                "monitor_overrun_evidence_sha256 = $retainedOverrunEvidenceSha256",
+                "monitor_overrun_evidence_sha256 = $expectedOverrunEvidenceSha256",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_monitor_global_gate_commit_removed",
+            _replace_once(
+                broker_source,
+                "$script:deadlineGateSequence = $monitorOverrunGateSequence",
+                "$script:deadlineGateSequence = 1",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_monitor_context_gate_commit_removed",
+            _replace_once(
+                broker_source,
+                "$overrunContext.GateSequence = $monitorOverrunGateSequence",
+                "$overrunContext.GateSequence = 1",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_monitor_context_binding_commit_removed",
+            _replace_once(
+                broker_source,
+                "$overrunContext.MonitorOverrunTransitionBindingSha256 = "
+                "$monitorOverrunTransitionBindingSha256",
+                '$overrunContext.MonitorOverrunTransitionBindingSha256 = "NONE"',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_monitor_committed_state_moved_before_detection",
+            swap_unique_candidate61_source(
+                broker_source,
+                "$script:monitorOverrunDetected = $true",
+                '$overrunContext.State = "MONITOR_OVERRUN_COMMITTED"',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_terminal_permit_not_consumed",
+            _replace_once(
+                broker_source,
+                candidate61_terminal_acceptance_block,
+                candidate61_terminal_acceptance_block.replace(
+                    "$script:terminalPermitConsumed = $true",
+                    "$script:terminalPermitConsumed = $false",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_overrun_committed_state_guard_removed",
+            _replace_once(
+                broker_source,
+                '$script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED"',
+                '$script:activeCommandDeadlineContext.State -cne "ACTIVE"',
+            ),
+            "monitor-overrun disposition is not exact and minimum-preserving",
+        ),
+        (
+            "broker_overrun_terminal_state_corrupted",
+            _replace_once(
+                broker_source,
+                '$overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"',
+                '$overrunTerminalContext.State = "ACCEPTED"',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_timeout_overwrite_guard_weakened",
+            _replace_once(
+                broker_source,
+                '            "MONITOR_OVERRUN_TERMINAL_ACCEPTED"\n'
+                "        )\n"
+                "    ) {\n"
+                '        throw "A committed or armed monitor-overrun transition cannot be '
+                'overwritten by timeout."',
+                '            "MONITOR_OVERRUN_COMMITTED"\n'
+                "        )\n"
+                "    ) {\n"
+                '        throw "A committed or armed monitor-overrun transition cannot be '
+                'overwritten by timeout."',
+            ),
+            "monitor-overrun lifecycle cannot prevent timeout overwrite or exact terminal acceptance",
+        ),
+        (
+            "broker_timeout_containment_guard_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_second_timeout_guard,
+                candidate61_second_timeout_guard.replace(
+                    '            "MONITOR_OVERRUN_TERMINAL_ACCEPTED"\n', ""
+                ),
+            ),
+            "monitor-overrun lifecycle cannot prevent timeout overwrite or exact terminal acceptance",
+        ),
+        (
+            "broker_deadline_native_allow_delete_enabled",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_wrapper_call,
+                candidate61_deadline_wrapper_call.replace(
+                    "$canonicalPath, $bytes, $true, $false, $PublicationDeadlineTicks",
+                    "$canonicalPath, $bytes, $true, $true, $PublicationDeadlineTicks",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_active_reset_corrupted",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_wrapper_call,
+                candidate61_deadline_wrapper_call.replace(
+                    '$CommitContext.State = "ACTIVE"',
+                    '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"',
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_fault_state_inventory_corrupted",
+            _replace_once(
+                broker_source,
+                '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"\n'
+                "            $script:failureDetail = "
+                '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+                '            throw "A committed deadline-aware publication returned an '
+                'invalid recovery result."',
+                '$CommitContext.State = "ACTIVE"\n'
+                "            $script:failureDetail = "
+                '"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"\n'
+                '            throw "A committed deadline-aware publication returned an '
+                'invalid recovery result."',
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_result_constructor_cardinality_corrupted",
+            _replace_once(
+                broker_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// new MrieIrS1CreateOnceDeadlineResult(\n"
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_capability_open_cardinality_corrupted",
+            _replace_once(
+                broker_source,
+                "public sealed class MrieIrS1CreateOnceDeadlineResult",
+                "// OpenWithCapabilities(\npublic sealed class MrieIrS1CreateOnceDeadlineResult",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_result_admission_ticks_contract_weakened",
+            _replace_once(
+                broker_source,
+                "public long AdmissionTicks { get; private set; }",
+                "public long AdmissionTicks { get; set; }",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_result_identity_contract_weakened",
+            _replace_once(
+                broker_source,
+                "public MrieIrS1RetainedPath Identity { get; private set; }",
+                "public MrieIrS1RetainedPath Identity { get; set; }",
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_strict_result_shape_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_ordinary_strict_result_shape,
+                candidate61_ordinary_strict_result_shape.replace(
+                    "$publication.AdmissionTicks -ne 0",
+                    "$publication.AdmissionTicks -eq 0",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_unaccepted_result_shape_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_ordinary_unaccepted_result_shape,
+                candidate61_ordinary_unaccepted_result_shape.replace(
+                    "$publication.FailureHResult -eq 0",
+                    "$publication.FailureHResult -ne 0",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_rejected_result_shape_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_rejected_result_shape,
+                candidate61_deadline_rejected_result_shape.replace(
+                    "$publication.AdmissionTicks -lt $PublicationDeadlineTicks",
+                    "$publication.AdmissionTicks -gt $PublicationDeadlineTicks",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_unaccepted_result_shape_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_unaccepted_result_shape,
+                candidate61_deadline_unaccepted_result_shape.replace(
+                    "$publication.FailureHResult -eq 0",
+                    "$publication.FailureHResult -ne 0",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_strict_result_shape_weakened",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_strict_result_shape,
+                candidate61_deadline_strict_result_shape.replace(
+                    "$publication.FailureHResult -ne 0",
+                    "$publication.FailureHResult -eq 0",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_registry_failure_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_broker_ordinary_registry_transfer,
+                candidate61_broker_ordinary_registry_transfer.replace(
+                    "$script:createOnceRecoveryIdentities += "
+                    "$script:pendingCreateOnceRecoveryIdentity",
+                    "$null = $script:pendingCreateOnceRecoveryIdentity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_invalid_strict_identity_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_ordinary_invalid_strict_handling,
+                candidate61_ordinary_invalid_strict_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.Identity",
+                    "$null = $publication.Identity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_invalid_unaccepted_recovery_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_ordinary_invalid_unaccepted_handling,
+                candidate61_ordinary_invalid_unaccepted_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.RecoveryIdentity",
+                    "$null = $publication.RecoveryIdentity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_unaccepted_recovery_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_ordinary_unaccepted_handling,
+                candidate61_ordinary_unaccepted_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.RecoveryIdentity",
+                    "$null = $publication.RecoveryIdentity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_ordinary_unknown_identity_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_ordinary_unknown_handling,
+                candidate61_ordinary_unknown_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.Identity",
+                    "$null = $publication.Identity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_invalid_unaccepted_identity_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_invalid_unaccepted_handling,
+                candidate61_deadline_invalid_unaccepted_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.Identity",
+                    "$null = $publication.Identity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_unaccepted_recovery_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_unaccepted_handling,
+                candidate61_deadline_unaccepted_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.RecoveryIdentity",
+                    "$null = $publication.RecoveryIdentity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_unknown_identity_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_unknown_handling,
+                candidate61_deadline_unknown_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $publication.Identity",
+                    "$null = $publication.Identity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_deadline_invalid_strict_identity_transfer_removed",
+            _replace_once(
+                broker_source,
+                candidate61_deadline_invalid_strict_handling,
+                candidate61_deadline_invalid_strict_handling.replace(
+                    "$script:createOnceRecoveryIdentities += $createdIdentity",
+                    "$null = $createdIdentity",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_pending_recovery_disposal_removed",
+            _replace_once(
+                broker_source,
+                candidate61_pending_recovery_disposal,
+                candidate61_pending_recovery_disposal.replace(
+                    "$script:pendingCreateOnceRecoveryIdentity.Dispose()",
+                    "$script:pendingCreateOnceRecoveryIdentity.Revalidate()",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_recovery_collection_disposal_removed",
+            _replace_once(
+                broker_source,
+                candidate61_recovery_disposal,
+                candidate61_recovery_disposal.replace(
+                    "@($script:createOnceRecoveryIdentities)", "@()"
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_recovery_body_disposal_removed",
+            _replace_once(
+                broker_source,
+                candidate61_recovery_disposal,
+                candidate61_recovery_disposal.replace(
+                    "$recoveryIdentity.Dispose()", "$recoveryIdentity.Revalidate()"
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_terminal_disposition_corrupted",
+            _replace_once(
+                broker_source,
+                candidate61_terminal_acceptance_block,
+                candidate61_terminal_acceptance_block.replace(
+                    '"MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"',
+                    '"MONITOR_OVERRUN_COMMIT"',
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_terminal_checked_ticks_corrupted",
+            _replace_once(
+                broker_source,
+                candidate61_terminal_acceptance_block,
+                candidate61_terminal_acceptance_block.replace(
+                    "[long]$overrunTerminalContext.MonitorOverrunAdmissionTicks",
+                    "[long]$overrunTerminalContext.DeadlineTicks",
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_terminal_gate_sequence_corrupted",
+            _replace_once(
+                broker_source,
+                candidate61_terminal_acceptance_block,
+                candidate61_terminal_acceptance_block.replace(
+                    "[int]$overrunTerminalContext.GateSequence", "1"
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_terminal_binding_corrupted",
+            _replace_once(
+                broker_source,
+                candidate61_terminal_acceptance_block,
+                candidate61_terminal_acceptance_block.replace(
+                    "[string]$overrunTerminalContext.MonitorOverrunTransitionBindingSha256",
+                    '"NONE"',
+                ),
+            ),
+            "monitor-overrun reconciliation and publication budgets are not exact",
+        ),
+        (
+            "broker_batch_flush_deadline_collapsed",
+            _replace_once(
+                broker_source,
+                "$batchFlushFixtureDeadlineMilliseconds = 6000",
+                "$batchFlushFixtureDeadlineMilliseconds = 2500",
+            ),
+            "lacks a required deadline-precedence or timeout-containment invariant",
+        ),
+    )
+    assert len(broker_timing_mutations) == 92
+    for case_name, mutated_broker, expected_error in broker_timing_mutations:
+        completed = _run_entry_contract_harness(
+            tmp_path / case_name,
+            behavior_contract_function,
+            coordinator_source,
+            mutated_broker,
         )
         assert completed.returncode == 17
         assert completed.stdout == ""
@@ -7871,6 +10482,18 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
         _replace_once(
             security_source,
             candidate_59_preserved_state_branch,
+            "",
+        )
+    )
+    candidate_60_preserved_state_branch = """        elseif ([int]$aggregateContract.Candidate -eq 60) {
+            $preservedStateNames = $candidate60StateNames
+        }
+"""
+    assert security_source.count(candidate_60_preserved_state_branch) == 1
+    assert not _candidate27_security_contract_surface_is_exact(
+        _replace_once(
+            security_source,
+            candidate_60_preserved_state_branch,
             "",
         )
     )
@@ -8842,7 +11465,7 @@ pytest_generate_tests = _skip_parent_death_generation
     assert len(specifications) == 41
     assert len(compact_bytes) == 5076
     assert hashlib.sha256(compact_bytes).hexdigest().upper() == (
-        "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
+        "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD"
     )
     expanded_records = []
     for name_template, schema, writer, transition in specifications:
@@ -8881,7 +11504,7 @@ pytest_generate_tests = _skip_parent_death_generation
     ).encode("utf-8")
     assert len(expanded_bytes) == 10848
     assert hashlib.sha256(expanded_bytes).hexdigest().upper() == (
-        "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC"
+        "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6"
     )
     timeout_registry_bytes = json.dumps(
         ast.literal_eval(assignments["TIMEOUT_SCENARIO_REGISTRY"]),
@@ -8948,8 +11571,8 @@ pytest_generate_tests = _skip_parent_death_generation
     assert canonical_serializer(coordinator_source) == reviewed_serializer
     assert canonical_serializer(broker_source) == reviewed_serializer
     for frozen_identity in (
-        "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F",
-        "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC",
+        "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD",
+        "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6",
         "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052",
         "7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498",
         "71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B",
@@ -9023,7 +11646,8 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         "policy_shape_tamper",
     )
     assert ast.literal_eval(assignments["COMMAND_MAXIMUM_DURATION_MILLISECONDS"]) == 10_000
-    assert ast.literal_eval(assignments["SHORT_FIXTURE_DEADLINE_MILLISECONDS"]) == 1_000
+    assert ast.literal_eval(assignments["SHORT_FIXTURE_DEADLINE_MILLISECONDS"]) == 2_500
+    assert ast.literal_eval(assignments["BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS"]) == 6_000
     assert literal_frozenset(
         "SHORT_FIXTURE_DEADLINE_SCENARIOS",
         "SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY",
@@ -9126,7 +11750,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     ).encode("utf-8")
     assert len(encoded_record_contracts) == 5076
     assert hashlib.sha256(encoded_record_contracts).hexdigest().upper() == (
-        "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
+        "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD"
     )
     assert {
         (
@@ -9221,7 +11845,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         ),
         (
             "terminal.json",
-            "mrie.ir_s1_boundary_tool_rehearsal.v6",
+            "mrie.ir_s1_boundary_tool_rehearsal.v7",
             "BROKER",
             "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY",
         ),
@@ -9240,7 +11864,17 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
     assert 'overrun["schema"] == "mrie.ir_s1_monitor_overrun.v6"' in adversarial_source
     assert 'overrun["sample_admitted"] is False' in adversarial_source
     assert "COMMAND_MAXIMUM_DURATION_MILLISECONDS = 10_000" in adversarial_source
-    assert "SHORT_FIXTURE_DEADLINE_MILLISECONDS = 1_000" in adversarial_source
+    assert "SHORT_FIXTURE_DEADLINE_MILLISECONDS = 2_500" in adversarial_source
+    assert "BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS = 6_000" in adversarial_source
+    assert '"$monitorOverrunForcedObservationMilliseconds = 5500"' in adversarial_source
+    assert '"$monitorOverrunReconciliationTimeoutMilliseconds = 1000"' in adversarial_source
+    assert '"$monitorOverrunPublicationReserveMilliseconds = 1000"' in adversarial_source
+    assert '"$monitorOverrunRequiredBudgetMilliseconds = 7500"' in adversarial_source
+    assert 'broker.count("return (Write-MonitorOverrunEvidence `") == 6' in adversarial_source
+    assert '"ExistingReconciliationReceipt" not in broker' in adversarial_source
+    assert "MONITOR_OVERRUN_RECONCILIATION_BUDGET_EXHAUSTED" in adversarial_source
+    assert "MONITOR_OVERRUN_PUBLICATION_BUDGET_EXHAUSTED" in adversarial_source
+    assert "MONITOR_OVERRUN_PUBLICATION_DEADLINE_EXHAUSTED" in adversarial_source
     assert "assert set(deadline) == COMMAND_DEADLINE_KEYS" in adversarial_source
     assert "assert set(timeout) == COMMAND_TIMEOUT_KEYS" in adversarial_source
     assert 'timeout["no_post_deadline_sequence_proof_sha256"]' in adversarial_source
@@ -9348,7 +11982,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
                 foreach ($descriptorKey in @($commandDescriptor.Keys)) {
                     $publishedDescriptor[[string]$descriptorKey] = $commandDescriptor[$descriptorKey]
                 }
-                $publishedDescriptor.arguments = @($arguments[0..3]) + @("[System.Threading.Thread]::Sleep(251)")
+                $publishedDescriptor.arguments = @($arguments[0..3]) + @("[System.Threading.Thread]::Sleep(1501)")
 """
     assert coordinator_source.count(descriptor_clone_block) == 1
     assert "$commandDescriptor.PSObject.Properties" not in coordinator_source
@@ -9364,7 +11998,7 @@ def test_ir_s1_python_harness_has_exact_non_skippable_inventory() -> None:
         'assert cleanup_refusal["reason"] == "ACTIVE_PROCESS_PRESENT"',
     ):
         assert cleanup_refusal_fragment in adversarial_source
-    assert 'terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v6"' in (adversarial_source)
+    assert 'terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v7"' in (adversarial_source)
     assert "unadmitted_names=frozenset({artifact_name})" in adversarial_source
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     assert {
@@ -9552,6 +12186,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -9599,8 +12234,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 59 execution-outcome, Candidate 58 "\n'
-        '            "rejection, Candidate 57 execution-"' in doctor_source
+        '"normalized template with fixed Candidate 60 execution-outcome and Candidate "\n'
+        '            "59 execution-outcome, Candidate 58 "' in doctor_source
     )
     assert '"execution-outcome, Candidate 55 execution-outcome, Candidate 54 rejection, and "' in (
         doctor_source
@@ -9623,6 +12258,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
@@ -9634,7 +12270,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 60 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 61 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION
@@ -9644,8 +12280,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "function Get-IrS1PreservedFailureStates" in security
     assert (
         'throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, '
-        "Candidate 55, Candidate 56, Candidate 57, and Candidate 59 preserved attempt evidence "
-        "boundary "
+        "Candidate 55, Candidate 56, Candidate 57, Candidate 59, and Candidate 60 preserved "
+        "attempt evidence boundary "
         'is required."' in security
     )
     assert "Candidate = 33" in security
@@ -9657,6 +12293,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "Candidate = 56" in security
     assert "Candidate = 57" in security
     assert "Candidate = 59" in security
+    assert "Candidate = 60" in security
     assert "FileCount = 491" in security
     assert "FileCount = 10" in security
     assert "FileCount = 585" in security
@@ -9664,6 +12301,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "FileCount = 909" in security
     assert "FileCount = 1165" in security
     assert "FileCount = 1185" in security
+    assert "FileCount = 1233" in security
     assert "RootCount = 49" in security
     assert 'Schema = "mrie.ir_s1_stop_request.v1"' in security
     assert 'Schema = "mrie.ir_s1_stop_request.v2"' in security
@@ -9671,6 +12309,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert 'Schema = "mrie.ir_s1_candidate_56_failed_attempt.v1"' in security
     assert 'Schema = "mrie.ir_s1_candidate_57_failed_attempt.v1"' in security
     assert 'Schema = "mrie.ir_s1_candidate_59_failed_attempt.v1"' in security
+    assert 'Schema = "mrie.ir_s1_candidate_60_failed_attempt.v1"' in security
     assert "TotalEvidenceBytes = 596618" in security
     assert "TotalEvidenceBytes = 622248" in security
     assert "TotalEvidenceBytes = 1640880" in security
@@ -9680,6 +12319,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "TotalEvidenceBytes = 3528563" in security
     assert "TotalEvidenceBytes = 4200161" in security
     assert "TotalEvidenceBytes = 4242876" in security
+    assert "TotalEvidenceBytes = 4436611" in security
     assert "ManifestBytes = 64877" in security
     assert "ManifestBytes = 107813" in security
     assert "ManifestBytes = 2357" in security
@@ -9688,6 +12328,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "ManifestBytes = 200080" in security
     assert "ManifestBytes = 257582" in security
     assert "ManifestBytes = 262030" in security
+    assert "ManifestBytes = 273022" in security
     assert "767686FD8A0254536F7083E593A05BA170E3C573C69DADAFA24DA1110C304E77" in security
     assert "D8B794455411901D7E294F4C842A512D2C25D93362BE512064CC3A4CB5F6C1B8" in security
     assert "0B7FD662E77581B6A11034CD10B30D5961909711514F741870EE11830EA0C2CA" in security
@@ -9697,16 +12338,19 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "7E9898D97116E4E110B2D74C8799518C5A07B501E09740FF8247F4D79D6F6F4F" in security
     assert "D1D29BC748653266264D4FF22DBCD6C4B909CC18C46F41E4BABD99825BBC0312" in security
     assert "6D59103C8624724B9A57BE9A94C9715685CDF01DE4C7430E5FC09DB63F751C0D" in security
+    assert "21B910FDC05FDD5611D139AEEB861D3978500461FF058B9A2B4B1098FB0F9A2D" in security
     assert "1E27D5B27E4843DA3F070AD759A1782CCA543FB6B1B232C14914BF78B7C09D7C" in security
     assert "B79FBE3AFC29B9C3D544488EB3325D5DBDA84E181D8E22A79C0F7C9F150EE6C5" in security
     assert "D55521FB2D71D43B206A5487FB1982BD65169713E555FE0F2F98ABE6237C3A36" in security
     assert "095ED42956F8573223DD53614E99056C7F4FC3B409F35D5312E0820CFC4C96A2" in security
     assert "E1ACC4D0F06AB5B37FADFF9719A096B1BE381B632D83FB1CE14ACA6205AE321F" in security
+    assert "6EF4B26F8F984BD1D9C9917CB81EFB1AA3FDA0B9758F247D405FA3DC18CE7AC6" in security
     assert "[long]$_.byte_count -eq 197522" in security
     assert "[long]$_.byte_count -eq 203081" in security
     assert "[long]$_.byte_count -eq 206571" in security
     assert "[long]$_.byte_count -eq 209566" in security
     assert "[long]$_.byte_count -eq 215804" in security
+    assert "[long]$_.byte_count -eq 217674" in security
     assert '"021dac176ddf11c511b95cd884142d3feedf956d6c2dc5831be432f1edfc3487"' in security
     assert "$candidate43CommonRootCount -ne 48" in security
     assert "$candidate43StaleRootCount -ne 1" in security
@@ -9718,11 +12362,14 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "$candidate57TerminalRootCount -ne 4" in security
     assert "$candidate59FailureRootCount -ne 45" in security
     assert "$candidate59TerminalRootCount -ne 4" in security
-    assert "@($aggregateContracts).Count -ne 9" in security
-    assert "Measure-Object RootCount -Sum).Sum) -ne 393" in security
-    assert "Measure-Object FileCount -Sum).Sum) -ne 5660" in security
-    assert "Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 19227121" in security
-    assert "$preservedStates.Count -ne 393" in security
+    assert "$candidate60FailureRootCount -ne 32" in security
+    assert "$candidate60TerminalRootCount -ne 15" in security
+    assert "$candidate60IncompleteRootCount -ne 2" in security
+    assert "@($aggregateContracts).Count -ne 10" in security
+    assert "Measure-Object RootCount -Sum).Sum) -ne 442" in security
+    assert "Measure-Object FileCount -Sum).Sum) -ne 6893" in security
+    assert "Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 23663732" in security
+    assert "$preservedStates.Count -ne 442" in security
     assert (
         '"ir-s1-test-parent-death-before-barrier-'
         '5bafaa44212dd5b3cc6a3258b3fbfb0008cb48ec66d4a2bb5c7c048035ae8dc2"' in security
@@ -9758,13 +12405,82 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         '"COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED"',
     ):
         assert candidate_59_terminal_fragment in security
+    for candidate_60_terminal_contract in (
+        (
+            "ir-s1-test-command-timeout-b3dd02874c127dc56a25abe5c7c0b800c32c34e2aa1f676af13354032fc64e85",
+            'TerminalReason = "COMMAND_TIMEOUT_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-filter-drift-71e34bf15941540708f863f00959c7a2735f3cab3d07069e2c4f4663f7832244",
+            'TerminalReason = "FILTER_DRIFT_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-final-boundary-expiry-a3d3a0858cd3d3baf80929b73bb9c6bed4b5baf4b30f939c403d10344f7e9ce3",
+            'TerminalReason = "FINAL_BOUNDARY_EXPIRY_REJECTED"',
+        ),
+        (
+            "ir-s1-test-fingerprint-mismatch-37fe315ec3b65aa506c6354962212d22af18bcf2106c1c4aeebb0df0aed23a1f",
+            'TerminalReason = "FINGERPRINT_MISMATCH_REJECTED"',
+        ),
+        (
+            "ir-s1-test-mutate-then-throw-4b6d802e5fc0e64dd633eae1edf3f24a3854ac4b160ef0660a3700df3f1609f2",
+            'TerminalReason = "MUTATE_THEN_THROW_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-parent-death-9113d94b2f40a32ce376e10286a0045060a13320533de3ff1328b31c4609ca26",
+            'TerminalReason = "COORDINATOR_LOSS_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-parent-death-after-barrier-d5d95bcaa878f206b365c43b8933b503bb6bf312445a75a82151e5ff6cf3d525",
+            'TerminalReason = "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-parent-death-after-lease-5eeca64cd39dda2d522d3de42c98da7a1c2215014dc16192f2ac01cb0a2265ed",
+            'TerminalReason = "COORDINATOR_LOSS_AFTER_LEASE_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-parent-death-before-barrier-9557b0da9127cdd6e8ae396283372955abdeb6b908ff1d89c69cb58e4e4ef37e",
+            'TerminalReason = "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-profile-drift-c1390a13fbd72e3a06897626acde31a4d279aebaa66fd3cc909c75ccab09532b",
+            'TerminalReason = "PROFILE_DRIFT_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-rule-drift-3b078807f371ddc3d2b36b595047eba30104ac0b0bf2d8aa33034f6560616ec0",
+            'TerminalReason = "RULE_DRIFT_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-service-drift-bfc08b883afdef1db23692fec894455363e4219b17b58d575b8079c6011434a7",
+            'TerminalReason = "SERVICE_DRIFT_CONTAINED"',
+        ),
+        (
+            "ir-s1-test-skipped-revalidation-9529c6dfcfdafa54290a98758cab9682faa1b74472d0e751dbc7f3bc5059e5d6",
+            'TerminalReason = "SKIPPED_REVALIDATION_REJECTED"',
+        ),
+        (
+            "ir-s1-test-stale-lease-97846b78a6916a42c19064320d9f64a2656178f403b9962fd71bfadc6498dcf5",
+            'TerminalReason = "STALE_LEASE_REJECTED"',
+        ),
+        (
+            "ir-s1-test-stale-state-ffa67baa6fe67c18e28eb3043286d690b5cabb4f3a6cbcc9d859098ce73670ab",
+            'TerminalReason = "STALE_STATE_REJECTED"',
+        ),
+    ):
+        assert candidate_60_terminal_contract[0] in security
+        assert candidate_60_terminal_contract[1] in security
+    for candidate_60_incomplete_root in (
+        "ir-s1-test-fast-schedule-capacity-boundary-028795abeb64da5cce64e7aa5ef2edc0d0eb1b4642fd8a0b256e8d5aa358514e",
+        "ir-s1-test-job-reconciliation-nonconvergence-1306382b059d59f15c82b70972bed0eaea6d155fb81c04685c394c266032bbf0",
+    ):
+        assert candidate_60_incomplete_root in security
     assert "$entryPath.Substring(" in security
     assert ').Replace("\\", "/")' in security
     assert "[System.IO.FileAttributes]::ReparsePoint" in security
     assert "[System.IO.FileAttributes]::Directory" in security
     assert '"process-temp", "synthetic-destination"' in security
     assert security.count('"mrie.ir_s1_boundary_tool_failure.v1"') == 4
-    assert security.count('"mrie.ir_s1_boundary_tool_failure.v2"') == 5
+    assert security.count('"mrie.ir_s1_boundary_tool_failure.v2"') == 6
     assert security.count('"mrie.ir_s1_broker_failure_diagnostic.v2"') == 3
     assert (
         "[string]$candidate57Failure.schema -cne\n"
@@ -9774,6 +12490,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "$failure.failure_diagnostic.stage -cne" in security
     assert '"FAIL_SYNTHETIC"' in security
     assert '"mrie.ir_s1_boundary_tool_rehearsal.v6"' in security
+    assert '"mrie.ir_s1_boundary_tool_rehearsal.v7"' in security
     assert '"PASS_SYNTHETIC"' in security
     assert '"COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED"' in security
     assert '"STALE_STATE_REJECTED"' in security
@@ -9803,6 +12520,9 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
             "        }\n"
             "        elseif ([int]$aggregateContract.Candidate -eq 59) {\n"
             "            $preservedStateNames = $candidate59StateNames\n"
+            "        }\n"
+            "        elseif ([int]$aggregateContract.Candidate -eq 60) {\n"
+            "            $preservedStateNames = $candidate60StateNames\n"
             "        }\n"
             "        else {\n"
             "            $preservedStateNames =\n"
@@ -9834,6 +12554,9 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
     )
     assert security.find("$preservedStateNames = $candidate59StateNames") < security.find(
+        "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
+    )
+    assert security.find("$preservedStateNames = $candidate60StateNames") < security.find(
         "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
     )
     assert '$expectedCheckpoint = "IR-S1 " + [char]0x2014 +' in script

@@ -147,18 +147,18 @@ function Test-IrS1EntryContracts {
     $irS1FrozenFileContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ByteCount = [long]212886
-            Sha256 = "C8E723F443AE422C1EBB5E57F76D99383A7D8F10AC9E89D83D319DF664B4949F"
+            ByteCount = [long]240891
+            Sha256 = "7B5D4C24DF849CE4CC9AC740F36C8D35D6E4B44A9F7D88F9A4C18EE52C1303DF"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]373878
-            Sha256 = "F63D1A60723F9D4D24994E1A94C1FB9B6A77C2A9A57CAC62039B2A3E5BA4E857"
+            ByteCount = [long]426633
+            Sha256 = "F3775F4F81652F8155A81E09142FD802426E9B266DED91968E8E9E3F46DF729D"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]275070
-            Sha256 = "63C87C6ABBA81488E48D1207752D2D17F6E28BE615B377C85FC6D933815C8E71"
+            ByteCount = [long]372254
+            Sha256 = "781136569FD4BF4D300D9CAE774BE23BDE12EB26DCC6A5557C23C4D82DE685A8"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -181,7 +181,7 @@ function Test-IrS1EntryContracts {
     $irS1EntryContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ExpectedCommandCount = 38
+            ExpectedCommandCount = 37
             Parameters = @("Mode", "Scenario", "RehearsalId", "UnexpectedArguments")
             AllowedCommands = @(
                 "Add-CheckedMonotonicTicks",
@@ -200,7 +200,6 @@ function Test-IrS1EntryContracts {
                 "ConvertTo-CommandArgument",
                 "ConvertTo-IrS1CanonicalJson",
                 "ForEach-Object",
-                "Get-FileSha256",
                 "Get-IrS1RecordContractManifest",
                 "Get-IrS1CapacityContract",
                 "Get-Item",
@@ -226,7 +225,7 @@ function Test-IrS1EntryContracts {
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ExpectedCommandCount = 79
+            ExpectedCommandCount = 80
             Parameters = @("Mode", "RequestPath", "UnexpectedArguments")
             AllowedCommands = @(
                 "Add-CheckedMonotonicTicks",
@@ -302,6 +301,7 @@ function Test-IrS1EntryContracts {
                 "Write-ContinuousRevalidationSample",
                 "Write-ContinuousRevalidationBatch",
                 "Write-CreateOnceJson",
+                "Write-CreateOnceJsonBeforeDeadline",
                 "Write-EvidenceInventory",
                 "Write-FakeRuleDisposition",
                 "Write-MonitorOverrunEvidence",
@@ -616,10 +616,10 @@ function Test-IrS1EntryContracts {
                 '$compactRecordContractBytes.Length -ne 5076'
             ) -or
             -not $recordContractSourceText.Contains(
-                'F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F'
+        'A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD'
             ) -or
             -not $recordContractSourceText.Contains(
-                '7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC'
+        '0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6'
             ) -or
             $recordContractSourceText.Contains(
                 '585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E'
@@ -641,11 +641,19 @@ function Test-IrS1EntryContracts {
         '$commandMaximumDurationMilliseconds = 10000',
         '$firstCommandReadinessTimeoutMilliseconds = 8000',
         '$jobReconciliationTimeoutMilliseconds = 5000',
+        '$monitorOverrunReconciliationTimeoutMilliseconds = 1000',
+        '$failurePublicationExitBudgetMilliseconds = 13000',
         '$commandDescriptorSchema = "mrie.ir_s1_command_descriptor.v1"',
         '$deadlineTransitionPermitSchema = "mrie.ir_s1_deadline_transition_permit.v2"',
         '$childIdentityScheme = "PID_AND_PROCESS_CREATION_FILETIME_UTC"',
         '$frozenCommandCreationFlags = 134218756',
-        '$shortFixtureDeadlineMilliseconds = 1000',
+        '$shortFixtureDeadlineMilliseconds = 2500',
+        '$batchFlushFixtureDeadlineMilliseconds = 6000',
+        '$continuousCadenceMilliseconds = 500',
+        '"WINDOWS_POWERSHELL_SHORT_1500MS_V1"',
+        '"WINDOWS_POWERSHELL_OVERRUN_8000MS_V1"',
+        '"[System.Threading.Thread]::Sleep(1500)"',
+        '"[System.Threading.Thread]::Sleep(8000)"',
         '"command_timeout",',
         '"deadline_cadence_collision"',
         '"completion_handoff_deadline_crossing"',
@@ -702,12 +710,120 @@ function Test-IrS1EntryContracts {
     ) {
         throw "IR-S1 coordinator exposes an optional deadline or resumes before deadline precedence."
     }
+    $predecessorRetainedHashText = @'
+                foreach ($predecessorName in $predecessorPaths.Keys) {
+                    $predecessorPath = [string]$predecessorPaths[$predecessorName]
+                    $predecessorIdentity = Add-RetainedPathIdentity `
+                        -Path $predecessorPath `
+                        -Directory $false `
+                        -PassThru
+                    $predecessorRecords[$predecessorName] = Read-StrictJson `
+                        -Path $predecessorPath `
+                        -Identity $predecessorIdentity
+                    $predecessorHashes[$predecessorName] = Get-Sha256Hex -Bytes (
+                        $predecessorIdentity.ReadAllBytes($maxRecordBytes)
+                    )
+'@
+    if (
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($predecessorRetainedHashText)
+        )).Count -ne 1 -or
+        $coordinatorText.Contains('Get-FileSha256')
+    ) {
+        throw "IR-S1 coordinator predecessor hashing is not bound to retained bytes."
+    }
+    $failurePublicationBudgetText = @'
+if (
+    $failurePublicationExitBudgetMilliseconds -ne
+        ($monitorOverrunReconciliationTimeoutMilliseconds +
+            (2 * $jobReconciliationTimeoutMilliseconds) + 2000) -or
+    $failurePublicationExitBudgetMilliseconds -le $jobReconciliationTimeoutMilliseconds
+) {
+    throw "The failure-publication exit budget is inconsistent."
+}
+'@
+    $failureStopPublicationText = @'
+    if ($ownsStateRoot -and $null -ne $stateRoot -and -not $postSealPublication -and -not $coordinatorPreinventoryWritesClosed) {
+        try {
+            $stopPath = Join-Path $stateRoot "stop-request.json"
+            if (-not [System.IO.File]::Exists($stopPath)) {
+                Write-CreateOnceJson -Path $stopPath -Value ([ordered]@{
+                    authorization_payload_sha256 = $payloadSha256
+                    failure_diagnostic = $coordinatorFailureDiagnostic
+                    reason = "COORDINATOR_FAIL_CLOSED"
+                    schema = "mrie.ir_s1_stop_request.v2"
+                    slot_token = $stopSlotToken
+                })
+            }
+        }
+        catch {
+        }
+    }
+'@
+    $failurePublicationWaitText = @'
+    if ($null -ne $brokerProcess -and -not $brokerProcess.HasExited) {
+        try {
+            if (-not $brokerProcess.WaitForExit($failurePublicationExitBudgetMilliseconds)) {
+                $brokerProcess.Kill()
+                $brokerProcess.WaitForExit()
+            }
+        }
+        catch {
+        }
+    }
+'@
+    $failureStopPublicationIndex = $coordinatorText.IndexOf($failureStopPublicationText)
+    $failurePublicationWaitIndex = $coordinatorText.IndexOf($failurePublicationWaitText)
+    if (
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($failurePublicationBudgetText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($failureStopPublicationText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($failurePublicationWaitText)
+        )).Count -ne 1 -or
+        $failureStopPublicationIndex -lt 0 -or
+        $failurePublicationWaitIndex -le $failureStopPublicationIndex -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$failurePublicationExitBudgetMilliseconds = 13000')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$monitorOverrunReconciliationTimeoutMilliseconds +' + "`n" +
+                '            (2 * $jobReconciliationTimeoutMilliseconds) + 2000')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$failurePublicationExitBudgetMilliseconds -le $jobReconciliationTimeoutMilliseconds')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$brokerProcess.WaitForExit($failurePublicationExitBudgetMilliseconds)')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$brokerProcess.WaitForExit(5000)')
+        )).Count -ne 2 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$continuousCadenceMilliseconds = 500')
+        )).Count -ne 1
+    ) {
+        throw "IR-S1 coordinator failure-publication exit budget is not exact."
+    }
     $descriptorCloneText = @'
                 $publishedDescriptor = [ordered]@{}
                 foreach ($descriptorKey in @($commandDescriptor.Keys)) {
                     $publishedDescriptor[[string]$descriptorKey] = $commandDescriptor[$descriptorKey]
                 }
-                $publishedDescriptor.arguments = @($arguments[0..3]) + @("[System.Threading.Thread]::Sleep(251)")
+                $publishedDescriptor.arguments = @($arguments[0..3]) + @("[System.Threading.Thread]::Sleep(1501)")
 '@
     if (
         ([regex]::Matches(
@@ -730,7 +846,17 @@ function Test-IrS1EntryContracts {
         'mrie.ir_s1_command_descriptor.v1',
         'mrie.ir_s1_deadline_transition_permit.v2',
         'PID_AND_PROCESS_CREATION_FILETIME_UTC',
-        '$shortFixtureDeadlineMilliseconds = 1000',
+        '$shortFixtureDeadlineMilliseconds = 2500',
+        '$batchFlushFixtureDeadlineMilliseconds = 6000',
+        '$monitorOverrunForcedObservationMilliseconds = 5500',
+        '$monitorOverrunReconciliationTimeoutMilliseconds = 1000',
+        '$monitorOverrunPublicationReserveMilliseconds = 1000',
+        '$monitorOverrunRequiredBudgetMilliseconds = 7500',
+        '$continuousCadenceMilliseconds = 500',
+        '"WINDOWS_POWERSHELL_SHORT_1500MS_V1"',
+        '"WINDOWS_POWERSHELL_OVERRUN_8000MS_V1"',
+        '"[System.Threading.Thread]::Sleep(1500)"',
+        '"[System.Threading.Thread]::Sleep(8000)"',
         'Wait-ForCommandPathOrLoss',
         'Get-RetainedCommandBinding',
         'Publish-CommandDeadlineForBinding',
@@ -761,7 +887,7 @@ function Test-IrS1EntryContracts {
         'mrie.ir_s1_start_lease.v3',
         'mrie.ir_s1_fake_policy_cleanup.v4',
         'mrie.ir_s1_broker_cleanup_ready.v3',
-        'mrie.ir_s1_boundary_tool_rehearsal.v6',
+    'mrie.ir_s1_boundary_tool_rehearsal.v7',
         '$capacityCalculatedBrokerRetainedIdentityMax = 117',
         '$capacityFixtureBrokerRetainedIdentityPeak = 102',
         '$capacityFixtureCoordinatorRetainedIdentityPeak = 56',
@@ -806,6 +932,1683 @@ function Test-IrS1EntryContracts {
     }
     if (([regex]::Matches($brokerText, '\.RevalidateActiveIdentity\(\)')).Count -ne 4) {
         throw "IR-S1 broker does not prove exact-handle liveness at every suspended-child boundary."
+    }
+    if (([regex]::Matches(
+        $brokerText,
+        [regex]::Escape('$continuousCadenceMilliseconds = 500')
+    )).Count -ne 2) {
+        throw "IR-S1 broker cadence copies differ from the exact contract."
+    }
+$monitorOverrunBudgetGuardText = @'
+if (
+    $monitorOverrunForcedObservationMilliseconds -ne
+        (($capacitySamplesPerBatch + 1) * $continuousCadenceMilliseconds) -or
+    $monitorOverrunRequiredBudgetMilliseconds -ne
+        ($monitorOverrunForcedObservationMilliseconds +
+            $monitorOverrunReconciliationTimeoutMilliseconds +
+            $monitorOverrunPublicationReserveMilliseconds) -or
+    $monitorOverrunRequiredBudgetMilliseconds -ge $commandMaximumDurationMilliseconds
+) {
+    throw "The monitor-overrun containment budget is inconsistent."
+}
+'@
+    $monitorOverrunEntryDeadlineText = @'
+    if ($ObservedMonotonicTicks -ge $CommandDeadlineTicks) {
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks $ObservedMonotonicTicks `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal $ObservedTerminalSignal `
+            -PrecedenceStage "MONITOR_OVERRUN_ENTRY_DEADLINE"
+    }
+'@
+    $monitorOverrunPreReconciliationText = @'
+    $overrunReconciliationTicks = ConvertTo-CheckedMonotonicTicks `
+        -Milliseconds $monitorOverrunReconciliationTimeoutMilliseconds
+    $publicationReserveTicks = ConvertTo-CheckedMonotonicTicks `
+        -Milliseconds $monitorOverrunPublicationReserveMilliseconds
+    $latestSafeOverrunReconciliationStartTicks = (
+        $CommandDeadlineTicks - $overrunReconciliationTicks - $publicationReserveTicks
+    )
+    if (
+        $CommandDeadlineIssuedTicks -le 0 -or
+        $latestSafeOverrunReconciliationStartTicks -le $CommandDeadlineIssuedTicks -or
+        $SampleCount -lt 0
+    ) {
+        throw "Monitor-overrun containment received an invalid command budget."
+    }
+    $beforeOverrunReconciliationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    if ($beforeOverrunReconciliationTicks -ge $CommandDeadlineTicks) {
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks $beforeOverrunReconciliationTicks `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal $ObservedTerminalSignal `
+            -PrecedenceStage "MONITOR_OVERRUN_BEFORE_RECONCILIATION_DEADLINE"
+    }
+    if ($beforeOverrunReconciliationTicks -ge $latestSafeOverrunReconciliationStartTicks) {
+        $script:failureDetail = "MONITOR_OVERRUN_RECONCILIATION_BUDGET_EXHAUSTED"
+        throw "Monitor-overrun reconciliation cannot start within its reserved command-deadline budget."
+    }
+    $overrunReconciliation = Invoke-TerminateFirstBoundedJobReconciliation `
+        -ExitCode 409 `
+        -Purpose "MONITOR_OVERRUN" `
+        -BoundMilliseconds $monitorOverrunReconciliationTimeoutMilliseconds
+'@
+    $monitorOverrunPostReconciliationText = @'
+    $script:monitorOverrunChildTerminated = $true
+    $activeAtTerminalObservation = [int]$overrunReconciliation.active_processes_final
+    $afterOverrunReconciliationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    if ($afterOverrunReconciliationTicks -ge $CommandDeadlineTicks) {
+        $postReconciliationTerminalSignal = if ($activeAtTerminalObservation -eq 0) {
+            "CHILD_EXITED"
+        }
+        else {
+            $ObservedTerminalSignal
+        }
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks $afterOverrunReconciliationTicks `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal $postReconciliationTerminalSignal `
+            -PrecedenceStage "MONITOR_OVERRUN_AFTER_RECONCILIATION_DEADLINE"
+    }
+    if ($activeAtTerminalObservation -ne 0) {
+        throw "Monitor-overrun termination did not reconcile to zero active processes."
+    }
+    $latestSafeOverrunPublicationTicks = $CommandDeadlineTicks - $publicationReserveTicks
+    if ($afterOverrunReconciliationTicks -ge $latestSafeOverrunPublicationTicks) {
+        $script:failureDetail = "MONITOR_OVERRUN_PUBLICATION_BUDGET_EXHAUSTED"
+        throw "Monitor-overrun evidence cannot start within its reserved publication budget."
+    }
+'@
+    $monitorOverrunPostPublicationText = @'
+    if ($overrunPublication.Disposition -ceq "DEADLINE_REJECTED") {
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks ([long]$overrunPublication.AdmissionTicks) `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal "CHILD_EXITED" `
+            -PrecedenceStage "MONITOR_OVERRUN_PUBLICATION_ADMISSION_DEADLINE"
+    }
+    if ($overrunPublication.Disposition -cne "PUBLISHED_STRICT_RETAINED") {
+        throw "Monitor-overrun publication returned an invalid admitted disposition."
+    }
+'@
+    $committedOverrunDeadlineExemptionText = @'
+            if (
+                $monitorResult.Outcome -cnotin @("TIMEOUT", "MONITOR_OVERRUN") -and
+                $afterMonitorReturnTicks -ge $commandDeadlineTicks
+            ) {
+'@
+    $deadlineAwareResultContractMarkers = @(
+        'public string Disposition { get; private set; }',
+        'public long AdmissionTicks { get; private set; }',
+        'public MrieIrS1RetainedPath Identity { get; private set; }',
+        'public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }',
+        'public int FailureHResult { get; private set; }'
+    )
+    $deadlineAwareCreateCoreMarkers = @(
+        'string stagingPath = finalPath + ".pending";',
+        'uint access = GenericRead | GenericWrite | DeleteAccess;',
+        'if (!FlushFileBuffers(handle))',
+        'stagedInformation = Information(handle);',
+        'Failed staged create-once write left namespace residue.',
+        'SafeFileHandle stagedReadHandle = CreateFile(',
+        'ShareRead | ShareDelete,',
+        'Failed staged bridge acquisition cannot authorize cleanup.',
+        'Failed staged bridge acquisition left namespace residue.',
+        'Staged read identity changed before publication admission.',
+        'Staged create-once identity changed immediately before publication.',
+        'if (enforceDeadline && admissionTicks >= deadlineTicks)',
+        '"DEADLINE_REJECTED", admissionTicks, null, null, 0);',
+        'if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))',
+        'moved = true;',
+        'Published create-once identity changed across atomic rename.',
+        'Strict final identity disagrees with the staged publication identity.',
+        '"PUBLISHED_STRICT_RETAINED", admissionTicks, finalIdentity, null, 0);',
+        '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",',
+        '"PUBLISHED_UNACCEPTED_UNVERIFIED",',
+        'Failed prepublication bridge identity cannot authorize cleanup.',
+        'Failed prepublication create-once attempt left namespace residue.'
+    )
+    $exclusiveStagedCreateText = @'
+        SafeFileHandle handle = CreateFile(
+            stagingPath, access, 0, IntPtr.Zero, CreateNew, OpenReparsePoint, IntPtr.Zero);
+'@
+    $ordinaryCreateWrapperCallText = @'
+    $publication = [MrieIrS1RetainedPath]::CreateWriteFlush(
+        $canonicalPath, $bytes, $true, $false
+    )
+'@
+    $coordinatorOrdinaryCreateForwardText = @'
+        return CreateWriteFlushCore(
+            path, bytes, requireSingleLink, allowDelete);
+'@
+    $brokerOrdinaryCreateForwardText = @'
+        return CreateWriteFlushCore(
+            path, bytes, requireSingleLink, allowDelete, 0, false);
+'@
+    $replacementFixtureWriterText = @'
+    if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal)) {
+        $stream = New-Object System.IO.FileStream(
+            $Path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write,
+            [System.IO.FileShare]::None
+        )
+        try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
+        finally { $stream.Dispose() }
+        return
+    }
+'@
+    $stagedPathCapacityText = @'
+    $maximumPublicationPath = ($maximumMutablePath + ".pending").Length
+    $prospectivePublicationPath = $maximumDerived + ".pending".Length
+    if (
+        $maximumRoot.Length -ne 184 -or
+        $maximumBatchPath.Length -ne 224 -or
+        $maximumMutablePath.Length -ne 228 -or
+        $root.Length -gt $capacityMaximumStateRootCharacters -or
+        $batchSentinel.Length -gt 224 -or
+        $mutableSentinel.Length -gt 228 -or
+        $maximumDerived -ne $mutableSentinel.Length -or
+        $maximumDerived -gt $capacityMaximumDerivedPathCharacters -or
+        $maximumPublicationPath -ne 236 -or
+        $maximumPublicationPath -gt $capacityHardPathCharacters -or
+        $prospectivePublicationPath -gt $capacityHardPathCharacters
+    ) {
+        throw "The evidence path capacity is infeasible before state-root creation."
+'@
+    $deadlineAwareOrdinaryDispatchMarkers = @(
+        '$publication = [MrieIrS1RetainedPath]::CreateWriteFlush(',
+        '$publication.Disposition -ceq "PUBLISHED_STRICT_RETAINED"',
+        '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",',
+        '"PUBLISHED_UNACCEPTED_UNVERIFIED"',
+        '$script:createOnceCommittedFailure = $true',
+        '$script:createOnceRecoveryIdentities += $publication.RecoveryIdentity',
+        '$script:pendingCreateOnceRecoveryIdentity = $createdIdentity',
+        'CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE'
+    )
+    $deadlineAwareWrapperStateMarkers = @(
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"',
+        '$CommitContext.State = "ACTIVE"',
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"',
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"',
+        '$script:createOnceCommittedFailure = $true',
+        '$script:createOnceRecoveryIdentities += $publication.RecoveryIdentity',
+        '$script:pendingCreateOnceRecoveryIdentity = $createdIdentity',
+        'Disposition = "DEADLINE_REJECTED"',
+        'Disposition = "PUBLISHED_STRICT_RETAINED"'
+    )
+    $deadlineAwareWrapperCallText = @'
+    try {
+        $publication = [MrieIrS1RetainedPath]::CreateWriteFlushBeforeDeadline(
+            $canonicalPath, $bytes, $true, $false, $PublicationDeadlineTicks
+        )
+    }
+    catch {
+        $CommitContext.State = "ACTIVE"
+        throw
+    }
+'@
+    $monitorOverrunPublicationCallText = @'
+    $overrunPublication = Write-CreateOnceJsonBeforeDeadline `
+        -Path $overrunEvidencePath `
+        -PublicationDeadlineTicks $CommandDeadlineTicks `
+        -CommitContext $overrunContext `
+        -EvidenceName $overrunEvidenceName `
+        -Value $overrunRecord
+'@
+    $monitorOverrunBindingCommitText = @'
+    $monitorOverrunGateSequence = [int]($script:deadlineGateSequence + 1)
+    $monitorOverrunTransitionBindingSha256 = Get-Sha256Hex -Bytes (
+        ConvertTo-CanonicalBytes -Value ([ordered]@{
+            authorization_envelope_sha256 = $authorizationEnvelopeSha256
+            authorization_id = [string]$payload.authorization_id
+            authorization_payload_sha256 = $payloadSha256
+            capacity_contract_sha256 = [string]$capacityPreflight.Sha256
+            child_process_creation_filetime_utc = [string]$overrunContext.ChildProcessCreationFileTimeUtc
+            child_process_id = [int]$overrunContext.ChildProcessId
+            child_process_image_path = [string]$overrunContext.ChildProcessImagePath
+            child_ready_sha256 = [string]$overrunContext.ChildReadySha256
+            command_binding_sha256 = [string]$overrunContext.CommandBindingSha256
+            command_complete_sha256 = "NONE"
+            command_deadline_issued_monotonic_ticks = $CommandDeadlineIssuedTicks.ToString()
+            command_deadline_monotonic_ticks = $CommandDeadlineTicks.ToString()
+            command_deadline_sha256 = $CommandDeadlineSha256
+            command_descriptor_sha256 = [string]$overrunContext.CommandDescriptorSha256
+            command_ordinal = $CommandOrdinal
+            command_output_sha256 = "NONE"
+            gate_sequence = $monitorOverrunGateSequence
+            lease_binding_state = [string]$overrunContext.LeaseBindingState
+            lease_consumed_sha256 = [string]$overrunContext.LeaseConsumedSha256
+            lease_sha256 = [string]$overrunContext.LeaseSha256
+            monitor_overrun_admission_monotonic_ticks = ([long]$overrunPublication.AdmissionTicks).ToString()
+            monitor_overrun_evidence_name = $overrunEvidenceName
+            monitor_overrun_evidence_sha256 = $retainedOverrunEvidenceSha256
+            next_command_binding_sha256 = "NONE"
+            stage = "MONITOR_OVERRUN_PUBLICATION_ADMISSION"
+            transition = "COMMIT_MONITOR_OVERRUN"
+        })
+    )
+    $script:deadlineGateSequence = $monitorOverrunGateSequence
+    $overrunContext.GateSequence = $monitorOverrunGateSequence
+    $overrunContext.MonitorOverrunTransitionBindingSha256 = $monitorOverrunTransitionBindingSha256
+    $script:monitorOverrunDetected = $true
+    $overrunContext.State = "MONITOR_OVERRUN_COMMITTED"
+'@
+    $monitorOverrunTerminalAcceptanceText = @'
+        if (
+            $expectedOverrunTerminalBindingSha256 -cne
+                $overrunTerminalContext.MonitorOverrunTransitionBindingSha256
+        ) {
+            throw "Committed monitor-overrun terminal transition binding is invalid."
+        }
+        $script:terminalPermitDisposition = "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"
+        $script:terminalPermitFinalCheckedMonotonicTicks = (
+            [long]$overrunTerminalContext.MonitorOverrunAdmissionTicks
+        ).ToString()
+        $script:terminalPermitGateSequence = [int]$overrunTerminalContext.GateSequence
+        $script:terminalPermitTransitionBindingSha256 = [string]$overrunTerminalContext.MonitorOverrunTransitionBindingSha256
+        $script:terminalPermitConsumed = $true
+        $overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"
+'@
+    $createOnceRetentionInitializationText = @'
+$script:createOnceCommittedFailure = $false
+$script:createOnceRecoveryIdentities = @()
+$script:pendingCreateOnceRecoveryIdentity = $null
+'@
+    $createOnceRegistryFailureTransferText = @'
+        if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $script:pendingCreateOnceRecoveryIdentity
+            $script:pendingCreateOnceRecoveryIdentity = $null
+        }
+'@
+    $ordinaryCreateOnceStrictResultShapeText = @'
+        if (
+            $null -eq $publication.Identity -or
+            $null -ne $publication.RecoveryIdentity -or
+            $publication.AdmissionTicks -ne 0 -or
+            $publication.FailureHResult -ne 0
+        ) {
+'@
+    $ordinaryCreateOnceUnacceptedResultShapeText = @'
+        if (
+            $null -ne $publication.Identity -or
+            $publication.AdmissionTicks -ne 0 -or
+            $publication.FailureHResult -eq 0 -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and
+                $null -eq $publication.RecoveryIdentity
+            ) -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_UNVERIFIED" -and
+                $null -ne $publication.RecoveryIdentity
+            )
+        ) {
+'@
+    $deadlineRejectedResultShapeText = @'
+        if (
+            $null -ne $publication.Identity -or
+            $null -ne $publication.RecoveryIdentity -or
+            $publication.FailureHResult -ne 0 -or
+            $publication.AdmissionTicks -lt $PublicationDeadlineTicks
+        ) {
+'@
+    $deadlineUnacceptedResultShapeText = @'
+        if (
+            $null -ne $publication.Identity -or
+            $publication.AdmissionTicks -le 0 -or
+            $publication.AdmissionTicks -ge $PublicationDeadlineTicks -or
+            $publication.FailureHResult -eq 0 -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and
+                $null -eq $publication.RecoveryIdentity
+            ) -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_UNVERIFIED" -and
+                $null -ne $publication.RecoveryIdentity
+            )
+        ) {
+'@
+    $deadlineStrictResultShapeText = @'
+    if (
+        $null -eq $createdIdentity -or
+        $null -ne $publication.RecoveryIdentity -or
+        $publication.AdmissionTicks -le 0 -or
+        $publication.AdmissionTicks -ge $PublicationDeadlineTicks -or
+        $publication.FailureHResult -ne 0
+    ) {
+'@
+    $coordinatorInvalidStrictHandlingText = @'
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            throw "Coordinator create-once publication returned an invalid strict-retention result."
+'@
+    $coordinatorInvalidUnacceptedHandlingText = @'
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            throw "Coordinator create-once committed-failure result is invalid."
+'@
+    $coordinatorUnacceptedHandlingText = @'
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        throw "Coordinator create-once publication committed without strict final retention."
+'@
+    $coordinatorUnknownDispositionHandlingText = @'
+    else {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.Identity) {
+            $script:createOnceRecoveryIdentities += $publication.Identity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        throw "Coordinator create-once publication returned an unknown disposition."
+    }
+'@
+    $ordinaryInvalidStrictHandlingText = @'
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+            throw "Ordinary create-once publication returned an invalid strict-retention result."
+'@
+    $ordinaryInvalidUnacceptedHandlingText = @'
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+            throw "Ordinary create-once committed-failure result is invalid."
+'@
+    $ordinaryUnacceptedHandlingText = @'
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Ordinary create-once publication committed without strict final retention."
+'@
+    $ordinaryUnknownDispositionHandlingText = @'
+    else {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.Identity) {
+            $script:createOnceRecoveryIdentities += $publication.Identity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Ordinary create-once publication returned an unknown disposition."
+    }
+'@
+    $deadlineInvalidUnacceptedHandlingText = @'
+        $script:createOnceCommittedFailure = $true
+        if (
+            $null -ne $publication.Identity -or
+            $publication.AdmissionTicks -le 0 -or
+            $publication.AdmissionTicks -ge $PublicationDeadlineTicks -or
+            $publication.FailureHResult -eq 0 -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and
+                $null -eq $publication.RecoveryIdentity
+            ) -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_UNVERIFIED" -and
+                $null -ne $publication.RecoveryIdentity
+            )
+        ) {
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+            $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+            throw "A committed deadline-aware publication returned an invalid recovery result."
+        }
+'@
+    $deadlineUnacceptedHandlingText = @'
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Deadline-aware create-once publication committed without strict final retention."
+'@
+    $deadlineUnknownDispositionHandlingText = @'
+    if ($publication.Disposition -cne "PUBLISHED_STRICT_RETAINED") {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.Identity) {
+            $script:createOnceRecoveryIdentities += $publication.Identity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Deadline-aware create-once publication returned an unknown disposition."
+    }
+'@
+    $deadlineInvalidStrictHandlingText = @'
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $createdIdentity) {
+            $script:createOnceRecoveryIdentities += $createdIdentity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "An admitted deadline-aware publication returned an invalid result."
+'@
+    $createOncePendingRecoveryDisposalText = @'
+    if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {
+        $script:pendingCreateOnceRecoveryIdentity.Dispose()
+    }
+'@
+    $createOnceRecoveryDisposalText = @'
+    foreach ($recoveryIdentity in @($script:createOnceRecoveryIdentities)) {
+        if ($null -ne $recoveryIdentity) {
+            $recoveryIdentity.Dispose()
+        }
+    }
+'@
+    $coordinatorStateRootOwnershipText = @'
+    $ownsStateRoot = $true
+    $coordinatorStage = "WRITE_BOOTSTRAP_RECORDS"
+    Write-CreateOnceJson -Path (Join-Path $stateRoot "state-root-reservation.json") -Value ([ordered]@{
+'@
+    $reconciliationBoundBindingText = @'
+    $expectedBoundMilliseconds = if ($Purpose -ceq "MONITOR_OVERRUN") {
+        $monitorOverrunReconciliationTimeoutMilliseconds
+    }
+    else {
+        $jobReconciliationTimeoutMilliseconds
+    }
+    if ($BoundMilliseconds -ne $expectedBoundMilliseconds) {
+        throw "The terminate-first reconciliation bound is inconsistent with its purpose."
+    }
+'@
+    $reconciliationTimerOrderingText = @'
+    $startedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    $boundTicks = ConvertTo-CheckedMonotonicTicks -Milliseconds $BoundMilliseconds
+    $absoluteDeadlineTicks = Add-CheckedMonotonicTicks -StartTicks $startedTicks -DurationTicks $boundTicks
+    [MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)
+    $afterTerminationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    $script:jobTerminated = $true
+    if ($afterTerminationTicks -ge $absoluteDeadlineTicks) {
+        $script:failureDetail = "JOB_RECONCILIATION_NONCONVERGENCE"
+        throw "The terminate-first Job Object operation exhausted its exact $($BoundMilliseconds)ms reconciliation bound."
+    }
+'@
+    $stagedBridgeOpenText = @'
+        SafeFileHandle stagedReadHandle = CreateFile(
+            stagingPath,
+            GenericRead,
+            ShareRead | ShareDelete,
+            IntPtr.Zero,
+            OpenExisting,
+            OpenReparsePoint,
+            IntPtr.Zero);
+'@
+    $immediatePreAdmissionIdentityText = @'
+            if (
+                !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staged create-once identity changed immediately before publication.");
+            admissionTicks = enforceDeadline
+                ? System.Diagnostics.Stopwatch.GetTimestamp()
+                : 0;
+            if (enforceDeadline && admissionTicks >= deadlineTicks)
+'@
+    $coordinatorImmediatePreMoveIdentityText = @'
+            if (
+                !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staged create-once identity changed immediately before publication.");
+            if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))
+'@
+    $initialWriteFailureCleanupText = @'
+        catch
+        {
+            try
+            {
+                var disposition = new FileDispositionInformation { DeleteFile = true };
+                if (!SetFileInformationByHandle(
+                    handle,
+                    FileDispositionInfo,
+                    ref disposition,
+                    (uint)Marshal.SizeOf(typeof(FileDispositionInformation))))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally
+            {
+                handle.Dispose();
+            }
+            if (
+                System.IO.File.Exists(stagingPath) ||
+                System.IO.Directory.Exists(stagingPath))
+                throw new InvalidOperationException("Failed staged create-once write left namespace residue.");
+            throw;
+        }
+'@
+    $bridgeAcquisitionFailureCleanupText = @'
+        if (stagedReadHandle.IsInvalid)
+        {
+            int bridgeOpenError = Marshal.GetLastWin32Error();
+            stagedReadHandle.Dispose();
+            try
+            {
+                using (MrieIrS1RetainedPath stagedCleanupIdentity = OpenWithCapabilities(
+                    stagingPath, false, requireSingleLink, true, false, true))
+                {
+                    if (
+                        !Same(stagedInformation, stagedCleanupIdentity.snapshot, false) ||
+                        !String.Equals(stagingPath, FinalPath(stagedCleanupIdentity.retained), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Failed staged bridge acquisition cannot authorize cleanup.");
+                    stagedCleanupIdentity.DeleteExact();
+                }
+                if (
+                    System.IO.File.Exists(stagingPath) ||
+                    System.IO.Directory.Exists(stagingPath) ||
+                    System.IO.File.Exists(finalPath) ||
+                    System.IO.Directory.Exists(finalPath))
+                    throw new InvalidOperationException("Failed staged bridge acquisition left namespace residue.");
+            }
+            catch (Exception cleanupFailure)
+            {
+                throw new InvalidOperationException(
+                    "Failed staged bridge acquisition cleanup was not exact.",
+                    cleanupFailure);
+            }
+            throw new Win32Exception(bridgeOpenError);
+        }
+'@
+    $retainedStagedAdmissionText = @'
+            FileInformation retainedStagedInformation = Information(stagedReadHandle);
+            if (
+                !Same(stagedInformation, retainedStagedInformation, false) ||
+                !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staged read identity changed before publication admission.");
+'@
+    $postMoveStrictRetentionText = @'
+                if (
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Published create-once identity changed across atomic rename.");
+                finalIdentity = Open(
+                    finalPath, false, requireSingleLink, allowDelete);
+                if (
+                    !Same(stagedInformation, finalIdentity.snapshot, false) ||
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Strict final identity disagrees with the staged publication identity.");
+                stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                return new MrieIrS1CreateOnceDeadlineResult(
+                    "PUBLISHED_STRICT_RETAINED", admissionTicks, finalIdentity, null, 0);
+'@
+    $coordinatorPostMoveStrictRetentionText = @'
+                if (
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Published create-once identity changed across atomic rename.");
+                finalIdentity = Open(
+                    finalPath, false, requireSingleLink, allowDelete);
+                if (
+                    !Same(stagedInformation, finalIdentity.snapshot, false) ||
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Strict final identity disagrees with the staged publication identity.");
+                stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                return new MrieIrS1CreateOnceDeadlineResult(
+                    "PUBLISHED_STRICT_RETAINED", 0, finalIdentity, null, 0);
+'@
+    $prepublicationFailureCleanupText = @'
+            try
+            {
+                if (
+                    stagedReadHandle != null &&
+                    !stagedReadHandle.IsInvalid &&
+                    !stagedReadHandle.IsClosed)
+                {
+                    FileInformation bridgeInformation = Information(stagedReadHandle);
+                    if (
+                        !Same(stagedInformation, bridgeInformation, false) ||
+                        !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Failed prepublication bridge identity cannot authorize cleanup.");
+                    using (MrieIrS1RetainedPath stagedCleanupIdentity = OpenWithCapabilities(
+                        stagingPath, false, requireSingleLink, true, false, true))
+                    {
+                        if (
+                            !Same(stagedInformation, stagedCleanupIdentity.snapshot, false) ||
+                            !Same(bridgeInformation, stagedCleanupIdentity.snapshot, false))
+                            throw new InvalidOperationException("Failed prepublication cleanup identity is invalid.");
+                        stagedCleanupIdentity.DeleteExact();
+                    }
+                    stagedReadHandle.Dispose();
+                    stagedReadHandle = null;
+                }
+                if (
+                    System.IO.File.Exists(stagingPath) ||
+                    System.IO.Directory.Exists(stagingPath) ||
+                    System.IO.File.Exists(finalPath) ||
+                    System.IO.Directory.Exists(finalPath))
+                    throw new InvalidOperationException("Failed prepublication create-once attempt left namespace residue.");
+            }
+            catch (Exception cleanupFailure)
+            {
+                if (stagedReadHandle != null) stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                throw new InvalidOperationException(
+                    "Failed prepublication create-once cleanup was not exact.",
+                    cleanupFailure);
+            }
+'@
+    $deadlineAwareCoreStart = $brokerText.IndexOf(
+        '    private static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushCore('
+    )
+    $deadlineAwareCoreEnd = if ($deadlineAwareCoreStart -ge 0) {
+        $brokerText.IndexOf(
+            '    public static MrieIrS1RetainedPath Open(',
+            $deadlineAwareCoreStart
+        )
+    }
+    else { -1 }
+    if ($deadlineAwareCoreStart -lt 0 -or $deadlineAwareCoreEnd -le $deadlineAwareCoreStart) {
+        throw "IR-S1 deadline-aware native publication source boundaries are invalid."
+    }
+    $deadlineAwareCoreFunctionText = $brokerText.Substring(
+        $deadlineAwareCoreStart,
+        $deadlineAwareCoreEnd - $deadlineAwareCoreStart
+    )
+    $createOnceRetentionInitializationIndex = $brokerText.IndexOf(
+        $createOnceRetentionInitializationText
+    )
+    $unexpectedArgumentsGuardIndex = $brokerText.IndexOf(
+        'if ($UnexpectedArguments.Count -ne 0) {'
+    )
+    $firstOrdinaryCreateOnceCallIndex = $brokerText.IndexOf(
+        'Write-CreateOnceJson -Path'
+    )
+    $deadlineAwareResultContractValid = $true
+    foreach ($deadlineAwareResultContractMarker in $deadlineAwareResultContractMarkers) {
+        if (
+            ([regex]::Matches(
+                $brokerText,
+                [regex]::Escape($deadlineAwareResultContractMarker)
+            )).Count -ne 1
+        ) {
+            $deadlineAwareResultContractValid = $false
+            break
+        }
+    }
+    $deadlineAwareCoreMarkersValid = $true
+    foreach ($deadlineAwareCoreMarker in $deadlineAwareCreateCoreMarkers) {
+        if (-not $deadlineAwareCoreFunctionText.Contains($deadlineAwareCoreMarker)) {
+            $deadlineAwareCoreMarkersValid = $false
+            break
+        }
+    }
+    $deadlineAwareCoreOrderedMarkers = @(
+        'string stagingPath = finalPath + ".pending";',
+        'SafeFileHandle handle = CreateFile(',
+        'if (!FlushFileBuffers(handle))',
+        'stagedInformation = Information(handle);',
+        'Failed staged create-once write left namespace residue.',
+        'handle.Dispose();',
+        'SafeFileHandle stagedReadHandle = CreateFile(',
+        'Staged read identity changed before publication admission.',
+        'Staged create-once identity changed immediately before publication.',
+        'admissionTicks = enforceDeadline',
+        'if (enforceDeadline && admissionTicks >= deadlineTicks)',
+        '"DEADLINE_REJECTED", admissionTicks, null, null, 0);',
+        'if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))',
+        'moved = true;',
+        'Published create-once identity changed across atomic rename.',
+        'finalIdentity = Open(',
+        'Strict final identity disagrees with the staged publication identity.',
+        'stagedReadHandle.Dispose();',
+        'stagedReadHandle = null;',
+        '"PUBLISHED_STRICT_RETAINED", admissionTicks, finalIdentity, null, 0);'
+    )
+    $deadlineAwareCoreOrderValid = $true
+    $deadlineAwareCoreOrderCursor = -1
+    foreach ($deadlineAwareCoreOrderedMarker in $deadlineAwareCoreOrderedMarkers) {
+        $deadlineAwareCoreNextIndex = $deadlineAwareCoreFunctionText.IndexOf(
+            $deadlineAwareCoreOrderedMarker,
+            $deadlineAwareCoreOrderCursor + 1
+        )
+        if ($deadlineAwareCoreNextIndex -le $deadlineAwareCoreOrderCursor) {
+            $deadlineAwareCoreOrderValid = $false
+            break
+        }
+        $deadlineAwareCoreOrderCursor = $deadlineAwareCoreNextIndex
+    }
+    $movedFailureMatch = [regex]::Match(
+        $deadlineAwareCoreFunctionText,
+        '(?s)            if \(moved\)\r?\n            \{(?<body>.*?)\r?\n            \}\r?\n            try\r?\n            \{\r?\n                if \(\r?\n                    stagedReadHandle != null'
+    )
+    $movedFailureBody = if ($movedFailureMatch.Success) {
+        [string]$movedFailureMatch.Groups['body'].Value
+    }
+    else { "" }
+    $movedFailureContainmentValid = (
+        $movedFailureMatch.Success -and
+        $movedFailureBody.Contains('PUBLISHED_UNACCEPTED_RECOVERY_RETAINED') -and
+        $movedFailureBody.Contains('PUBLISHED_UNACCEPTED_UNVERIFIED') -and
+        $movedFailureBody -notmatch 'DeleteExact|File\.Delete|Directory\.Delete|MoveFileEx\s*\(\s*finalPath'
+    )
+    $atomicMoveIndex = $deadlineAwareCoreFunctionText.IndexOf(
+        'if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))'
+    )
+    $postMoveContainmentText = if (
+        $atomicMoveIndex -ge 0 -and
+        $movedFailureMatch.Success -and
+        ($movedFailureMatch.Index + $movedFailureMatch.Length) -gt $atomicMoveIndex
+    ) {
+        $deadlineAwareCoreFunctionText.Substring(
+            $atomicMoveIndex,
+            ($movedFailureMatch.Index + $movedFailureMatch.Length) - $atomicMoveIndex
+        )
+    }
+    else { "" }
+    $postMoveContainmentValid = (
+        $postMoveContainmentText.Contains('PUBLISHED_STRICT_RETAINED') -and
+        $postMoveContainmentText.Contains('PUBLISHED_UNACCEPTED_RECOVERY_RETAINED') -and
+        $postMoveContainmentText.Contains('PUBLISHED_UNACCEPTED_UNVERIFIED') -and
+        $postMoveContainmentText -notmatch
+            'DeleteExact|File\.Delete|Directory\.Delete|MoveFileEx\s*\(\s*finalPath'
+    )
+    $ordinaryCreateStart = $brokerText.IndexOf('function Write-CreateOnceJson {')
+    $deadlineCreateStart = $brokerText.IndexOf('function Write-CreateOnceJsonBeforeDeadline {')
+    $replaceCreateStart = $brokerText.IndexOf('function Write-ReplaceJson {')
+    if (
+        $ordinaryCreateStart -lt 0 -or
+        $deadlineCreateStart -le $ordinaryCreateStart -or
+        $replaceCreateStart -le $deadlineCreateStart
+    ) {
+        throw "IR-S1 typed create-once wrapper source boundaries are invalid."
+    }
+    $ordinaryCreateText = $brokerText.Substring(
+        $ordinaryCreateStart,
+        $deadlineCreateStart - $ordinaryCreateStart
+    )
+    $deadlineCreateText = $brokerText.Substring(
+        $deadlineCreateStart,
+        $replaceCreateStart - $deadlineCreateStart
+    )
+    $deadlineAwareOrdinaryDispatchValid = $true
+    foreach ($deadlineAwareOrdinaryDispatchMarker in $deadlineAwareOrdinaryDispatchMarkers) {
+        if (-not $ordinaryCreateText.Contains($deadlineAwareOrdinaryDispatchMarker)) {
+            $deadlineAwareOrdinaryDispatchValid = $false
+            break
+        }
+    }
+    $deadlineAwareWrapperStatesValid = $true
+    foreach ($deadlineAwareWrapperStateMarker in $deadlineAwareWrapperStateMarkers) {
+        if (-not $deadlineCreateText.Contains($deadlineAwareWrapperStateMarker)) {
+            $deadlineAwareWrapperStatesValid = $false
+            break
+        }
+    }
+    $deadlineWrapperArmedIndex = $deadlineCreateText.IndexOf(
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"'
+    )
+    $deadlineWrapperNativeIndex = $deadlineCreateText.IndexOf(
+        '$publication = [MrieIrS1RetainedPath]::CreateWriteFlushBeforeDeadline(',
+        $deadlineWrapperArmedIndex + 1
+    )
+    $deadlineWrapperPreMoveResetIndex = $deadlineCreateText.IndexOf(
+        '$CommitContext.State = "ACTIVE"',
+        $deadlineWrapperNativeIndex + 1
+    )
+    $deadlineWrapperRejectedIndex = $deadlineCreateText.IndexOf(
+        'if ($publication.Disposition -ceq "DEADLINE_REJECTED")',
+        $deadlineWrapperPreMoveResetIndex + 1
+    )
+    $deadlineWrapperRejectedResetIndex = $deadlineCreateText.IndexOf(
+        '$CommitContext.State = "ACTIVE"',
+        $deadlineWrapperRejectedIndex + 1
+    )
+    $deadlineWrapperPendingIndex = $deadlineCreateText.IndexOf(
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"',
+        $deadlineWrapperRejectedResetIndex + 1
+    )
+    $deadlineWrapperUnacceptedIndex = $deadlineCreateText.IndexOf(
+        '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",',
+        $deadlineWrapperPendingIndex + 1
+    )
+    $deadlineWrapperFirstFaultIndex = $deadlineCreateText.IndexOf(
+        '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"',
+        $deadlineWrapperUnacceptedIndex + 1
+    )
+    $deadlineWrapperStrictIndex = $deadlineCreateText.IndexOf(
+        'if ($publication.Disposition -cne "PUBLISHED_STRICT_RETAINED")',
+        $deadlineWrapperFirstFaultIndex + 1
+    )
+    $deadlineWrapperRegistryIndex = $deadlineCreateText.IndexOf(
+        '$script:pathIdentityRegistry.Add($canonicalPath, [pscustomobject]@{',
+        $deadlineWrapperStrictIndex + 1
+    )
+    $deadlineWrapperProvenanceIndex = $deadlineCreateText.IndexOf(
+        'Add-EvidenceProvenance -Path $Path -Writer "BROKER"',
+        $deadlineWrapperRegistryIndex + 1
+    )
+    $deadlineWrapperSuccessReturnIndex = $deadlineCreateText.IndexOf(
+        'Disposition = "PUBLISHED_STRICT_RETAINED"',
+        $deadlineWrapperProvenanceIndex + 1
+    )
+    $deadlineAwareWrapperOrderValid = (
+        $deadlineWrapperArmedIndex -ge 0 -and
+        $deadlineWrapperNativeIndex -gt $deadlineWrapperArmedIndex -and
+        $deadlineWrapperPreMoveResetIndex -gt $deadlineWrapperNativeIndex -and
+        $deadlineWrapperRejectedIndex -gt $deadlineWrapperPreMoveResetIndex -and
+        $deadlineWrapperRejectedResetIndex -gt $deadlineWrapperRejectedIndex -and
+        $deadlineWrapperPendingIndex -gt $deadlineWrapperRejectedResetIndex -and
+        $deadlineWrapperUnacceptedIndex -gt $deadlineWrapperPendingIndex -and
+        $deadlineWrapperFirstFaultIndex -gt $deadlineWrapperUnacceptedIndex -and
+        $deadlineWrapperStrictIndex -gt $deadlineWrapperFirstFaultIndex -and
+        $deadlineWrapperRegistryIndex -gt $deadlineWrapperStrictIndex -and
+        $deadlineWrapperProvenanceIndex -gt $deadlineWrapperRegistryIndex -and
+        $deadlineWrapperSuccessReturnIndex -gt $deadlineWrapperProvenanceIndex
+    )
+    $monitorOverrunFunctionStart = $brokerText.IndexOf(
+        'function Write-MonitorOverrunEvidence {'
+    )
+    $commandTimeoutResultFunctionStart = $brokerText.IndexOf(
+        'function New-CommandTimeoutResult {'
+    )
+    if (
+        $monitorOverrunFunctionStart -lt 0 -or
+        $commandTimeoutResultFunctionStart -le $monitorOverrunFunctionStart
+    ) {
+        throw "IR-S1 monitor-overrun function source boundaries are invalid."
+    }
+    $monitorOverrunFunctionText = $brokerText.Substring(
+        $monitorOverrunFunctionStart,
+        $commandTimeoutResultFunctionStart - $monitorOverrunFunctionStart
+    )
+    $preReconciliationCutoffIndex = $monitorOverrunFunctionText.IndexOf(
+        '$beforeOverrunReconciliationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()'
+    )
+    $specialReconciliationIndex = $monitorOverrunFunctionText.IndexOf(
+        '$overrunReconciliation = Invoke-TerminateFirstBoundedJobReconciliation'
+    )
+    $postReconciliationCutoffIndex = $monitorOverrunFunctionText.IndexOf(
+        '$afterOverrunReconciliationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()'
+    )
+    $overrunPublicationIndex = $monitorOverrunFunctionText.IndexOf(
+        '$overrunPublication = Write-CreateOnceJsonBeforeDeadline'
+    )
+    $publicationRejectionIndex = $monitorOverrunFunctionText.IndexOf(
+        'if ($overrunPublication.Disposition -ceq "DEADLINE_REJECTED")'
+    )
+    $strictPublicationIndex = $monitorOverrunFunctionText.IndexOf(
+        'if ($overrunPublication.Disposition -cne "PUBLISHED_STRICT_RETAINED")'
+    )
+    $retainedPublicationIndex = $monitorOverrunFunctionText.IndexOf(
+        '$retainedOverrunEvidenceSha256 = Get-Sha256Hex -Bytes ('
+    )
+    $overrunBindingIndex = $monitorOverrunFunctionText.IndexOf(
+        '$monitorOverrunTransitionBindingSha256 = Get-Sha256Hex -Bytes ('
+    )
+    $globalGateCommitIndex = $monitorOverrunFunctionText.IndexOf(
+        '$script:deadlineGateSequence = $monitorOverrunGateSequence'
+    )
+    $contextGateCommitIndex = $monitorOverrunFunctionText.IndexOf(
+        '$overrunContext.GateSequence = $monitorOverrunGateSequence'
+    )
+    $contextBindingCommitIndex = $monitorOverrunFunctionText.IndexOf(
+        '$overrunContext.MonitorOverrunTransitionBindingSha256 = $monitorOverrunTransitionBindingSha256'
+    )
+    $overrunDetectedIndex = $monitorOverrunFunctionText.IndexOf(
+        '$script:monitorOverrunDetected = $true'
+    )
+    $overrunCommittedIndex = $monitorOverrunFunctionText.IndexOf(
+        '$overrunContext.State = "MONITOR_OVERRUN_COMMITTED"'
+    )
+    $overrunReturnIndex = $monitorOverrunFunctionText.IndexOf(
+        'Outcome = "MONITOR_OVERRUN"'
+    )
+    if (
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($monitorOverrunBudgetGuardText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($monitorOverrunEntryDeadlineText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($monitorOverrunPreReconciliationText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($monitorOverrunPostReconciliationText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($monitorOverrunPostPublicationText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($committedOverrunDeadlineExemptionText)
+        )).Count -ne 1 -or
+        -not $deadlineAwareResultContractValid -or
+        -not $deadlineAwareCoreMarkersValid -or
+        -not $deadlineAwareCoreOrderValid -or
+        -not $movedFailureContainmentValid -or
+        -not $postMoveContainmentValid -or
+        -not $deadlineAwareOrdinaryDispatchValid -or
+        -not $deadlineAwareWrapperStatesValid -or
+        -not $deadlineAwareWrapperOrderValid -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($ordinaryCreateWrapperCallText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($brokerOrdinaryCreateForwardText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($stagedBridgeOpenText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($exclusiveStagedCreateText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($immediatePreAdmissionIdentityText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($initialWriteFailureCleanupText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($bridgeAcquisitionFailureCleanupText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($retainedStagedAdmissionText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($postMoveStrictRetentionText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineAwareCoreFunctionText,
+            [regex]::Escape($prepublicationFailureCleanupText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($deadlineAwareWrapperCallText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($monitorOverrunPublicationCallText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $monitorOverrunFunctionText,
+            [regex]::Escape($monitorOverrunBindingCommitText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($monitorOverrunTerminalAcceptanceText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($createOnceRetentionInitializationText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($ordinaryCreateOnceStrictResultShapeText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($replacementFixtureWriterText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($ordinaryCreateOnceUnacceptedResultShapeText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($ordinaryInvalidStrictHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($ordinaryInvalidUnacceptedHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($ordinaryUnacceptedHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $ordinaryCreateText,
+            [regex]::Escape($ordinaryUnknownDispositionHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape($deadlineRejectedResultShapeText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape($deadlineUnacceptedResultShapeText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape($deadlineStrictResultShapeText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape($deadlineInvalidUnacceptedHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape($deadlineUnacceptedHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape($deadlineUnknownDispositionHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape($deadlineInvalidStrictHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($createOnceRegistryFailureTransferText)
+        )).Count -ne 2 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($createOncePendingRecoveryDisposalText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($createOnceRecoveryDisposalText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($stagedPathCapacityText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('private const uint MoveFileWriteThrough = 0x00000008;')
+        )).Count -ne 1 -or
+        $brokerText.Contains('MoveFileReplaceExisting') -or
+        $brokerText.Contains('SharedWriterExpected') -or
+        $brokerText.Contains('sharedWriterExpected') -or
+        $brokerText.Contains('writeAccessRetained') -or
+        $brokerText.Contains('expectSharedWriter') -or
+        $brokerText.Contains('retainWriteAccess') -or
+        $createOnceRetentionInitializationIndex -lt 0 -or
+        $unexpectedArgumentsGuardIndex -lt 0 -or
+        $createOnceRetentionInitializationIndex -le $unexpectedArgumentsGuardIndex -or
+        $firstOrdinaryCreateOnceCallIndex -le $createOnceRetentionInitializationIndex -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($reconciliationBoundBindingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($reconciliationTimerOrderingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('new MrieIrS1CreateOnceDeadlineResult(')
+        )).Count -ne 6 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('OpenWithCapabilities(')
+        )).Count -ne 6 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape('$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"')
+        )).Count -ne 6 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape('$script:createOnceCommittedFailure = $true')
+        )).Count -ne 5 -or
+        ([regex]::Matches(
+            $deadlineCreateText,
+            [regex]::Escape('$CommitContext.State = "ACTIVE"')
+        )).Count -ne 2 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE')
+        )).Count -ne 13 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('-BoundMilliseconds $monitorOverrunReconciliationTimeoutMilliseconds')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('-BoundMilliseconds $jobReconciliationTimeoutMilliseconds')
+        )).Count -ne 3 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('$boundTicks = ConvertTo-CheckedMonotonicTicks -Milliseconds $BoundMilliseconds')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('bound_milliseconds = $BoundMilliseconds')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('return (Write-MonitorOverrunEvidence `')
+        )).Count -ne 6 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('Write-MonitorOverrunEvidence')
+        )).Count -ne 7 -or
+        $brokerText.Contains('ExistingReconciliationReceipt') -or
+        $brokerText.Contains('MONITOR_OVERRUN_PUBLICATION_DEADLINE_EXHAUSTED') -or
+        $brokerText.Contains('$afterOverrunPublicationTicks') -or
+        $brokerText.Contains('MONITOR_OVERRUN_AFTER_PUBLICATION_DEADLINE') -or
+        -not $brokerText.Contains('$script:createOnceRecoveryIdentities = @()') -or
+        -not $brokerText.Contains('$script:pendingCreateOnceRecoveryIdentity = $null') -or
+        ([regex]::Matches(
+            $monitorOverrunFunctionText,
+            [regex]::Escape('return New-CommandTimeoutResult `')
+        )).Count -ne 4 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('$sample.Outcome -cin @("TIMEOUT", "MONITOR_OVERRUN")')
+        )).Count -ne 1 -or
+        $preReconciliationCutoffIndex -lt 0 -or
+        $specialReconciliationIndex -le $preReconciliationCutoffIndex -or
+        $postReconciliationCutoffIndex -le $specialReconciliationIndex -or
+        $overrunPublicationIndex -le $postReconciliationCutoffIndex -or
+        $publicationRejectionIndex -le $overrunPublicationIndex -or
+        $strictPublicationIndex -le $publicationRejectionIndex -or
+        $retainedPublicationIndex -le $strictPublicationIndex -or
+        $overrunBindingIndex -le $retainedPublicationIndex -or
+        $globalGateCommitIndex -le $overrunBindingIndex -or
+        $contextGateCommitIndex -le $globalGateCommitIndex -or
+        $contextBindingCommitIndex -le $contextGateCommitIndex -or
+        $overrunDetectedIndex -le $contextBindingCommitIndex -or
+        $overrunCommittedIndex -le $overrunDetectedIndex -or
+        $overrunReturnIndex -le $overrunCommittedIndex
+    ) {
+        throw "IR-S1 monitor-overrun reconciliation and publication budgets are not exact."
+    }
+    $coordinatorCreateCoreStart = $coordinatorText.IndexOf(
+        '    private static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushCore('
+    )
+    $coordinatorCreateCoreEnd = if ($coordinatorCreateCoreStart -ge 0) {
+        $coordinatorText.IndexOf(
+            '    public static MrieIrS1RetainedPath Open(',
+            $coordinatorCreateCoreStart
+        )
+    }
+    else { -1 }
+    $coordinatorCreateWrapperStart = $coordinatorText.IndexOf(
+        'function Write-CreateOnceJson {'
+    )
+    $coordinatorCreateWrapperEnd = if ($coordinatorCreateWrapperStart -ge 0) {
+        $coordinatorText.IndexOf(
+            'function Read-StrictJson {',
+            $coordinatorCreateWrapperStart
+        )
+    }
+    else { -1 }
+    if (
+        $coordinatorCreateCoreStart -lt 0 -or
+        $coordinatorCreateCoreEnd -le $coordinatorCreateCoreStart -or
+        $coordinatorCreateWrapperStart -lt 0 -or
+        $coordinatorCreateWrapperEnd -le $coordinatorCreateWrapperStart
+    ) {
+        throw "IR-S1 coordinator typed create-once source boundaries are invalid."
+    }
+    $coordinatorCreateCoreText = $coordinatorText.Substring(
+        $coordinatorCreateCoreStart,
+        $coordinatorCreateCoreEnd - $coordinatorCreateCoreStart
+    )
+    $coordinatorCreateWrapperText = $coordinatorText.Substring(
+        $coordinatorCreateWrapperStart,
+        $coordinatorCreateWrapperEnd - $coordinatorCreateWrapperStart
+    )
+    $coordinatorCreateCoreMarkers = @(
+        'string stagingPath = finalPath + ".pending";',
+        'uint access = GenericRead | GenericWrite | DeleteAccess;',
+        'if (!FlushFileBuffers(handle))',
+        'stagedInformation = Information(handle);',
+        'Failed staged create-once write left namespace residue.',
+        'SafeFileHandle stagedReadHandle = CreateFile(',
+        'ShareRead | ShareDelete,',
+        'Failed staged bridge acquisition cannot authorize cleanup.',
+        'Failed staged bridge acquisition left namespace residue.',
+        'Staged read identity changed before publication admission.',
+        'Staged create-once identity changed immediately before publication.',
+        'if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))',
+        'moved = true;',
+        'Published create-once identity changed across atomic rename.',
+        'Strict final identity disagrees with the staged publication identity.',
+        '"PUBLISHED_STRICT_RETAINED", 0, finalIdentity, null, 0);',
+        '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",',
+        '"PUBLISHED_UNACCEPTED_UNVERIFIED",',
+        'Failed prepublication bridge identity cannot authorize cleanup.',
+        'Failed prepublication create-once attempt left namespace residue.'
+    )
+    $coordinatorCreateCoreMarkersValid = $true
+    foreach ($coordinatorCreateCoreMarker in $coordinatorCreateCoreMarkers) {
+        if (-not $coordinatorCreateCoreText.Contains($coordinatorCreateCoreMarker)) {
+            $coordinatorCreateCoreMarkersValid = $false
+            break
+        }
+    }
+    $coordinatorCreateCoreOrderedMarkers = @(
+        'string stagingPath = finalPath + ".pending";',
+        'SafeFileHandle handle = CreateFile(',
+        'if (!FlushFileBuffers(handle))',
+        'stagedInformation = Information(handle);',
+        'Failed staged create-once write left namespace residue.',
+        'handle.Dispose();',
+        'SafeFileHandle stagedReadHandle = CreateFile(',
+        'Staged read identity changed before publication admission.',
+        'Staged create-once identity changed immediately before publication.',
+        'if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))',
+        'moved = true;',
+        'Published create-once identity changed across atomic rename.',
+        'finalIdentity = Open(',
+        'Strict final identity disagrees with the staged publication identity.',
+        'stagedReadHandle.Dispose();',
+        'stagedReadHandle = null;',
+        '"PUBLISHED_STRICT_RETAINED", 0, finalIdentity, null, 0);',
+        '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",',
+        '"PUBLISHED_UNACCEPTED_UNVERIFIED",'
+    )
+    $coordinatorCreateCoreOrderValid = $true
+    $coordinatorCreateCoreOrderCursor = -1
+    foreach ($coordinatorCreateCoreOrderedMarker in $coordinatorCreateCoreOrderedMarkers) {
+        $coordinatorCreateCoreNextIndex = $coordinatorCreateCoreText.IndexOf(
+            $coordinatorCreateCoreOrderedMarker,
+            $coordinatorCreateCoreOrderCursor + 1
+        )
+        if ($coordinatorCreateCoreNextIndex -le $coordinatorCreateCoreOrderCursor) {
+            $coordinatorCreateCoreOrderValid = $false
+            break
+        }
+        $coordinatorCreateCoreOrderCursor = $coordinatorCreateCoreNextIndex
+    }
+    $coordinatorAtomicMoveIndex = $coordinatorCreateCoreText.IndexOf(
+        'if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))'
+    )
+    $coordinatorPrepublicationCleanupIndex = $coordinatorCreateCoreText.IndexOf(
+        'Failed prepublication bridge identity cannot authorize cleanup.',
+        $coordinatorAtomicMoveIndex + 1
+    )
+    $coordinatorPostMoveText = if (
+        $coordinatorAtomicMoveIndex -ge 0 -and
+        $coordinatorPrepublicationCleanupIndex -gt $coordinatorAtomicMoveIndex
+    ) {
+        $coordinatorCreateCoreText.Substring(
+            $coordinatorAtomicMoveIndex,
+            $coordinatorPrepublicationCleanupIndex - $coordinatorAtomicMoveIndex
+        )
+    }
+    else { "" }
+    $coordinatorResidualGuardIndex = $coordinatorText.IndexOf(
+        'if ($UnexpectedArguments.Count -ne 0) {'
+    )
+    $coordinatorRetentionInitializationIndex = $coordinatorText.IndexOf(
+        $createOnceRetentionInitializationText
+    )
+    $coordinatorFirstCreateOnceCallIndex = $coordinatorText.IndexOf(
+        'Write-CreateOnceJson -Path'
+    )
+    $coordinatorStopTokenIndex = $coordinatorText.IndexOf(
+        '$stopSlotToken = (Get-Sha256Hex -Bytes ('
+    )
+    $coordinatorOwnershipIndex = $coordinatorText.IndexOf(
+        $coordinatorStateRootOwnershipText
+    )
+    $coordinatorFinallyIndex = $coordinatorText.LastIndexOf('finally {')
+    $coordinatorPendingDisposeIndex = $coordinatorText.IndexOf(
+        '$script:pendingCreateOnceRecoveryIdentity.Dispose()',
+        $coordinatorFinallyIndex
+    )
+    $coordinatorRecoveryDisposeIndex = $coordinatorText.IndexOf(
+        $createOnceRecoveryDisposalText,
+        $coordinatorPendingDisposeIndex
+    )
+    $coordinatorRegistryDisposeIndex = $coordinatorText.IndexOf(
+        'foreach ($entry in @($script:pathIdentityRegistry.Values))',
+        $coordinatorRecoveryDisposeIndex
+    )
+    $coordinatorResultContractValid = $true
+    foreach ($deadlineAwareResultContractMarker in $deadlineAwareResultContractMarkers) {
+        if (
+            ([regex]::Matches(
+                $coordinatorText,
+                [regex]::Escape($deadlineAwareResultContractMarker)
+            )).Count -ne 1
+        ) {
+            $coordinatorResultContractValid = $false
+            break
+        }
+    }
+    if (
+        -not $coordinatorResultContractValid -or
+        -not $coordinatorCreateCoreMarkersValid -or
+        -not $coordinatorCreateCoreOrderValid -or
+        ([regex]::Matches(
+            $coordinatorCreateCoreText,
+            [regex]::Escape($initialWriteFailureCleanupText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateCoreText,
+            [regex]::Escape($exclusiveStagedCreateText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateCoreText,
+            [regex]::Escape($bridgeAcquisitionFailureCleanupText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateCoreText,
+            [regex]::Escape($retainedStagedAdmissionText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateCoreText,
+            [regex]::Escape($coordinatorImmediatePreMoveIdentityText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateCoreText,
+            [regex]::Escape($coordinatorPostMoveStrictRetentionText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateCoreText,
+            [regex]::Escape($prepublicationFailureCleanupText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($ordinaryCreateWrapperCallText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($coordinatorOrdinaryCreateForwardText)
+        )).Count -ne 1 -or
+        $coordinatorPostMoveText -match
+            'DeleteExact|File\.Delete|Directory\.Delete|MoveFileEx\s*\(\s*finalPath' -or
+        $coordinatorCreateCoreText.Contains('CreateWriteFlushBeforeDeadline(') -or
+        $coordinatorText.Contains('public static MrieIrS1RetainedPath CreateWriteFlush(') -or
+        $coordinatorCreateCoreText.Contains(
+            'return Open(finalPath, false, requireSingleLink, allowDelete);'
+        ) -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('new MrieIrS1CreateOnceDeadlineResult(')
+        )).Count -ne 5 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('OpenWithCapabilities(')
+        )).Count -ne 5 -or
+        -not $coordinatorCreateWrapperText.Contains(
+            '$publication = [MrieIrS1RetainedPath]::CreateWriteFlush('
+        ) -or
+        -not $coordinatorCreateWrapperText.Contains(
+            '$publication.Disposition -ceq "PUBLISHED_STRICT_RETAINED"'
+        ) -or
+        -not $coordinatorCreateWrapperText.Contains(
+            '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",'
+        ) -or
+        -not $coordinatorCreateWrapperText.Contains(
+            '"PUBLISHED_UNACCEPTED_UNVERIFIED"'
+        ) -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape('$script:createOnceCommittedFailure = $true')
+        )).Count -ne 5 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($createOnceRegistryFailureTransferText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($ordinaryCreateOnceStrictResultShapeText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($ordinaryCreateOnceUnacceptedResultShapeText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($coordinatorInvalidStrictHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($coordinatorInvalidUnacceptedHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($coordinatorUnacceptedHandlingText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorCreateWrapperText,
+            [regex]::Escape($coordinatorUnknownDispositionHandlingText)
+        )).Count -ne 1 -or
+        -not $coordinatorCreateWrapperText.Contains(
+            '$script:pendingCreateOnceRecoveryIdentity = $createdIdentity'
+        ) -or
+        $coordinatorCreateWrapperText.Contains('$createdIdentity.Dispose()') -or
+        $coordinatorText.Contains(
+            'if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal))'
+        ) -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($createOnceRetentionInitializationText)
+        )).Count -ne 1 -or
+        $coordinatorResidualGuardIndex -lt 0 -or
+        $coordinatorRetentionInitializationIndex -le $coordinatorResidualGuardIndex -or
+        $coordinatorFirstCreateOnceCallIndex -le $coordinatorRetentionInitializationIndex -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($coordinatorStateRootOwnershipText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('$ownsStateRoot = $true')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($createOncePendingRecoveryDisposalText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($createOnceRecoveryDisposalText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($stagedPathCapacityText)
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape('private const uint MoveFileWriteThrough = 0x00000008;')
+        )).Count -ne 1 -or
+        $coordinatorText.Contains('MoveFileReplaceExisting') -or
+        $coordinatorText.Contains('SharedWriterExpected') -or
+        $coordinatorText.Contains('sharedWriterExpected') -or
+        $coordinatorText.Contains('writeAccessRetained') -or
+        $coordinatorText.Contains('expectSharedWriter') -or
+        $coordinatorText.Contains('retainWriteAccess') -or
+        $coordinatorStopTokenIndex -lt 0 -or
+        $coordinatorOwnershipIndex -le $coordinatorStopTokenIndex -or
+        $coordinatorFirstCreateOnceCallIndex -le $coordinatorOwnershipIndex -or
+        $coordinatorFinallyIndex -lt 0 -or
+        $coordinatorPendingDisposeIndex -le $coordinatorFinallyIndex -or
+        $coordinatorRecoveryDisposeIndex -le $coordinatorPendingDisposeIndex -or
+        $coordinatorRegistryDisposeIndex -le $coordinatorRecoveryDisposeIndex
+    ) {
+        throw "IR-S1 coordinator typed create-once publication and recovery are not exact."
+    }
+    $completionHandoffStart = $brokerText.IndexOf(
+        '$script:brokerStage = "COMMAND_COMPLETION_HANDOFF"'
+    )
+    $cleanupWhileActiveStart = $brokerText.IndexOf(
+        'if (' + "`n" + '                $scenario -eq "cleanup_while_active"',
+        $completionHandoffStart
+    )
+    if (
+        $completionHandoffStart -lt 0 -or
+        $cleanupWhileActiveStart -le $completionHandoffStart
+    ) {
+        throw "IR-S1 command-completion handoff source boundaries are invalid."
+    }
+    $completionHandoffText = $brokerText.Substring(
+        $completionHandoffStart,
+        $cleanupWhileActiveStart - $completionHandoffStart
+    )
+    $overrunDispositionIndex = $completionHandoffText.IndexOf(
+        'if ($monitorResult.Outcome -ceq "MONITOR_OVERRUN")'
+    )
+    $minimumSampleGuardIndex = $completionHandoffText.IndexOf(
+        '$monitorResult.SampleCount -lt 2'
+    )
+    if (
+        $overrunDispositionIndex -lt 0 -or
+        $minimumSampleGuardIndex -le $overrunDispositionIndex -or
+        ([regex]::Matches(
+            $completionHandoffText,
+            [regex]::Escape('$monitorResult.Outcome -ceq "MONITOR_OVERRUN"')
+        )).Count -ne 1 -or
+        -not $completionHandoffText.Contains('$scenario -cne "monitor_overrun"') -or
+        -not $completionHandoffText.Contains('-not $monitorOverrunDetected') -or
+        -not $completionHandoffText.Contains(
+            '$script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED"'
+        ) -or
+        -not $completionHandoffText.Contains('$monitorResult.SampleCount -ne $capacitySamplesPerBatch') -or
+        -not $completionHandoffText.Contains('$script:observationState.CadenceSequence -ne $capacitySamplesPerBatch') -or
+        -not $completionHandoffText.Contains('$script:observationState.DurableBatchSequence -ne 1') -or
+        -not $completionHandoffText.Contains('$script:observationState.BatchBuffer.Count -ne 0') -or
+        -not $completionHandoffText.Contains(
+            '$monitorResult.Outcome -cnotin @("COORDINATOR_LOST", "STOP_REQUESTED", "TIMEOUT")'
+        ) -or
+        $completionHandoffText.Contains(
+            '$monitorResult.Outcome -cnotin @("COORDINATOR_LOST", "STOP_REQUESTED", "TIMEOUT", "MONITOR_OVERRUN")'
+        )
+    ) {
+        throw "IR-S1 monitor-overrun disposition is not exact and minimum-preserving."
+    }
+    $timeoutOverwriteGuardStateListText = @'
+        $script:activeCommandDeadlineContext.State -in @(
+            "MONITOR_OVERRUN_PUBLICATION_ARMED",
+            "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION",
+            "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED",
+            "MONITOR_OVERRUN_COMMITTED",
+            "MONITOR_OVERRUN_TERMINAL_ACCEPTED"
+        )
+'@
+    $activeDeadlineContextFunctionStart = $brokerText.IndexOf(
+        'function New-ActiveCommandDeadlineContext {'
+    )
+    $timeoutOutcomeFunctionStart = $brokerText.IndexOf(
+        'function Invoke-CommandTimeoutOutcome {'
+    )
+    $processTempCleanupFunctionStart = $brokerText.IndexOf(
+        'function Ensure-ProcessTempCleanup {'
+    )
+    if (
+        $commandTimeoutResultFunctionStart -lt 0 -or
+        $activeDeadlineContextFunctionStart -le $commandTimeoutResultFunctionStart -or
+        $timeoutOutcomeFunctionStart -lt 0 -or
+        $processTempCleanupFunctionStart -le $timeoutOutcomeFunctionStart
+    ) {
+        throw "IR-S1 timeout-overwrite guard source boundaries are invalid."
+    }
+    $commandTimeoutResultFunctionText = $brokerText.Substring(
+        $commandTimeoutResultFunctionStart,
+        $activeDeadlineContextFunctionStart - $commandTimeoutResultFunctionStart
+    )
+    $timeoutOutcomeFunctionText = $brokerText.Substring(
+        $timeoutOutcomeFunctionStart,
+        $processTempCleanupFunctionStart - $timeoutOutcomeFunctionStart
+    )
+    $newTimeoutStateGuardIndex = $commandTimeoutResultFunctionText.IndexOf(
+        '$script:activeCommandDeadlineContext.State -in @('
+    )
+    $newTimeoutReconciliationIndex = $commandTimeoutResultFunctionText.IndexOf(
+        '$reconciliation = Invoke-TerminateFirstBoundedJobReconciliation'
+    )
+    $timeoutOutcomeStateGuardIndex = $timeoutOutcomeFunctionText.IndexOf(
+        '$script:activeCommandDeadlineContext.State -in @('
+    )
+    $timeoutOutcomeMutationIndex = $timeoutOutcomeFunctionText.IndexOf(
+        '$script:activeCommandDeadlineContext.State = "TIMED_OUT"'
+    )
+    $timeoutOutcomeContainmentIndex = $timeoutOutcomeFunctionText.IndexOf(
+        'Invoke-CommandTimeoutContainment -TimeoutResult $TimeoutResult'
+    )
+    if (
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($timeoutOverwriteGuardStateListText)
+        )).Count -ne 2 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('A committed or armed monitor-overrun transition cannot be overwritten by timeout.')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('A committed or armed monitor-overrun transition cannot enter timeout containment.')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('$overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape('$script:terminalPermitDisposition = "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"')
+        )).Count -ne 1 -or
+        $newTimeoutStateGuardIndex -lt 0 -or
+        $newTimeoutReconciliationIndex -le $newTimeoutStateGuardIndex -or
+        $timeoutOutcomeStateGuardIndex -lt 0 -or
+        $timeoutOutcomeMutationIndex -le $timeoutOutcomeStateGuardIndex -or
+        $timeoutOutcomeContainmentIndex -le $timeoutOutcomeMutationIndex
+    ) {
+        throw "IR-S1 monitor-overrun lifecycle cannot prevent timeout overwrite or exact terminal acceptance."
     }
     $boundChildStart = $brokerText.IndexOf(
         'public sealed class MrieIrS1BoundChild : IDisposable'
@@ -1352,6 +3155,40 @@ function Test-IrS1EntryContracts {
         throw "IR-S1 broker child-identity replay cause is not unique and exact."
     }
 
+    $coordinatorMonitorOverrunTerminationText = @'
+            $monitorOverrunTerminationObserved = (
+                $Scenario -ceq "monitor_overrun" -and
+                $longRunning -and
+                $ordinal -eq 1 -and
+                $childExitCode -eq 409 -and
+                $completionObservedTicks -gt [long]$deadline.issued_monotonic_ticks -and
+                $stdoutBytes.Length -eq 0 -and
+                $stderrBytes.Length -eq 0
+            )
+            if ($Scenario -ceq "monitor_overrun" -and -not $monitorOverrunTerminationObserved) {
+                throw "The monitor-overrun child did not preserve its exact termination contract."
+            }
+'@
+    $coordinatorLongRunningStart = $coordinatorText.IndexOf(
+        '            $longRunning = $Scenario -in @('
+    )
+    $coordinatorLongRunningEnd = if ($coordinatorLongRunningStart -ge 0) {
+        $coordinatorText.IndexOf(
+            '            $program = if ($Scenario -eq "monitor_overrun")',
+            $coordinatorLongRunningStart
+        )
+    }
+    else { -1 }
+    $coordinatorLongRunningText = if (
+        $coordinatorLongRunningStart -ge 0 -and
+        $coordinatorLongRunningEnd -gt $coordinatorLongRunningStart
+    ) {
+        $coordinatorText.Substring(
+            $coordinatorLongRunningStart,
+            $coordinatorLongRunningEnd - $coordinatorLongRunningStart
+        )
+    }
+    else { "" }
     $coordinatorExitCodeCaptureIndex = $coordinatorText.IndexOf(
         '$childExitCode = [long]$currentChild.ExitCode()'
     )
@@ -1359,13 +3196,25 @@ function Test-IrS1EntryContracts {
         '$capturedOutput = $currentChild.ReadCaptured(8192)',
         $coordinatorExitCodeCaptureIndex
     )
+    $coordinatorOverrunPredicateIndex = $coordinatorText.IndexOf(
+        '$monitorOverrunTerminationObserved = (',
+        $coordinatorCaptureIndex
+    )
+    $coordinatorOverrunRejectionIndex = $coordinatorText.IndexOf(
+        'throw "The monitor-overrun child did not preserve its exact termination contract."',
+        $coordinatorOverrunPredicateIndex
+    )
     $coordinatorOutputFlagFalseIndex = $coordinatorText.IndexOf(
         '$commandOutputPublished = $false',
-        $coordinatorCaptureIndex
+        $coordinatorOverrunRejectionIndex
+    )
+    $coordinatorOutputSuppressionIndex = $coordinatorText.IndexOf(
+        'if (-not $deadlineExpiredAtCompletion -and -not $monitorOverrunTerminationObserved)',
+        $coordinatorOutputFlagFalseIndex
     )
     $coordinatorOutputSampleIndex = $coordinatorText.IndexOf(
         '$outputAdmissionTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()',
-        $coordinatorOutputFlagFalseIndex
+        $coordinatorOutputSuppressionIndex
     )
     $coordinatorOutputAdmissionIndex = $coordinatorText.IndexOf(
         'if ($outputAdmissionTicks -lt $deadlineTicks)',
@@ -1408,7 +3257,7 @@ function Test-IrS1EntryContracts {
         $coordinatorDecisionSampleIndex
     )
     $coordinatorOutputPreservationGuardIndex = $coordinatorText.IndexOf(
-        'if (-not $commandOutputPublished)',
+        'if (-not $commandOutputPublished -and -not $monitorOverrunTerminationObserved)',
         $coordinatorDecisionExpiryIndex
     )
     $coordinatorDecisionSegment = ""
@@ -1476,10 +3325,16 @@ function Test-IrS1EntryContracts {
         }
     }
     if (
+        $coordinatorLongRunningStart -lt 0 -or
+        $coordinatorLongRunningEnd -le $coordinatorLongRunningStart -or
+        $coordinatorLongRunningText.Contains('"job_reconciliation_nonconvergence"') -or
         $coordinatorExitCodeCaptureIndex -lt 0 -or
         $coordinatorCaptureIndex -le $coordinatorExitCodeCaptureIndex -or
-        $coordinatorOutputFlagFalseIndex -le $coordinatorCaptureIndex -or
-        $coordinatorOutputSampleIndex -le $coordinatorOutputFlagFalseIndex -or
+        $coordinatorOverrunPredicateIndex -le $coordinatorCaptureIndex -or
+        $coordinatorOverrunRejectionIndex -le $coordinatorOverrunPredicateIndex -or
+        $coordinatorOutputFlagFalseIndex -le $coordinatorOverrunRejectionIndex -or
+        $coordinatorOutputSuppressionIndex -le $coordinatorOutputFlagFalseIndex -or
+        $coordinatorOutputSampleIndex -le $coordinatorOutputSuppressionIndex -or
         $coordinatorOutputAdmissionIndex -le $coordinatorOutputSampleIndex -or
         $coordinatorOutputPublicationIndex -le $coordinatorOutputAdmissionIndex -or
         $coordinatorOutputFlagTrueIndex -le $coordinatorOutputPublicationIndex -or
@@ -1499,8 +3354,15 @@ function Test-IrS1EntryContracts {
         $coordinatorCompleteExpiryIndex -le $coordinatorCompleteSampleIndex -or
         $coordinatorCompleteBreakIndex -le $coordinatorCompleteExpiryIndex -or
         $coordinatorCompletePublicationIndex -le $coordinatorCompleteBreakIndex -or
+        ([regex]::Matches(
+            $coordinatorText,
+            [regex]::Escape($coordinatorMonitorOverrunTerminationText)
+        )).Count -ne 1 -or
         -not $coordinatorText.Contains(
             'if (-not $longRunning -and $childExitCode -ne 0)'
+        ) -or
+        -not $coordinatorText.Contains(
+            'if (-not $longRunning -or $Scenario -ceq "fast_schedule_capacity_boundary")'
         )
     ) {
         throw "IR-S1 coordinator deadline decisions, rejection, and command completion are misordered."
@@ -1882,7 +3744,7 @@ function Get-IrS1ExpectedCapacityContract {
         ([decimal]$frequency * [decimal]10000) / [decimal]1000
     )
     $cadenceTicks = [long][System.Math]::Ceiling(
-        ([decimal]$frequency * [decimal]50) / [decimal]1000
+        ([decimal]$frequency * [decimal]500) / [decimal]1000
     )
     $maxSamples = [long](
         1L + [long][System.Math]::Floor(
@@ -1917,7 +3779,7 @@ function Get-IrS1ExpectedCapacityContract {
     if (
         $deadlineTicks -le 0 -or
         $cadenceTicks -le 0 -or
-        $maxSamples -ne 200 -or
+        $maxSamples -ne 20 -or
         $sampleSentinel.Length -ne 4096 -or
         $batchSentinel.Length -ne 43018 -or
         $inventorySentinel.Length -ne 58073 -or
@@ -1942,7 +3804,7 @@ function Get-IrS1ExpectedCapacityContract {
     return [ordered]@{
         aggregate_supervisory_handle_cap = 288
         auxiliary_handle_cap_per_process = 16
-        cadence_milliseconds = 50
+        cadence_milliseconds = 500
         cadence_ticks = $cadenceTicks.ToString()
         calculated_broker_retained_identity_max = 117
         calculated_evidence_bytes = 6087389
@@ -2579,6 +4441,8 @@ function Get-IrS1PreservedFailureStates {
         "095ED42956F8573223DD53614E99056C7F4FC3B409F35D5312E0820CFC4C96A2"
     $candidate59CurrentPhaseSha256 =
         "E1ACC4D0F06AB5B37FADFF9719A096B1BE381B632D83FB1CE14ACA6205AE321F"
+    $candidate60CurrentPhaseSha256 =
+        "6EF4B26F8F984BD1D9C9917CB81EFB1AA3FDA0B9758F247D405FA3DC18CE7AC6"
     $aggregateContracts = @(
         [pscustomobject]@{
             Candidate = 33
@@ -2660,19 +4524,28 @@ function Get-IrS1PreservedFailureStates {
             RootCount = 49
             Schema = "mrie.ir_s1_candidate_59_failed_attempt.v1"
             TotalEvidenceBytes = 4242876
+        },
+        [pscustomobject]@{
+            Candidate = 60
+            FileCount = 1233
+            ManifestBytes = 273022
+            ManifestSha256 = "21B910FDC05FDD5611D139AEEB861D3978500461FF058B9A2B4B1098FB0F9A2D"
+            RootCount = 49
+            Schema = "mrie.ir_s1_candidate_60_failed_attempt.v1"
+            TotalEvidenceBytes = 4436611
         }
     )
     if (
-        @($aggregateContracts).Count -ne 9 -or
-        [long](($aggregateContracts | Measure-Object RootCount -Sum).Sum) -ne 393 -or
-        [long](($aggregateContracts | Measure-Object FileCount -Sum).Sum) -ne 5660 -or
-        [long](($aggregateContracts | Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 19227121
+        @($aggregateContracts).Count -ne 10 -or
+        [long](($aggregateContracts | Measure-Object RootCount -Sum).Sum) -ne 442 -or
+        [long](($aggregateContracts | Measure-Object FileCount -Sum).Sum) -ne 6893 -or
+        [long](($aggregateContracts | Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 23663732
     ) {
         throw "The combined preserved IR-S1 evidence aggregate contract is invalid."
     }
     $preservedStateNamesBySchema = @{}
     foreach ($aggregateContract in @(
-        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56, 57, 59) }
+        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56, 57, 59, 60) }
     )) {
         $preservedStateNamesBySchema.Add(
             [string]$aggregateContract.Schema,
@@ -2686,6 +4559,7 @@ function Get-IrS1PreservedFailureStates {
     $candidate56StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate57StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate59StateNames = [System.Collections.Generic.List[string]]::new()
+    $candidate60StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate43CommonRootCount = 0
     $candidate43StaleRootCount = 0
     $candidate55FailureRootCount = 0
@@ -2696,6 +4570,51 @@ function Get-IrS1PreservedFailureStates {
     $candidate57TerminalRootCount = 0
     $candidate59FailureRootCount = 0
     $candidate59TerminalRootCount = 0
+    $candidate60FailureRootCount = 0
+    $candidate60TerminalRootCount = 0
+    $candidate60IncompleteRootCount = 0
+    $candidate60IncompleteStateNames = [string[]]@(
+        "ir-s1-test-fast-schedule-capacity-boundary-028795abeb64da5cce64e7aa5ef2edc0d0eb1b4642fd8a0b256e8d5aa358514e",
+        "ir-s1-test-job-reconciliation-nonconvergence-1306382b059d59f15c82b70972bed0eaea6d155fb81c04685c394c266032bbf0"
+    )
+    $candidate60ExpectedTerminals = [ordered]@{
+        "ir-s1-test-command-timeout-b3dd02874c127dc56a25abe5c7c0b800c32c34e2aa1f676af13354032fc64e85" =
+            [pscustomobject]@{ Scenario = "command_timeout"; TerminalReason = "COMMAND_TIMEOUT_CONTAINED" }
+        "ir-s1-test-filter-drift-71e34bf15941540708f863f00959c7a2735f3cab3d07069e2c4f4663f7832244" =
+            [pscustomobject]@{ Scenario = "filter_drift"; TerminalReason = "FILTER_DRIFT_CONTAINED" }
+        "ir-s1-test-final-boundary-expiry-a3d3a0858cd3d3baf80929b73bb9c6bed4b5baf4b30f939c403d10344f7e9ce3" =
+            [pscustomobject]@{ Scenario = "final_boundary_expiry"; TerminalReason = "FINAL_BOUNDARY_EXPIRY_REJECTED" }
+        "ir-s1-test-fingerprint-mismatch-37fe315ec3b65aa506c6354962212d22af18bcf2106c1c4aeebb0df0aed23a1f" =
+            [pscustomobject]@{ Scenario = "fingerprint_mismatch"; TerminalReason = "FINGERPRINT_MISMATCH_REJECTED" }
+        "ir-s1-test-mutate-then-throw-4b6d802e5fc0e64dd633eae1edf3f24a3854ac4b160ef0660a3700df3f1609f2" =
+            [pscustomobject]@{ Scenario = "mutate_then_throw"; TerminalReason = "MUTATE_THEN_THROW_CONTAINED" }
+        "ir-s1-test-parent-death-9113d94b2f40a32ce376e10286a0045060a13320533de3ff1328b31c4609ca26" =
+            [pscustomobject]@{ Scenario = "parent_death"; TerminalReason = "COORDINATOR_LOSS_CONTAINED" }
+        "ir-s1-test-parent-death-after-barrier-d5d95bcaa878f206b365c43b8933b503bb6bf312445a75a82151e5ff6cf3d525" =
+            [pscustomobject]@{ Scenario = "parent_death_after_barrier"; TerminalReason = "COORDINATOR_LOSS_AFTER_BARRIER_CONTAINED" }
+        "ir-s1-test-parent-death-after-lease-5eeca64cd39dda2d522d3de42c98da7a1c2215014dc16192f2ac01cb0a2265ed" =
+            [pscustomobject]@{ Scenario = "parent_death_after_lease"; TerminalReason = "COORDINATOR_LOSS_AFTER_LEASE_CONTAINED" }
+        "ir-s1-test-parent-death-before-barrier-9557b0da9127cdd6e8ae396283372955abdeb6b908ff1d89c69cb58e4e4ef37e" =
+            [pscustomobject]@{ Scenario = "parent_death_before_barrier"; TerminalReason = "COORDINATOR_LOSS_BEFORE_BARRIER_CONTAINED" }
+        "ir-s1-test-profile-drift-c1390a13fbd72e3a06897626acde31a4d279aebaa66fd3cc909c75ccab09532b" =
+            [pscustomobject]@{ Scenario = "profile_drift"; TerminalReason = "PROFILE_DRIFT_CONTAINED" }
+        "ir-s1-test-rule-drift-3b078807f371ddc3d2b36b595047eba30104ac0b0bf2d8aa33034f6560616ec0" =
+            [pscustomobject]@{ Scenario = "rule_drift"; TerminalReason = "RULE_DRIFT_CONTAINED" }
+        "ir-s1-test-service-drift-bfc08b883afdef1db23692fec894455363e4219b17b58d575b8079c6011434a7" =
+            [pscustomobject]@{ Scenario = "service_drift"; TerminalReason = "SERVICE_DRIFT_CONTAINED" }
+        "ir-s1-test-skipped-revalidation-9529c6dfcfdafa54290a98758cab9682faa1b74472d0e751dbc7f3bc5059e5d6" =
+            [pscustomobject]@{ Scenario = "skipped_revalidation"; TerminalReason = "SKIPPED_REVALIDATION_REJECTED" }
+        "ir-s1-test-stale-lease-97846b78a6916a42c19064320d9f64a2656178f403b9962fd71bfadc6498dcf5" =
+            [pscustomobject]@{ Scenario = "stale_lease"; TerminalReason = "STALE_LEASE_REJECTED" }
+        "ir-s1-test-stale-state-ffa67baa6fe67c18e28eb3043286d690b5cabb4f3a6cbcc9d859098ce73670ab" =
+            [pscustomobject]@{ Scenario = "stale_state"; TerminalReason = "STALE_STATE_REJECTED" }
+    }
+    if (
+        $candidate60IncompleteStateNames.Count -ne 2 -or
+        @($candidate60ExpectedTerminals.Keys).Count -ne 15
+    ) {
+        throw "Candidate 60 preserved attempt outcome inventory is invalid."
+    }
     foreach ($stateDirectory in $StateDirectories) {
         Assert-IrS1GuardedBoundaryEntry `
             -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -3167,6 +5086,95 @@ function Get-IrS1PreservedFailureStates {
                 [void]$candidate59StateNames.Add($stateName)
                 continue
             }
+            $candidate60CurrentPhaseIdentities = @(
+                $candidateIdentities.governing_identities |
+                    Where-Object {
+                        [long]$_.byte_count -eq 217674 -and
+                        [string]$_.canonical_path -ceq
+                            "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md" -and
+                        [string]$_.path_scope -ceq "PROJECT_ROOT" -and
+                        [string]$_.role -ceq "CURRENT_PHASE" -and
+                        [string]$_.sha256 -ceq $candidate60CurrentPhaseSha256
+                    }
+            )
+            if ($candidate60CurrentPhaseIdentities.Count -eq 1) {
+                if ($directoryNames.Count -ne 0) {
+                    throw "Candidate 60 preserved attempt evidence topology differs from its recorded identity."
+                }
+                $candidate60FailurePath = Join-Path $stateDirectory "failure.json"
+                $candidate60TerminalPath = Join-Path $stateDirectory "terminal.json"
+                $candidate60FailurePresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate60FailurePath
+                )
+                $candidate60TerminalPresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate60TerminalPath
+                )
+                $candidate60IsExpectedIncomplete = (
+                    $candidate60IncompleteStateNames -ccontains $stateName
+                )
+                $candidate60IsExpectedTerminal = (
+                    @($candidate60ExpectedTerminals.Keys) -ccontains $stateName
+                )
+                if ($candidate60FailurePresent -and $candidate60TerminalPresent) {
+                    throw "Candidate 60 preserved attempt evidence has conflicting terminal dispositions."
+                }
+                if (-not $candidate60FailurePresent -and -not $candidate60TerminalPresent) {
+                    if (-not $candidate60IsExpectedIncomplete) {
+                        throw "Candidate 60 preserved attempt evidence has an unexpected incomplete disposition."
+                    }
+                    $candidate60IncompleteRootCount++
+                }
+                elseif ($candidate60FailurePresent) {
+                    if ($candidate60IsExpectedIncomplete -or $candidate60IsExpectedTerminal) {
+                        throw "Candidate 60 preserved attempt failure evidence is assigned to the wrong exact root."
+                    }
+                    $candidate60Failure = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate60FailurePath |
+                            ConvertFrom-Json
+                    )
+                    if (
+                        [string]$candidate60Failure.schema -cne
+                            "mrie.ir_s1_boundary_tool_failure.v2" -or
+                        [string]$candidate60Failure.status -cne "FAIL_SYNTHETIC"
+                    ) {
+                        throw "Candidate 60 preserved attempt failure evidence has an invalid outcome."
+                    }
+                    $candidate60FailureRootCount++
+                }
+                else {
+                    if ($candidate60IsExpectedIncomplete -or -not $candidate60IsExpectedTerminal) {
+                        throw "Candidate 60 preserved attempt terminal evidence is assigned to the wrong exact root."
+                    }
+                    $candidate60Terminal = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate60TerminalPath |
+                            ConvertFrom-Json
+                    )
+                    $candidate60ExpectedTerminal = $candidate60ExpectedTerminals[$stateName]
+                    if (
+                        [string]$candidate60Terminal.schema -cne
+                            "mrie.ir_s1_boundary_tool_rehearsal.v6" -or
+                        [string]$candidate60Terminal.status -cne "PASS_SYNTHETIC" -or
+                        [bool]$candidate60Terminal.job_terminated -ne $true -or
+                        [string]$candidate60Terminal.scenario -cne
+                            [string]$candidate60ExpectedTerminal.Scenario -or
+                        [string]$candidate60Terminal.terminal_reason -cne
+                            [string]$candidate60ExpectedTerminal.TerminalReason
+                    ) {
+                        throw "Candidate 60 preserved attempt terminal evidence has an invalid outcome."
+                    }
+                    $candidate60TerminalRootCount++
+                }
+                [void]$candidate60StateNames.Add($stateName)
+                continue
+            }
         }
         if (
             ($fileNames -join "`n") -ceq ($legacyExpectedFileNames -join "`n") -and
@@ -3261,6 +5269,13 @@ function Get-IrS1PreservedFailureStates {
     ) {
         throw "Candidate 59 preserved attempt evidence outcomes differ from their recorded identity."
     }
+    if (
+        $candidate60FailureRootCount -ne 32 -or
+        $candidate60TerminalRootCount -ne 15 -or
+        $candidate60IncompleteRootCount -ne 2
+    ) {
+        throw "Candidate 60 preserved attempt evidence outcomes differ from their recorded identity."
+    }
 
     $preservedStates = [System.Collections.Generic.HashSet[string]]::new(
         [System.StringComparer]::OrdinalIgnoreCase
@@ -3287,6 +5302,9 @@ function Get-IrS1PreservedFailureStates {
         }
         elseif ([int]$aggregateContract.Candidate -eq 59) {
             $preservedStateNames = $candidate59StateNames
+        }
+        elseif ([int]$aggregateContract.Candidate -eq 60) {
+            $preservedStateNames = $candidate60StateNames
         }
         else {
             $preservedStateNames =
@@ -3419,7 +5437,7 @@ function Get-IrS1PreservedFailureStates {
             throw "Candidate $($aggregateContract.Candidate) preserved IR-S1 evidence differs from its recorded exact aggregate."
         }
     }
-    if ($preservedStates.Count -ne 393) {
+    if ($preservedStates.Count -ne 442) {
         throw "The combined preserved IR-S1 evidence root count is invalid."
     }
     return ,$preservedStates
@@ -3433,7 +5451,7 @@ function Test-IrS1CleanState {
 
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
-        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, Candidate 56, Candidate 57, and Candidate 59 preserved attempt evidence boundary is required."
+        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, Candidate 56, Candidate 57, Candidate 59, and Candidate 60 preserved attempt evidence boundary is required."
     }
     Assert-IrS1GuardedBoundaryEntry `
         -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -3633,7 +5651,17 @@ function Test-IrS1CleanState {
             "posttermination_observation_failure"
         )
         $isShortFixtureDeadline = $scenario -cin $shortFixtureDeadlineScenarios
-        $expectedCommandDeadlineDurationMilliseconds = if ($isShortFixtureDeadline) { 1000 } else { 10000 }
+        $expectedCommandDeadlineDurationMilliseconds = if (
+            $scenario -ceq "batch_flush_deadline_crossing"
+        ) {
+            6000
+        }
+        elseif ($isShortFixtureDeadline) {
+            2500
+        }
+        else {
+            10000
+        }
         $expectedCommandDeadlinePolicy = if ($isShortFixtureDeadline) {
             "AUTHORIZED_SHORTER_FIXTURE"
         }
@@ -3697,7 +5725,7 @@ function Test-IrS1CleanState {
             @($contractRecords.name_template | Sort-Object -Unique).Count -ne 41 -or
             $expandedRecordContractBytes.Length -ne 10848 -or
             (Get-IrS1Sha256 -Bytes $expandedRecordContractBytes) -cne
-                "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC" -or
+        "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6" -or
             $payload.record_contract_manifest_sha256 -cne (
                 Get-IrS1GuardedBoundaryFileSha256 `
                     -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -3746,7 +5774,7 @@ function Test-IrS1CleanState {
             @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
             @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
             @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
-            @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v6", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
+        @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v7", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
             @("unexpected-state.json", "mrie.ir_s1_stale_state_fixture.v1", "COORDINATOR", "CREATE_ONCE_FOR_STALE_STATE_FIXTURE")
         )
         if ($requiredContractSpecifications.Count -ne 41) {
@@ -3758,7 +5786,7 @@ function Test-IrS1CleanState {
         if (
             $compactRecordContractBytes.Length -ne 5076 -or
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
-                "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
+        "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD"
         ) {
         throw "IR-S1 compact current record-contract registry identity is invalid."
         }
@@ -5228,7 +7256,7 @@ function Test-IrS1CleanState {
                 throw "IR-S1 unexpected state exists outside the stale-state fixture."
             }
             if (
-                $terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v6" -or
+        $terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v7" -or
                 $terminal.mode -cne "REHEARSE_TOOL" -or
                 $terminal.scenario -cne $scenario -or
                 $terminal.status -cne "PASS_SYNTHETIC" -or
@@ -5269,6 +7297,7 @@ function Test-IrS1CleanState {
                 $terminal.source_authority_consumed -ne $false -or
                 $terminal.terminal_permit_disposition -cnotin @(
                     "FRESH_PERMIT_CONSUMED",
+                    "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT",
                     "TIMEOUT_PRECEDENCE",
                     "NOT_APPLICABLE_NO_COMMAND_CONTEXT"
                 ) -or
@@ -5283,7 +7312,7 @@ function Test-IrS1CleanState {
                 ) -or
                 $terminal.policy_shape_tamper_rejected -ne ($scenario -ceq "policy_shape_tamper")
             ) {
-                throw "IR-S1 terminal v6 evidence is not clean synthetic proof."
+                throw "IR-S1 terminal v7 evidence is not clean synthetic proof."
             }
             $noTerminalPermitContext = $scenario -cin @(
                 "mutate_then_throw",
@@ -5293,6 +7322,9 @@ function Test-IrS1CleanState {
             )
             $expectedTerminalPermitDisposition = if ($isTimeoutScenario) {
                 "TIMEOUT_PRECEDENCE"
+            }
+            elseif ($scenario -ceq "monitor_overrun") {
+                "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"
             }
             elseif ($noTerminalPermitContext) {
                 "NOT_APPLICABLE_NO_COMMAND_CONTEXT"
@@ -5307,7 +7339,85 @@ function Test-IrS1CleanState {
                 $terminal.terminal_permit_disposition -cne $expectedTerminalPermitDisposition -or
                 $terminal.terminal_competing_outcome -cne $expectedTerminalCompetingOutcome
             ) { throw "IR-S1 terminal permit and reconciliation correlation is invalid." }
-            if ($expectedTerminalPermitDisposition -cne "FRESH_PERMIT_CONSUMED") {
+            if (
+                $expectedTerminalPermitDisposition -ceq
+                    "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"
+            ) {
+                $terminalPermitCheckedTicks = [long]$terminal.terminal_permit_final_checked_monotonic_ticks
+                $lastDeadlineSuffix = @($deadlineRecords.Keys | Sort-Object)[-1]
+                $terminalDeadline = $deadlineRecords[$lastDeadlineSuffix]
+                $terminalChildReadyPath = Join-Path $stateDirectory "child-ready-$lastDeadlineSuffix.json"
+                $terminalLeasePath = Join-Path $stateDirectory "start-lease-$lastDeadlineSuffix.json"
+                $terminalConsumedPath = Join-Path $stateDirectory "lease-consumed-$lastDeadlineSuffix.json"
+                $terminalOverrunPath = Join-Path $stateDirectory "monitor-overrun-observed-$lastDeadlineSuffix.json"
+                $terminalTimeoutPath = Join-Path $stateDirectory "command-timeout-observed-$lastDeadlineSuffix.json"
+                $terminalOutputPath = Join-Path $stateDirectory "command-output-$lastDeadlineSuffix.json"
+                $terminalCompletePath = Join-Path $stateDirectory "command-complete-$lastDeadlineSuffix.json"
+                if (
+                    $lastDeadlineSuffix -cne "0001" -or
+                    -not $allEvidencePathSet.Contains($terminalChildReadyPath) -or
+                    -not $allEvidencePathSet.Contains($terminalLeasePath) -or
+                    -not $allEvidencePathSet.Contains($terminalConsumedPath) -or
+                    -not $allEvidencePathSet.Contains($terminalOverrunPath) -or
+                    $allEvidencePathSet.Contains($terminalTimeoutPath) -or
+                    $allEvidencePathSet.Contains($terminalOutputPath) -or
+                    $allEvidencePathSet.Contains($terminalCompletePath)
+                ) {
+                    throw "IR-S1 committed monitor-overrun receipt lacks exclusive evidence."
+                }
+                $terminalChildReadySha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $terminalChildReadyPath
+                $terminalLeaseSha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $terminalLeasePath
+                $terminalConsumedSha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $terminalConsumedPath
+                $terminalOverrunSha256 = Get-IrS1GuardedBoundaryFileSha256 `
+                    -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                    -Path $terminalOverrunPath
+                $expectedTerminalTransitionBinding = Get-IrS1CanonicalSha256 -Value ([ordered]@{
+                    authorization_envelope_sha256 = $authorizationEnvelopeSha256
+                    authorization_id = $authorizationId
+                    authorization_payload_sha256 = $authorizationPayloadSha256
+                    capacity_contract_sha256 = [string]$payload.capacity_contract_sha256
+                    child_process_creation_filetime_utc = [string]$terminalDeadline.Record.child_process_creation_filetime_utc
+                    child_process_id = [int]$terminalDeadline.Record.child_process_id
+                    child_process_image_path = [string]$terminalDeadline.Record.child_process_image_path
+                    child_ready_sha256 = $terminalChildReadySha256
+                    command_binding_sha256 = [string]$terminalDeadline.Record.command_binding_sha256
+                    command_complete_sha256 = "NONE"
+                    command_deadline_issued_monotonic_ticks = [string]$terminalDeadline.Record.issued_monotonic_ticks
+                    command_deadline_monotonic_ticks = [string]$terminalDeadline.Record.deadline_monotonic_ticks
+                    command_deadline_sha256 = [string]$terminalDeadline.Sha256
+                    command_descriptor_sha256 = [string]$terminalDeadline.Record.command_descriptor_sha256
+                    command_ordinal = [int]$terminalDeadline.Record.command_ordinal
+                    command_output_sha256 = "NONE"
+                    gate_sequence = [int]$terminal.terminal_permit_gate_sequence
+                    lease_binding_state = "CONSUMED"
+                    lease_consumed_sha256 = $terminalConsumedSha256
+                    lease_sha256 = $terminalLeaseSha256
+                    monitor_overrun_admission_monotonic_ticks = [string]$terminal.terminal_permit_final_checked_monotonic_ticks
+                    monitor_overrun_evidence_name = [System.IO.Path]::GetFileName($terminalOverrunPath)
+                    monitor_overrun_evidence_sha256 = $terminalOverrunSha256
+                    next_command_binding_sha256 = "NONE"
+                    stage = "MONITOR_OVERRUN_PUBLICATION_ADMISSION"
+                    transition = "COMMIT_MONITOR_OVERRUN"
+                })
+                if (
+                    $terminal.terminal_permit_consumed -ne $true -or
+                    $terminalPermitCheckedTicks -le [long]$terminalDeadline.Record.issued_monotonic_ticks -or
+                    $terminalPermitCheckedTicks -ge [long]$terminalDeadline.Record.deadline_monotonic_ticks -or
+                    $terminal.terminal_permit_gate_sequence -ne 2 -or
+                    $terminalChildReadySha256 -cne [string]$terminalDeadline.Record.child_ready_sha256 -or
+                    $terminal.terminal_permit_transition_binding_sha256 -cne
+                        $expectedTerminalTransitionBinding
+                ) {
+                    throw "IR-S1 committed monitor-overrun terminal receipt is invalid."
+                }
+            }
+            elseif ($expectedTerminalPermitDisposition -cne "FRESH_PERMIT_CONSUMED") {
                 if (
                     $terminal.terminal_permit_consumed -ne $false -or
                     $terminal.terminal_permit_final_checked_monotonic_ticks -cne "NONE" -or
@@ -5859,7 +7969,7 @@ function Test-IrS1CleanState {
                     $monitorOverrun.schema -cne "mrie.ir_s1_monitor_overrun.v6" -or
                     $monitorOverrun.capacity_contract_sha256 -cne $payload.capacity_contract_sha256 -or
                     $monitorOverrun.command_ordinal -ne 1 -or
-                    $monitorOverrun.cadence_milliseconds -ne 50 -or
+                    $monitorOverrun.cadence_milliseconds -ne 500 -or
                     [long]$monitorOverrun.cadence_ticks -le 0 -or
                     $monitorOverrun.command_deadline_sha256 -cne
                         [string]$monitorDeadline.Sha256 -or

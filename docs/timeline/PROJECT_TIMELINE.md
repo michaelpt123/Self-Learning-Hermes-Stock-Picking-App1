@@ -6193,3 +6193,65 @@ This file is append-only after its initial creation. Future entries may add veri
   execution, Candidate 61 execution, Tier 1 action, network/source access,
   `M:`, live raw/private data, dependency changes, real host-security action,
   Checkpoint 3C, `IR-A1`, and Phases 6–11 remain unauthorized.
+
+## October 9, 2026 — Candidate 61 exact static freeze prepared pending fresh independent review
+
+- Candidate 61 records Candidate 60's failed outcome and admits its distinct
+  exact 49-root / 1,233-file / 4,436,611-byte aggregate at 273,022-byte
+  manifest SHA-256
+  `21B910FDC05FDD5611D139AEEB861D3978500461FF058B9A2B4B1098FB0F9A2D`.
+  All ten disjoint aggregates remain exact at 442 roots / 6,893 files /
+  23,663,732 evidence bytes.
+- The bounded correction addresses exactly Candidate 60's four P1 classes: a
+  feasible 500-millisecond genuine cadence with forced-overrun disposition
+  before the unchanged minimum-sample guard; LF-exact behavioral-harness
+  transport; retained-identity predecessor hashing; and non-racing failure
+  publication with dedicated monitor-overrun reconciliation/publication
+  reserves and a 13,000-millisecond outer exit budget.
+- The exact timing composition uses 1,500- and 8,000-millisecond synthetic
+  children, 2,500- and 6,000-millisecond scenario deadlines, a 5,500-
+  millisecond forced observation, dedicated 1,000-millisecond terminate/
+  reconcile and 1,000-millisecond publication reserves, and a 7,500-
+  millisecond required budget under the unchanged 10-second ceiling. Deadline
+  precedence performs fresh ordinary 408/5,000-millisecond reconciliation;
+  no cross-purpose receipt is reused.
+- Static regressions bind exact sole state-root ownership, ordinary and
+  deadline-aware create-once wrappers and public forwarders, exclusive
+  same-directory `.pending` creation, flush and writer close before no-replace
+  `MOVEFILE_WRITE_THROUGH`, strict final retention, typed publication and
+  recovery identities, branch-by-branch cleanup, every timing/failure path,
+  68 non-skippable selectors, and exact 37/80 coordinator/broker command
+  inventories with zero unresolved command ASTs.
+- The final nine-file ordered compact manifest is exactly 1,175 bytes at
+  SHA-256
+  `9295714901782DFB213F22B23529E50826607AE981C1680F36B8E501DEC3C2DF`.
+  The normalized complete phase template is exactly 220,925 bytes at SHA-256
+  `4EFDA2E03CC0ECB34DB2D9ABD4A5B9D8D8F9E1081FB5162CA992B6CEEC676907`;
+  all seven lifecycle substitutions normalize byte-identically and preserve
+  exactly five Candidate 61 semantic lines.
+- Preparation performed only exact hashing, source/AST extraction, Python AST
+  parsing, Windows PowerShell parser-only validation, locked project-local
+  Ruff lint/format checks, inventory reconciliation, Git whitespace review,
+  append-only history review, and residue review. Two independent correction
+  audits plus root reconciliation ended with `ZERO_P1 / ZERO_P2 / ZERO_P3`
+  on the final current bytes before the evidence commit.
+- No pytest test, project script, gate, Doctor command, entry path, behavior
+  harness, coordinator, broker, fake backend, child, rehearsal, Candidate 61
+  execution, or embedded C# compiler ran. No network/source, protected-data,
+  `M:`, dependency/environment, elevation, host-security, later-checkpoint, or
+  Tier 1 action occurred or was authorized.
+- Candidate 61 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact preparation evidence is
+  in
+  [`../manifests/ir_s1_replacement_full_candidate_61_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_61_static_freeze.md).
+- Candidate 45's historical defect remains distinct: it exposed final names
+  before complete write, durable flush, and writer close while peer readers
+  permitted the live writer. Candidate 61 retains same-directory `.pending`
+  write/flush/close, no-replace write-through atomic publication, strict final
+  retention, and complete shared-writer removal.
+- The next bounded action is a fresh independent GPT-5.6 Sol / Ultra read-only
+  exact-byte review of the final evidence commit, parent, tree, all nine blobs
+  and worktree bytes, compact manifest, complete lifecycle template, source
+  fingerprints, implementation/static invariants, all ten aggregates, Git
+  history, residue, and clean checkout. Freeze preparation creates no
+  acceptance or execution authority.

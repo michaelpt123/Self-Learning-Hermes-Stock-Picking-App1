@@ -19,6 +19,10 @@ if ($UnexpectedArguments.Count -ne 0) {
     throw "Unexpected positional arguments are prohibited."
 }
 
+$script:createOnceCommittedFailure = $false
+$script:createOnceRecoveryIdentities = @()
+$script:pendingCreateOnceRecoveryIdentity = $null
+
 $expectedRoot = "C:\Projects\Market Rotation Intelligence Engine"
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
@@ -29,12 +33,17 @@ $maxGoverningIdentityBytes = 16777216
 $commandMaximumDurationMilliseconds = 10000
 $firstCommandReadinessTimeoutMilliseconds = 8000
 $jobReconciliationTimeoutMilliseconds = 5000
+$monitorOverrunForcedObservationMilliseconds = 5500
+$monitorOverrunReconciliationTimeoutMilliseconds = 1000
+$monitorOverrunPublicationReserveMilliseconds = 1000
+$monitorOverrunRequiredBudgetMilliseconds = 7500
 $commandDescriptorSchema = "mrie.ir_s1_command_descriptor.v1"
 $deadlineTransitionPermitSchema = "mrie.ir_s1_deadline_transition_permit.v2"
 $childIdentityScheme = "PID_AND_PROCESS_CREATION_FILETIME_UTC"
 $frozenCommandProfileId = "WINDOWS_POWERSHELL_NO_PROFILE_NONINTERACTIVE_V1"
 $frozenCommandCreationFlags = 134218756
-$shortFixtureDeadlineMilliseconds = 1000
+$shortFixtureDeadlineMilliseconds = 2500
+$batchFlushFixtureDeadlineMilliseconds = 6000
 $timeoutScenarioRegistrySha256 = "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052"
 $timeoutScenarios = @(
     "batch_flush_deadline_crossing",
@@ -57,7 +66,7 @@ $shortFixtureDeadlineScenarios = @(
     "next_deadline_transition_pause",
     "posttermination_observation_failure"
 )
-$continuousCadenceMilliseconds = 50
+$continuousCadenceMilliseconds = 500
 $capacityMaximumCommands = 2
 $capacityMaximumSamplesPerCommand = 200
 $capacityMaximumSamplesTotal = 400
@@ -92,6 +101,18 @@ $continuousClassificationByEvidenceState = @{
 $capacityRetainedIdentityCapPerProcess = 128
 $capacityAuxiliaryHandleCapPerProcess = 16
 $capacityAggregateSupervisoryHandleCap = 288
+
+if (
+    $monitorOverrunForcedObservationMilliseconds -ne
+        (($capacitySamplesPerBatch + 1) * $continuousCadenceMilliseconds) -or
+    $monitorOverrunRequiredBudgetMilliseconds -ne
+        ($monitorOverrunForcedObservationMilliseconds +
+            $monitorOverrunReconciliationTimeoutMilliseconds +
+            $monitorOverrunPublicationReserveMilliseconds) -or
+    $monitorOverrunRequiredBudgetMilliseconds -ge $commandMaximumDurationMilliseconds
+) {
+    throw "The monitor-overrun containment budget is inconsistent."
+}
 $pathIdentityRegistry = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
 $script:retainedIdentityPeak = 0
 $script:retainedIdentityNewAcquisitions = 0
@@ -810,7 +831,7 @@ function Get-IrS1RecordContractManifest {
         @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
         @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
         @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
-        @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v6", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
+        @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v7", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
         @("unexpected-state.json", "mrie.ir_s1_stale_state_fixture.v1", "COORDINATOR", "CREATE_ONCE_FOR_STALE_STATE_FIXTURE")
     )
     $compactRecordContractBytes = ConvertTo-CanonicalBytes -Value @($specifications)
@@ -818,9 +839,9 @@ function Get-IrS1RecordContractManifest {
         $specifications.Count -ne 41 -or
         $compactRecordContractBytes.Length -ne 5076 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "F0C43196C0564A5D439588492D19BA77AEEC90A92449A6536AAD158571365E6F"
+            "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD"
     ) {
-        throw "The compact Candidate 10 record-contract tuple registry identity is invalid."
+        throw "The compact IR-S1 record-contract tuple registry identity is invalid."
     }
     $records = @(
         foreach ($specification in $specifications) {
@@ -1115,21 +1136,295 @@ function Write-CreateOnceJson {
     if ($script:pathIdentityRegistry.Count -ge $capacityRetainedIdentityCapPerProcess) {
         throw "Create-once publication exceeded retained capacity before handle acquisition."
     }
-    $createdIdentity = [MrieIrS1RetainedPath]::CreateWriteFlush(
+    $publication = [MrieIrS1RetainedPath]::CreateWriteFlush(
         $canonicalPath, $bytes, $true, $false
     )
+    if ($publication.Disposition -ceq "PUBLISHED_STRICT_RETAINED") {
+        if (
+            $null -eq $publication.Identity -or
+            $null -ne $publication.RecoveryIdentity -or
+            $publication.AdmissionTicks -ne 0 -or
+            $publication.FailureHResult -ne 0
+        ) {
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+            throw "Ordinary create-once publication returned an invalid strict-retention result."
+        }
+        $createdIdentity = $publication.Identity
+    }
+    elseif ($publication.Disposition -in @(
+        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+        "PUBLISHED_UNACCEPTED_UNVERIFIED"
+    )) {
+        if (
+            $null -ne $publication.Identity -or
+            $publication.AdmissionTicks -ne 0 -or
+            $publication.FailureHResult -eq 0 -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and
+                $null -eq $publication.RecoveryIdentity
+            ) -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_UNVERIFIED" -and
+                $null -ne $publication.RecoveryIdentity
+            )
+        ) {
+            $script:createOnceCommittedFailure = $true
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+            throw "Ordinary create-once committed-failure result is invalid."
+        }
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Ordinary create-once publication committed without strict final retention."
+    }
+    else {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.Identity) {
+            $script:createOnceRecoveryIdentities += $publication.Identity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Ordinary create-once publication returned an unknown disposition."
+    }
+    $script:pendingCreateOnceRecoveryIdentity = $createdIdentity
     try {
         $script:pathIdentityRegistry.Add($canonicalPath, [pscustomobject]@{
             CanonicalPath = $canonicalPath; Deletable = $false; Directory = $false
             Identity = $createdIdentity; RequireSingleLink = $true
         })
+        $script:pendingCreateOnceRecoveryIdentity = $null
         $script:retainedIdentityNewAcquisitions++
         $script:retainedIdentityPeak = [System.Math]::Max(
             $script:retainedIdentityPeak, $script:pathIdentityRegistry.Count
         )
     }
-    catch { $createdIdentity.Dispose(); throw }
-    Add-EvidenceProvenance -Path $Path -Writer "BROKER"
+    catch {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $script:pendingCreateOnceRecoveryIdentity
+            $script:pendingCreateOnceRecoveryIdentity = $null
+        }
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw
+    }
+    try {
+        Add-EvidenceProvenance -Path $Path -Writer "BROKER"
+    }
+    catch {
+        $script:createOnceCommittedFailure = $true
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw
+    }
+}
+
+function Write-CreateOnceJsonBeforeDeadline {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][object]$Value,
+        [Parameter(Mandatory = $true)][long]$PublicationDeadlineTicks,
+        [Parameter(Mandatory = $true)][object]$CommitContext,
+        [Parameter(Mandatory = $true)][string]$EvidenceName
+    )
+
+    if ($PublicationDeadlineTicks -le 0) {
+        throw "A create-once publication deadline is invalid."
+    }
+    $bytes = ConvertTo-CanonicalBytes -Value $Value
+    $evidenceSha256 = Get-Sha256Hex -Bytes $bytes
+    if ($bytes.Length -gt $maxRecordBytes) {
+        throw "A governed record exceeds its size bound."
+    }
+    if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal)) {
+        throw "Deadline-aware create-once publication cannot target a replacement path."
+    }
+    $canonicalPath = [System.IO.Path]::GetFullPath($Path).TrimEnd("\")
+    if ($script:pathIdentityRegistry.ContainsKey($canonicalPath)) {
+        throw "Create-once publication targeted an already retained path."
+    }
+    if ($script:pathIdentityRegistry.Count -ge $capacityRetainedIdentityCapPerProcess) {
+        throw "Create-once publication exceeded retained capacity before handle acquisition."
+    }
+    if (
+        $CommitContext.State -cne "ACTIVE" -or
+        $CommitContext.DeadlineTicks -ne $PublicationDeadlineTicks -or
+        $CommitContext.MonitorOverrunAdmissionTicks -ne 0 -or
+        $CommitContext.MonitorOverrunEvidenceName -cne "NONE" -or
+        $CommitContext.MonitorOverrunEvidenceSha256 -cne "NONE"
+    ) {
+        throw "Deadline-aware create-once publication context is invalid."
+    }
+    if (
+        [System.IO.Path]::GetDirectoryName($canonicalPath) -cne $stateRoot -or
+        [System.IO.Path]::GetFileName($canonicalPath) -cne $EvidenceName
+    ) {
+        throw "Deadline-aware create-once publication path is outside its exact evidence contract."
+    }
+    $publicationContract = Resolve-RecordContract -Name $EvidenceName
+    if (
+        $publicationContract.writer -cne "BROKER" -or
+        $publicationContract.schema -cne "mrie.ir_s1_monitor_overrun.v6" -or
+        $publicationContract.transition -cne
+            "CREATE_ONCE_BEFORE_COMMAND_DEADLINE_ON_FIRST_MISSED_MONOTONIC_CADENCE" -or
+        $script:evidenceProvenance.ContainsKey($EvidenceName)
+    ) {
+        throw "Deadline-aware create-once publication provenance is not uniquely admissible."
+    }
+    $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"
+    try {
+        $publication = [MrieIrS1RetainedPath]::CreateWriteFlushBeforeDeadline(
+            $canonicalPath, $bytes, $true, $false, $PublicationDeadlineTicks
+        )
+    }
+    catch {
+        $CommitContext.State = "ACTIVE"
+        throw
+    }
+    if ($publication.Disposition -ceq "DEADLINE_REJECTED") {
+        if (
+            $null -ne $publication.Identity -or
+            $null -ne $publication.RecoveryIdentity -or
+            $publication.FailureHResult -ne 0 -or
+            $publication.AdmissionTicks -lt $PublicationDeadlineTicks
+        ) {
+            throw "A rejected deadline-aware publication returned an invalid result."
+        }
+        $CommitContext.State = "ACTIVE"
+        return [pscustomobject]@{
+            AdmissionTicks = [long]$publication.AdmissionTicks
+            EvidenceSha256 = $evidenceSha256
+            Disposition = "DEADLINE_REJECTED"
+        }
+    }
+    if ($publication.Disposition -in @(
+        "PUBLISHED_STRICT_RETAINED",
+        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+        "PUBLISHED_UNACCEPTED_UNVERIFIED"
+    )) {
+        $CommitContext.MonitorOverrunAdmissionTicks = [long]$publication.AdmissionTicks
+        $CommitContext.MonitorOverrunEvidenceName = $EvidenceName
+        $CommitContext.MonitorOverrunEvidenceSha256 = $evidenceSha256
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"
+    }
+    if ($publication.Disposition -in @(
+        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+        "PUBLISHED_UNACCEPTED_UNVERIFIED"
+    )) {
+        $script:createOnceCommittedFailure = $true
+        if (
+            $null -ne $publication.Identity -or
+            $publication.AdmissionTicks -le 0 -or
+            $publication.AdmissionTicks -ge $PublicationDeadlineTicks -or
+            $publication.FailureHResult -eq 0 -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED" -and
+                $null -eq $publication.RecoveryIdentity
+            ) -or
+            (
+                $publication.Disposition -ceq "PUBLISHED_UNACCEPTED_UNVERIFIED" -and
+                $null -ne $publication.RecoveryIdentity
+            )
+        ) {
+            if ($null -ne $publication.Identity) {
+                $script:createOnceRecoveryIdentities += $publication.Identity
+            }
+            if ($null -ne $publication.RecoveryIdentity) {
+                $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+            }
+            $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+            $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+            throw "A committed deadline-aware publication returned an invalid recovery result."
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Deadline-aware create-once publication committed without strict final retention."
+    }
+    if ($publication.Disposition -cne "PUBLISHED_STRICT_RETAINED") {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $publication.Identity) {
+            $script:createOnceRecoveryIdentities += $publication.Identity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "Deadline-aware create-once publication returned an unknown disposition."
+    }
+    $createdIdentity = $publication.Identity
+    if (
+        $null -eq $createdIdentity -or
+        $null -ne $publication.RecoveryIdentity -or
+        $publication.AdmissionTicks -le 0 -or
+        $publication.AdmissionTicks -ge $PublicationDeadlineTicks -or
+        $publication.FailureHResult -ne 0
+    ) {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $createdIdentity) {
+            $script:createOnceRecoveryIdentities += $createdIdentity
+        }
+        if ($null -ne $publication.RecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $publication.RecoveryIdentity
+        }
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw "An admitted deadline-aware publication returned an invalid result."
+    }
+    $script:pendingCreateOnceRecoveryIdentity = $createdIdentity
+    try {
+        $script:pathIdentityRegistry.Add($canonicalPath, [pscustomobject]@{
+            CanonicalPath = $canonicalPath; Deletable = $false; Directory = $false
+            Identity = $createdIdentity; RequireSingleLink = $true
+        })
+        $script:pendingCreateOnceRecoveryIdentity = $null
+        $script:retainedIdentityNewAcquisitions++
+        $script:retainedIdentityPeak = [System.Math]::Max(
+            $script:retainedIdentityPeak, $script:pathIdentityRegistry.Count
+        )
+    }
+    catch {
+        $script:createOnceCommittedFailure = $true
+        if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {
+            $script:createOnceRecoveryIdentities += $script:pendingCreateOnceRecoveryIdentity
+            $script:pendingCreateOnceRecoveryIdentity = $null
+        }
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw
+    }
+    try {
+        Add-EvidenceProvenance -Path $Path -Writer "BROKER"
+    }
+    catch {
+        $script:createOnceCommittedFailure = $true
+        $CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"
+        $script:failureDetail = "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        throw
+    }
+    return [pscustomobject]@{
+        AdmissionTicks = [long]$publication.AdmissionTicks
+        EvidenceSha256 = $evidenceSha256
+        Disposition = "PUBLISHED_STRICT_RETAINED"
+    }
 }
 
 function Write-ReplaceJson {
@@ -1293,6 +1588,29 @@ using Microsoft.Win32.SafeHandles;
 public sealed class MrieIrS1ExpectedFakeMutationException : Exception
 {
     public MrieIrS1ExpectedFakeMutationException(string message) : base(message) { }
+}
+
+public sealed class MrieIrS1CreateOnceDeadlineResult
+{
+    public string Disposition { get; private set; }
+    public long AdmissionTicks { get; private set; }
+    public MrieIrS1RetainedPath Identity { get; private set; }
+    public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }
+    public int FailureHResult { get; private set; }
+
+    internal MrieIrS1CreateOnceDeadlineResult(
+        string disposition,
+        long admissionTicks,
+        MrieIrS1RetainedPath identity,
+        MrieIrS1RetainedPath recoveryIdentity,
+        int failureHResult)
+    {
+        Disposition = disposition;
+        AdmissionTicks = admissionTicks;
+        Identity = identity;
+        RecoveryIdentity = recoveryIdentity;
+        FailureHResult = failureHResult;
+    }
 }
 
 public sealed class MrieIrS1RetainedPath : IDisposable
@@ -1477,21 +1795,47 @@ public sealed class MrieIrS1RetainedPath : IDisposable
         return Open(path, isDirectory, requireSingleLink, false);
     }
 
-    public static MrieIrS1RetainedPath CreateWriteFlush(
+    public static MrieIrS1CreateOnceDeadlineResult CreateWriteFlush(
         string path,
         byte[] bytes,
         bool requireSingleLink,
         bool allowDelete)
     {
+        return CreateWriteFlushCore(
+            path, bytes, requireSingleLink, allowDelete, 0, false);
+    }
+
+    public static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushBeforeDeadline(
+        string path,
+        byte[] bytes,
+        bool requireSingleLink,
+        bool allowDelete,
+        long deadlineTicks)
+    {
+        if (deadlineTicks <= 0)
+            throw new InvalidOperationException("Create-once publication deadline is invalid.");
+        return CreateWriteFlushCore(
+            path, bytes, requireSingleLink, allowDelete, deadlineTicks, true);
+    }
+
+    private static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushCore(
+        string path,
+        byte[] bytes,
+        bool requireSingleLink,
+        bool allowDelete,
+        long deadlineTicks,
+        bool enforceDeadline)
+    {
         if (bytes == null || bytes.Length == 0)
             throw new InvalidOperationException("Create-once bytes are absent.");
         string finalPath = Normalize(path);
         string stagingPath = finalPath + ".pending";
-        uint access = GenericRead | GenericWrite;
+        uint access = GenericRead | GenericWrite | DeleteAccess;
         SafeFileHandle handle = CreateFile(
             stagingPath, access, 0, IntPtr.Zero, CreateNew, OpenReparsePoint, IntPtr.Zero);
         if (handle.IsInvalid)
             throw new Win32Exception(Marshal.GetLastWin32Error());
+        FileInformation stagedInformation;
         try
         {
             int offset = 0;
@@ -1507,22 +1851,253 @@ public sealed class MrieIrS1RetainedPath : IDisposable
             }
             if (!FlushFileBuffers(handle))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
-            FileInformation information = Information(handle);
+            stagedInformation = Information(handle);
             if (
-                (information.FileAttributes & (AttributeDirectory | AttributeReparsePoint)) != 0 ||
-                (requireSingleLink && information.NumberOfLinks != 1) ||
+                (stagedInformation.FileAttributes & (AttributeDirectory | AttributeReparsePoint)) != 0 ||
+                (requireSingleLink && stagedInformation.NumberOfLinks != 1) ||
                 !String.Equals(stagingPath, FinalPath(handle), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Staged create-once path identity is invalid.");
         }
         catch
         {
-            handle.Dispose();
+            try
+            {
+                var disposition = new FileDispositionInformation { DeleteFile = true };
+                if (!SetFileInformationByHandle(
+                    handle,
+                    FileDispositionInfo,
+                    ref disposition,
+                    (uint)Marshal.SizeOf(typeof(FileDispositionInformation))))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally
+            {
+                handle.Dispose();
+            }
+            if (
+                System.IO.File.Exists(stagingPath) ||
+                System.IO.Directory.Exists(stagingPath))
+                throw new InvalidOperationException("Failed staged create-once write left namespace residue.");
             throw;
         }
         handle.Dispose();
-        if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))
-            throw new Win32Exception(Marshal.GetLastWin32Error());
-        return Open(finalPath, false, requireSingleLink, allowDelete);
+        SafeFileHandle stagedReadHandle = CreateFile(
+            stagingPath,
+            GenericRead,
+            ShareRead | ShareDelete,
+            IntPtr.Zero,
+            OpenExisting,
+            OpenReparsePoint,
+            IntPtr.Zero);
+        if (stagedReadHandle.IsInvalid)
+        {
+            int bridgeOpenError = Marshal.GetLastWin32Error();
+            stagedReadHandle.Dispose();
+            try
+            {
+                using (MrieIrS1RetainedPath stagedCleanupIdentity = OpenWithCapabilities(
+                    stagingPath, false, requireSingleLink, true, false, true))
+                {
+                    if (
+                        !Same(stagedInformation, stagedCleanupIdentity.snapshot, false) ||
+                        !String.Equals(stagingPath, FinalPath(stagedCleanupIdentity.retained), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Failed staged bridge acquisition cannot authorize cleanup.");
+                    stagedCleanupIdentity.DeleteExact();
+                }
+                if (
+                    System.IO.File.Exists(stagingPath) ||
+                    System.IO.Directory.Exists(stagingPath) ||
+                    System.IO.File.Exists(finalPath) ||
+                    System.IO.Directory.Exists(finalPath))
+                    throw new InvalidOperationException("Failed staged bridge acquisition left namespace residue.");
+            }
+            catch (Exception cleanupFailure)
+            {
+                throw new InvalidOperationException(
+                    "Failed staged bridge acquisition cleanup was not exact.",
+                    cleanupFailure);
+            }
+            throw new Win32Exception(bridgeOpenError);
+        }
+        bool moved = false;
+        long admissionTicks = 0;
+        try
+        {
+            FileInformation retainedStagedInformation = Information(stagedReadHandle);
+            if (
+                !Same(stagedInformation, retainedStagedInformation, false) ||
+                !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staged read identity changed before publication admission.");
+            if (
+                !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Staged create-once identity changed immediately before publication.");
+            admissionTicks = enforceDeadline
+                ? System.Diagnostics.Stopwatch.GetTimestamp()
+                : 0;
+            if (enforceDeadline && admissionTicks >= deadlineTicks)
+            {
+                using (MrieIrS1RetainedPath stagedIdentity = OpenWithCapabilities(
+                    stagingPath, false, requireSingleLink, true, false, true))
+                {
+                    if (!Same(stagedInformation, stagedIdentity.snapshot, false))
+                        throw new InvalidOperationException("Staged create-once identity changed before deadline rejection.");
+                    stagedIdentity.DeleteExact();
+                }
+                stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                if (
+                    System.IO.File.Exists(stagingPath) ||
+                    System.IO.Directory.Exists(stagingPath) ||
+                    System.IO.File.Exists(finalPath) ||
+                    System.IO.Directory.Exists(finalPath))
+                    throw new InvalidOperationException("Rejected create-once publication left namespace residue.");
+                return new MrieIrS1CreateOnceDeadlineResult(
+                    "DEADLINE_REJECTED", admissionTicks, null, null, 0);
+            }
+            if (!MoveFileEx(stagingPath, finalPath, MoveFileWriteThrough))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            moved = true;
+            MrieIrS1RetainedPath finalIdentity = null;
+            try
+            {
+                if (
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Published create-once identity changed across atomic rename.");
+                finalIdentity = Open(
+                    finalPath, false, requireSingleLink, allowDelete);
+                if (
+                    !Same(stagedInformation, finalIdentity.snapshot, false) ||
+                    !Same(stagedInformation, Information(stagedReadHandle), false) ||
+                    !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Strict final identity disagrees with the staged publication identity.");
+                stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                return new MrieIrS1CreateOnceDeadlineResult(
+                    "PUBLISHED_STRICT_RETAINED", admissionTicks, finalIdentity, null, 0);
+            }
+            catch (Exception strictRetentionFailure)
+            {
+                if (finalIdentity != null)
+                {
+                    finalIdentity.Dispose();
+                    finalIdentity = null;
+                }
+                try
+                {
+                    FileInformation recoveryInformation = Information(stagedReadHandle);
+                    if (
+                        !Same(stagedInformation, recoveryInformation, false) ||
+                        !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("The committed create-once identity is not recoverable.");
+                    MrieIrS1RetainedPath recoveryIdentity = new MrieIrS1RetainedPath(
+                        stagedReadHandle,
+                        finalPath,
+                        false,
+                        requireSingleLink,
+                        false,
+                        stagedInformation);
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+                        admissionTicks,
+                        null,
+                        recoveryIdentity,
+                        strictRetentionFailure.HResult);
+                }
+                catch (Exception recoveryFailure)
+                {
+                    if (stagedReadHandle != null) stagedReadHandle.Dispose();
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_UNVERIFIED",
+                        admissionTicks,
+                        null,
+                        null,
+                        recoveryFailure.HResult);
+                }
+            }
+        }
+        catch (Exception publicationFailure)
+        {
+            if (moved)
+            {
+                try
+                {
+                    FileInformation recoveryInformation = Information(stagedReadHandle);
+                    if (
+                        !Same(stagedInformation, recoveryInformation, false) ||
+                        !String.Equals(finalPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("The committed create-once identity is not recoverable.");
+                    MrieIrS1RetainedPath recoveryIdentity = new MrieIrS1RetainedPath(
+                        stagedReadHandle,
+                        finalPath,
+                        false,
+                        requireSingleLink,
+                        false,
+                        stagedInformation);
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",
+                        admissionTicks,
+                        null,
+                        recoveryIdentity,
+                        publicationFailure.HResult);
+                }
+                catch (Exception recoveryFailure)
+                {
+                    if (stagedReadHandle != null) stagedReadHandle.Dispose();
+                    stagedReadHandle = null;
+                    return new MrieIrS1CreateOnceDeadlineResult(
+                        "PUBLISHED_UNACCEPTED_UNVERIFIED",
+                        admissionTicks,
+                        null,
+                        null,
+                        recoveryFailure.HResult);
+                }
+            }
+            try
+            {
+                if (
+                    stagedReadHandle != null &&
+                    !stagedReadHandle.IsInvalid &&
+                    !stagedReadHandle.IsClosed)
+                {
+                    FileInformation bridgeInformation = Information(stagedReadHandle);
+                    if (
+                        !Same(stagedInformation, bridgeInformation, false) ||
+                        !String.Equals(stagingPath, FinalPath(stagedReadHandle), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Failed prepublication bridge identity cannot authorize cleanup.");
+                    using (MrieIrS1RetainedPath stagedCleanupIdentity = OpenWithCapabilities(
+                        stagingPath, false, requireSingleLink, true, false, true))
+                    {
+                        if (
+                            !Same(stagedInformation, stagedCleanupIdentity.snapshot, false) ||
+                            !Same(bridgeInformation, stagedCleanupIdentity.snapshot, false))
+                            throw new InvalidOperationException("Failed prepublication cleanup identity is invalid.");
+                        stagedCleanupIdentity.DeleteExact();
+                    }
+                    stagedReadHandle.Dispose();
+                    stagedReadHandle = null;
+                }
+                if (
+                    System.IO.File.Exists(stagingPath) ||
+                    System.IO.Directory.Exists(stagingPath) ||
+                    System.IO.File.Exists(finalPath) ||
+                    System.IO.Directory.Exists(finalPath))
+                    throw new InvalidOperationException("Failed prepublication create-once attempt left namespace residue.");
+            }
+            catch (Exception cleanupFailure)
+            {
+                if (stagedReadHandle != null) stagedReadHandle.Dispose();
+                stagedReadHandle = null;
+                throw new InvalidOperationException(
+                    "Failed prepublication create-once cleanup was not exact.",
+                    cleanupFailure);
+            }
+            throw;
+        }
     }
 
     public static MrieIrS1RetainedPath Open(
@@ -2165,6 +2740,11 @@ if ($allowedScenarios -cnotcontains ([string]$payload.scenario)) {
     throw "The rehearsal scenario is invalid."
 }
 $expectedCommandDeadlineDurationMilliseconds = if (
+    [string]$payload.scenario -ceq "batch_flush_deadline_crossing"
+) {
+    $batchFlushFixtureDeadlineMilliseconds
+}
+elseif (
     [string]$payload.scenario -in $shortFixtureDeadlineScenarios
 ) {
     $shortFixtureDeadlineMilliseconds
@@ -2353,9 +2933,9 @@ $expectedRecordContractBytes = ConvertTo-CanonicalBytes -Value $expectedRecordCo
 if (
     $expectedRecordContractBytes.Length -ne 10848 -or
     (Get-Sha256Hex -Bytes $expectedRecordContractBytes) -cne
-        "7304DF532B9346375706AD2EA6737FAF367FF5C350DFCAFA87887DE67B42ABDC"
+            "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6"
 ) {
-        throw "The expanded Candidate 10 record-contract manifest identity is invalid."
+        throw "The expanded IR-S1 record-contract manifest identity is invalid."
 }
 if (
     $payload.record_contract_count -ne [int]$expectedRecordContractManifest.records.Count -or
@@ -2570,7 +3150,7 @@ $expectedProfilesSha256 = $null
 $expectedRuleFilterFingerprintSha256 = $null
 $expectedServiceProfileFingerprintSha256 = $null
 $lastRevalidationSequence = 0
-$continuousCadenceMilliseconds = 50
+$continuousCadenceMilliseconds = 500
 $continuousCadenceTicks = ConvertTo-CheckedMonotonicTicks `
     -Milliseconds $continuousCadenceMilliseconds
 $script:publicationStage = "PRE_INVENTORY"
@@ -3614,15 +4194,42 @@ function Write-MonitorOverrunEvidence {
         [Parameter(Mandatory = $true)][int]$CommandOrdinal,
         [Parameter(Mandatory = $true)][long]$ScheduledMonotonicTicks,
         [Parameter(Mandatory = $true)][long]$ObservedMonotonicTicks,
+        [Parameter(Mandatory = $true)][long]$CommandDeadlineIssuedTicks,
         [Parameter(Mandatory = $true)][long]$CommandDeadlineTicks,
         [Parameter(Mandatory = $true)][string]$CommandDeadlineSha256,
+        [Parameter(Mandatory = $true)][int]$SampleCount,
         [Parameter(Mandatory = $true)]
         [ValidateSet("NONE", "CHILD_EXITED", "COORDINATOR_LOST", "STOP_REQUESTED")]
         [string]$ObservedTerminalSignal
     )
 
+    $overrunContext = $script:activeCommandDeadlineContext
+    if (
+        $null -eq $overrunContext -or
+        $overrunContext.State -cne "ACTIVE" -or
+        $overrunContext.CommandOrdinal -ne $CommandOrdinal -or
+        $overrunContext.IssuedTicks -ne $CommandDeadlineIssuedTicks -or
+        $overrunContext.DeadlineTicks -ne $CommandDeadlineTicks -or
+        $overrunContext.DeadlineSha256 -cne $CommandDeadlineSha256 -or
+        $overrunContext.MonitorOverrunAdmissionTicks -ne 0 -or
+        $overrunContext.MonitorOverrunEvidenceName -cne "NONE" -or
+        $overrunContext.MonitorOverrunEvidenceSha256 -cne "NONE" -or
+        $overrunContext.MonitorOverrunTransitionBindingSha256 -cne "NONE" -or
+        $null -ne $script:activeDeadlineTransitionPermit
+    ) {
+        throw "Monitor-overrun publication lacks one exact active command context."
+    }
     if ($ObservedMonotonicTicks -ge $CommandDeadlineTicks) {
-        throw "Command-deadline precedence prohibits monitor-overrun admission."
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks $ObservedMonotonicTicks `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal $ObservedTerminalSignal `
+            -PrecedenceStage "MONITOR_OVERRUN_ENTRY_DEADLINE"
     }
     $intervalDeadlineTicks = Add-CheckedMonotonicTicks `
         -StartTicks $ScheduledMonotonicTicks `
@@ -3630,39 +4237,185 @@ function Write-MonitorOverrunEvidence {
     if ($ObservedMonotonicTicks -lt $intervalDeadlineTicks) {
         throw "A monitor overrun cannot be admitted before its frozen interval deadline."
     }
+    $overrunReconciliationTicks = ConvertTo-CheckedMonotonicTicks `
+        -Milliseconds $monitorOverrunReconciliationTimeoutMilliseconds
+    $publicationReserveTicks = ConvertTo-CheckedMonotonicTicks `
+        -Milliseconds $monitorOverrunPublicationReserveMilliseconds
+    $latestSafeOverrunReconciliationStartTicks = (
+        $CommandDeadlineTicks - $overrunReconciliationTicks - $publicationReserveTicks
+    )
+    if (
+        $CommandDeadlineIssuedTicks -le 0 -or
+        $latestSafeOverrunReconciliationStartTicks -le $CommandDeadlineIssuedTicks -or
+        $SampleCount -lt 0
+    ) {
+        throw "Monitor-overrun containment received an invalid command budget."
+    }
+    $beforeOverrunReconciliationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    if ($beforeOverrunReconciliationTicks -ge $CommandDeadlineTicks) {
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks $beforeOverrunReconciliationTicks `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal $ObservedTerminalSignal `
+            -PrecedenceStage "MONITOR_OVERRUN_BEFORE_RECONCILIATION_DEADLINE"
+    }
+    if ($beforeOverrunReconciliationTicks -ge $latestSafeOverrunReconciliationStartTicks) {
+        $script:failureDetail = "MONITOR_OVERRUN_RECONCILIATION_BUDGET_EXHAUSTED"
+        throw "Monitor-overrun reconciliation cannot start within its reserved command-deadline budget."
+    }
     $overrunReconciliation = Invoke-TerminateFirstBoundedJobReconciliation `
-        -ExitCode 409 -Purpose "MONITOR_OVERRUN"
+        -ExitCode 409 `
+        -Purpose "MONITOR_OVERRUN" `
+        -BoundMilliseconds $monitorOverrunReconciliationTimeoutMilliseconds
     $script:monitorOverrunChildTerminated = $true
     $activeAtTerminalObservation = [int]$overrunReconciliation.active_processes_final
+    $afterOverrunReconciliationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    if ($afterOverrunReconciliationTicks -ge $CommandDeadlineTicks) {
+        $postReconciliationTerminalSignal = if ($activeAtTerminalObservation -eq 0) {
+            "CHILD_EXITED"
+        }
+        else {
+            $ObservedTerminalSignal
+        }
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks $afterOverrunReconciliationTicks `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal $postReconciliationTerminalSignal `
+            -PrecedenceStage "MONITOR_OVERRUN_AFTER_RECONCILIATION_DEADLINE"
+    }
     if ($activeAtTerminalObservation -ne 0) {
         throw "Monitor-overrun termination did not reconcile to zero active processes."
     }
+    $latestSafeOverrunPublicationTicks = $CommandDeadlineTicks - $publicationReserveTicks
+    if ($afterOverrunReconciliationTicks -ge $latestSafeOverrunPublicationTicks) {
+        $script:failureDetail = "MONITOR_OVERRUN_PUBLICATION_BUDGET_EXHAUSTED"
+        throw "Monitor-overrun evidence cannot start within its reserved publication budget."
+    }
     $suffix = $CommandOrdinal.ToString("0000")
-    Write-CreateOnceJson `
-        -Path (Join-Path $stateRoot "monitor-overrun-observed-$suffix.json") `
-        -Value ([ordered]@{
+    $overrunEvidenceName = "monitor-overrun-observed-$suffix.json"
+    $overrunEvidencePath = Join-Path $stateRoot $overrunEvidenceName
+    $overrunRecord = [ordered]@{
+        authorization_envelope_sha256 = $authorizationEnvelopeSha256
+        authorization_id = [string]$payload.authorization_id
+        authorization_payload_sha256 = $payloadSha256
+        active_processes_at_terminal_observation = $activeAtTerminalObservation
+        cadence_milliseconds = $continuousCadenceMilliseconds
+        cadence_ticks = $continuousCadenceTicks.ToString()
+        command_deadline_monotonic_ticks = $CommandDeadlineTicks.ToString()
+        command_deadline_sha256 = $CommandDeadlineSha256
+        command_ordinal = $CommandOrdinal
+        deadline_precedence_checked = $true
+        last_admitted_cadence_sequence = [int]$script:observationState.CadenceSequence
+        missed_interval_deadline_ticks = $intervalDeadlineTicks.ToString()
+        observed_monotonic_ticks = $ObservedMonotonicTicks.ToString()
+        observed_terminal_signal = "CHILD_EXITED"
+        sample_admitted = $false
+        scheduled_monotonic_ticks = $ScheduledMonotonicTicks.ToString()
+        capacity_contract_sha256 = [string]$capacityPreflight.Sha256
+        schema = "mrie.ir_s1_monitor_overrun.v6"
+        fixture_child_terminated = $true
+        termination_exit_code = 409
+    }
+    $expectedOverrunEvidenceSha256 = Get-Sha256Hex -Bytes (
+        ConvertTo-CanonicalBytes -Value $overrunRecord
+    )
+    $overrunPublication = Write-CreateOnceJsonBeforeDeadline `
+        -Path $overrunEvidencePath `
+        -PublicationDeadlineTicks $CommandDeadlineTicks `
+        -CommitContext $overrunContext `
+        -EvidenceName $overrunEvidenceName `
+        -Value $overrunRecord
+    if ($overrunPublication.Disposition -ceq "DEADLINE_REJECTED") {
+        return New-CommandTimeoutResult `
+            -CommandOrdinal $CommandOrdinal `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
+            -CommandDeadlineTicks $CommandDeadlineTicks `
+            -CommandDeadlineSha256 $CommandDeadlineSha256 `
+            -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
+            -ObservedMonotonicTicks ([long]$overrunPublication.AdmissionTicks) `
+            -SampleCount $SampleCount `
+            -CompetingTerminalSignal "CHILD_EXITED" `
+            -PrecedenceStage "MONITOR_OVERRUN_PUBLICATION_ADMISSION_DEADLINE"
+    }
+    if ($overrunPublication.Disposition -cne "PUBLISHED_STRICT_RETAINED") {
+        throw "Monitor-overrun publication returned an invalid admitted disposition."
+    }
+    $overrunEvidenceCanonicalPath = [System.IO.Path]::GetFullPath(
+        $overrunEvidencePath
+    ).TrimEnd("\")
+    if (-not $script:pathIdentityRegistry.ContainsKey($overrunEvidenceCanonicalPath)) {
+        throw "Committed monitor-overrun evidence lacks a retained final identity."
+    }
+    $overrunEvidenceRegistryEntry = $script:pathIdentityRegistry[$overrunEvidenceCanonicalPath]
+    $retainedOverrunEvidenceSha256 = Get-Sha256Hex -Bytes (
+        $overrunEvidenceRegistryEntry.Identity.ReadAllBytes($maxRecordBytes)
+    )
+    if (
+        $overrunPublication.AdmissionTicks -le $CommandDeadlineIssuedTicks -or
+        $overrunPublication.AdmissionTicks -ge $CommandDeadlineTicks -or
+        $overrunPublication.EvidenceSha256 -cne $expectedOverrunEvidenceSha256 -or
+        $retainedOverrunEvidenceSha256 -cne $expectedOverrunEvidenceSha256 -or
+        $overrunContext.State -cne "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION" -or
+        $overrunContext.MonitorOverrunAdmissionTicks -ne $overrunPublication.AdmissionTicks -or
+        $overrunContext.MonitorOverrunEvidenceName -cne $overrunEvidenceName -or
+        $overrunContext.MonitorOverrunEvidenceSha256 -cne $expectedOverrunEvidenceSha256 -or
+        $overrunContext.MonitorOverrunTransitionBindingSha256 -cne "NONE" -or
+        $overrunContext.GateSequence -ne 1 -or
+        $script:deadlineGateSequence -ne 1 -or
+        $script:deadlineGateSequence -ge [Int32]::MaxValue
+    ) {
+        throw "Committed monitor-overrun publication binding is invalid."
+    }
+    $monitorOverrunGateSequence = [int]($script:deadlineGateSequence + 1)
+    $monitorOverrunTransitionBindingSha256 = Get-Sha256Hex -Bytes (
+        ConvertTo-CanonicalBytes -Value ([ordered]@{
             authorization_envelope_sha256 = $authorizationEnvelopeSha256
             authorization_id = [string]$payload.authorization_id
             authorization_payload_sha256 = $payloadSha256
-            active_processes_at_terminal_observation = $activeAtTerminalObservation
-            cadence_milliseconds = $continuousCadenceMilliseconds
-            cadence_ticks = $continuousCadenceTicks.ToString()
+            capacity_contract_sha256 = [string]$capacityPreflight.Sha256
+            child_process_creation_filetime_utc = [string]$overrunContext.ChildProcessCreationFileTimeUtc
+            child_process_id = [int]$overrunContext.ChildProcessId
+            child_process_image_path = [string]$overrunContext.ChildProcessImagePath
+            child_ready_sha256 = [string]$overrunContext.ChildReadySha256
+            command_binding_sha256 = [string]$overrunContext.CommandBindingSha256
+            command_complete_sha256 = "NONE"
+            command_deadline_issued_monotonic_ticks = $CommandDeadlineIssuedTicks.ToString()
             command_deadline_monotonic_ticks = $CommandDeadlineTicks.ToString()
             command_deadline_sha256 = $CommandDeadlineSha256
+            command_descriptor_sha256 = [string]$overrunContext.CommandDescriptorSha256
             command_ordinal = $CommandOrdinal
-            deadline_precedence_checked = $true
-            last_admitted_cadence_sequence = [int]$script:observationState.CadenceSequence
-            missed_interval_deadline_ticks = $intervalDeadlineTicks.ToString()
-            observed_monotonic_ticks = $ObservedMonotonicTicks.ToString()
-            observed_terminal_signal = "CHILD_EXITED"
-            sample_admitted = $false
-            scheduled_monotonic_ticks = $ScheduledMonotonicTicks.ToString()
-            capacity_contract_sha256 = [string]$capacityPreflight.Sha256
-            schema = "mrie.ir_s1_monitor_overrun.v6"
-            fixture_child_terminated = $true
-            termination_exit_code = 409
+            command_output_sha256 = "NONE"
+            gate_sequence = $monitorOverrunGateSequence
+            lease_binding_state = [string]$overrunContext.LeaseBindingState
+            lease_consumed_sha256 = [string]$overrunContext.LeaseConsumedSha256
+            lease_sha256 = [string]$overrunContext.LeaseSha256
+            monitor_overrun_admission_monotonic_ticks = ([long]$overrunPublication.AdmissionTicks).ToString()
+            monitor_overrun_evidence_name = $overrunEvidenceName
+            monitor_overrun_evidence_sha256 = $retainedOverrunEvidenceSha256
+            next_command_binding_sha256 = "NONE"
+            stage = "MONITOR_OVERRUN_PUBLICATION_ADMISSION"
+            transition = "COMMIT_MONITOR_OVERRUN"
         })
+    )
+    $script:deadlineGateSequence = $monitorOverrunGateSequence
+    $overrunContext.GateSequence = $monitorOverrunGateSequence
+    $overrunContext.MonitorOverrunTransitionBindingSha256 = $monitorOverrunTransitionBindingSha256
     $script:monitorOverrunDetected = $true
+    $overrunContext.State = "MONITOR_OVERRUN_COMMITTED"
+    return [pscustomobject]@{
+        Outcome = "MONITOR_OVERRUN"
+        SampleCount = $SampleCount
+    }
 }
 
 function New-CommandTimeoutResult {
@@ -3680,8 +4433,22 @@ function New-CommandTimeoutResult {
         [Parameter(Mandatory = $true)][string]$PrecedenceStage
     )
 
+    if (
+        $null -ne $script:activeCommandDeadlineContext -and
+        $script:activeCommandDeadlineContext.State -in @(
+            "MONITOR_OVERRUN_PUBLICATION_ARMED",
+            "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION",
+            "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED",
+            "MONITOR_OVERRUN_COMMITTED",
+            "MONITOR_OVERRUN_TERMINAL_ACCEPTED"
+        )
+    ) {
+        throw "A committed or armed monitor-overrun transition cannot be overwritten by timeout."
+    }
     $reconciliation = Invoke-TerminateFirstBoundedJobReconciliation `
-        -ExitCode 408 -Purpose "COMMAND_DEADLINE_EXPIRY"
+        -ExitCode 408 `
+        -Purpose "COMMAND_DEADLINE_EXPIRY" `
+        -BoundMilliseconds $jobReconciliationTimeoutMilliseconds
     if ($null -ne $script:activeDeadlineTransitionPermit) {
         $script:activeDeadlineTransitionPermit.Consumed = $true
         $script:activeDeadlineTransitionPermit = $null
@@ -3766,6 +4533,10 @@ function New-ActiveCommandDeadlineContext {
         LeaseBindingState = "NOT_ISSUED"
         LeaseConsumedSha256 = "NONE"
         LeaseSha256 = "NONE"
+        MonitorOverrunAdmissionTicks = 0L
+        MonitorOverrunEvidenceName = "NONE"
+        MonitorOverrunEvidenceSha256 = "NONE"
+        MonitorOverrunTransitionBindingSha256 = "NONE"
         RetainedEvidenceSha256 = $DeadlineSha256
         State = "ACTIVE"
     }
@@ -3799,9 +4570,9 @@ function Get-RetainedCommandBinding {
     Assert-ExactProperties -Value $descriptor.environment -Expected @("SystemRoot", "TEMP", "TMP", "WINDIR") -Label "command environment"
     $arguments = @($descriptor.arguments)
     $expectedProgram = switch ([string]$descriptor.command_profile_id) {
-        "WINDOWS_POWERSHELL_SHORT_250MS_V1" { "[System.Threading.Thread]::Sleep(250)" }
+        "WINDOWS_POWERSHELL_SHORT_1500MS_V1" { "[System.Threading.Thread]::Sleep(1500)" }
         "WINDOWS_POWERSHELL_LONG_30000MS_V1" { "[System.Threading.Thread]::Sleep(30000)" }
-        "WINDOWS_POWERSHELL_OVERRUN_2000MS_V1" { "[System.Threading.Thread]::Sleep(2000)" }
+        "WINDOWS_POWERSHELL_OVERRUN_8000MS_V1" { "[System.Threading.Thread]::Sleep(8000)" }
         default { throw "The command profile is not one of the three governed profiles." }
     }
     $runtimeIdentity = @($canonicalGoverningIdentities | Where-Object { $_.role -ceq "WINDOWS_POWERSHELL_RUNTIME" })
@@ -4455,20 +5226,15 @@ function Write-ContinuousRevalidationSample {
             -PrecedenceStage "SAMPLE_BEFORE_POLICY_READ"
     }
     if ($beforeReadTicks -ge $intervalDeadlineTicks) {
-        Write-MonitorOverrunEvidence `
+        return (Write-MonitorOverrunEvidence `
             -CommandOrdinal $CommandOrdinal `
             -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
             -ObservedMonotonicTicks $beforeReadTicks `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
             -CommandDeadlineTicks $CommandDeadlineTicks `
             -CommandDeadlineSha256 $CommandDeadlineSha256 `
-            -ObservedTerminalSignal "NONE"
-        return [pscustomobject]@{
-            CadenceSequence = [int]$script:observationState.CadenceSequence
-            Component = "NONE"
-            ObservedMonotonicTicks = $beforeReadTicks
-            Outcome = "MONITOR_OVERRUN"
-            State = "NOT_ADMITTED"
-        }
+            -SampleCount $CommandSampleCount `
+            -ObservedTerminalSignal "NONE")
     }
     $observedBackend = Read-StrictJson `
         -Path $fakeBackendPath `
@@ -4494,20 +5260,15 @@ function Write-ContinuousRevalidationSample {
         $observedTicks -lt $ScheduledMonotonicTicks -or
         $observedTicks -ge $intervalDeadlineTicks
     ) {
-        Write-MonitorOverrunEvidence `
+        return (Write-MonitorOverrunEvidence `
             -CommandOrdinal $CommandOrdinal `
             -ScheduledMonotonicTicks $ScheduledMonotonicTicks `
             -ObservedMonotonicTicks $observedTicks `
+            -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
             -CommandDeadlineTicks $CommandDeadlineTicks `
             -CommandDeadlineSha256 $CommandDeadlineSha256 `
-            -ObservedTerminalSignal "NONE"
-        return [pscustomobject]@{
-            CadenceSequence = [int]$script:observationState.CadenceSequence
-            Component = "NONE"
-            ObservedMonotonicTicks = $observedTicks
-            Outcome = "MONITOR_OVERRUN"
-            State = "NOT_ADMITTED"
-        }
+            -SampleCount $CommandSampleCount `
+            -ObservedTerminalSignal "NONE")
     }
     if (
         [long]$script:observationState.LastObservedTicks -ne 0 -and
@@ -4741,7 +5502,9 @@ function Invoke-SyntheticCapacityBoundarySamples {
         throw "The deterministic 200-sample fixture left a partial batch."
     }
     $capacityReconciliation = Invoke-TerminateFirstBoundedJobReconciliation `
-        -ExitCode 410 -Purpose "CAPACITY_FIXTURE_COMPLETION"
+        -ExitCode 410 `
+        -Purpose "CAPACITY_FIXTURE_COMPLETION" `
+        -BoundMilliseconds $jobReconciliationTimeoutMilliseconds
     if ($capacityReconciliation.active_processes_final -ne 0) {
         throw "The capacity fixture did not reconcile to zero."
     }
@@ -4851,17 +5614,15 @@ function Invoke-ContinuousChildMonitoring {
             -not $forceDeadlineCrossingDuringTerminalObservation -and
             $beforeTerminalObservationTicks -ge $intervalDeadlineTicks
         ) {
-            Write-MonitorOverrunEvidence `
+            return (Write-MonitorOverrunEvidence `
                 -CommandOrdinal $CommandOrdinal `
                 -ScheduledMonotonicTicks $scheduledTicks `
                 -ObservedMonotonicTicks $beforeTerminalObservationTicks `
+                -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
                 -CommandDeadlineTicks $CommandDeadlineTicks `
                 -CommandDeadlineSha256 $CommandDeadlineSha256 `
-                -ObservedTerminalSignal "NONE"
-            return [pscustomobject]@{
-                Outcome = "MONITOR_OVERRUN"
-                SampleCount = $commandSampleCount
-            }
+                -SampleCount $commandSampleCount `
+                -ObservedTerminalSignal "NONE")
         }
 
         if ($forceDeadlineCrossingDuringTerminalObservation) {
@@ -4882,17 +5643,15 @@ function Invoke-ContinuousChildMonitoring {
                     -CompetingTerminalSignal "NOT_OBSERVED_DEADLINE_PRECEDENCE" `
                     -PrecedenceStage "FORCED_OVERRUN_WAKE"
             }
-            Write-MonitorOverrunEvidence `
+            return (Write-MonitorOverrunEvidence `
                 -CommandOrdinal $CommandOrdinal `
                 -ScheduledMonotonicTicks $scheduledTicks `
                 -ObservedMonotonicTicks $afterForcedOverrunDelayTicks `
+                -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
                 -CommandDeadlineTicks $CommandDeadlineTicks `
                 -CommandDeadlineSha256 $CommandDeadlineSha256 `
-                -ObservedTerminalSignal "CHILD_EXITED"
-            return [pscustomobject]@{
-                Outcome = "MONITOR_OVERRUN"
-                SampleCount = $commandSampleCount
-            }
+                -SampleCount $commandSampleCount `
+                -ObservedTerminalSignal "NONE")
         }
         $beforeCoordinatorObservationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
         if ($beforeCoordinatorObservationTicks -ge $CommandDeadlineTicks) {
@@ -4999,17 +5758,15 @@ function Invoke-ContinuousChildMonitoring {
                 -PrecedenceStage "AFTER_JOB_OBSERVATION"
         }
         if ($afterTerminalObservationTicks -ge $intervalDeadlineTicks) {
-            Write-MonitorOverrunEvidence `
+            return (Write-MonitorOverrunEvidence `
                 -CommandOrdinal $CommandOrdinal `
                 -ScheduledMonotonicTicks $scheduledTicks `
                 -ObservedMonotonicTicks $afterTerminalObservationTicks `
+                -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
                 -CommandDeadlineTicks $CommandDeadlineTicks `
                 -CommandDeadlineSha256 $CommandDeadlineSha256 `
-                -ObservedTerminalSignal $observedTerminalSignal
-            return [pscustomobject]@{
-                Outcome = "MONITOR_OVERRUN"
-                SampleCount = $commandSampleCount
-            }
+                -SampleCount $commandSampleCount `
+                -ObservedTerminalSignal $observedTerminalSignal)
         }
         if (-not $coordinatorAlive) {
             if ([System.Diagnostics.Stopwatch]::GetTimestamp() -ge $CommandDeadlineTicks) {
@@ -5042,17 +5799,15 @@ function Invoke-ContinuousChildMonitoring {
                     -PrecedenceStage "AFTER_STOP_VALIDATION"
             }
             if ($afterStopValidationTicks -ge $intervalDeadlineTicks) {
-                Write-MonitorOverrunEvidence `
+                return (Write-MonitorOverrunEvidence `
                     -CommandOrdinal $CommandOrdinal `
                     -ScheduledMonotonicTicks $scheduledTicks `
                     -ObservedMonotonicTicks $afterStopValidationTicks `
+                    -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
                     -CommandDeadlineTicks $CommandDeadlineTicks `
                     -CommandDeadlineSha256 $CommandDeadlineSha256 `
-                    -ObservedTerminalSignal "STOP_REQUESTED"
-                return [pscustomobject]@{
-                    Outcome = "MONITOR_OVERRUN"
-                    SampleCount = $commandSampleCount
-                }
+                    -SampleCount $commandSampleCount `
+                    -ObservedTerminalSignal "STOP_REQUESTED")
             }
             return [pscustomobject]@{ Outcome = "STOP_REQUESTED"; SampleCount = $commandSampleCount }
         }
@@ -5094,14 +5849,8 @@ function Invoke-ContinuousChildMonitoring {
                 -CommandDeadlineTicks $CommandDeadlineTicks `
                 -CommandDeadlineSha256 $CommandDeadlineSha256 `
                 -CommandSampleCount $commandSampleCount
-            if ($sample.Outcome -ceq "TIMEOUT") {
+            if ($sample.Outcome -cin @("TIMEOUT", "MONITOR_OVERRUN")) {
                 return $sample
-            }
-            if ($sample.Outcome -ceq "MONITOR_OVERRUN") {
-                return [pscustomobject]@{
-                    Outcome = "MONITOR_OVERRUN"
-                    SampleCount = $commandSampleCount
-                }
             }
             $commandSampleCount++
             $afterSampleTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
@@ -5602,11 +6351,29 @@ function Invoke-TerminateFirstBoundedJobReconciliation {
         [Parameter(Mandatory = $true)][uint32]$ExitCode,
         [Parameter(Mandatory = $true)]
         [ValidateSet("COMMAND_DEADLINE_EXPIRY", "MONITOR_OVERRUN", "CAPACITY_FIXTURE_COMPLETION", "OPERATIONAL_CONTAINMENT")]
-        [string]$Purpose
+        [string]$Purpose,
+        [Parameter(Mandatory = $true)][int]$BoundMilliseconds
     )
 
+    $expectedBoundMilliseconds = if ($Purpose -ceq "MONITOR_OVERRUN") {
+        $monitorOverrunReconciliationTimeoutMilliseconds
+    }
+    else {
+        $jobReconciliationTimeoutMilliseconds
+    }
+    if ($BoundMilliseconds -ne $expectedBoundMilliseconds) {
+        throw "The terminate-first reconciliation bound is inconsistent with its purpose."
+    }
+    $startedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    $boundTicks = ConvertTo-CheckedMonotonicTicks -Milliseconds $BoundMilliseconds
+    $absoluteDeadlineTicks = Add-CheckedMonotonicTicks -StartTicks $startedTicks -DurationTicks $boundTicks
     [MrieIrS1BrokerJob]::Terminate($jobHandle,$ExitCode)
+    $afterTerminationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
     $script:jobTerminated = $true
+    if ($afterTerminationTicks -ge $absoluteDeadlineTicks) {
+        $script:failureDetail = "JOB_RECONCILIATION_NONCONVERGENCE"
+        throw "The terminate-first Job Object operation exhausted its exact $($BoundMilliseconds)ms reconciliation bound."
+    }
     $injectNonconvergence = (
         $scenario -ceq "job_reconciliation_nonconvergence" -and
         -not $script:jobNonconvergenceInjectionConsumed
@@ -5622,14 +6389,11 @@ function Invoke-TerminateFirstBoundedJobReconciliation {
     $firstObservationFailureCode = "NONE"
     $firstObservationOutcome = "NONE"
     $firstObservationSequence = 2
-    $startedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
-    $boundTicks = ConvertTo-CheckedMonotonicTicks -Milliseconds $jobReconciliationTimeoutMilliseconds
-    $absoluteDeadlineTicks = Add-CheckedMonotonicTicks -StartTicks $startedTicks -DurationTicks $boundTicks
     while ($true) {
         $nowTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
         if ($nowTicks -ge $absoluteDeadlineTicks) {
             $script:failureDetail = "JOB_RECONCILIATION_NONCONVERGENCE"
-            throw "The terminate-first Job Object reconciliation did not converge within exactly 5000ms."
+            throw "The terminate-first Job Object reconciliation did not converge within exactly $($BoundMilliseconds)ms."
         }
         $observationSequence++
         $observationAttemptCount++
@@ -5670,7 +6434,7 @@ function Invoke-TerminateFirstBoundedJobReconciliation {
             ) { throw "The terminate-first reconciliation receipt invariants failed." }
             $receipt = [ordered]@{
                 active_processes_final = 0
-                bound_milliseconds = $jobReconciliationTimeoutMilliseconds
+                bound_milliseconds = $BoundMilliseconds
                 completed_monotonic_ticks = $completedTicks.ToString()
                 elapsed_ticks = $elapsedTicks.ToString()
                 exit_code = [int]$ExitCode
@@ -5717,7 +6481,9 @@ function Invoke-TerminateFirstBoundedJobReconciliation {
 
 function Stop-And-ReconcileJob {
     $script:lastJobReconciliationReceipt = Invoke-TerminateFirstBoundedJobReconciliation `
-        -ExitCode 197 -Purpose "OPERATIONAL_CONTAINMENT"
+        -ExitCode 197 `
+        -Purpose "OPERATIONAL_CONTAINMENT" `
+        -BoundMilliseconds $jobReconciliationTimeoutMilliseconds
 }
 
 function Invoke-CommandTimeoutContainment {
@@ -5825,6 +6591,18 @@ function Invoke-CommandTimeoutContainment {
 function Invoke-CommandTimeoutOutcome {
     param([Parameter(Mandatory = $true)][object]$TimeoutResult)
 
+    if (
+        $null -ne $script:activeCommandDeadlineContext -and
+        $script:activeCommandDeadlineContext.State -in @(
+            "MONITOR_OVERRUN_PUBLICATION_ARMED",
+            "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION",
+            "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED",
+            "MONITOR_OVERRUN_COMMITTED",
+            "MONITOR_OVERRUN_TERMINAL_ACCEPTED"
+        )
+    ) {
+        throw "A committed or armed monitor-overrun transition cannot enter timeout containment."
+    }
     if (
         $null -ne $script:activeCommandDeadlineContext -and
         $script:activeCommandDeadlineContext.CommandOrdinal -eq
@@ -6455,7 +7233,7 @@ function Write-Terminal {
         capacity_contract_sha256 = [string]$capacityPreflight.Sha256
         final_continuous_batch_sha256 = [string]$script:observationState.DurableBatchHash
         publication_stage = "TERMINAL_WRITTEN"
-        schema = "mrie.ir_s1_boundary_tool_rehearsal.v6"
+        schema = "mrie.ir_s1_boundary_tool_rehearsal.v7"
         total_continuous_batches = [int]$script:observationState.DurableBatchSequence
         total_continuous_samples = [int]$script:observationState.CadenceSequence
         uncommitted_tail_count = [int]$script:observationState.BatchBuffer.Count
@@ -7202,7 +7980,7 @@ try {
             }
             $afterMonitorReturnTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
             if (
-                $monitorResult.Outcome -cne "TIMEOUT" -and
+                $monitorResult.Outcome -cnotin @("TIMEOUT", "MONITOR_OVERRUN") -and
                 $afterMonitorReturnTicks -ge $commandDeadlineTicks
             ) {
                 $competingTerminalSignal = switch ([string]$monitorResult.Outcome) {
@@ -7221,6 +7999,21 @@ try {
                     -SampleCount ([int]$monitorResult.SampleCount) `
                     -CompetingTerminalSignal $competingTerminalSignal `
                     -PrecedenceStage "AFTER_MONITOR_RETURN"
+            }
+            if ($monitorResult.Outcome -ceq "MONITOR_OVERRUN") {
+                if (
+                    $scenario -cne "monitor_overrun" -or
+                    -not $monitorOverrunDetected -or
+                    $script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED" -or
+                    $monitorResult.SampleCount -ne $capacitySamplesPerBatch -or
+                    $script:observationState.CadenceSequence -ne $capacitySamplesPerBatch -or
+                    $script:observationState.DurableBatchSequence -ne 1 -or
+                    $script:observationState.BatchBuffer.Count -ne 0
+                ) {
+                    throw "A monitor overrun occurred outside its exact full-batch adversarial fixture."
+                }
+                $terminalReason = "MONITOR_OVERRUN_CONTAINED"
+                break
             }
             if (
                 $monitorResult.SampleCount -lt 2 -and
@@ -7246,13 +8039,6 @@ try {
                 }
                 $driftDetected = $true
                 $terminalReason = ($scenario.ToUpperInvariant() + "_CONTAINED")
-                break
-            }
-            if ($monitorResult.Outcome -ceq "MONITOR_OVERRUN") {
-                if ($scenario -cne "monitor_overrun" -or -not $monitorOverrunDetected) {
-                    throw "A monitor overrun occurred outside its mandatory adversarial fixture."
-                }
-                $terminalReason = "MONITOR_OVERRUN_CONTAINED"
                 break
             }
             if ($monitorResult.Outcome -ceq "TIMEOUT") {
@@ -7650,6 +8436,209 @@ try {
     elseif ($script:activeCommandDeadlineContext.State -ceq "TIMED_OUT") {
         $script:terminalPermitDisposition = "TIMEOUT_PRECEDENCE"
     }
+    elseif ($script:activeCommandDeadlineContext.State -ceq "MONITOR_OVERRUN_COMMITTED") {
+        $overrunTerminalContext = $script:activeCommandDeadlineContext
+        $overrunTerminalSuffix = ([int]$overrunTerminalContext.CommandOrdinal).ToString("0000")
+        $overrunTerminalEvidenceName = "monitor-overrun-observed-$overrunTerminalSuffix.json"
+        $overrunTerminalEvidencePath = Join-Path $stateRoot $overrunTerminalEvidenceName
+        $overrunTerminalCanonicalPath = [System.IO.Path]::GetFullPath(
+            $overrunTerminalEvidencePath
+        ).TrimEnd("\")
+        $overrunTimeoutPath = Join-Path $stateRoot "command-timeout-observed-$overrunTerminalSuffix.json"
+        $overrunOutputPath = Join-Path $stateRoot "command-output-$overrunTerminalSuffix.json"
+        $overrunCompletePath = Join-Path $stateRoot "command-complete-$overrunTerminalSuffix.json"
+        $overrunTimeoutCanonicalPath = [System.IO.Path]::GetFullPath($overrunTimeoutPath).TrimEnd("\")
+        $overrunOutputCanonicalPath = [System.IO.Path]::GetFullPath($overrunOutputPath).TrimEnd("\")
+        $overrunCompleteCanonicalPath = [System.IO.Path]::GetFullPath($overrunCompletePath).TrimEnd("\")
+        if (
+            $scenario -cne "monitor_overrun" -or
+            $terminalReason -cne "MONITOR_OVERRUN_CONTAINED" -or
+            -not $monitorOverrunDetected -or
+            -not $script:monitorOverrunChildTerminated -or
+            [MrieIrS1BrokerJob]::Active($jobHandle) -ne 0 -or
+            $null -ne $script:activeDeadlineTransitionPermit -or
+            $overrunTerminalContext.CommandOrdinal -ne $commandCount -or
+            $overrunTerminalContext.CommandOrdinal -ne 1 -or
+            $overrunTerminalContext.IssuedTicks -le 0 -or
+            $overrunTerminalContext.DeadlineTicks -le $overrunTerminalContext.IssuedTicks -or
+            $overrunTerminalContext.MonitorOverrunAdmissionTicks -le $overrunTerminalContext.IssuedTicks -or
+            $overrunTerminalContext.MonitorOverrunAdmissionTicks -ge $overrunTerminalContext.DeadlineTicks -or
+            $overrunTerminalContext.DeadlineSha256 -cnotmatch "^[0-9A-F]{64}$" -or
+            $overrunTerminalContext.MonitorOverrunEvidenceName -cne $overrunTerminalEvidenceName -or
+            $overrunTerminalContext.MonitorOverrunEvidenceSha256 -cnotmatch "^[0-9A-F]{64}$" -or
+            $overrunTerminalContext.MonitorOverrunTransitionBindingSha256 -cnotmatch "^[0-9A-F]{64}$" -or
+            $overrunTerminalContext.GateSequence -ne 2 -or
+            $script:deadlineGateSequence -ne 2 -or
+            $overrunTerminalContext.LeaseBindingState -cne "CONSUMED" -or
+            $overrunTerminalContext.LeaseSha256 -cnotmatch "^[0-9A-F]{64}$" -or
+            $overrunTerminalContext.LeaseConsumedSha256 -cnotmatch "^[0-9A-F]{64}$" -or
+            $overrunTerminalContext.CommandOutputSha256 -cne "NONE" -or
+            $overrunTerminalContext.CommandCompleteSha256 -cne "NONE" -or
+            $timeoutDetected -or
+            $timeoutEvidenceSha256 -cne "NONE" -or
+            $timeoutDeadlineMonotonicTicks -cne "NONE" -or
+            $timeoutLastAdmittedCadenceSequence -ne 0 -or
+            $timeoutObservedMonotonicTicks -cne "NONE" -or
+            $timeoutPostDeadlineSampleAdmitted -or
+            $timeoutPostDeadlineTerminalOutcomeAdmitted -or
+            $timeoutReason -cne "NONE" -or
+            $timeoutScheduledMonotonicTicks -cne "NONE" -or
+            $script:terminalCompetingOutcome -cne "NONE" -or
+            $script:createOnceCommittedFailure -or
+            $null -ne $script:pendingCreateOnceRecoveryIdentity -or
+            @($script:createOnceRecoveryIdentities).Count -ne 0 -or
+            [System.IO.File]::Exists($overrunTimeoutPath) -or
+            [System.IO.Directory]::Exists($overrunTimeoutPath) -or
+            [System.IO.File]::Exists($overrunOutputPath) -or
+            [System.IO.Directory]::Exists($overrunOutputPath) -or
+            [System.IO.File]::Exists($overrunCompletePath) -or
+            [System.IO.Directory]::Exists($overrunCompletePath) -or
+            $script:pathIdentityRegistry.ContainsKey($overrunTimeoutCanonicalPath) -or
+            $script:pathIdentityRegistry.ContainsKey($overrunOutputCanonicalPath) -or
+            $script:pathIdentityRegistry.ContainsKey($overrunCompleteCanonicalPath) -or
+            $script:evidenceProvenance.ContainsKey("command-timeout-observed-$overrunTerminalSuffix.json") -or
+            $script:evidenceProvenance.ContainsKey("command-output-$overrunTerminalSuffix.json") -or
+            $script:evidenceProvenance.ContainsKey("command-complete-$overrunTerminalSuffix.json") -or
+            -not $script:pathIdentityRegistry.ContainsKey($overrunTerminalCanonicalPath) -or
+            -not $script:evidenceProvenance.ContainsKey($overrunTerminalEvidenceName)
+        ) {
+            throw "Committed monitor-overrun terminal admission lacks its exact exclusive state."
+        }
+        $overrunTerminalRegistryEntry = $script:pathIdentityRegistry[$overrunTerminalCanonicalPath]
+        $overrunTerminalProvenance = $script:evidenceProvenance[$overrunTerminalEvidenceName]
+        if (
+            $overrunTerminalRegistryEntry.CanonicalPath -cne $overrunTerminalCanonicalPath -or
+            $overrunTerminalRegistryEntry.Deletable -ne $false -or
+            $overrunTerminalRegistryEntry.Directory -ne $false -or
+            $overrunTerminalRegistryEntry.RequireSingleLink -ne $true -or
+            $null -eq $overrunTerminalRegistryEntry.Identity -or
+            $overrunTerminalProvenance.Writer -cne "BROKER" -or
+            $overrunTerminalProvenance.Transition -cne
+                "CREATE_ONCE_BEFORE_COMMAND_DEADLINE_ON_FIRST_MISSED_MONOTONIC_CADENCE"
+        ) {
+            throw "Committed monitor-overrun evidence is not strictly retained or provenanced."
+        }
+        $overrunTerminalRegistryEntry.Identity.Revalidate()
+        $overrunTerminalBytes = $overrunTerminalRegistryEntry.Identity.ReadAllBytes($maxRecordBytes)
+        $overrunTerminalSha256 = Get-Sha256Hex -Bytes $overrunTerminalBytes
+        $overrunTerminalRecord = Read-StrictJson `
+            -Path $overrunTerminalEvidencePath `
+            -Identity $overrunTerminalRegistryEntry.Identity
+        Assert-ExactProperties -Value $overrunTerminalRecord -Expected @(
+            "active_processes_at_terminal_observation",
+            "authorization_envelope_sha256",
+            "authorization_id",
+            "authorization_payload_sha256",
+            "cadence_milliseconds",
+            "cadence_ticks",
+            "capacity_contract_sha256",
+            "command_deadline_monotonic_ticks",
+            "command_deadline_sha256",
+            "command_ordinal",
+            "deadline_precedence_checked",
+            "fixture_child_terminated",
+            "last_admitted_cadence_sequence",
+            "missed_interval_deadline_ticks",
+            "observed_monotonic_ticks",
+            "observed_terminal_signal",
+            "sample_admitted",
+            "scheduled_monotonic_ticks",
+            "schema",
+            "termination_exit_code"
+        ) -Label "committed monitor-overrun evidence"
+        $overrunScheduledTicks = 0L
+        $overrunMissedIntervalTicks = 0L
+        $overrunObservedTicks = 0L
+        if (
+            $overrunTerminalSha256 -cne $overrunTerminalContext.MonitorOverrunEvidenceSha256 -or
+            (Get-Sha256Hex -Bytes (ConvertTo-CanonicalBytes -Value $overrunTerminalRecord)) -cne $overrunTerminalSha256 -or
+            $overrunTerminalRecord.schema -cne "mrie.ir_s1_monitor_overrun.v6" -or
+            $overrunTerminalRecord.authorization_id -cne [string]$payload.authorization_id -or
+            $overrunTerminalRecord.authorization_envelope_sha256 -cne $authorizationEnvelopeSha256 -or
+            $overrunTerminalRecord.authorization_payload_sha256 -cne $payloadSha256 -or
+            $overrunTerminalRecord.capacity_contract_sha256 -cne [string]$capacityPreflight.Sha256 -or
+            $overrunTerminalRecord.active_processes_at_terminal_observation -ne 0 -or
+            $overrunTerminalRecord.cadence_milliseconds -ne $continuousCadenceMilliseconds -or
+            $overrunTerminalRecord.cadence_ticks -cne $continuousCadenceTicks.ToString() -or
+            $overrunTerminalRecord.command_deadline_monotonic_ticks -cne $overrunTerminalContext.DeadlineTicks.ToString() -or
+            $overrunTerminalRecord.command_deadline_sha256 -cne $overrunTerminalContext.DeadlineSha256 -or
+            $overrunTerminalRecord.command_ordinal -ne $overrunTerminalContext.CommandOrdinal -or
+            $overrunTerminalRecord.deadline_precedence_checked -ne $true -or
+            $overrunTerminalRecord.fixture_child_terminated -ne $true -or
+            $overrunTerminalRecord.last_admitted_cadence_sequence -ne $capacitySamplesPerBatch -or
+            -not [Int64]::TryParse([string]$overrunTerminalRecord.scheduled_monotonic_ticks, [ref]$overrunScheduledTicks) -or
+            -not [Int64]::TryParse([string]$overrunTerminalRecord.missed_interval_deadline_ticks, [ref]$overrunMissedIntervalTicks) -or
+            -not [Int64]::TryParse([string]$overrunTerminalRecord.observed_monotonic_ticks, [ref]$overrunObservedTicks) -or
+            $overrunScheduledTicks -le 0 -or
+            $overrunMissedIntervalTicks -ne (Add-CheckedMonotonicTicks `
+                -StartTicks $overrunScheduledTicks `
+                -DurationTicks $continuousCadenceTicks) -or
+            $overrunObservedTicks -lt $overrunMissedIntervalTicks -or
+            $overrunObservedTicks -ge $overrunTerminalContext.DeadlineTicks -or
+            $overrunTerminalRecord.observed_terminal_signal -cne "CHILD_EXITED" -or
+            $overrunTerminalRecord.sample_admitted -ne $false -or
+            $overrunTerminalRecord.termination_exit_code -ne 409
+        ) {
+            throw "Committed monitor-overrun evidence failed its exact terminal contract."
+        }
+        $overrunTerminalContext.DeadlineIdentity.Revalidate()
+        $overrunTerminalContext.ChildReadyIdentity.Revalidate()
+        $overrunTerminalContext.ChildProcessIdentity.RevalidateIdentity()
+        if (
+            (Get-Sha256Hex -Bytes (
+                $overrunTerminalContext.DeadlineIdentity.ReadAllBytes($maxRecordBytes)
+            )) -cne $overrunTerminalContext.DeadlineSha256 -or
+            (Get-Sha256Hex -Bytes (
+                $overrunTerminalContext.ChildReadyIdentity.ReadAllBytes($maxRecordBytes)
+            )) -cne $overrunTerminalContext.ChildReadySha256
+        ) {
+            throw "Committed monitor-overrun terminal admission lost a retained command identity."
+        }
+        $expectedOverrunTerminalBindingSha256 = Get-Sha256Hex -Bytes (
+            ConvertTo-CanonicalBytes -Value ([ordered]@{
+                authorization_envelope_sha256 = $authorizationEnvelopeSha256
+                authorization_id = [string]$payload.authorization_id
+                authorization_payload_sha256 = $payloadSha256
+                capacity_contract_sha256 = [string]$capacityPreflight.Sha256
+                child_process_creation_filetime_utc = [string]$overrunTerminalContext.ChildProcessCreationFileTimeUtc
+                child_process_id = [int]$overrunTerminalContext.ChildProcessId
+                child_process_image_path = [string]$overrunTerminalContext.ChildProcessImagePath
+                child_ready_sha256 = [string]$overrunTerminalContext.ChildReadySha256
+                command_binding_sha256 = [string]$overrunTerminalContext.CommandBindingSha256
+                command_complete_sha256 = "NONE"
+                command_deadline_issued_monotonic_ticks = $overrunTerminalContext.IssuedTicks.ToString()
+                command_deadline_monotonic_ticks = $overrunTerminalContext.DeadlineTicks.ToString()
+                command_deadline_sha256 = [string]$overrunTerminalContext.DeadlineSha256
+                command_descriptor_sha256 = [string]$overrunTerminalContext.CommandDescriptorSha256
+                command_ordinal = [int]$overrunTerminalContext.CommandOrdinal
+                command_output_sha256 = "NONE"
+                gate_sequence = [int]$overrunTerminalContext.GateSequence
+                lease_binding_state = [string]$overrunTerminalContext.LeaseBindingState
+                lease_consumed_sha256 = [string]$overrunTerminalContext.LeaseConsumedSha256
+                lease_sha256 = [string]$overrunTerminalContext.LeaseSha256
+                monitor_overrun_admission_monotonic_ticks = $overrunTerminalContext.MonitorOverrunAdmissionTicks.ToString()
+                monitor_overrun_evidence_name = [string]$overrunTerminalContext.MonitorOverrunEvidenceName
+                monitor_overrun_evidence_sha256 = [string]$overrunTerminalContext.MonitorOverrunEvidenceSha256
+                next_command_binding_sha256 = "NONE"
+                stage = "MONITOR_OVERRUN_PUBLICATION_ADMISSION"
+                transition = "COMMIT_MONITOR_OVERRUN"
+            })
+        )
+        if (
+            $expectedOverrunTerminalBindingSha256 -cne
+                $overrunTerminalContext.MonitorOverrunTransitionBindingSha256
+        ) {
+            throw "Committed monitor-overrun terminal transition binding is invalid."
+        }
+        $script:terminalPermitDisposition = "MONITOR_OVERRUN_PREDEADLINE_ADMISSION_COMMIT"
+        $script:terminalPermitFinalCheckedMonotonicTicks = (
+            [long]$overrunTerminalContext.MonitorOverrunAdmissionTicks
+        ).ToString()
+        $script:terminalPermitGateSequence = [int]$overrunTerminalContext.GateSequence
+        $script:terminalPermitTransitionBindingSha256 = [string]$overrunTerminalContext.MonitorOverrunTransitionBindingSha256
+        $script:terminalPermitConsumed = $true
+        $overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"
+    }
     elseif ($script:activeCommandDeadlineContext.State -in @("ACTIVE", "ACCEPTED")) {
         $terminalAcceptancePermit = Resolve-ActiveCommandDeadline `
             -Stage "IMMEDIATELY_BEFORE_TERMINAL_ACCEPTANCE" `
@@ -7776,11 +8765,16 @@ catch {
     catch { }
     if (-not $terminalWritten -and -not $postSealFailure -and $script:publicationStage -ceq "PRE_INVENTORY") {
         try {
-            $failureDetail = switch ($scenario) {
-                "consumed_record_mismatch" { "CONSUMED_RECORD_MISMATCH" }
-                "mutable_backend_replacement" { "MUTABLE_BACKEND_IDENTITY_MISMATCH" }
-                "unexpected_evidence_artifact" { "UNEXPECTED_EVIDENCE_ARTIFACT" }
-                default { [string]$script:failureDetail }
+            $failureDetail = if ($script:createOnceCommittedFailure) {
+                "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+            }
+            else {
+                switch ($scenario) {
+                    "consumed_record_mismatch" { "CONSUMED_RECORD_MISMATCH" }
+                    "mutable_backend_replacement" { "MUTABLE_BACKEND_IDENTITY_MISMATCH" }
+                    "unexpected_evidence_artifact" { "UNEXPECTED_EVIDENCE_ARTIFACT" }
+                    default { [string]$script:failureDetail }
+                }
             }
             $failure = [ordered]@{
                 authorization_envelope_sha256 = $authorizationEnvelopeSha256
@@ -7826,6 +8820,14 @@ finally {
     }
     if ($null -ne $script:coordinatorProcess) {
         $script:coordinatorProcess.Dispose()
+    }
+    if ($null -ne $script:pendingCreateOnceRecoveryIdentity) {
+        $script:pendingCreateOnceRecoveryIdentity.Dispose()
+    }
+    foreach ($recoveryIdentity in @($script:createOnceRecoveryIdentities)) {
+        if ($null -ne $recoveryIdentity) {
+            $recoveryIdentity.Dispose()
+        }
     }
     foreach ($entry in @($script:pathIdentityRegistry.Values)) {
         if ($null -ne $entry.Identity) {
