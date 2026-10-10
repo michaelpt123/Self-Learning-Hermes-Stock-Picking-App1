@@ -6568,3 +6568,51 @@ This file is append-only after its initial creation. Future entries may add veri
   network/source, live raw/private, `M:`, host-security, or Tier 1 authority.
 - Exact preparation evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_64_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_64_static_freeze.md).
+
+## October 10, 2026 — Candidate 64 independently approved and explicitly accepted without execution authority
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation reviewed exact commit
+  `1d822329429b8df3382d1376955b32b8a3d42e6a`, parent
+  `ab962efbe6f206299cc062f0decc8bb02ff805ab`, tree
+  `42d685203c8eae34b97c51991ad65d1ac3ba8ad1`, all nine Git blobs and
+  worktree bytes, and exact 1,175-byte ordered-manifest SHA-256
+  `0ED63735E5F68BDF0E3E5EB60E6EF114FFE0CBA1F25D8A4AB9D44B1B6987CBE7`.
+- The reconciled verdict is `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. It
+  confirmed Candidate 63's canonical sorted-key expanded-contract digest and
+  four-space runtime-oracle correction; the exact 225,740-byte normalized
+  phase template at SHA-256
+  `9C426B1C320D1A319901EEF1FEFC78972BD86D2718E6EBD837D93294F48C01EE`;
+  all seven lifecycle substitutions and lifecycle/semantic/source/registry
+  fingerprints; Candidate 46 atomic publication and strict final retention;
+  complete shared-writer removal; 228/236/240 path bounds; 68 selectors;
+  37/81 command inventories; branch-enabled 90% coverage/no-omit policy; all
+  eleven aggregates at 490 roots / 8,211 files / 29,017,107 bytes; Candidate
+  62's 29 terminal / 19 failure / zero incomplete split; Git whitespace;
+  append-only history; residue; and clean Git.
+- The user explicitly accepted exact Candidate 64 commit
+  `1d822329429b8df3382d1376955b32b8a3d42e6a` and exact manifest SHA-256
+  `0ED63735E5F68BDF0E3E5EB60E6EF114FFE0CBA1F25D8A4AB9D44B1B6987CBE7`.
+  The sole lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / UNEXECUTED / EXECUTION_NOT_AUTHORIZED /
+  NOT_EXECUTABLE / STATIC_ONLY`. The accepted canonical phase document is
+  exactly 225,810 bytes at SHA-256
+  `EEFDF57A31914F581E4144A3664EA2DE522094319574196D1561E97C58071352`.
+- At the user's direction, Operating Model Rule 8 now records the established
+  context-bound continuation convention: an unambiguous `continue` is explicit
+  permission only for one exact bounded action immediately presented. It is
+  not standing, reusable, retroactive, retry, or later-step authority.
+  Candidate acceptance and execution remain separate actions; this acceptance
+  does not authorize execution.
+- Candidate 63 remains rejected and Candidate 62 remains retired. No test,
+  gate, Doctor, project script, entry path, harness, coordinator, broker,
+  child, Candidate 64 behavior, embedded C# compiler, network/source access,
+  live raw/private access, `M:` access, dependency/environment change,
+  elevation, host-security action, or Tier 1 action ran or became authorized.
+- The next bounded action is a separate user decision on one exact invocation
+  of `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy
+  Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`. A distinct
+  committed execution-authorization record is required before that command
+  may start. No execution authority currently exists.
+- Exact acceptance evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_64_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_64_acceptance.md).
