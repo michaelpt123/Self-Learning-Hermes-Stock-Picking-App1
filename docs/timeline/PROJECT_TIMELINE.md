@@ -6616,3 +6616,41 @@ This file is append-only after its initial creation. Future entries may add veri
   may start. No execution authority currently exists.
 - Exact acceptance evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_64_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_64_acceptance.md).
+
+## October 10, 2026 — Candidate 64 separately authorized for one exact bounded offline execution
+
+- After the exact command, accepted candidate commit
+  `1d822329429b8df3382d1376955b32b8a3d42e6a`, acceptance commit
+  `77d3a90a9105f22c0dcbccb07715705414c1171a`, exact 1,175-byte manifest
+  SHA-256
+  `0ED63735E5F68BDF0E3E5EB60E6EF114FFE0CBA1F25D8A4AB9D44B1B6987CBE7`,
+  one-attempt semantics, material effects, and exclusions were presented, the
+  user replied exactly `continue`.
+- Under Operating Model Rule 8, that reply separately authorizes one exact
+  invocation from the authorized root of `powershell.exe -NoLogo -NoProfile
+  -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1
+  -IrS1OfflineVerification`. It authorizes no working-tree variant, prior or
+  substitute candidate, retry, workaround, alternate or diagnostic command,
+  environment override, network/source access, live raw/private access, `M:`,
+  elevation, real host-security action, or Tier 1 contact.
+- Candidate 64 is now `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED /
+  EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`. The exact authorized canonical phase
+  document is 225,854 bytes at SHA-256
+  `133300A3338CA6CB9BF35E81331679DFE7813F0AF975B743E97C7BC62ECDBEC2`
+  and normalizes to the frozen 225,740-byte template at SHA-256
+  `9C426B1C320D1A319901EEF1FEFC78972BD86D2718E6EBD837D93294F48C01EE`.
+- The command may start only after this documentation-only authorization is
+  committed at clean `HEAD` and the mandatory exact-identity, phase, residue,
+  eleven-aggregate, dependency-lock, and environment preflight passes. Any
+  failed or ambiguous condition stops before execution; no repair or cleanup
+  is authorized under this decision.
+- Once Windows PowerShell or project code begins, every terminal result closes
+  Candidate 64's attempt. Failure requires accurate preservation and permanent
+  retirement; no retry may reconstruct missing output or evidence. No Tier 1
+  authority is created or consumed.
+- No test, gate, Doctor, project script, entry path, harness, coordinator,
+  broker, child, Candidate 64 behavior, or embedded C# compiler ran while this
+  authorization was recorded.
+- Exact authority and preflight requirements are in
+  [`../manifests/ir_s1_replacement_full_candidate_64_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_64_execution_authorization.md).
