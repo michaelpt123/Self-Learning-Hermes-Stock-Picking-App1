@@ -6654,3 +6654,69 @@ This file is append-only after its initial creation. Future entries may add veri
   authorization was recorded.
 - Exact authority and preflight requirements are in
   [`../manifests/ir_s1_replacement_full_candidate_64_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_64_execution_authorization.md).
+
+## October 10, 2026 — Candidate 64 failed its one exact focused gate and is retired
+
+- The mandatory read-only preflight completed at
+  `2026-10-10T11:13:08.107-04:00` from clean authorization commit
+  `b807d5068f930472e1d3be931867ca37b8879c43`. It reconciled the exact root,
+  all nine candidate files and 1,175-byte manifest, the authorized and
+  normalized phase identities, all eleven preserved aggregates, Candidate
+  62's 29/19/0 split, residue, dependency lock, and project-local environment.
+- The exact authorized command then ran once:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
+  -File .\scripts\check.ps1 -IrS1OfflineVerification`. Initial security passed
+  with 503 tracked files and clear Git-history signatures; the dependency
+  check reported no broken requirements.
+- The exact 68-selector focused gate returned `54 passed / 14 failed` in
+  789.46 seconds. `scripts/check.ps1` stopped as required at line 161; the
+  process exited 1 after 951.8 seconds. Post-focused security, the full offline
+  gate and coverage, Ruff, format, strict mypy, Doctor/warehouse checks, the
+  downstream success rehearsal, and final security never started.
+- The orchestration display was truncated, so no complete raw terminal
+  transcript is claimed and no rerun was used to reconstruct it. The exact
+  short-summary selector inventory, durable final records, current pytest
+  cache intersection, and post-stop filesystem state reconcile two confirmed
+  P1 runtime classes, three confirmed P2 oracle/harness classes, and one
+  separately unresolved mandatory exact-freeze blocker whose inner assertion
+  remains `DATA_INSUFFICIENT`.
+- The two P1s are completed children misclassified as monitor overruns and a
+  non-empty Job Object observed between the capacity fixture's two commands.
+  The three P2s are the stale delayed-permit stage oracle, a false auxiliary
+  runtime-path `ast.exact` predicate whose narrower cause was not persisted,
+  and an isolated security harness that omitted
+  `Get-IrS1OrdinalIndexAfter`. The unresolved selector is
+  `test_ir_s1_candidate23_exact_contracts_are_frozen`; its known Candidate 64
+  identities and canonical digests revalidated, but the truncated traceback
+  does not identify its remaining failed assertion.
+- The attempt created Candidate 64's distinct exact 48-root / 1,284-file /
+  4,680,274-byte aggregate. Its deterministic 284,549-byte recursive compact
+  manifest has SHA-256
+  `F74FB67E039B928B57FAE62EABC06F8FC403138CB770B3B20208228C4130DD0F`.
+  Exactly 30 roots contain valid narrow `PASS_SYNTHETIC` terminals, 18 contain
+  durable `FAIL_SYNTHETIC` records, and zero are incomplete. All twelve
+  aggregates total 538 roots / 9,495 files / 33,697,381 evidence bytes.
+- All 48 cleanup attestations report zero active processes and no process-temp
+  or synthetic-destination residue; a separate read-only process audit found
+  zero surviving Candidate 64 processes. The boundary has zero loose files,
+  reparse entries, or `.pending` artifacts. All nine Candidate 64 files and
+  the accepted manifest remain exact, all eleven prior aggregates rehash
+  exactly, and Git remained clean at the authorization commit before this
+  outcome record.
+- Candidate 64 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. The terminal phase
+  document is exactly 225,836 bytes at SHA-256
+  `152DC586413D25EA360BBDBACAEA3D141C7A3794011566546272785D0483DD38`.
+  No retry, workaround, alternate command, or diagnostic invocation is
+  authorized.
+- No network/source contact, live raw/private access, `M:` access, dependency
+  or environment change, elevation, real host-security action, later-
+  checkpoint action, brokerage action, recommendation, order, or trade
+  occurred. No Tier 1 authority was created or consumed.
+- Any Candidate 65 correction is a separate later bounded offline action. It
+  must preserve all twelve aggregate identities and receive a new exact
+  freeze, fresh independent exact-byte review, explicit acceptance, and a
+  separately recorded one-attempt decision before any execution.
+- Exact terminal evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_64_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_64_execution_outcome.md).
