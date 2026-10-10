@@ -169,18 +169,18 @@ function Test-IrS1EntryContracts {
     $irS1FrozenFileContracts = @(
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
-            ByteCount = [long]242614
-            Sha256 = "5F1A2C6BE24A7BC22A6B264C41FA72F5B2A1D61B15C0EF8A2C11DAA39CBEB594"
+            ByteCount = [long]243634
+            Sha256 = "7F80A06F9FE762A1719CC507FFDD652AE687BCB909CE7B39EEC34B3CCBDB3AF9"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
-            ByteCount = [long]432463
-            Sha256 = "747B00AA9EFABEAC14D699B36B0298A418F738947629FFA67EC950666B0BEF65"
+            ByteCount = [long]435100
+            Sha256 = "A8F3856FAFF358BE4BE6D863CD94C128D47536F6B7476260732F5D0CB65D2341"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]408251
-            Sha256 = "63593590F5276A88A924D55DA20F86A849F25B4C2AB392B5C4F863EE870834DB"
+            ByteCount = [long]431650
+            Sha256 = "2D45CC96CE46F9FA492ED0B91818D9E3A425933649911B39D98DF13EC59696CA"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -636,13 +636,13 @@ function Test-IrS1EntryContracts {
     foreach ($recordContractSourceText in @($coordinatorText, $brokerText)) {
         if (
             -not $recordContractSourceText.Contains(
-                '$compactRecordContractBytes.Length -ne 5076'
+                '$compactRecordContractBytes.Length -ne 5086'
             ) -or
             -not $recordContractSourceText.Contains(
-        '91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770'
+        '0F5078AFE82AC62BE9722E7B8D944AC78C62FF976F40AC3E8435E3BEBFA32F2A'
             ) -or
             -not $recordContractSourceText.Contains(
-        '2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6'
+        'A5E09793ACEC6BB0C9D3E2F0F34A0813E90D28633FF5FF61591B714C08ADE800'
             ) -or
             $recordContractSourceText.Contains(
                 '585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E'
@@ -655,10 +655,22 @@ function Test-IrS1EntryContracts {
         }
         if (
             -not $recordContractSourceText.Contains(
-                '$maxBatchesPerCommand = [long][System.Math]::Ceiling('
+                '$ordinaryMaxBatchesPerCommand = [long][System.Math]::Ceiling('
+            ) -or
+            -not $recordContractSourceText.Contains(
+                '$capacityFixtureMaxBatchesPerCommand = [long][System.Math]::Ceiling('
+            ) -or
+            -not $recordContractSourceText.Contains(
+                '$maxBatchesPerCommand = [long][System.Math]::Max('
             ) -or
             -not $recordContractSourceText.Contains(
                 '$maxSamples -ne $capacityMaximumSamplesPerCommand'
+            ) -or
+            -not $recordContractSourceText.Contains(
+                '$ordinaryMaxBatchesPerCommand -ne 1'
+            ) -or
+            -not $recordContractSourceText.Contains(
+                '$capacityFixtureMaxBatchesPerCommand -ne 2'
             ) -or
             -not $recordContractSourceText.Contains(
                 '$maxBatchesPerCommand -ne $capacityMaximumBatchesPerCommand'
@@ -759,8 +771,8 @@ else {
         throw "IR-S1 entry source does not bind the exact fixture deadline duration and policy partitions."
     }
     if (
-        -not $coordinatorText.Contains('$recordContractBytes.Length -ne 10847') -or
-        -not $brokerText.Contains('$expectedRecordContractBytes.Length -ne 10847')
+        -not $coordinatorText.Contains('$recordContractBytes.Length -ne 10857') -or
+        -not $brokerText.Contains('$expectedRecordContractBytes.Length -ne 10857')
     ) {
         throw "IR-S1 entry source lacks its exact expanded record-contract length expression."
     }
@@ -789,8 +801,15 @@ else {
         '"completion_handoff_deadline_crossing"',
         '$capacityMaximumSamplesPerCommand = 20',
         '$capacityMaximumSamplesTotal = 40',
+        '$capacitySamplesPerBatch = 20',
+        '$capacityFixtureSamplesPerBatch = 19',
+        '$fullBatchFixtureSamplesPerBatch = 10',
         '$capacityMaximumBatchesPerCommand = 2',
         '$capacityMaximumBatchesTotal = 4',
+        '$ordinaryMaxBatchesPerCommand = [long][System.Math]::Ceiling(',
+        '$capacityFixtureMaxBatchesPerCommand = [long][System.Math]::Ceiling(',
+        '($capacitySamplesPerBatch * $continuousCadenceMilliseconds) -ne',
+        '($capacityFixtureSamplesPerBatch + 1) -ne $maxSamples',
         '$capacityMaximumInventoryMembers = 53',
         '$capacityMaximumFinalJsonRecords = 56',
         '$capacityHardRootEntryCap = 60',
@@ -1023,11 +1042,18 @@ if (
         'mrie.ir_s1_start_lease.v3',
         'mrie.ir_s1_fake_policy_cleanup.v4',
         'mrie.ir_s1_broker_cleanup_ready.v3',
-    'mrie.ir_s1_boundary_tool_rehearsal.v8',
+        'mrie.ir_s1_boundary_tool_rehearsal.v8',
         '$capacityMaximumSamplesPerCommand = 20',
         '$capacityMaximumSamplesTotal = 40',
+        '$capacitySamplesPerBatch = 20',
+        '$capacityFixtureSamplesPerBatch = 19',
+        '$fullBatchFixtureSamplesPerBatch = 10',
         '$capacityMaximumBatchesPerCommand = 2',
         '$capacityMaximumBatchesTotal = 4',
+        '$ordinaryMaxBatchesPerCommand = [long][System.Math]::Ceiling(',
+        '$capacityFixtureMaxBatchesPerCommand = [long][System.Math]::Ceiling(',
+        '($capacitySamplesPerBatch * $continuousCadenceMilliseconds) -ne',
+        '($capacityFixtureSamplesPerBatch + 1) -ne $maxSamples',
         '$capacityMaximumInventoryMembers = 53',
         '$capacityMaximumFinalJsonRecords = 56',
         '$capacityHardRootEntryCap = 60',
@@ -1143,7 +1169,7 @@ if (
 $monitorOverrunBudgetGuardText = @'
 if (
     $monitorOverrunForcedObservationMilliseconds -ne
-        (($capacitySamplesPerBatch + 1) * $continuousCadenceMilliseconds) -or
+        (($fullBatchFixtureSamplesPerBatch + 1) * $continuousCadenceMilliseconds) -or
     $monitorOverrunRequiredBudgetMilliseconds -ne
         ($monitorOverrunForcedObservationMilliseconds +
             $monitorOverrunReconciliationTimeoutMilliseconds +
@@ -2372,11 +2398,11 @@ $script:pendingCreateOnceRecoveryIdentity = $null
         ([regex]::Matches(
             $brokerText,
             [regex]::Escape('return (Write-MonitorOverrunEvidence `')
-        )).Count -ne 6 -or
+        )).Count -ne 5 -or
         ([regex]::Matches(
             $brokerText,
             [regex]::Escape('Write-MonitorOverrunEvidence')
-        )).Count -ne 7 -or
+        )).Count -ne 6 -or
         $brokerText.Contains('ExistingReconciliationReceipt') -or
         $brokerText.Contains('MONITOR_OVERRUN_PUBLICATION_DEADLINE_EXHAUSTED') -or
         $brokerText.Contains('$afterOverrunPublicationTicks') -or
@@ -3040,8 +3066,8 @@ $script:pendingCreateOnceRecoveryIdentity = $null
         -not $completionHandoffText.Contains(
             '$script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED"'
         ) -or
-        -not $completionHandoffText.Contains('$monitorResult.SampleCount -ne $capacitySamplesPerBatch') -or
-        -not $completionHandoffText.Contains('$script:observationState.CadenceSequence -ne $capacitySamplesPerBatch') -or
+        -not $completionHandoffText.Contains('$monitorResult.SampleCount -ne $fullBatchFixtureSamplesPerBatch') -or
+        -not $completionHandoffText.Contains('$script:observationState.CadenceSequence -ne $fullBatchFixtureSamplesPerBatch') -or
         -not $completionHandoffText.Contains('$script:observationState.DurableBatchSequence -ne 1') -or
         -not $completionHandoffText.Contains('$script:observationState.BatchBuffer.Count -ne 0') -or
         -not $completionHandoffText.Contains(
@@ -3206,13 +3232,14 @@ $script:pendingCreateOnceRecoveryIdentity = $null
     )
     $observedTerminalSignalDerivationText = @'
         $activeProcesses = [MrieIrS1BrokerJob]::Active($jobHandle)
+        $commandCompleteObserved = [System.IO.File]::Exists($CompletePath)
         $observedTerminalSignal = if (-not $coordinatorAlive) {
             "COORDINATOR_LOST"
         }
         elseif ($stopRequested) {
             "STOP_REQUESTED"
         }
-        elseif ($activeProcesses -eq 0) {
+        elseif ($commandCompleteObserved -or $activeProcesses -eq 0) {
             "CHILD_EXITED"
         }
         else {
@@ -3231,9 +3258,12 @@ $script:pendingCreateOnceRecoveryIdentity = $null
         )).Count -ne 1 -or
         ([regex]::Matches(
             $continuousMonitorText,
-            [regex]::Escape('$activeProcesses -eq 0')
+            [regex]::Escape('$commandCompleteObserved -or $activeProcesses -eq 0')
         )).Count -ne 1 -or
         -not $continuousMonitorText.Contains('Outcome = "CHILD_EXITED"') -or
+        $continuousMonitorText.Contains(
+            '$beforeTerminalObservationTicks -ge $intervalDeadlineTicks'
+        ) -or
         $continuousMonitorText -match
             '\$activeProcesses\s*-(?:eq|ne|gt|ge|lt|le)\s*1\b' -or
         ([regex]::Matches(
@@ -3242,6 +3272,128 @@ $script:pendingCreateOnceRecoveryIdentity = $null
         )).Count -ne 2
     ) {
         throw "IR-S1 process-tree cardinality is not exact before resume and positive after resume."
+    }
+    if ($brokerText.Contains('throw "The Job Object was not empty between commands."')) {
+        throw "IR-S1 capacity convergence is followed by a stale global Job Object sample."
+    }
+    $capacityFunctionStart = $brokerText.IndexOf(
+        'function Invoke-SyntheticCapacityBoundarySamples {'
+    )
+    $capacityFunctionEnd = Get-IrS1OrdinalIndexAfter `
+        -Text $brokerText `
+        -Marker "`nfunction Invoke-ContinuousChildMonitoring {" `
+        -PredecessorIndex $capacityFunctionStart
+    if ($capacityFunctionStart -lt 0 -or $capacityFunctionEnd -le $capacityFunctionStart) {
+        throw "IR-S1 capacity-proof source boundaries are invalid."
+    }
+    $capacityFunctionText = $brokerText.Substring(
+        $capacityFunctionStart,
+        $capacityFunctionEnd - $capacityFunctionStart
+    )
+    $batchFunctionStart = $brokerText.IndexOf('function Write-ContinuousRevalidationBatch {')
+    $batchFunctionEnd = Get-IrS1OrdinalIndexAfter `
+        -Text $brokerText `
+        -Marker "`nfunction Write-ContinuousRevalidationSample {" `
+        -PredecessorIndex $batchFunctionStart
+    $sampleFunctionEnd = Get-IrS1OrdinalIndexAfter `
+        -Text $brokerText `
+        -Marker "`nfunction Assert-IrS1SampleCapacity {" `
+        -PredecessorIndex $batchFunctionEnd
+    if (
+        $batchFunctionStart -lt 0 -or
+        $batchFunctionEnd -le $batchFunctionStart -or
+        $sampleFunctionEnd -le $batchFunctionEnd
+    ) {
+        throw "IR-S1 continuous-batch source boundaries are invalid."
+    }
+    $batchFunctionText = $brokerText.Substring(
+        $batchFunctionStart,
+        $batchFunctionEnd - $batchFunctionStart
+    )
+    $sampleFunctionText = $brokerText.Substring(
+        $batchFunctionEnd,
+        $sampleFunctionEnd - $batchFunctionEnd
+    )
+    $exactBatchTargetSelectorText = @'
+    $expectedSamplesPerBatch = if ($scenario -cin @(
+        "batch_flush_deadline_crossing",
+        "monitor_overrun"
+    )) {
+        $fullBatchFixtureSamplesPerBatch
+    }
+    elseif ($scenario -ceq "fast_schedule_capacity_boundary") {
+        $capacityFixtureSamplesPerBatch
+    }
+    else {
+        $capacitySamplesPerBatch
+    }
+'@
+    $exactCapacityTailText = @'
+    if ($script:observationState.BatchBuffer.Count -ne 1) {
+        throw "The deterministic 20-sample fixture did not leave its exact one-sample tail."
+    }
+    $syntheticTailResult = Write-ContinuousRevalidationBatch `
+        -CommandOrdinal $CommandOrdinal `
+        -CommandDeadlineTicks $CommandDeadlineTicks `
+        -CommandDeadlineSha256 $CommandDeadlineSha256 `
+        -Partial
+    if ($syntheticTailResult.Outcome -ceq "TIMEOUT") { return $syntheticTailResult }
+    if ($script:observationState.BatchBuffer.Count -ne 0) {
+        throw "The deterministic 20-sample fixture did not admit its one-sample tail."
+    }
+'@
+    if (
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape($exactBatchTargetSelectorText)
+        )).Count -ne 2 -or
+        -not $batchFunctionText.Contains(
+            '$samples.Count -gt $expectedSamplesPerBatch -or (-not $Partial -and $samples.Count -ne $expectedSamplesPerBatch)'
+        ) -or
+        -not $sampleFunctionText.Contains(
+            '$script:observationState.BatchBuffer.Count -eq $expectedSamplesPerBatch'
+        ) -or
+        ([regex]::Matches(
+            $capacityFunctionText,
+            [regex]::Escape('$script:observationState.BatchBuffer.Count -eq $capacityFixtureSamplesPerBatch')
+        )).Count -ne 1 -or
+        ([regex]::Matches(
+            $brokerText,
+            [regex]::Escape(').Length -gt 1900')
+        )).Count -ne 2 -or
+        ([regex]::Matches(
+            $capacityFunctionText,
+            [regex]::Escape($exactCapacityTailText)
+        )).Count -ne 1
+    ) {
+        throw "IR-S1 ordinary batching, the 19+1 capacity fixture, and exact ten-sample fixtures are not separated."
+    }
+    $capacityReconciliationText = @'
+    $capacityReconciliation = Invoke-TerminateFirstBoundedJobReconciliation `
+        -ExitCode 410 `
+        -Purpose "CAPACITY_FIXTURE_COMPLETION" `
+        -BoundMilliseconds $jobReconciliationTimeoutMilliseconds
+    if ($capacityReconciliation.active_processes_final -ne 0) {
+        throw "The capacity fixture did not reconcile to zero."
+    }
+'@
+    $capacityReconciliationIndex = $capacityFunctionText.IndexOf(
+        $capacityReconciliationText,
+        [StringComparison]::Ordinal
+    )
+    $capacityCompletionIndex = Get-IrS1OrdinalIndexAfter `
+        -Text $capacityFunctionText `
+        -Marker '$script:syntheticCapacityCommandsCompleted++' `
+        -PredecessorIndex $capacityReconciliationIndex
+    if (
+        $capacityReconciliationIndex -lt 0 -or
+        $capacityCompletionIndex -le $capacityReconciliationIndex -or
+        ([regex]::Matches(
+            $capacityFunctionText,
+            [regex]::Escape($capacityReconciliationText)
+        )).Count -ne 1
+    ) {
+        throw "IR-S1 capacity fixture lacks exact terminate-first zero convergence."
     }
     $postJobOverrunCallText = @'
         if ($afterTerminalObservationTicks -ge $intervalDeadlineTicks) {
@@ -3264,7 +3416,7 @@ $script:pendingCreateOnceRecoveryIdentity = $null
     }
     $continuousMonitorPrecedenceCursor = -1
     foreach ($continuousMonitorPrecedenceMarker in @(
-        '-PrecedenceStage "AFTER_JOB_OBSERVATION"',
+        '-PrecedenceStage "AFTER_JOB_AND_COMPLETION_OBSERVATION"',
         'if ($observedTerminalSignal -ceq "CHILD_EXITED")',
         '-PrecedenceStage "BEFORE_CHILD_EXIT_OUTCOME"',
         'return [pscustomobject]@{ Outcome = "CHILD_EXITED"; SampleCount = $commandSampleCount }',
@@ -4458,19 +4610,26 @@ function Get-IrS1ExpectedCapacityContract {
             ([decimal]($deadlineTicks - 1L)) / [decimal]$cadenceTicks
         )
     )
-    $maxBatchesPerCommand = [long][System.Math]::Ceiling(
-        [decimal]$maxSamples / [decimal]10
+    $ordinaryMaxBatchesPerCommand = [long][System.Math]::Ceiling(
+        [decimal]$maxSamples / [decimal]20
+    )
+    $capacityFixtureMaxBatchesPerCommand = [long][System.Math]::Ceiling(
+        [decimal]$maxSamples / [decimal]19
+    )
+    $maxBatchesPerCommand = [long][System.Math]::Max(
+        $ordinaryMaxBatchesPerCommand,
+        $capacityFixtureMaxBatchesPerCommand
     )
     $sampleSentinel = New-IrS1CanonicalCapacitySentinel `
-        -Schema "mrie.ir_s1_continuous_revalidation_sample.v1" -TargetBytes 4096
+        -Schema "mrie.ir_s1_continuous_revalidation_sample.v1" -TargetBytes 1900
     $batchSentinel = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_continuous_revalidation_batch.v2" `
-        -TargetBytes (2048 + (10 * $sampleSentinel.Length) + 10)
+        -TargetBytes (2048 + (20 * $sampleSentinel.Length) + 20)
     $inventorySentinel = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_evidence_inventory.v3" -TargetBytes (1024 + (53 * 640) + 53)
     $timeoutTailSentinel = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_command_timeout_observed.v5" `
-        -TargetBytes (8192 + (9 * $sampleSentinel.Length) + 9)
+        -TargetBytes (8192 + (19 * $sampleSentinel.Length) + 19)
     $calculatedInventoryMembers = 49 + (2 * 2)
     $calculatedFinalRecords = $calculatedInventoryMembers + 3
     $calculatedRootEntries = $calculatedFinalRecords + 1 + 2 + 1
@@ -4496,11 +4655,19 @@ function Get-IrS1ExpectedCapacityContract {
         $deadlineTicks -le 0 -or
         $cadenceTicks -le 0 -or
         $maxSamples -ne 20 -or
+        $ordinaryMaxBatchesPerCommand -ne 1 -or
+        $capacityFixtureMaxBatchesPerCommand -ne 2 -or
         $maxBatchesPerCommand -ne 2 -or
-        $sampleSentinel.Length -ne 4096 -or
-        $batchSentinel.Length -ne 43018 -or
+        (20 * 500) -ne 10000 -or
+        (19 + 1) -ne $maxSamples -or
+        (2 * 10) -ne $maxSamples -or
+        (20L * $cadenceTicks) -lt $deadlineTicks -or
+        $sampleSentinel.Length -ne 1900 -or
+        $batchSentinel.Length -ne 40068 -or
+        $batchSentinel.Length -gt 43018 -or
         $inventorySentinel.Length -ne 34997 -or
-        $timeoutTailSentinel.Length -ne 45065 -or
+        $timeoutTailSentinel.Length -ne 44311 -or
+        $timeoutTailSentinel.Length -gt 45065 -or
         $calculatedInventoryMembers -ne 53 -or
         $calculatedFinalRecords -ne 56 -or
         $calculatedRootEntries -ne 60 -or
@@ -4554,7 +4721,7 @@ function Get-IrS1ExpectedCapacityContract {
         maximum_derived_path_characters = 228
         maximum_final_json_records = 56
         maximum_inventory_members = 53
-        maximum_samples_per_batch = 10
+        maximum_samples_per_batch = 20
         maximum_samples_per_command = 20
         maximum_samples_total = 40
         maximum_state_root_characters = 184
@@ -4569,7 +4736,7 @@ function Get-IrS1ExpectedCapacityContract {
         )
         record_max_bytes = 65536
         retained_identity_cap_per_process = 128
-        sample_max_bytes = 4096
+        sample_max_bytes = 1900
         sample_batch_fixed_bytes = 2048
         sample_batch_max_bytes = 43018
         schema = "mrie.ir_s1_capacity_contract.v3"
@@ -5165,6 +5332,8 @@ function Get-IrS1PreservedFailureStates {
         "6EF4B26F8F984BD1D9C9917CB81EFB1AA3FDA0B9758F247D405FA3DC18CE7AC6"
     $candidate62CurrentPhaseSha256 =
         "F0907982CC7B70B0769E1059D100D460DB4CA516DC78DA00C9F39C5319501FBA"
+    $candidate64CurrentPhaseSha256 =
+        "133300A3338CA6CB9BF35E81331679DFE7813F0AF975B743E97C7BC62ECDBEC2"
     $aggregateContracts = @(
         [pscustomobject]@{
             Candidate = 33
@@ -5264,19 +5433,28 @@ function Get-IrS1PreservedFailureStates {
             RootCount = 48
             Schema = "mrie.ir_s1_candidate_62_failed_attempt.v1"
             TotalEvidenceBytes = 5353375
+        },
+        [pscustomobject]@{
+            Candidate = 64
+            FileCount = 1284
+            ManifestBytes = 284549
+            ManifestSha256 = "F74FB67E039B928B57FAE62EABC06F8FC403138CB770B3B20208228C4130DD0F"
+            RootCount = 48
+            Schema = "mrie.ir_s1_candidate_64_failed_attempt.v1"
+            TotalEvidenceBytes = 4680274
         }
     )
     if (
-        @($aggregateContracts).Count -ne 11 -or
-        [long](($aggregateContracts | Measure-Object RootCount -Sum).Sum) -ne 490 -or
-        [long](($aggregateContracts | Measure-Object FileCount -Sum).Sum) -ne 8211 -or
-        [long](($aggregateContracts | Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 29017107
+        @($aggregateContracts).Count -ne 12 -or
+        [long](($aggregateContracts | Measure-Object RootCount -Sum).Sum) -ne 538 -or
+        [long](($aggregateContracts | Measure-Object FileCount -Sum).Sum) -ne 9495 -or
+        [long](($aggregateContracts | Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 33697381
     ) {
         throw "The combined preserved IR-S1 evidence aggregate contract is invalid."
     }
     $preservedStateNamesBySchema = @{}
     foreach ($aggregateContract in @(
-        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56, 57, 59, 60, 62) }
+        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56, 57, 59, 60, 62, 64) }
     )) {
         $preservedStateNamesBySchema.Add(
             [string]$aggregateContract.Schema,
@@ -5292,6 +5470,7 @@ function Get-IrS1PreservedFailureStates {
     $candidate59StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate60StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate62StateNames = [System.Collections.Generic.List[string]]::new()
+    $candidate64StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate43CommonRootCount = 0
     $candidate43StaleRootCount = 0
     $candidate55FailureRootCount = 0
@@ -5310,6 +5489,11 @@ function Get-IrS1PreservedFailureStates {
     $candidate62TerminalOutputPresentRootCount = 0
     $candidate62TerminalOutputAbsentRootCount = 0
     $candidate62ExpectedContainmentRootCount = 0
+    $candidate64FailureRootCount = 0
+    $candidate64TerminalRootCount = 0
+    $candidate64TerminalOutputPresentRootCount = 0
+    $candidate64TerminalOutputAbsentRootCount = 0
+    $candidate64ExpectedContainmentRootCount = 0
     $candidate60IncompleteStateNames = [string[]]@(
         "ir-s1-test-fast-schedule-capacity-boundary-028795abeb64da5cce64e7aa5ef2edc0d0eb1b4642fd8a0b256e8d5aa358514e",
         "ir-s1-test-job-reconciliation-nonconvergence-1306382b059d59f15c82b70972bed0eaea6d155fb81c04685c394c266032bbf0"
@@ -5409,6 +5593,62 @@ function Get-IrS1PreservedFailureStates {
         $candidate62TerminalWithoutOutputStateNames.Count -ne 12
     ) {
         throw "Candidate 62 preserved attempt outcome inventory is invalid."
+    }
+    $candidate64ExpectedContainmentFailures = [ordered]@{
+        "ir-s1-test-authorization-file-mismatch-2b63fc4344f4374fab1923f7f6c2c791a57897ec03f90454a33cad04b4a8047e" =
+            [pscustomobject]@{
+                Detail = "AUTHORIZATION_FILE_MISMATCH"
+                Stage = "VALIDATE_AUTHORIZATION_RECORD"
+                MessageSha256 = "747AB262BA4482925E65BBAB78F0F58172025FF47E056A2585F0D35BE1D4D2DE"
+            }
+        "ir-s1-test-command-descriptor-mutation-350773d6ab663cff23e91e06991ef51e200688fa089b444739f416b72787a7c5" =
+            [pscustomobject]@{
+                Detail = "BOUNDED_BROKER_FAILURE"
+                Stage = "ORCHESTRATE_REHEARSAL"
+                MessageSha256 = "6A689A6980C44D7F294DCC4ABE66A31A95633E90C599B548AC90716A8341226C"
+            }
+        "ir-s1-test-consumed-record-mismatch-47e53c97ae3321810fc03ae8546f57b057c30a72852ac96b7e2f5660fc174079" =
+            [pscustomobject]@{
+                Detail = "CONSUMED_RECORD_MISMATCH"
+                Stage = "ORCHESTRATE_REHEARSAL"
+                MessageSha256 = "00CE3D997FED9EB854033236B760778AEB87C0AD1BAC6F6CABAAE742374EB553"
+            }
+        "ir-s1-test-identity-manifest-mismatch-760556153123c5d30803e5ae294a9ea54de4cf54b40d83c505f31fe1b568a073" =
+            [pscustomobject]@{
+                Detail = "GOVERNING_IDENTITY_MISMATCH"
+                Stage = "VALIDATE_GOVERNING_IDENTITY_RECORD"
+                MessageSha256 = "9634759E81D77D69243D697D3A774CF3F0355E71D2F63E3E575923081D18B52E"
+            }
+        "ir-s1-test-job-reconciliation-nonconvergence-5bc47763176609b3114550872de804ba885d5f19cde1210540fe2c5184c02d16" =
+            [pscustomobject]@{
+                Detail = "JOB_RECONCILIATION_NONCONVERGENCE"
+                Stage = "TERMINATE_AND_CLEANUP"
+                MessageSha256 = "36549BEA84777DFFFC4992E80BDA6543ABF43C32BE3858103B71C09A938BA18E"
+            }
+        "ir-s1-test-mutable-backend-replacement-000000000-5dab617b9870f6490324210baf85949e3a5bfdc7c15b1ee1f0a8de6ec36d3913" =
+            [pscustomobject]@{
+                Detail = "MUTABLE_BACKEND_IDENTITY_MISMATCH"
+                Stage = "ORCHESTRATE_REHEARSAL"
+                MessageSha256 = "E9F963DA6AF4B24DCC72B90F83A38DA026C5080515D4F62C1ADDD2826AA130F0"
+            }
+        "ir-s1-test-unexpected-evidence-artifact-499825cad9a407f0175515b574a1f025d6d2ae39268b5a4d4d41ca474be21233" =
+            [pscustomobject]@{
+                Detail = "UNEXPECTED_EVIDENCE_ARTIFACT"
+                Stage = "PUBLISH_INVENTORY"
+                MessageSha256 = "DE849FCE976A32DA937C21B05C923EB39B24DE7E002BDD33C430004F68C5DE16"
+            }
+    }
+    $candidate64TerminalWithoutOutputStateNames = [string[]]@(
+        "ir-s1-test-parent-death-e29ee5466a62a247d27b65d03db5f9c8ba76d2aabb8bfc032281bb09c47efb94",
+        "ir-s1-test-parent-death-after-barrier-bcc8848964150af5d9e51c5f62068ea9899dcf0774ce0c8a416a0fdda9edbd1e",
+        "ir-s1-test-parent-death-after-lease-fb3813b6b5b43fb60b6223affc8ba01a9d0e2802570d2fdfd85d0246a145b32f",
+        "ir-s1-test-parent-death-before-barrier-767c1a59a5f7b8e76f0b42560d0306acba7990f0b78b9074e0914e072c9c7b7c"
+    )
+    if (
+        @($candidate64ExpectedContainmentFailures.Keys).Count -ne 7 -or
+        $candidate64TerminalWithoutOutputStateNames.Count -ne 4
+    ) {
+        throw "Candidate 64 preserved attempt outcome inventory is invalid."
     }
     foreach ($stateDirectory in $StateDirectories) {
         Assert-IrS1GuardedBoundaryEntry `
@@ -6079,6 +6319,115 @@ function Get-IrS1PreservedFailureStates {
                 [void]$candidate62StateNames.Add($stateName)
                 continue
             }
+            $candidate64CurrentPhaseIdentities = @(
+                $candidateIdentities.governing_identities |
+                    Where-Object {
+                        [long]$_.byte_count -eq 225854 -and
+                        [string]$_.canonical_path -ceq
+                            "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md" -and
+                        [string]$_.path_scope -ceq "PROJECT_ROOT" -and
+                        [string]$_.role -ceq "CURRENT_PHASE" -and
+                        [string]$_.sha256 -ceq $candidate64CurrentPhaseSha256
+                    }
+            )
+            if ($candidate64CurrentPhaseIdentities.Count -eq 1) {
+                if ($directoryNames.Count -ne 0) {
+                    throw "Candidate 64 preserved attempt evidence topology differs from its recorded identity."
+                }
+                $candidate64FailurePath = Join-Path $stateDirectory "failure.json"
+                $candidate64TerminalPath = Join-Path $stateDirectory "terminal.json"
+                $candidate64OutputManifestPath =
+                    Join-Path $stateDirectory "rehearsal-output-manifest.json"
+                $candidate64FailurePresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate64FailurePath
+                )
+                $candidate64TerminalPresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate64TerminalPath
+                )
+                $candidate64OutputManifestPresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate64OutputManifestPath
+                )
+                if ($candidate64FailurePresent -eq $candidate64TerminalPresent) {
+                    throw "Candidate 64 preserved attempt evidence has an invalid terminal disposition."
+                }
+                if ($candidate64FailurePresent) {
+                    if ($candidate64OutputManifestPresent) {
+                        throw "Candidate 64 preserved failure evidence unexpectedly has an output manifest."
+                    }
+                    $candidate64Failure = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate64FailurePath |
+                            ConvertFrom-Json
+                    )
+                    if (
+                        [string]$candidate64Failure.schema -cne
+                            "mrie.ir_s1_boundary_tool_failure.v3" -or
+                        [string]$candidate64Failure.status -cne "FAIL_SYNTHETIC" -or
+                        [string]$candidate64Failure.mode -cne "REHEARSE_TOOL" -or
+                        [string]$candidate64Failure.failure_diagnostic.schema -cne
+                            "mrie.ir_s1_broker_failure_diagnostic.v2"
+                    ) {
+                        throw "Candidate 64 preserved attempt failure evidence has an invalid outcome."
+                    }
+                    if (@($candidate64ExpectedContainmentFailures.Keys) -ccontains $stateName) {
+                        $candidate64ExpectedContainment =
+                            $candidate64ExpectedContainmentFailures[$stateName]
+                        if (
+                            [string]$candidate64Failure.detail -cne
+                                [string]$candidate64ExpectedContainment.Detail -or
+                            [string]$candidate64Failure.failure_diagnostic.stage -cne
+                                [string]$candidate64ExpectedContainment.Stage -or
+                            [string]$candidate64Failure.failure_diagnostic.exception_message_sha256 -cne
+                                [string]$candidate64ExpectedContainment.MessageSha256
+                        ) {
+                            throw "Candidate 64 expected containment evidence differs from its recorded identity."
+                        }
+                        $candidate64ExpectedContainmentRootCount++
+                    }
+                    $candidate64FailureRootCount++
+                }
+                else {
+                    $candidate64Terminal = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate64TerminalPath |
+                            ConvertFrom-Json
+                    )
+                    if (
+                        [string]$candidate64Terminal.schema -cne
+                            "mrie.ir_s1_boundary_tool_rehearsal.v8" -or
+                        [string]$candidate64Terminal.status -cne "PASS_SYNTHETIC" -or
+                        [bool]$candidate64Terminal.job_terminated -ne $true
+                    ) {
+                        throw "Candidate 64 preserved attempt terminal evidence has an invalid outcome."
+                    }
+                    $candidate64TerminalShouldLackOutput = (
+                        $candidate64TerminalWithoutOutputStateNames -ccontains $stateName
+                    )
+                    if (
+                        $candidate64OutputManifestPresent -eq
+                            $candidate64TerminalShouldLackOutput
+                    ) {
+                        throw "Candidate 64 preserved terminal output disposition differs from its recorded identity."
+                    }
+                    if ($candidate64OutputManifestPresent) {
+                        $candidate64TerminalOutputPresentRootCount++
+                    }
+                    else {
+                        $candidate64TerminalOutputAbsentRootCount++
+                    }
+                    $candidate64TerminalRootCount++
+                }
+                [void]$candidate64StateNames.Add($stateName)
+                continue
+            }
         }
         if (
             ($fileNames -join "`n") -ceq ($legacyExpectedFileNames -join "`n") -and
@@ -6189,6 +6538,15 @@ function Get-IrS1PreservedFailureStates {
     ) {
         throw "Candidate 62 preserved attempt evidence outcomes differ from their recorded identity."
     }
+    if (
+        $candidate64FailureRootCount -ne 18 -or
+        $candidate64TerminalRootCount -ne 30 -or
+        $candidate64TerminalOutputPresentRootCount -ne 26 -or
+        $candidate64TerminalOutputAbsentRootCount -ne 4 -or
+        $candidate64ExpectedContainmentRootCount -ne 7
+    ) {
+        throw "Candidate 64 preserved attempt evidence outcomes differ from their recorded identity."
+    }
 
     $preservedStates = [System.Collections.Generic.HashSet[string]]::new(
         [System.StringComparer]::OrdinalIgnoreCase
@@ -6221,6 +6579,9 @@ function Get-IrS1PreservedFailureStates {
         }
         elseif ([int]$aggregateContract.Candidate -eq 62) {
             $preservedStateNames = $candidate62StateNames
+        }
+        elseif ([int]$aggregateContract.Candidate -eq 64) {
+            $preservedStateNames = $candidate64StateNames
         }
         else {
             $preservedStateNames =
@@ -6305,7 +6666,7 @@ function Get-IrS1PreservedFailureStates {
                     )
                     $orderedRecursiveFilePaths
                 }
-                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56, 57, 59, 60, 62)) {
+                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56, 57, 59, 60, 62, 64)) {
                     $preReadinessFileNames = [string[]]@(
                         Get-IrS1GuardedBoundaryFilePaths `
                             -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -6353,7 +6714,7 @@ function Get-IrS1PreservedFailureStates {
             throw "Candidate $($aggregateContract.Candidate) preserved IR-S1 evidence differs from its recorded exact aggregate."
         }
     }
-    if ($preservedStates.Count -ne 490) {
+    if ($preservedStates.Count -ne 538) {
         throw "The combined preserved IR-S1 evidence root count is invalid."
     }
     return ,$preservedStates
@@ -6367,7 +6728,7 @@ function Test-IrS1CleanState {
 
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
-        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, Candidate 56, Candidate 57, Candidate 59, Candidate 60, and Candidate 62 preserved attempt evidence boundary is required."
+        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, Candidate 56, Candidate 57, Candidate 59, Candidate 60, Candidate 62, and Candidate 64 preserved attempt evidence boundary is required."
     }
     Assert-IrS1GuardedBoundaryEntry `
         -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -6662,9 +7023,9 @@ function Test-IrS1CleanState {
             $recordContracts.schema -cne "mrie.ir_s1_record_contract_manifest.v3" -or
             $contractRecords.Count -ne 41 -or
             @($contractRecords.name_template | Sort-Object -Unique).Count -ne 41 -or
-            $expandedRecordContractBytes.Length -ne 10847 -or
+            $expandedRecordContractBytes.Length -ne 10857 -or
             (Get-IrS1Sha256 -Bytes $expandedRecordContractBytes) -cne
-        "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6" -or
+        "A5E09793ACEC6BB0C9D3E2F0F34A0813E90D28633FF5FF61591B714C08ADE800" -or
             $payload.record_contract_manifest_sha256 -cne (
                 Get-IrS1GuardedBoundaryFileSha256 `
                     -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -6686,7 +7047,7 @@ function Test-IrS1CleanState {
             @("command-deadline-{ordinal4}.json", "mrie.ir_s1_command_deadline.v5", "BROKER", "CREATE_ONCE_AFTER_RETAINED_CHILD_READINESS_BINDING"),
             @("command-output-{ordinal4}.json", "mrie.ir_s1_bounded_command_output.v3", "COORDINATOR", "CREATE_ONCE_BEFORE_BOUND_DEADLINE_AFTER_COMMAND_EXIT"),
             @("command-timeout-observed-{ordinal4}.json", "mrie.ir_s1_command_timeout_observed.v5", "BROKER", "CREATE_ONCE_AFTER_TERMINATE_FIRST_BOUNDED_RECONCILIATION"),
-            @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
+            @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_GOVERNED_PREDEADLINE_SAMPLE_BATCH_IN_GLOBAL_HASH_CHAIN"),
             @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
             @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
             @("failure.json", "mrie.ir_s1_boundary_tool_failure.v3", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
@@ -6723,9 +7084,9 @@ function Test-IrS1CleanState {
             $requiredContractSpecifications
         )
         if (
-            $compactRecordContractBytes.Length -ne 5076 -or
+            $compactRecordContractBytes.Length -ne 5086 -or
             (Get-IrS1Sha256 -Bytes $compactRecordContractBytes) -cne
-        "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770"
+        "0F5078AFE82AC62BE9722E7B8D944AC78C62FF976F40AC3E8435E3BEBFA32F2A"
         ) {
         throw "IR-S1 compact current record-contract registry identity is invalid."
         }
@@ -7329,6 +7690,13 @@ function Test-IrS1CleanState {
         $priorBatchSha256 = ("0" * 64)
         $totalContinuousSamples = 0
         $perCommandBatchCounts = @{}
+        $perCommandSampleCounts = @{}
+        $priorContinuousCommandOrdinal = 0
+        $capacityFixtureExpectedBatchSampleCounts = @(19, 1, 19, 1)
+        $capacityFixtureExpectedBatchCommandOrdinals = @(1, 1, 2, 2)
+        $expectedMaximumBatchesPerCommand = if (
+            $scenario -ceq "fast_schedule_capacity_boundary"
+        ) { 2 } else { 1 }
         for ($continuousIndex = 0; $continuousIndex -lt $continuousPaths.Count; $continuousIndex++) {
             $batchSequence = $continuousIndex + 1
             $continuous = Read-IrS1GuardedBoundaryText `
@@ -7359,6 +7727,11 @@ function Test-IrS1CleanState {
                 [int]$perCommandBatchCounts[$commandKey] + 1
             }
             else { 1 }
+            $priorCommandSampleCount = if ($perCommandSampleCounts.ContainsKey($commandKey)) {
+                [int]$perCommandSampleCounts[$commandKey]
+            }
+            else { 0 }
+            $commandSampleTotal = $priorCommandSampleCount + [int]$continuous.sample_count
             $batchPayload = [ordered]@{
                 authorization_payload_sha256 = [string]$continuous.authorization_payload_sha256
                 capacity_contract_sha256 = [string]$continuous.capacity_contract_sha256
@@ -7411,8 +7784,8 @@ function Test-IrS1CleanState {
                 if (
                     $sample.cadence_sequence -ne $expectedGlobalSampleSequence -or
                     $sample.command_ordinal -ne [int]$continuous.command_ordinal -or
-                    $sample.command_sample_count -lt 1 -or
-                    $sample.command_sample_count -gt 20 -or
+                    $sample.command_sample_count -ne
+                        ($priorCommandSampleCount + $sampleIndex) -or
                     $sample.evidence_basis -cne $(if (
                         $scenario -ceq "fast_schedule_capacity_boundary"
                     ) { "SYNTHETIC_CAPACITY_BOUNDARY" } else { "ACTUAL_MONOTONIC_REVALIDATION" }) -or
@@ -7422,7 +7795,7 @@ function Test-IrS1CleanState {
                         [long]$continuous.command_deadline_monotonic_ticks -or
                     [System.Text.Encoding]::UTF8.GetByteCount(
                         (ConvertTo-Json -InputObject $sample -Compress -Depth 12)
-                    ) -gt 4096
+                    ) -gt 1900
                 ) {
                     throw "IR-S1 continuous-revalidation sample is invalid."
                 }
@@ -7450,10 +7823,19 @@ function Test-IrS1CleanState {
                 $continuous.admission_state -cne "PENDING_UNTIL_POST_WRITE_GATE" -or
                 $continuous.command_ordinal -lt 1 -or
                 $continuous.command_ordinal -gt 2 -or
+                $continuous.command_ordinal -lt $priorContinuousCommandOrdinal -or
                 $continuous.command_batch_sequence -ne $commandBatchCount -or
-                $commandBatchCount -gt 20 -or
+                $commandBatchCount -gt 2 -or
+                $commandBatchCount -gt $expectedMaximumBatchesPerCommand -or
+                $commandSampleTotal -gt 20 -or
                 $continuous.sample_count -lt 1 -or
-                $continuous.sample_count -gt 10 -or
+                $continuous.sample_count -gt 20 -or
+                ($scenario -ceq "fast_schedule_capacity_boundary" -and (
+                    [int]$continuous.sample_count -ne
+                        $capacityFixtureExpectedBatchSampleCounts[$continuousIndex] -or
+                    [int]$continuous.command_ordinal -ne
+                        $capacityFixtureExpectedBatchCommandOrdinals[$continuousIndex]
+                )) -or
                 @($continuous.samples).Count -ne $continuous.sample_count -or
                 $continuous.first_global_cadence_sequence -ne $expectedFirstSampleSequence -or
                 $continuous.last_global_cadence_sequence -ne
@@ -7471,12 +7853,20 @@ function Test-IrS1CleanState {
                 throw "IR-S1 continuous-revalidation batch violates capacity or chain admission."
             }
             $perCommandBatchCounts[$commandKey] = $commandBatchCount
+            $perCommandSampleCounts[$commandKey] = $commandSampleTotal
+            $priorContinuousCommandOrdinal = [int]$continuous.command_ordinal
             $totalContinuousSamples += [int]$continuous.sample_count
             if ($totalContinuousSamples -gt 40) {
                 throw "IR-S1 continuous-revalidation sample capacity was exceeded."
             }
             $priorBatchSequence = $batchSequence
             $priorBatchSha256 = [string]$continuous.batch_sha256
+        }
+        if (
+            $scenario -ceq "fast_schedule_capacity_boundary" -and
+            $continuousPaths.Count -ne 4
+        ) {
+            throw "IR-S1 capacity fixture lacks its exact 19+1 / 19+1 batch distribution."
         }
 
         foreach ($outputKind in @("command-output", "command-complete")) {
@@ -7685,7 +8075,7 @@ function Test-IrS1CleanState {
                 [string]::IsNullOrEmpty([string]$timeoutRecord.precedence_stage) -or
                 $timeoutRecord.durable_batch_chain_sha256 -cnotmatch "^[0-9A-F]{64}$" -or
                 $timeoutRecord.uncommitted_tail_count -lt 0 -or
-                $timeoutRecord.uncommitted_tail_count -ge 10 -or
+                $timeoutRecord.uncommitted_tail_count -ge 20 -or
                 $timeoutRecord.uncommitted_tail_disposition -cnotin @(
                     "NONE",
                     "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC",
@@ -7824,7 +8214,7 @@ function Test-IrS1CleanState {
             elseif ($scenario -ceq "delayed_permit_consumption") {
                 if (
                     $timeoutRecord.precedence_stage -cne
-                        "AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF_PERMIT_CONSUMPTION" -or
+                        "AFTER_COMPLETION_JOB_AND_POLICY_HANDOFF_FINAL_ADJACENT_CONSUMPTION" -or
                     $timeoutRecord.competing_terminal_signal -cne "CHILD_EXITED" -or
                     $timeoutRecord.job_stop_requested -ne $true
                 ) {
@@ -8236,7 +8626,7 @@ function Test-IrS1CleanState {
                 $terminal.broker_registry_releases -lt 0 -or
                 $terminal.broker_registry_reuses -lt 0 -or
                 $terminal.uncommitted_tail_count -lt 0 -or
-                $terminal.uncommitted_tail_count -ge 10 -or
+                $terminal.uncommitted_tail_count -ge 20 -or
                 $terminal.host_boundary_authority_state -cne "NOT_GRANTED" -or
                 $terminal.source_authority_state -cne "NOT_GRANTED" -or
                 $terminal.zero_active_processes_before_cleanup -ne $true -or

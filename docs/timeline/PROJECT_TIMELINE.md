@@ -6720,3 +6720,50 @@ This file is append-only after its initial creation. Future entries may add veri
   separately recorded one-attempt decision before any execution.
 - Exact terminal evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_64_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_64_execution_outcome.md).
+
+## October 10, 2026 — Candidate 65 bounded correction and unexecuted static freeze
+
+- After Candidate 64's exact failed outcome and the bounded Candidate 65
+  correction were stated, the user stated exactly `continue`. Under Operating
+  Model Rule 8 and the user's context-bound continuation preference, that
+  reply authorized only the project-local Tier 3 correction, static/parser-
+  only verification, exact freeze, governance records, and evidence commit.
+  It granted no acceptance, execution, or Tier 1 authority.
+- Candidate 65 gives durable atomic `command-complete-NNNN.json` evidence
+  completed-child precedence over cadence overrun; removes the stale global
+  Job Object zero sample after terminate-first capacity convergence; corrects
+  the delayed-permit, auxiliary AST, isolated-helper, and remaining-corpus
+  oracles; and generalizes the continuous-batch disposition to governed
+  predeadline sample batches.
+- Continuous evidence now binds nondecreasing command ordinals, exact per-
+  command sample progression, and one batch per command outside the exact
+  two-batch 19+1 capacity fixture. Ordinary monitoring uses a 20-sample batch
+  target, the capacity fixture uses 19+1 samples for each of two commands,
+  and both short adversarial fixtures remain exactly ten samples. The sample
+  cap is 1,900 bytes; the derived ordinary batch and timeout-tail sentinels
+  are 40,068 and 44,311 bytes beneath the unchanged 43,018 and 45,065 hard
+  ceilings.
+- Every post-write or final-adjacent flush that crosses the deadline now
+  clears pending admission and the batch buffer, preserves the last admitted
+  durable sequence and hash, records a zero-tail
+  `FLUSH_CROSSED_DEADLINE_NOT_ADMITTED` timeout, and stops before cadence or
+  durable-chain advancement. The outer timeout path fails closed if pending
+  admission survives.
+- The exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `412824F5D3BC0B57F2583DBA713B5E1E4B823E00C3CEDB4C5B1E55F045E7BD5E`.
+  The normalized whole-phase template is 229,978 bytes at SHA-256
+  `979EF1F35C49D5DCBAFC9B034B18207501C790615494B2DDC687E8252F30039E`.
+  All seven lifecycle substitutions, 34-key semantic contract, exact source
+  and registry fingerprints, 68 selectors, 37/81 command inventories,
+  Candidate 46 atomic-publication invariants, and all twelve aggregates at
+  538 roots / 9,495 files / 33,697,381 bytes reconcile statically.
+- Preparation used exact byte reads and hashes, static text and canonical JSON
+  reconstruction, isolated standard-library AST parsing, read-only Git, and
+  PowerShell parser-only checks. No test, gate, Doctor, project script, entry
+  path, harness, coordinator, broker, child, Candidate 65 behavior, embedded
+  C# compilation, network/source access, live raw/private access, dependency
+  or environment change, `M:`, elevation, host-security, later-checkpoint, or
+  Tier 1 action occurred.
+- Candidate 65 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_65_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_65_static_freeze.md).

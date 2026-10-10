@@ -75,7 +75,9 @@ $continuousCadenceMilliseconds = 500
 $capacityMaximumCommands = 2
 $capacityMaximumSamplesPerCommand = 20
 $capacityMaximumSamplesTotal = 40
-$capacitySamplesPerBatch = 10
+$capacitySamplesPerBatch = 20
+$capacityFixtureSamplesPerBatch = 19
+$fullBatchFixtureSamplesPerBatch = 10
 $capacityMaximumBatchesPerCommand = 2
 $capacityMaximumBatchesTotal = 4
 $capacityFixedPreInventoryRecords = 49
@@ -109,7 +111,7 @@ $capacityAggregateSupervisoryHandleCap = 288
 
 if (
     $monitorOverrunForcedObservationMilliseconds -ne
-        (($capacitySamplesPerBatch + 1) * $continuousCadenceMilliseconds) -or
+        (($fullBatchFixtureSamplesPerBatch + 1) * $continuousCadenceMilliseconds) -or
     $monitorOverrunRequiredBudgetMilliseconds -ne
         ($monitorOverrunForcedObservationMilliseconds +
             $monitorOverrunReconciliationTimeoutMilliseconds +
@@ -623,12 +625,26 @@ function Get-IrS1CapacityContract {
             ([decimal]($deadlineTicks - 1L)) / [decimal]$cadenceTicks
         )
     )
-    $maxBatchesPerCommand = [long][System.Math]::Ceiling(
+    $ordinaryMaxBatchesPerCommand = [long][System.Math]::Ceiling(
         [decimal]$maxSamples / [decimal]$capacitySamplesPerBatch
+    )
+    $capacityFixtureMaxBatchesPerCommand = [long][System.Math]::Ceiling(
+        [decimal]$maxSamples / [decimal]$capacityFixtureSamplesPerBatch
+    )
+    $maxBatchesPerCommand = [long][System.Math]::Max(
+        $ordinaryMaxBatchesPerCommand,
+        $capacityFixtureMaxBatchesPerCommand
     )
     if (
         $maxSamples -ne $capacityMaximumSamplesPerCommand -or
-        $maxBatchesPerCommand -ne $capacityMaximumBatchesPerCommand
+        $ordinaryMaxBatchesPerCommand -ne 1 -or
+        $capacityFixtureMaxBatchesPerCommand -ne 2 -or
+        $maxBatchesPerCommand -ne $capacityMaximumBatchesPerCommand -or
+        ($capacitySamplesPerBatch * $continuousCadenceMilliseconds) -ne
+            $commandMaximumDurationMilliseconds -or
+        ($capacityFixtureSamplesPerBatch + 1) -ne $maxSamples -or
+        (2 * $fullBatchFixtureSamplesPerBatch) -ne $maxSamples -or
+        ([long]$capacitySamplesPerBatch * $cadenceTicks) -lt $deadlineTicks
     ) {
         throw "The half-open cadence does not equal the authorized sample and batch capacity."
     }
@@ -685,7 +701,7 @@ function Get-IrS1CapacityContract {
         publication_stages = @("PRE_INVENTORY", "INVENTORY_SEALING", "INVENTORY_SEALED", "TERMINAL_WRITING", "TERMINAL_WRITTEN", "OUTPUT_WRITTEN")
         record_max_bytes = $maxRecordBytes
         retained_identity_cap_per_process = $capacityRetainedIdentityCapPerProcess
-        sample_max_bytes = 4096
+        sample_max_bytes = 1900
         sample_batch_fixed_bytes = 2048
         sample_batch_max_bytes = 43018
         schema = "mrie.ir_s1_capacity_contract.v3"
@@ -720,16 +736,16 @@ function Assert-IrS1CapacityContract {
     $bytes = ConvertTo-CanonicalBytes -Value $contract
     $sha256 = Get-Sha256Hex -Bytes $bytes
     $sampleSentinelBytes = New-IrS1CanonicalCapacitySentinel `
-        -Schema "mrie.ir_s1_continuous_revalidation_sample.v1" -TargetBytes 4096
+        -Schema "mrie.ir_s1_continuous_revalidation_sample.v1" -TargetBytes 1900
     $batchSentinelBytes = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_continuous_revalidation_batch.v2" `
-        -TargetBytes (2048 + ($capacitySamplesPerBatch * $sampleSentinelBytes.Length) + 10)
+        -TargetBytes (2048 + ($capacitySamplesPerBatch * $sampleSentinelBytes.Length) + $capacitySamplesPerBatch)
     $inventorySentinelBytes = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_evidence_inventory.v3" `
         -TargetBytes (1024 + ($capacityMaximumInventoryMembers * 640) + $capacityMaximumInventoryMembers)
     $timeoutTailSentinelBytes = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_command_timeout_observed.v5" `
-        -TargetBytes (8192 + (9 * $sampleSentinelBytes.Length) + 9)
+        -TargetBytes (8192 + (($capacitySamplesPerBatch - 1) * $sampleSentinelBytes.Length) + ($capacitySamplesPerBatch - 1))
     $calculatedBrokerRetainedIdentities = 4 + 22 + $capacityMaximumInventoryMembers + 2
     $calculatedEvidenceBytes = (
         ($capacityMaximumInventoryMembers * $maxRecordBytes) +
@@ -786,10 +802,12 @@ function Assert-IrS1CapacityContract {
         $calculatedFixtureAggregatePeak -ne $capacityFixtureAggregateHandlePeakWithAuxiliary -or
         $capacityMaximumFinalJsonRecords -gt $capacityHardRootEntryCap -or
         $capacityCalculatedEvidenceBytes -gt $capacityHardEvidenceByteCeiling -or
-        $sampleSentinelBytes.Length -ne 4096 -or
-        $batchSentinelBytes.Length -ne 43018 -or
+        $sampleSentinelBytes.Length -ne 1900 -or
+        $batchSentinelBytes.Length -ne 40068 -or
+        $batchSentinelBytes.Length -gt 43018 -or
         $inventorySentinelBytes.Length -ne 34997 -or
-        $timeoutTailSentinelBytes.Length -ne 45065 -or
+        $timeoutTailSentinelBytes.Length -ne 44311 -or
+        $timeoutTailSentinelBytes.Length -gt 45065 -or
         $capacityAggregateSupervisoryHandleCap -ne (
             2 * ($capacityRetainedIdentityCapPerProcess + $capacityAuxiliaryHandleCapPerProcess)
         )
@@ -855,7 +873,7 @@ function Get-IrS1RecordContractManifest {
         @("command-deadline-{ordinal4}.json", "mrie.ir_s1_command_deadline.v5", "BROKER", "CREATE_ONCE_AFTER_RETAINED_CHILD_READINESS_BINDING"),
         @("command-output-{ordinal4}.json", "mrie.ir_s1_bounded_command_output.v3", "COORDINATOR", "CREATE_ONCE_BEFORE_BOUND_DEADLINE_AFTER_COMMAND_EXIT"),
         @("command-timeout-observed-{ordinal4}.json", "mrie.ir_s1_command_timeout_observed.v5", "BROKER", "CREATE_ONCE_AFTER_TERMINATE_FIRST_BOUNDED_RECONCILIATION"),
-        @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
+        @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_GOVERNED_PREDEADLINE_SAMPLE_BATCH_IN_GLOBAL_HASH_CHAIN"),
         @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
         @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
         @("failure.json", "mrie.ir_s1_boundary_tool_failure.v3", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
@@ -888,9 +906,9 @@ function Get-IrS1RecordContractManifest {
     $compactRecordContractBytes = ConvertTo-CanonicalBytes -Value @($specifications)
     if (
         $specifications.Count -ne 41 -or
-        $compactRecordContractBytes.Length -ne 5076 -or
+        $compactRecordContractBytes.Length -ne 5086 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770"
+            "0F5078AFE82AC62BE9722E7B8D944AC78C62FF976F40AC3E8435E3BEBFA32F2A"
     ) {
         throw "The compact IR-S1 record-contract tuple registry identity is invalid."
     }
@@ -2991,9 +3009,9 @@ if ((Get-Sha256Hex -Bytes (ConvertTo-CanonicalBytes -Value $canonicalRequest)) -
 $expectedRecordContractManifest = Get-IrS1RecordContractManifest
 $expectedRecordContractBytes = ConvertTo-CanonicalBytes -Value $expectedRecordContractManifest
 if (
-    $expectedRecordContractBytes.Length -ne 10847 -or
+    $expectedRecordContractBytes.Length -ne 10857 -or
     (Get-Sha256Hex -Bytes $expectedRecordContractBytes) -cne
-            "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6"
+            "A5E09793ACEC6BB0C9D3E2F0F34A0813E90D28633FF5FF61591B714C08ADE800"
 ) {
         throw "The expanded IR-S1 record-contract manifest identity is invalid."
 }
@@ -5089,6 +5107,24 @@ function Use-DeadlineTransitionPermit {
     if ($finalAdjacentMonotonicTicks -ge [long]$context.DeadlineTicks) {
         $Permit.Consumed = $true
         $script:activeDeadlineTransitionPermit = $null
+        if (
+            $Transition -ceq "ADMIT_CONTINUOUS_BATCH" -and
+            $null -eq $script:pendingBatchAdmission
+        ) {
+            throw "A deadline-crossed batch permit lacks its pending admission."
+        }
+        if ($Transition -ceq "ADMIT_CONTINUOUS_BATCH") {
+            $script:observationState = [pscustomobject]@{
+                CadenceSequence = [int]$script:observationState.CadenceSequence
+                LastObservedTicks = [long]$script:observationState.LastObservedTicks
+                LastAdmissionTicks = [long]$script:observationState.LastAdmissionTicks
+                BatchBuffer = @()
+                DurableBatchSequence = [int]$script:observationState.DurableBatchSequence
+                DurableBatchHash = [string]$script:observationState.DurableBatchHash
+                UncommittedTailDisposition = "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED"
+            }
+            $script:pendingBatchAdmission = $null
+        }
         return New-CommandTimeoutResult `
             -CommandOrdinal ([int]$context.CommandOrdinal) `
             -CommandDeadlineIssuedTicks ([long]$context.IssuedTicks) `
@@ -5147,9 +5183,21 @@ function Write-ContinuousRevalidationBatch {
         [switch]$Partial
     )
 
+    $expectedSamplesPerBatch = if ($scenario -cin @(
+        "batch_flush_deadline_crossing",
+        "monitor_overrun"
+    )) {
+        $fullBatchFixtureSamplesPerBatch
+    }
+    elseif ($scenario -ceq "fast_schedule_capacity_boundary") {
+        $capacityFixtureSamplesPerBatch
+    }
+    else {
+        $capacitySamplesPerBatch
+    }
     $samples = @($script:observationState.BatchBuffer)
     if ($samples.Count -eq 0) { return $null }
-    if ($samples.Count -gt $capacitySamplesPerBatch -or (-not $Partial -and $samples.Count -ne $capacitySamplesPerBatch)) {
+    if ($samples.Count -gt $expectedSamplesPerBatch -or (-not $Partial -and $samples.Count -ne $expectedSamplesPerBatch)) {
         throw "A continuous-revalidation batch has an invalid sample count."
     }
     $commandKey = $CommandOrdinal.ToString()
@@ -5431,7 +5479,7 @@ function Write-ContinuousRevalidationSample {
         scheduled_monotonic_ticks = $ScheduledMonotonicTicks.ToString()
         state = $state
     }
-    if ((ConvertTo-CanonicalBytes -Value $observation).Length -gt 4096) {
+    if ((ConvertTo-CanonicalBytes -Value $observation).Length -gt 1900) {
         throw "A continuous-revalidation observation exceeds its proven byte capacity."
     }
     $successorObservationState = [pscustomobject]@{
@@ -5445,7 +5493,19 @@ function Write-ContinuousRevalidationSample {
     }
     # Publish the complete self-consistent observation successor before any fallible flush.
     $script:observationState = $successorObservationState
-    if ($script:observationState.BatchBuffer.Count -eq $capacitySamplesPerBatch) {
+    $expectedSamplesPerBatch = if ($scenario -cin @(
+        "batch_flush_deadline_crossing",
+        "monitor_overrun"
+    )) {
+        $fullBatchFixtureSamplesPerBatch
+    }
+    elseif ($scenario -ceq "fast_schedule_capacity_boundary") {
+        $capacityFixtureSamplesPerBatch
+    }
+    else {
+        $capacitySamplesPerBatch
+    }
+    if ($script:observationState.BatchBuffer.Count -eq $expectedSamplesPerBatch) {
         $batchResult = Write-ContinuousRevalidationBatch `
             -CommandOrdinal $CommandOrdinal `
             -CommandDeadlineTicks $CommandDeadlineTicks `
@@ -5542,7 +5602,7 @@ function Invoke-SyntheticCapacityBoundarySamples {
             scheduled_monotonic_ticks = $syntheticTicks.ToString()
             state = "MATCH"
         }
-        if ((ConvertTo-CanonicalBytes -Value $syntheticObservation).Length -gt 4096) {
+        if ((ConvertTo-CanonicalBytes -Value $syntheticObservation).Length -gt 1900) {
             throw "A synthetic capacity observation exceeds its canonical byte bound."
         }
         $script:observationState = [pscustomobject]@{
@@ -5554,7 +5614,7 @@ function Invoke-SyntheticCapacityBoundarySamples {
             DurableBatchHash = [string]$prior.DurableBatchHash
             UncommittedTailDisposition = [string]$prior.UncommittedTailDisposition
         }
-        if ($script:observationState.BatchBuffer.Count -eq $capacitySamplesPerBatch) {
+        if ($script:observationState.BatchBuffer.Count -eq $capacityFixtureSamplesPerBatch) {
             $syntheticBatchResult = Write-ContinuousRevalidationBatch `
                 -CommandOrdinal $CommandOrdinal `
                 -CommandDeadlineTicks $CommandDeadlineTicks `
@@ -5562,8 +5622,17 @@ function Invoke-SyntheticCapacityBoundarySamples {
             if ($syntheticBatchResult.Outcome -ceq "TIMEOUT") { return $syntheticBatchResult }
         }
     }
+    if ($script:observationState.BatchBuffer.Count -ne 1) {
+        throw "The deterministic 20-sample fixture did not leave its exact one-sample tail."
+    }
+    $syntheticTailResult = Write-ContinuousRevalidationBatch `
+        -CommandOrdinal $CommandOrdinal `
+        -CommandDeadlineTicks $CommandDeadlineTicks `
+        -CommandDeadlineSha256 $CommandDeadlineSha256 `
+        -Partial
+    if ($syntheticTailResult.Outcome -ceq "TIMEOUT") { return $syntheticTailResult }
     if ($script:observationState.BatchBuffer.Count -ne 0) {
-        throw "The deterministic 20-sample fixture left a partial batch."
+        throw "The deterministic 20-sample fixture did not admit its one-sample tail."
     }
     $capacityReconciliation = Invoke-TerminateFirstBoundedJobReconciliation `
         -ExitCode 410 `
@@ -5612,7 +5681,7 @@ function Invoke-ContinuousChildMonitoring {
     param(
         [Parameter(Mandatory = $true)][int]$CommandOrdinal,
         [Parameter(Mandatory = $true)][string]$StopPath,
-        [AllowNull()][string]$CompletePath,
+        [Parameter(Mandatory = $true)][ValidateNotNullOrEmpty()][string]$CompletePath,
         [Parameter(Mandatory = $true)][long]$CommandDeadlineIssuedTicks,
         [Parameter(Mandatory = $true)][long]$CommandDeadlineTicks,
         [Parameter(Mandatory = $true)][string]$CommandDeadlineSha256,
@@ -5674,21 +5743,6 @@ function Invoke-ContinuousChildMonitoring {
         $intervalDeadlineTicks = Add-CheckedMonotonicTicks `
             -StartTicks $scheduledTicks `
             -DurationTicks $continuousCadenceTicks
-        if (
-            -not $forceDeadlineCrossingDuringTerminalObservation -and
-            $beforeTerminalObservationTicks -ge $intervalDeadlineTicks
-        ) {
-            return (Write-MonitorOverrunEvidence `
-                -CommandOrdinal $CommandOrdinal `
-                -ScheduledMonotonicTicks $scheduledTicks `
-                -ObservedMonotonicTicks $beforeTerminalObservationTicks `
-                -CommandDeadlineIssuedTicks $CommandDeadlineIssuedTicks `
-                -CommandDeadlineTicks $CommandDeadlineTicks `
-                -CommandDeadlineSha256 $CommandDeadlineSha256 `
-                -SampleCount $commandSampleCount `
-                -ObservedTerminalSignal "NONE")
-        }
-
         if ($forceDeadlineCrossingDuringTerminalObservation) {
             while ([System.Diagnostics.Stopwatch]::GetTimestamp() -lt $intervalDeadlineTicks) {
                 Start-Sleep -Milliseconds 1
@@ -5796,13 +5850,14 @@ function Invoke-ContinuousChildMonitoring {
                 -PrecedenceStage "BEFORE_JOB_OBSERVATION"
         }
         $activeProcesses = [MrieIrS1BrokerJob]::Active($jobHandle)
+        $commandCompleteObserved = [System.IO.File]::Exists($CompletePath)
         $observedTerminalSignal = if (-not $coordinatorAlive) {
             "COORDINATOR_LOST"
         }
         elseif ($stopRequested) {
             "STOP_REQUESTED"
         }
-        elseif ($activeProcesses -eq 0) {
+        elseif ($commandCompleteObserved -or $activeProcesses -eq 0) {
             "CHILD_EXITED"
         }
         else {
@@ -5819,7 +5874,7 @@ function Invoke-ContinuousChildMonitoring {
                 -ObservedMonotonicTicks $afterTerminalObservationTicks `
                 -SampleCount $commandSampleCount `
                 -CompetingTerminalSignal $observedTerminalSignal `
-                -PrecedenceStage "AFTER_JOB_OBSERVATION"
+                -PrecedenceStage "AFTER_JOB_AND_COMPLETION_OBSERVATION"
         }
         if ($observedTerminalSignal -ceq "CHILD_EXITED") {
             $beforeExitOutcomeTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()
@@ -5985,7 +6040,7 @@ function Invoke-ContinuousChildMonitoring {
             $scheduledTicks = Add-CheckedMonotonicTicks `
                 -StartTicks $scheduledTicks `
                 -DurationTicks $continuousCadenceTicks
-            if ($ForceOverrunAfterFullBatch -and $commandSampleCount -eq $capacitySamplesPerBatch) {
+            if ($ForceOverrunAfterFullBatch -and $commandSampleCount -eq $fullBatchFixtureSamplesPerBatch) {
                 $forceDeadlineCrossingDuringTerminalObservation = $true
             }
             if ($ForceDeadlineCollisionAfterSecondSample -and $commandSampleCount -eq 2) {
@@ -8089,6 +8144,9 @@ try {
             }
             $script:brokerStage = "COMMAND_COMPLETION_HANDOFF"
             if ($monitorResult.Outcome -ceq "TIMEOUT") {
+                if ($null -ne $script:pendingBatchAdmission) {
+                    throw "A timeout retained a pending batch admission."
+                }
                 if ($script:observationState.BatchBuffer.Count -gt 0) {
                     $script:observationState.UncommittedTailDisposition = "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
                 }
@@ -8130,8 +8188,8 @@ try {
                     $scenario -cne "monitor_overrun" -or
                     -not $monitorOverrunDetected -or
                     $script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED" -or
-                    $monitorResult.SampleCount -ne $capacitySamplesPerBatch -or
-                    $script:observationState.CadenceSequence -ne $capacitySamplesPerBatch -or
+                    $monitorResult.SampleCount -ne $fullBatchFixtureSamplesPerBatch -or
+                    $script:observationState.CadenceSequence -ne $fullBatchFixtureSamplesPerBatch -or
                     $script:observationState.DurableBatchSequence -ne 1 -or
                     $script:observationState.BatchBuffer.Count -ne 0
                 ) {
@@ -8227,9 +8285,6 @@ try {
             if ($scenario -eq "completion_handoff_deadline_crossing") {
                 Wait-UntilIrS1MonotonicTicks `
                     -TargetTicks ([long]$script:activeCommandDeadlineContext.DeadlineTicks)
-            }
-            if ([MrieIrS1BrokerJob]::Active($jobHandle) -ne 0) {
-                throw "The Job Object was not empty between commands."
             }
             if (
                 (Get-FileSha256 -Path $fakeBackendPath -Identity $fakeBackendIdentity) -cne
@@ -8685,7 +8740,7 @@ try {
             $overrunTerminalRecord.command_ordinal -ne $overrunTerminalContext.CommandOrdinal -or
             $overrunTerminalRecord.deadline_precedence_checked -ne $true -or
             $overrunTerminalRecord.fixture_child_terminated -ne $true -or
-            $overrunTerminalRecord.last_admitted_cadence_sequence -ne $capacitySamplesPerBatch -or
+            $overrunTerminalRecord.last_admitted_cadence_sequence -ne $fullBatchFixtureSamplesPerBatch -or
             -not [Int64]::TryParse([string]$overrunTerminalRecord.scheduled_monotonic_ticks, [ref]$overrunScheduledTicks) -or
             -not [Int64]::TryParse([string]$overrunTerminalRecord.missed_interval_deadline_ticks, [ref]$overrunMissedIntervalTicks) -or
             -not [Int64]::TryParse([string]$overrunTerminalRecord.observed_monotonic_ticks, [ref]$overrunObservedTicks) -or

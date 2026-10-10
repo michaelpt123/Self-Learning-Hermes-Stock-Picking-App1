@@ -123,7 +123,9 @@ $continuousCadenceMilliseconds = 500
 $capacityMaximumCommands = 2
 $capacityMaximumSamplesPerCommand = 20
 $capacityMaximumSamplesTotal = 40
-$capacitySamplesPerBatch = 10
+$capacitySamplesPerBatch = 20
+$capacityFixtureSamplesPerBatch = 19
+$fullBatchFixtureSamplesPerBatch = 10
 $capacityMaximumBatchesPerCommand = 2
 $capacityMaximumBatchesTotal = 4
 $capacityFixedPreInventoryRecords = 49
@@ -537,12 +539,26 @@ function Get-IrS1CapacityContract {
             ([decimal]($deadlineTicks - 1L)) / [decimal]$cadenceTicks
         )
     )
-    $maxBatchesPerCommand = [long][System.Math]::Ceiling(
+    $ordinaryMaxBatchesPerCommand = [long][System.Math]::Ceiling(
         [decimal]$maxSamples / [decimal]$capacitySamplesPerBatch
+    )
+    $capacityFixtureMaxBatchesPerCommand = [long][System.Math]::Ceiling(
+        [decimal]$maxSamples / [decimal]$capacityFixtureSamplesPerBatch
+    )
+    $maxBatchesPerCommand = [long][System.Math]::Max(
+        $ordinaryMaxBatchesPerCommand,
+        $capacityFixtureMaxBatchesPerCommand
     )
     if (
         $maxSamples -ne $capacityMaximumSamplesPerCommand -or
-        $maxBatchesPerCommand -ne $capacityMaximumBatchesPerCommand
+        $ordinaryMaxBatchesPerCommand -ne 1 -or
+        $capacityFixtureMaxBatchesPerCommand -ne 2 -or
+        $maxBatchesPerCommand -ne $capacityMaximumBatchesPerCommand -or
+        ($capacitySamplesPerBatch * $continuousCadenceMilliseconds) -ne
+            $commandMaximumDurationMilliseconds -or
+        ($capacityFixtureSamplesPerBatch + 1) -ne $maxSamples -or
+        (2 * $fullBatchFixtureSamplesPerBatch) -ne $maxSamples -or
+        ([long]$capacitySamplesPerBatch * $cadenceTicks) -lt $deadlineTicks
     ) {
         throw "The half-open cadence does not equal the authorized sample and batch capacity."
     }
@@ -599,7 +615,7 @@ function Get-IrS1CapacityContract {
         publication_stages = @("PRE_INVENTORY", "INVENTORY_SEALING", "INVENTORY_SEALED", "TERMINAL_WRITING", "TERMINAL_WRITTEN", "OUTPUT_WRITTEN")
         record_max_bytes = $maxRecordBytes
         retained_identity_cap_per_process = $capacityRetainedIdentityCapPerProcess
-        sample_max_bytes = 4096
+        sample_max_bytes = 1900
         sample_batch_fixed_bytes = 2048
         sample_batch_max_bytes = 43018
         schema = "mrie.ir_s1_capacity_contract.v3"
@@ -703,21 +719,23 @@ function Assert-IrS1CapacityContract {
         throw "The requested evidence capacity is infeasible before acquisition or construction."
     }
     $sampleSentinelBytes = New-IrS1CanonicalCapacitySentinel `
-        -Schema "mrie.ir_s1_continuous_revalidation_sample.v1" -TargetBytes 4096
+        -Schema "mrie.ir_s1_continuous_revalidation_sample.v1" -TargetBytes 1900
     $batchSentinelBytes = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_continuous_revalidation_batch.v2" `
-        -TargetBytes (2048 + ($capacitySamplesPerBatch * $sampleSentinelBytes.Length) + 10)
+        -TargetBytes (2048 + ($capacitySamplesPerBatch * $sampleSentinelBytes.Length) + $capacitySamplesPerBatch)
     $inventorySentinelBytes = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_evidence_inventory.v3" `
         -TargetBytes (1024 + ($capacityMaximumInventoryMembers * 640) + $capacityMaximumInventoryMembers)
     $timeoutTailSentinelBytes = New-IrS1CanonicalCapacitySentinel `
         -Schema "mrie.ir_s1_command_timeout_observed.v5" `
-        -TargetBytes (8192 + (9 * $sampleSentinelBytes.Length) + 9)
+        -TargetBytes (8192 + (($capacitySamplesPerBatch - 1) * $sampleSentinelBytes.Length) + ($capacitySamplesPerBatch - 1))
     if (
-        $sampleSentinelBytes.Length -ne 4096 -or
-        $batchSentinelBytes.Length -ne 43018 -or
+        $sampleSentinelBytes.Length -ne 1900 -or
+        $batchSentinelBytes.Length -ne 40068 -or
+        $batchSentinelBytes.Length -gt 43018 -or
         $inventorySentinelBytes.Length -ne 34997 -or
-        $timeoutTailSentinelBytes.Length -ne 45065
+        $timeoutTailSentinelBytes.Length -ne 44311 -or
+        $timeoutTailSentinelBytes.Length -gt 45065
     ) {
         throw "A canonical worst-case evidence sentinel exceeds its derived byte bound."
     }
@@ -780,7 +798,7 @@ function Get-IrS1RecordContractManifest {
         @("command-deadline-{ordinal4}.json", "mrie.ir_s1_command_deadline.v5", "BROKER", "CREATE_ONCE_AFTER_RETAINED_CHILD_READINESS_BINDING"),
         @("command-output-{ordinal4}.json", "mrie.ir_s1_bounded_command_output.v3", "COORDINATOR", "CREATE_ONCE_BEFORE_BOUND_DEADLINE_AFTER_COMMAND_EXIT"),
         @("command-timeout-observed-{ordinal4}.json", "mrie.ir_s1_command_timeout_observed.v5", "BROKER", "CREATE_ONCE_AFTER_TERMINATE_FIRST_BOUNDED_RECONCILIATION"),
-        @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
+        @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_GOVERNED_PREDEADLINE_SAMPLE_BATCH_IN_GLOBAL_HASH_CHAIN"),
         @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
         @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
         @("failure.json", "mrie.ir_s1_boundary_tool_failure.v3", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
@@ -813,9 +831,9 @@ function Get-IrS1RecordContractManifest {
     $compactRecordContractBytes = ConvertTo-CanonicalBytes -Value @($specifications)
     if (
         $specifications.Count -ne 41 -or
-        $compactRecordContractBytes.Length -ne 5076 -or
+        $compactRecordContractBytes.Length -ne 5086 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770"
+            "0F5078AFE82AC62BE9722E7B8D944AC78C62FF976F40AC3E8435E3BEBFA32F2A"
     ) {
         throw "The compact IR-S1 record-contract tuple registry identity is invalid."
     }
@@ -2571,9 +2589,9 @@ try {
     $recordContractBytes = ConvertTo-CanonicalBytes -Value $recordContractManifest
     $recordContractSha256 = Get-Sha256Hex -Bytes $recordContractBytes
     if (
-        $recordContractBytes.Length -ne 10847 -or
+        $recordContractBytes.Length -ne 10857 -or
         $recordContractSha256 -cne
-            "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6"
+            "A5E09793ACEC6BB0C9D3E2F0F34A0813E90D28633FF5FF61591B714C08ADE800"
     ) {
         throw "The expanded IR-S1 record-contract manifest identity is invalid."
     }
@@ -4370,7 +4388,7 @@ try {
                     $terminalContextOverrun.command_ordinal -eq 1 -and
                     $terminalContextOverrun.deadline_precedence_checked -eq $true -and
                     $terminalContextOverrun.fixture_child_terminated -eq $true -and
-                    $terminalContextOverrun.last_admitted_cadence_sequence -eq $capacitySamplesPerBatch -and
+                    $terminalContextOverrun.last_admitted_cadence_sequence -eq $fullBatchFixtureSamplesPerBatch -and
                     $overrunTimingValid -and
                     $overrunScheduledTicks -gt 0 -and
                     $overrunMissedTicks -eq ($overrunScheduledTicks + [long]$capacityPreflight.Contract.cadence_ticks) -and
