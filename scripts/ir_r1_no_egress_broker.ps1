@@ -3245,6 +3245,7 @@ $script:observationState = [pscustomobject]@{
 $script:continuousBatchCountsByCommand = @{}
 $script:activeCommandDeadlineContext = $null
 $script:activeDeadlineTransitionPermit = $null
+$script:pendingBatchAdmission = $null
 $script:pendingNextCommandBinding = $null
 $script:boundChildProcessIdentities = @()
 $script:lastJobReconciliationReceipt = $null
@@ -4690,6 +4691,17 @@ function Get-RetainedCommandBinding {
         $childReady.process_creation_filetime_utc -cnotmatch "^[0-9]{10,20}$" -or
         $childReady.process_image_path -cne $actualPowerShellRuntimePath
     ) { throw "The command descriptor or suspended-child binding is invalid." }
+    $childIdentityRejectionMessage = "The retained child process identity is stale, replayed, or substituted."
+    $identityWasPreviouslyBound = @(
+        $script:boundChildProcessIdentities | Where-Object {
+            $_.ProcessId -eq [uint32]$childReady.process_id -and
+            $_.ProcessCreationFileTimeUtc -ceq [string]$childReady.process_creation_filetime_utc -and
+            $_.ProcessImagePath -ceq [string]$childReady.process_image_path
+        }
+    ).Count -ne 0
+    if ($identityWasPreviouslyBound) {
+        throw $childIdentityRejectionMessage
+    }
     $childProcessIdentity = [MrieIrS1BrokerJob]::OpenBoundChild($jobHandle, [uint32]$childReady.process_id)
     $childProcessIdentity.RevalidateActiveIdentity()
     if (
@@ -4697,7 +4709,7 @@ function Get-RetainedCommandBinding {
         $childProcessIdentity.ProcessImagePath -cne [string]$childReady.process_image_path -or
         -not $childProcessIdentity.IsInJob($jobHandle) -or
         [MrieIrS1BrokerJob]::Active($jobHandle) -ne 1
-    ) { $childProcessIdentity.Dispose(); throw "The retained child process identity is stale, replayed, or substituted." }
+    ) { $childProcessIdentity.Dispose(); throw $childIdentityRejectionMessage }
     $script:boundChildProcessIdentities += $childProcessIdentity
     $bindingSha256 = Get-Sha256Hex -Bytes (ConvertTo-CanonicalBytes -Value ([ordered]@{
         authorization_payload_sha256 = $payloadSha256
@@ -7681,6 +7693,7 @@ try {
             1
         }
         for ($ordinal = 1; $ordinal -le $commandCount; $ordinal++) {
+            $script:brokerStage = "ORCHESTRATE_REHEARSAL"
             $suffix = $ordinal.ToString("0000")
             Assert-RetainedPathIdentities
             $childReadyPath = Join-Path $stateRoot "child-ready-$suffix.json"

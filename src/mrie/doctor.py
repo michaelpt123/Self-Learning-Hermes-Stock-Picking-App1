@@ -56,108 +56,103 @@ CURRENT_PHASE_SUBSTRING: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
 )
 CURRENT_CANDIDATE_STATUS: Final[str] = (
-    "IR-S1 Replacement Full Candidate 65 — OFFLINE / GOVERNED_LIFECYCLE / "
+    "IR-S1 Replacement Full Candidate 66 — OFFLINE / GOVERNED_LIFECYCLE / "
     "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
 )
 
 CURRENT_CANDIDATE_CONTROL_ANCHOR: Final[str] = (
-    "**Current correction candidate:** Candidate 65 is governed exclusively by the sole "
+    "**Current correction candidate:** Candidate 66 is governed exclusively by the sole "
     "lifecycle marker below. Candidate 63, Candidate 61, Candidate 58, Candidate 54, Candidate "
-    "52, Candidate 51, and Candidate 50 are rejected and must never be executed. Candidate 64, "
-    "Candidate 62, Candidate 60, Candidate 59, Candidate 57, Candidate 56, Candidate 55, and "
-    "Candidate 53 are retired from execution and must not be rerun. No Tier 1 authority exists."
+    "52, Candidate 51, and Candidate 50 are rejected and must never be executed. Candidate 65, "
+    "Candidate 64, Candidate 62, Candidate 60, Candidate 59, Candidate 57, Candidate 56, Candidate "
+    "55, and Candidate 53 are retired from execution and must not be rerun. No Tier 1 authority "
+    "exists."
 )
 
-CURRENT_CANDIDATE_ACTIVE_TOKEN: Final[str] = "CANDIDATE_65_GOVERNED_LIFECYCLE"
+CURRENT_CANDIDATE_ACTIVE_TOKEN: Final[str] = "CANDIDATE_66_GOVERNED_LIFECYCLE"
 CURRENT_CANDIDATE_ACTIVE_ANCHOR: Final[str] = (
     "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic "
-    "Proof` — `ACTIVE / CANDIDATE_65_GOVERNED_LIFECYCLE`. Historical candidate dispositions "
-    "are preserved in the checkpoint record below. Candidate 65's current review, acceptance, "
+    "Proof` — `ACTIVE / CANDIDATE_66_GOVERNED_LIFECYCLE`. Historical candidate dispositions "
+    "are preserved in the checkpoint record below. Candidate 66's current review, acceptance, "
     "authorization, execution, and post-execution-review state is carried only by the sole "
     "lifecycle line below. This checkpoint creates no live-egress, real-firewall, elevation, "
     "host-security, or Tier 1 authority."
 )
 
 CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR: Final[str] = (
-    "**Candidate 65 bounded offline correction authorization:** On October 10, 2026, after "
-    "Candidate 64's exact failed execution outcome and the bounded Candidate 65 correction action "
-    "were stated, the user stated exactly: \"continue\". Under Rule 8 and the user's stated "
-    "preference for context-bound continuation, this reply authorizes only "
-    "recording Candidate 64's immutable outcome; admitting its exact twelfth aggregate; giving "
-    "atomic-final completion evidence precedence over cadence overrun; removing the stale between-"
-    "command global Job Object zero assertion while preserving terminate-first capacity "
-    "convergence; correcting the delayed-permit, runtime-AST, isolated-helper, and exact remaining-"
-    "corpus oracles; generalizing the continuous-batch record disposition to governed predeadline "
-    "sample batches and repinning its compact and expanded registries; making runtime-AST ordering "
-    "deterministic over equal offsets and CRLF/LF text; binding continuous evidence to "
-    "nondecreasing command ordinals, exact per-command sample progression, and a scenario-derived "
-    "maximum of one batch per command outside the exact two-batch 19+1 capacity fixture; "
-    "normalizing final-adjacent pending-batch deadline crossings to zero-tail non-admission before "
-    "cadence or durable-chain advancement and failing closed on residual pending admission; "
-    "separating the ordinary 20-sample batching boundary from a deterministic 19+1 capacity fixture "
-    "and the two exact ten-sample fixtures; tightening the sample proof cap "
-    "to 1,900 bytes while preserving unchanged "
-    "hard evidence ceilings, timing policy, selector and command inventories, aggregate totals, "
-    "and atomic-publication semantics; adding Candidate 64's fixed outcome anchor; rotating the "
-    "governed lifecycle to Candidate 65; repinning exact identities, fingerprints, the normalized "
-    "phase template, and the ordered manifest; static/parser-only verification; Candidate 65 exact "
-    "freeze; governance and timeline recording; and the evidence commit. It creates no acceptance, "
-    "test, gate, Doctor, compiler or embedded-C# compilation, entry path, harness, coordinator, "
-    "broker, child, candidate execution, network/source, protected-data, `M:`, dependency/"
-    "environment, elevation, real host-security, later-checkpoint, or Tier 1 authority."
+    "**Candidate 66 bounded offline correction authorization:** On October 10, 2026, after the "
+    "exact Tier 3 Candidate 66 action was stated against clean `main` at "
+    "`6070d442e28868a4a2b01f1b6b89c65f44e290c6`, the user stated exactly: \"continue\". Under Rule "
+    "8 and the user's stated preference for context-bound continuation, this reply authorizes only "
+    "correcting Candidate 65's two P1 production findings and two P2 static-oracle findings; "
+    "recording Candidate 65's immutable outcome and exact thirteenth aggregate; preserving all "
+    "thirteen aggregates and every unaffected contract; rotating the governed lifecycle to "
+    "Candidate 66; repinning exact identities, fingerprints, the normalized phase template, and "
+    "the ordered manifest; static/parser-only verification; Candidate 66 exact freeze; governance "
+    "and timeline recording; fresh independent exact-byte review; and one project-local evidence "
+    "commit. It creates no acceptance, test, gate, Doctor, project-script, compiler or embedded-C# "
+    "compilation, entry path, harness, coordinator, broker, child, candidate execution, network/"
+    "source, live raw/private or `M:` access, dependency/environment change, elevation, real host-"
+    "security, later-checkpoint, or Tier 1 authority."
 )
 
 CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR: Final[str] = (
-    "**Latest offline freeze:** Candidate 65's exact nine-file identity table, ordered compact "
-    "manifest, whole-document template digest, Candidate 64 failed execution outcome and exact "
-    "twelfth aggregate, Candidate 63 independent review rejection, Candidate 62 failed execution "
-    "outcome, and all earlier fixed outcomes are preserved. Candidate 65 gives an atomic final "
-    "`command-complete-NNNN.json` observation completed-child precedence over cadence overrun while "
-    "retaining downstream strict evidence validation; removes the stale global Job Object zero "
-    "sample after terminate-first capacity convergence; updates the delayed-permit oracle to "
-    "`FINAL_ADJACENT_CONSUMPTION`; makes the auxiliary runtime-AST traversal deterministic by "
-    "start/end offsets and CRLF/LF-normalized exact text; closes the isolated security harness over "
-    "`Get-IrS1OrdinalIndexAfter`; replaces the exact-contract selector's stale remaining-corpus "
-    "byte oracle; generalizes the production continuous-batch disposition from ten-sample wording "
-    "to governed predeadline sample batches and repins its 5,086-byte compact / 10,857-byte "
-    "expanded record-contract registries; binds continuous evidence to nondecreasing command ordinals, exact per-command "
-    "sample progression, and scenario-derived per-command batch maxima of one outside the exact "
-    "two-batch 19+1 capacity fixture; and separates the ordinary 20-sample batch "
-    "target, deterministic 19+1 capacity fixture, and two exact ten-sample adversarial fixtures, "
-    "with a 1,900-byte sample cap and derived 40,068-byte full ordinary batch / 44,311-byte maximum "
-    "ordinary tail below the unchanged 43,018 / 45,065 hard "
-    "ceilings. Candidate 64's post-attempt evidence establishes that synchronous durable batch "
-    "publication—not ordinary monitoring itself—crossed the next cadence boundary for the hung-"
-    "command case; the 20-sample ordinary boundary exactly matches the unchanged 500-millisecond "
-    "cadence and ten-second deadline, prevents any full-batch flush before the final predeadline "
-    "sample, and routes every post-write or final-adjacent deadline-crossing flush to a zero-tail "
-    "`FLUSH_CROSSED_DEADLINE_NOT_ADMITTED` timeout before cadence or durable-chain advancement, "
-    "with the outer timeout path failing closed on residual pending admission, while the 19+1 "
-    "capacity fixture preserves two batches per command and four batches total. Candidate 64's "
-    "exact 48-root / 1,284-file / 4,680,274-byte aggregate, "
-    "284,549-byte manifest SHA-256 "
-    "`F74FB67E039B928B57FAE62EABC06F8FC403138CB770B3B20208228C4130DD0F`, 30 terminal / 18 failure "
-    "/ zero incomplete split, 26 output-present / four intentional output-absent split, and seven "
+    "**Latest offline freeze:** Candidate 66's exact nine-file identity table, ordered compact "
+    "manifest, whole-document template digest, Candidate 65 failed execution outcome and exact "
+    "thirteenth aggregate, Candidate 64 failed execution outcome, Candidate 63 independent review "
+    "rejection, and all earlier fixed outcomes are preserved. Candidate 66 initializes the global "
+    "pending-batch admission state before any timeout handoff can read it; resets the broker stage "
+    "to `ORCHESTRATE_REHEARSAL` at the start of every command iteration; rejects an exact previously "
+    "retained child process identity before any native process open while preserving the post-open "
+    "substitution race check and the single canonical stale/replayed/substituted diagnostic; "
+    "updates the behavioral mutation to the current completed-child-precedence branch; and includes "
+    "`command_sample_counts[command_ordinal]` in the exact AST Store inventory. Matching production, "
+    "security, direct adversarial, embedded adversarial, ordering, occurrence-count, and negative-"
+    "mutation mirrors bind those four corrections without adding a selector or changing the 37/81 "
+    "command inventories. Candidate 65's exact 48-root / 1,345-file / 4,826,860-byte aggregate, "
+    "297,613-byte manifest SHA-256 "
+    "`CB999660100026E5702B72B289CA728E831A10B8D47B6D48D0FDAB9417AF6F9D`, 36 terminal / 12 failure "
+    "/ zero incomplete split, 32 output-present / four intentional output-absent split, and seven "
     "expected bounded-containment roots are admitted without rewriting the immutable outcome. "
     "Failure schema v3, terminal schema v8, their exact field registries, source fingerprints, "
     "bounded structured diagnostics, finite failure stages, canonical stderr, retained pre-read "
     "inventory, recursive reconciliation, the 228/236/240 path-capacity chain, same-directory "
     "staged publication with durable flush and no-replace write-through atomic move, strict final "
-    "read retention, complete shared-writer removal, the unchanged 68-selector inventory, 37/81 "
-    "command inventories, seven-state lifecycle contract, complete `phase.current` semantics, and "
-    "all twelve exact preserved aggregates totaling 538 roots / 9,495 files / 33,697,381 bytes are "
-    "preserved in [`manifests/ir_s1_replacement_full_candidate_65_static_freeze.md`](manifests/"
-    "ir_s1_replacement_full_candidate_65_static_freeze.md). Its production Doctor binds the "
-    "complete canonical phase-document bytes after replacing only the sole exact lifecycle line "
-    "with one fixed placeholder, rejects the obsolete dynamic `Latest reviewed candidate`, "
-    "`Latest static-review outcome`, `Latest execution outcome`, and `Status date` labels, and "
-    "verifies the exact current-candidate semantic line inventory for every pre-execution and "
-    "terminal state. To avoid a circular identity dependency, this self-bound phase document "
-    "intentionally does not duplicate Candidate 65's candidate-manifest digest; the exact manifest "
-    "bytes and SHA-256 remain frozen in the linked record. Current state is governed exclusively "
-    "by the sole lifecycle line above. Candidates 63 and 61 are rejected and must never execute; "
-    "Candidates 64, 62, 60, 59, 57, 56, 55, 53, 49, and 43 remain retired and must never rerun; "
-    "all twelve preserved failed-attempt evidence aggregates remain exact."
+    "read retention, complete shared-writer removal, the unchanged 68-selector inventory, full "
+    "branch-enabled 90-percent coverage with no omissions, seven-state lifecycle contract, complete "
+    "`phase.current` semantics, and all thirteen exact preserved aggregates totaling 586 roots / "
+    "10,840 files / 38,524,241 bytes are preserved in [`manifests/ir_s1_replacement_full_"
+    "candidate_66_static_freeze.md`](manifests/ir_s1_replacement_full_candidate_66_static_freeze.md). "
+    "Its production Doctor binds the complete canonical phase-document bytes after replacing only "
+    "the sole exact lifecycle line with one fixed placeholder, rejects the obsolete dynamic `Latest "
+    "reviewed candidate`, `Latest static-review outcome`, `Latest execution outcome`, and `Status "
+    "date` labels, and verifies the exact current-candidate semantic line inventory for every pre-"
+    "execution and terminal state. To avoid a circular identity dependency, this self-bound phase "
+    "document intentionally does not duplicate Candidate 66's candidate-manifest digest; the exact "
+    "manifest bytes and SHA-256 remain frozen in the linked record. Current state is governed "
+    "exclusively by the sole lifecycle line above. Candidates 63 and 61 are rejected and must never "
+    "execute; Candidates 65, 64, 62, 60, 59, 57, 56, 55, 53, 49, and 43 remain retired and must "
+    "never rerun; all thirteen preserved failed-attempt evidence aggregates remain exact."
+)
+
+CURRENT_CANDIDATE_65_OUTCOME_ANCHOR: Final[str] = (
+    "**Candidate 65 execution outcome:** Candidate 65 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED "
+    "/ RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED / "
+    "NO_TIER_1_AUTHORITY`. Its sole exact command ran once against accepted candidate commit "
+    "`52c761a5ab67256c1a3a9882ced3e49cd155f059` from authorization commit "
+    "`0c9ca6cc728ca4b045f03d0404f4666d4c7c81ec` and exited 1 after 1,218.2 seconds. Initial "
+    "security and the dependency check passed; the exact 68-selector focused gate returned 61 "
+    "passed and 7 failed in 1,051.07 seconds, then `scripts/check.ps1` stopped at line 161. The "
+    "reconciled result is two confirmed P1 classes, two confirmed P2 classes, zero observed P3 "
+    "findings, and downstream `DATA_INSUFFICIENT`. The attempt created a distinct exact 48-root / "
+    "1,345-file / 4,826,860-byte aggregate whose 297,613-byte recursive compact manifest has SHA-"
+    "256 `CB999660100026E5702B72B289CA728E831A10B8D47B6D48D0FDAB9417AF6F9D`; exactly 36 roots "
+    "contain valid narrow terminals, 12 contain durable failure records, zero are incomplete, 32 "
+    "have output manifests, and four intentional parent-loss roots do not. All thirteen aggregates "
+    "total 586 roots / 10,840 files / 38,524,241 bytes. Exact evidence is in [`manifests/ir_s1_"
+    "replacement_full_candidate_65_execution_outcome.md`](manifests/ir_s1_replacement_full_"
+    "candidate_65_execution_outcome.md). Candidate 65's one-attempt authority is exercised and "
+    "closed; no Tier 1 authority was created or consumed."
 )
 
 CURRENT_CANDIDATE_64_OUTCOME_ANCHOR: Final[str] = (
@@ -615,50 +610,50 @@ CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS: Final[tuple[str, ...]] = (
     "**Status date:**",
 )
 CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER: Final[str] = (
-    "**Candidate 65 lifecycle:** `<GOVERNED_CANDIDATE_65_LIFECYCLE_PLACEHOLDER>`."
+    "**Candidate 66 lifecycle:** `<GOVERNED_CANDIDATE_66_LIFECYCLE_PLACEHOLDER>`."
 )
-CURRENT_PHASE_TEMPLATE_BYTES: Final[int] = 229_978
+CURRENT_PHASE_TEMPLATE_BYTES: Final[int] = 231_517
 CURRENT_PHASE_TEMPLATE_SHA256: Final[str] = (
-    "979EF1F35C49D5DCBAFC9B034B18207501C790615494B2DDC687E8252F30039E"
+    "CA2792A16A2EDA5DD345E02C14375D71919CB11CC6AD7445748256C56542D010"
 )
 CURRENT_CANDIDATE_LIFECYCLE_ANCHORS: Final[tuple[tuple[str, str], ...]] = (
     (
         "PENDING_FRESH_INDEPENDENT_REVIEW",
-        "**Candidate 65 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
+        "**Candidate 66 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
         "NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`.",
     ),
     (
         "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
-        "**Candidate 65 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "**Candidate 66 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
         "UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY`.",
     ),
     (
         "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
-        "**Candidate 65 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
+        "**Candidate 66 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
         "SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / "
         "EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`.",
     ),
     (
         "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
-        "**Candidate 65 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_PENDING_FRESH_"
+        "**Candidate 66 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_PENDING_FRESH_"
         "INDEPENDENT_REVIEW / ONE_ATTEMPT_EXERCISED_AND_CLOSED / NOT_EXECUTABLE / "
         "NO_TIER_1_AUTHORITY`.",
     ),
     (
         "EXECUTION_FAILED_RETIRED",
-        "**Candidate 65 lifecycle:** `EXECUTION_FAILED / NOT_RUNTIME_APPROVED / "
+        "**Candidate 66 lifecycle:** `EXECUTION_FAILED / NOT_RUNTIME_APPROVED / "
         "RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED / "
         "NO_TIER_1_AUTHORITY`.",
     ),
     (
         "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
-        "**Candidate 65 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_REJECTED / "
+        "**Candidate 66 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_REJECTED / "
         "NOT_RUNTIME_APPROVED / RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / "
         "ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`.",
     ),
     (
         "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
-        "**Candidate 65 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_INDEPENDENTLY_"
+        "**Candidate 66 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_INDEPENDENTLY_"
         "APPROVED / EXPLICITLY_ACCEPTED / OFFLINE_PROOF_COMPLETE / "
         "ONE_ATTEMPT_EXERCISED_AND_CLOSED / NOT_EXECUTABLE / NO_TIER_1_AUTHORITY`.",
     ),
@@ -792,13 +787,14 @@ def _current_candidate_semantics_are_consistent(
     current_phase_text: str,
     lifecycle_anchor: str,
 ) -> bool:
-    """Require the complete Candidate 65 document to express one coherent current state."""
+    """Require the complete Candidate 66 document to express one coherent current state."""
     lines = current_phase_text.splitlines()
     required_non_lifecycle_lines = (
         CURRENT_CANDIDATE_CONTROL_ANCHOR,
         CURRENT_CANDIDATE_ACTIVE_ANCHOR,
         CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
         CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
+        CURRENT_CANDIDATE_65_OUTCOME_ANCHOR,
         CURRENT_CANDIDATE_64_OUTCOME_ANCHOR,
         CURRENT_CANDIDATE_63_REJECTION_ANCHOR,
         CURRENT_CANDIDATE_62_OUTCOME_ANCHOR,
@@ -829,8 +825,8 @@ def _current_candidate_semantics_are_consistent(
         return False
     if any(label in current_phase_text for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS):
         return False
-    candidate_65_line = re.compile(r"candidate(?:[\t ]|\u00a0)+65", re.IGNORECASE)
-    actual_candidate_lines = [line for line in lines if candidate_65_line.search(line)]
+    candidate_66_line = re.compile(r"candidate(?:[\t ]|\u00a0)+66", re.IGNORECASE)
+    actual_candidate_lines = [line for line in lines if candidate_66_line.search(line)]
     expected_candidate_lines = [
         CURRENT_CANDIDATE_CONTROL_ANCHOR,
         CURRENT_CANDIDATE_ACTIVE_ANCHOR,
@@ -842,7 +838,7 @@ def _current_candidate_semantics_are_consistent(
 
 
 def _current_candidate_lifecycle_state(current_phase_text: str) -> str | None:
-    """Return the Candidate 65 state only for exact bytes and coherent whole-document facts."""
+    """Return the Candidate 66 state only for exact bytes and coherent whole-document facts."""
     matched = [
         (state, anchor)
         for state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
@@ -1656,8 +1652,9 @@ def collect_checks(
         candidate_lifecycle_state = _current_candidate_lifecycle_state(current_phase_text)
         phase_current = candidate_lifecycle_state is not None
         phase_failure = (
-            "CURRENT_PHASE.md does not match the exact Candidate 65 whole-document lifecycle-"
-            "normalized template with fixed Candidate 64 execution-outcome, Candidate 63 "
+            "CURRENT_PHASE.md does not match the exact Candidate 66 whole-document lifecycle-"
+            "normalized template with fixed Candidate 65 and Candidate 64 execution-outcome, "
+            "Candidate 63 "
             "rejection, Candidate 62 execution-"
             "outcome, Candidate 61 "
             "rejection, Candidate 60 execution-outcome and Candidate "

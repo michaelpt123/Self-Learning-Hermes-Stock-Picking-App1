@@ -6925,3 +6925,50 @@ This file is append-only after its initial creation. Future entries may add veri
   separately recorded one-attempt decision before any execution.
 - Exact terminal evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_65_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_65_execution_outcome.md).
+
+## October 10, 2026 — Candidate 66 bounded correction and unexecuted static-freeze preparation
+
+- After the assistant presented exactly one Tier 3 action—a Candidate 66
+  bounded offline correction based on clean `main` at
+  `6070d442e28868a4a2b01f1b6b89c65f44e290c6`, limited to Candidate 65's
+  two P1 and two P2 findings, Candidate 66 lifecycle/freeze documentation,
+  static/parser-only verification, fresh independent exact-byte review, and
+  one project-local commit—the user replied exactly `continue`. Under
+  Operating Model Rule 8, that reply authorized only that action. It granted
+  no acceptance, execution, network, live-data, host, or Tier 1 authority.
+- Candidate 66 initializes `$script:pendingBatchAdmission` in global broker
+  state and resets `$script:brokerStage` to `ORCHESTRATE_REHEARSAL` at the
+  beginning of every command, closing the two production-state defects
+  exposed by Candidate 65's focused gate.
+- Child-identity replay is rejected against the retained bound-identity set
+  before `OpenBoundChild`, with process ID, creation file time, and image path
+  all bound. The existing post-open identity comparison remains as the race-
+  detection barrier, and both paths use one canonical stale/replayed/
+  substituted diagnostic.
+- The two stale static oracles are corrected: the behavioral mutation targets
+  the complete combined branch
+  `elseif ($commandCompleteObserved -or $activeProcesses -eq 0)`, and the
+  exact AST Store inventory includes
+  `command_sample_counts[command_ordinal]`.
+- Candidate 65's evidence remains immutable and separately classified: 48
+  roots / 1,345 files / 4,826,860 bytes, with a 297,613-byte recursive compact
+  manifest at SHA-256
+  `CB999660100026E5702B72B289CA728E831A10B8D47B6D48D0FDAB9417AF6F9D`.
+  All thirteen aggregates remain 586 roots / 10,840 files / 38,524,241
+  evidence bytes. Candidate 66 does not delete, rewrite, merge, or reinterpret
+  any aggregate.
+- Candidate 66 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Its exact final commit, tree,
+  nine-file identities, compact-manifest digest, and normalized-phase identity
+  are intentionally not asserted in this preparation entry; only the
+  completed freeze and eventual exact commit may govern those values. The
+  freeze record is
+  [`../manifests/ir_s1_replacement_full_candidate_66_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_66_static_freeze.md).
+- Preparation is confined to project-local source, tests, governance, exact
+  byte/hash reconciliation, and static/parser-only checks. No test, Doctor,
+  project script, gate, entry path, harness, coordinator, broker, child,
+  Candidate 66 behavior, embedded C# compilation, network/source contact,
+  live raw/private access, dependency or environment change, `M:` access,
+  elevation, real host-security action, later-checkpoint action, brokerage
+  action, recommendation, order, or trade occurred. No Tier 1 authority was
+  created or consumed.
