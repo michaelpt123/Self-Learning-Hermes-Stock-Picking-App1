@@ -37,6 +37,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_60_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_61_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_62_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_63_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -797,15 +798,15 @@ EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
         242614,
-        "980EA233D87E977F2AB015340E677FD247CB29FAC51B081462476FE917DEA33E",
+        "5F1A2C6BE24A7BC22A6B264C41FA72F5B2A1D61B15C0EF8A2C11DAA39CBEB594",
     ),
     "scripts/ir_r1_no_egress_broker.ps1": (
         432463,
-        "BDACD93FB1FCCA6B1FEBFF722FB61C1E3DA401E2189FE882CC0A43CD2C4D35A4",
+        "747B00AA9EFABEAC14D699B36B0298A418F738947629FFA67EC950666B0BEF65",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
         408251,
-        "17014D1BE158F53B19FB42FED9F4525EBB002C20AEAE2DDDCE84CBB977D49D0B",
+        "63593590F5276A88A924D55DA20F86A849F25B4C2AB392B5C4F863EE870834DB",
     ),
 }
 
@@ -1071,7 +1072,7 @@ if (-not [System.IO.File]::Exists($brokerInterpreterPath)) {
 if (-not [System.IO.File]::Exists($syntheticChildPath)) {
     throw "The exact synthetic-child executable is unavailable."
 }
-    """
+"""
     start_marker_is_sole = coordinator_source.count(start_marker) == 1
     end_marker_is_sole = coordinator_source.count(end_marker) == 1
     start_marker_index = coordinator_source.find(start_marker)
@@ -1133,7 +1134,7 @@ def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     if len(source_bytes) != 408251:
         return False
     if hashlib.sha256(source_bytes).hexdigest().upper() != (
-        "17014D1BE158F53B19FB42FED9F4525EBB002C20AEAE2DDDCE84CBB977D49D0B"
+        "63593590F5276A88A924D55DA20F86A849F25B4C2AB392B5C4F863EE870834DB"
     ):
         return False
     try:
@@ -2989,7 +2990,7 @@ def _assert_output_manifest(state_root: Path, captured_stdout: bytes) -> None:
     expanded_contract = _canonical_bytes(_record_contract_manifest())
     expanded_sha256 = hashlib.sha256(expanded_contract).hexdigest().upper()
     assert len(expanded_contract) == 10847
-    assert expanded_sha256 == 'D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB'
+    assert expanded_sha256 == '2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6'
     assert expanded_sha256 != '0F579F4BEFF6A1D83EAF830851E591AA9C77302ED02BBE50B392927F16B96825'
     timeout_registry = _canonical_bytes(list(TIMEOUT_SCENARIO_REGISTRY))
     assert len(timeout_registry) == 276
@@ -3518,7 +3519,7 @@ def test_entry_surface_is_rehearsal_only_and_contains_no_forbidden_operation() -
     for source in (coordinator, broker):
         assert "$compactRecordContractBytes.Length -ne 5076" in source
         assert "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770" in source
-        assert "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB" in source
+        assert "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6" in source
         assert "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E" not in source
         assert "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9" not in source
     assert "$recordContractBytes.Length -ne 10847" in coordinator
@@ -4919,7 +4920,7 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
             if len(actual_remaining_source_bytes) != 158706:
                 return False
             if hashlib.sha256(actual_remaining_source_bytes).hexdigest().upper() != (
-                "1C7B11E002CCDF3572F8A419C070FF25F10723F2BA9417011ED954DABF85D85F"
+                "58A8D0ACEB54F8001762721264E18163EEA7B0CA9C3229B3ADAE10FD77DA0554"
             ):
                 return False
             continue
@@ -6981,7 +6982,7 @@ def _candidate55_boundary_pre_read_inventory_is_exact(security_source: str) -> b
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "1DCC75D84633E30522358A93D9111230B7A07CF57845FB1503901DE803F4CD49"
+        "F8977774C9820B9313AB49A189DBCB0B0DAAD62BDFC173953F8A404222710E49"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -7059,7 +7060,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     except (AssertionError, ValueError):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "BBB33924E1728A265BD8B554FDD06DF94D5CD1BC553D946AE4FE0A8BC631387D"
+        "324C948325937C6D08360A709F3C2BCB4094DCC8606B420B4422B2AE705D4562"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -12146,7 +12147,7 @@ pytest_generate_tests = _skip_parent_death_generation
     ).encode("utf-8")
     assert len(expanded_bytes) == 10847
     assert hashlib.sha256(expanded_bytes).hexdigest().upper() == (
-        "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB"
+        "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6"
     )
     timeout_registry_bytes = json.dumps(
         ast.literal_eval(assignments["TIMEOUT_SCENARIO_REGISTRY"]),
@@ -12232,7 +12233,7 @@ pytest_generate_tests = _skip_parent_death_generation
     assert canonical_serializer(broker_source) == reviewed_serializer
     for frozen_identity in (
         "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770",
-        "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB",
+        "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6",
         "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052",
         "3FE47A16E98B80D71BA6C411E9E047ED0FD9FC83281AC41C87282548492AB9CB",
         "268B5A944654103A3FFCA3D9BCA466C55F79828A8E2B6F4D71665933F9C6EC55",
@@ -12863,6 +12864,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_63_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_62_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
@@ -12911,7 +12913,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 62 execution-outcome, Candidate 61 "\n'
+        '"normalized template with fixed Candidate 63 rejection, Candidate 62 execution-"\n'
+        '            "outcome, Candidate 61 "\n'
         '            "rejection, Candidate 60 execution-outcome and Candidate "\n'
         '            "59 execution-outcome, Candidate 58 "' in doctor_source
     )
@@ -12938,6 +12941,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_63_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_62_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
@@ -12950,7 +12954,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 63 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 64 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

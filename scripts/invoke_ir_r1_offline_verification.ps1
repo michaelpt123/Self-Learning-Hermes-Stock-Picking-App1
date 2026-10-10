@@ -2573,7 +2573,7 @@ try {
     if (
         $recordContractBytes.Length -ne 10847 -or
         $recordContractSha256 -cne
-            "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB"
+            "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6"
     ) {
         throw "The expanded IR-S1 record-contract manifest identity is invalid."
     }

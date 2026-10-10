@@ -4974,7 +4974,7 @@ def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None
     expanded_contract = _canonical_bytes(_record_contract_manifest())
     expanded_sha256 = hashlib.sha256(expanded_contract).hexdigest().upper()
     assert len(expanded_contract) == 10_847
-    assert expanded_sha256 == "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB"
+    assert expanded_sha256 == "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6"
     assert expanded_sha256 != "0F579F4BEFF6A1D83EAF830851E591AA9C77302ED02BBE50B392927F16B96825"
 
     timeout_registry = _canonical_bytes(list(TIMEOUT_SCENARIO_REGISTRY))
@@ -6058,7 +6058,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     for source in (coordinator, broker):
         assert "$compactRecordContractBytes.Length -ne 5076" in source
         assert "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770" in source
-        assert "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB" in source
+        assert "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6" in source
         assert "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E" not in source
         assert "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9" not in source
     assert "$recordContractBytes.Length -ne 10847" in coordinator

@@ -6499,3 +6499,72 @@ This file is append-only after its initial creation. Future entries may add veri
   authority.
 - Exact preparation evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_63_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_63_static_freeze.md).
+
+## October 10, 2026 — Candidate 63 independently rejected before execution
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation reviewed exact commit
+  `ab962efbe6f206299cc062f0decc8bb02ff805ab`, parent
+  `f5ecf2b236bdb40d23cc18b6ca584ad15cb2c9d9`, tree
+  `8376c2a108639418547d5d66d1104fc92dd853a1`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `FCE5E0E7127B4943608F2109349A2008B2DB5514B3D6C1F901D12263CA849EF0`.
+- The reconciled verdict is `REJECT / ONE_P1 / ONE_P2 / ZERO_P3`. The P1 is
+  the insertion-order expanded record-contract digest
+  `D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB`
+  frozen around canonical sorted-key serialization. Both production
+  preflights and the mandatory exact-contract regression would reject the
+  actual canonical 10,847-byte digest
+  `2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6`.
+- The P2 is four unintended literal spaces before the raw-string closing
+  delimiter in the decomposed runtime-path oracle. The expected value became
+  1,391 bytes while the exact production slice remained 1,387 bytes, so the
+  mandatory `guard.extracted_text` assertion was false despite the exact
+  8,389-byte reviewed prefix remaining intact.
+- All other reviewed lifecycle, Candidate 62 correction, publication,
+  retention, path, selector, command, coverage, aggregate, Git, timeline, and
+  residue evidence reconciled. Candidate 63 was not tested or executed.
+- Candidate 63 is `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED`. It grants no acceptance, execution, network/source,
+  live raw/private, `M:`, host-security, later-checkpoint, or Tier 1 authority.
+- Exact rejection evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_63_rejection.md`](../manifests/ir_s1_replacement_full_candidate_63_rejection.md).
+
+## October 10, 2026 — Candidate 64 exact static freeze prepared pending fresh independent review
+
+- Candidate 64 changes only Candidate 63's two findings: all ten active
+  expanded-manifest pins now use canonical digest
+  `2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6`,
+  and the sole runtime-path raw-literal closer is dedented by exactly four
+  spaces. The corrected expected and production slices are ordinally equal at
+  1,387 bytes and SHA-256
+  `D64B6075D9FA6F7A50713B5562474CD32058301E3BCB8C96D20970E8FA67A71E`.
+- The exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `0ED63735E5F68BDF0E3E5EB60E6EF114FFE0CBA1F25D8A4AB9D44B1B6987CBE7`.
+  The normalized complete phase template is 225,740 bytes at SHA-256
+  `9C426B1C320D1A319901EEF1FEFC78972BD86D2718E6EBD837D93294F48C01EE`;
+  all seven lifecycle substitutions reconcile and preserve exactly five
+  Candidate 64 semantic lines.
+- Independent static reconstruction matched the 1,514-byte lifecycle map,
+  35,593-byte semantic contract, 185,336-byte security helper, unchanged
+  8,389-byte runtime prefix, 158,706-byte deadline source, both record
+  contracts, all six registries, 68 selectors, 37/81 command inventories,
+  coverage/no-omit policy, atomic predicates, mutation bounds, and the exact
+  228/236/240 path chain.
+- Candidate 46's same-directory exclusive `.pending` publication, durable
+  flush and writer close, no-replace `MOVEFILE_WRITE_THROUGH`, strict final
+  retention, and complete shared-writer removal remain unchanged. All eleven
+  preserved aggregates remain exact and disjoint at 490 roots / 8,211 files /
+  29,017,107 evidence bytes.
+- Preparation used exact hashing, static text and canonical-JSON
+  reconciliation, Windows PowerShell parser-only validation, Git whitespace
+  review, and targeted residue inspection. No test, gate, Doctor, project
+  script, entry path, harness, coordinator, broker, child, Candidate 64
+  behavior, or embedded C# compiler ran.
+- Candidate 64 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. The next bounded action is a
+  fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review of its
+  final evidence commit. The freeze grants no acceptance, execution,
+  network/source, live raw/private, `M:`, host-security, or Tier 1 authority.
+- Exact preparation evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_64_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_64_static_freeze.md).

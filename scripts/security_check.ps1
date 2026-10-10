@@ -170,17 +170,17 @@ function Test-IrS1EntryContracts {
         @{
             Path = Join-Path $projectRoot "scripts\invoke_ir_r1_offline_verification.ps1"
             ByteCount = [long]242614
-            Sha256 = "980EA233D87E977F2AB015340E677FD247CB29FAC51B081462476FE917DEA33E"
+            Sha256 = "5F1A2C6BE24A7BC22A6B264C41FA72F5B2A1D61B15C0EF8A2C11DAA39CBEB594"
         },
         @{
             Path = Join-Path $projectRoot "scripts\ir_r1_no_egress_broker.ps1"
             ByteCount = [long]432463
-            Sha256 = "BDACD93FB1FCCA6B1FEBFF722FB61C1E3DA401E2189FE882CC0A43CD2C4D35A4"
+            Sha256 = "747B00AA9EFABEAC14D699B36B0298A418F738947629FFA67EC950666B0BEF65"
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
             ByteCount = [long]408251
-            Sha256 = "17014D1BE158F53B19FB42FED9F4525EBB002C20AEAE2DDDCE84CBB977D49D0B"
+            Sha256 = "63593590F5276A88A924D55DA20F86A849F25B4C2AB392B5C4F863EE870834DB"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -642,7 +642,7 @@ function Test-IrS1EntryContracts {
         '91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770'
             ) -or
             -not $recordContractSourceText.Contains(
-        'D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB'
+        '2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6'
             ) -or
             $recordContractSourceText.Contains(
                 '585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E'
@@ -6664,7 +6664,7 @@ function Test-IrS1CleanState {
             @($contractRecords.name_template | Sort-Object -Unique).Count -ne 41 -or
             $expandedRecordContractBytes.Length -ne 10847 -or
             (Get-IrS1Sha256 -Bytes $expandedRecordContractBytes) -cne
-        "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB" -or
+        "2814BCDD2ADACD519EE0A1BC002D329CC697AFF51A116EF2AB4CF885A1ECE5C6" -or
             $payload.record_contract_manifest_sha256 -cne (
                 Get-IrS1GuardedBoundaryFileSha256 `
                     -GuardedBoundaryEntries $GuardedBoundaryEntries `
