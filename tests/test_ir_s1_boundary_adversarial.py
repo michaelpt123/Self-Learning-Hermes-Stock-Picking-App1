@@ -101,6 +101,7 @@ COMMAND_DESCRIPTOR_SCHEMA = "mrie.ir_s1_command_descriptor.v1"
 DEADLINE_TRANSITION_PERMIT_SCHEMA = "mrie.ir_s1_deadline_transition_permit.v2"
 CHILD_IDENTITY_SCHEME = "PID_AND_PROCESS_CREATION_FILETIME_UTC"
 SHORT_FIXTURE_DEADLINE_MILLISECONDS = 2_500
+TRANSITION_FIXTURE_DEADLINE_MILLISECONDS = 9_000
 BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS = 6_000
 TIMEOUT_SCENARIO_REGISTRY = (
     "batch_flush_deadline_crossing",
@@ -120,33 +121,44 @@ TIMEOUT_SCENARIOS = frozenset(TIMEOUT_SCENARIO_REGISTRY)
 SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY = (
     "batch_flush_deadline_crossing",
     "command_timeout",
-    "completion_handoff_deadline_crossing",
     "deadline_cadence_collision",
+    "posttermination_observation_failure",
+)
+SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY_SHA256 = (
+    "3FE47A16E98B80D71BA6C411E9E047ED0FD9FC83281AC41C87282548492AB9CB"
+)
+SHORT_FIXTURE_DEADLINE_SCENARIOS = frozenset(SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY)
+TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY = (
+    "completion_handoff_deadline_crossing",
     "deadline_revalidation_crossing",
     "delayed_permit_consumption",
     "next_deadline_transition_pause",
-    "posttermination_observation_failure",
 )
-SHORT_FIXTURE_DEADLINE_SCENARIOS = frozenset(SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY)
+TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY_SHA256 = (
+    "268B5A944654103A3FFCA3D9BCA466C55F79828A8E2B6F4D71665933F9C6EC55"
+)
+TRANSITION_FIXTURE_DEADLINE_SCENARIOS = frozenset(
+    TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY
+)
 CAPACITY_MAXIMUM_COMMANDS = 2
-CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND = 200
-CAPACITY_MAXIMUM_SAMPLES_TOTAL = 400
+CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND = 20
+CAPACITY_MAXIMUM_SAMPLES_TOTAL = 40
 CAPACITY_SAMPLES_PER_BATCH = 10
-CAPACITY_MAXIMUM_BATCHES_PER_COMMAND = 20
-CAPACITY_MAXIMUM_BATCHES_TOTAL = 40
+CAPACITY_MAXIMUM_BATCHES_PER_COMMAND = 2
+CAPACITY_MAXIMUM_BATCHES_TOTAL = 4
 CAPACITY_FIXED_PREINVENTORY_RECORDS = 49
-CAPACITY_MAXIMUM_INVENTORY_MEMBERS = 89
-CAPACITY_MAXIMUM_FINAL_JSON_RECORDS = 92
-CAPACITY_HARD_ROOT_ENTRY_CAP = 96
+CAPACITY_MAXIMUM_INVENTORY_MEMBERS = 53
+CAPACITY_MAXIMUM_FINAL_JSON_RECORDS = 56
+CAPACITY_HARD_ROOT_ENTRY_CAP = 60
 CAPACITY_HARD_EVIDENCE_BYTE_CEILING = 8_388_608
-CAPACITY_CALCULATED_EVIDENCE_BYTES = 6_087_389
-CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX = 117
-CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK = 102
+CAPACITY_CALCULATED_EVIDENCE_BYTES = 3_705_017
+CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX = 81
+CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK = 66
 CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK = 56
-CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY = 190
-CAPACITY_FIXTURE_INVENTORY_MEMBERS = 74
-CAPACITY_FIXTURE_FINAL_JSON_RECORDS = 77
-CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND = 4_128_474
+CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY = 154
+CAPACITY_FIXTURE_INVENTORY_MEMBERS = 38
+CAPACITY_FIXTURE_FINAL_JSON_RECORDS = 41
+CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND = 2_556_750
 CAPACITY_MAXIMUM_STATE_ROOT_CHARACTERS = 184
 CAPACITY_MAXIMUM_DERIVED_PATH_CHARACTERS = 228
 CAPACITY_HARD_PATH_CHARACTERS = 240
@@ -426,7 +438,7 @@ RECORD_CONTRACT_SPECIFICATIONS = (
     ),
     (
         "failure.json",
-        "mrie.ir_s1_boundary_tool_failure.v2",
+        "mrie.ir_s1_boundary_tool_failure.v3",
         "BROKER",
         "CREATE_ONCE_ON_BOUNDED_FAILURE",
     ),
@@ -570,7 +582,7 @@ RECORD_CONTRACT_SPECIFICATIONS = (
     ),
     (
         "terminal.json",
-        "mrie.ir_s1_boundary_tool_rehearsal.v7",
+        "mrie.ir_s1_boundary_tool_rehearsal.v8",
         "BROKER",
         "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY",
     ),
@@ -1083,10 +1095,10 @@ TERMINAL_KEYS = {
     "broker_registry_peak",
     "broker_registry_releases",
     "broker_registry_reuses",
-    "capacity_fixture_batch41_rejected",
+    "capacity_fixture_batch5_rejected",
     "capacity_fixture_command_count",
     "capacity_fixture_handle129_rejected",
-    "capacity_fixture_sample401_rejected",
+    "capacity_fixture_sample41_rejected",
     "capacity_fixture_samples_per_command",
     "capacity_fixture_total_batches",
     "capacity_fixture_total_samples",
@@ -1200,6 +1212,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_57_attempt_namespaces: list[Path] = []
     candidate_59_attempt_namespaces: list[Path] = []
     candidate_60_attempt_namespaces: list[Path] = []
+    candidate_62_attempt_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1250,6 +1263,9 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     )
     candidate_60_current_phase_sha256 = (
         "6EF4B26F8F984BD1D9C9917CB81EFB1AA3FDA0B9758F247D405FA3DC18CE7AC6"
+    )
+    candidate_62_current_phase_sha256 = (
+        "F0907982CC7B70B0769E1059D100D460DB4CA516DC78DA00C9F39C5319501FBA"
     )
     candidate_60_incomplete_state_names = {
         "ir-s1-test-fast-schedule-capacity-boundary-028795abeb64da5cce64e7aa5ef2edc0d0eb1b4642fd8a0b256e8d5aa358514e",
@@ -1334,6 +1350,72 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     }
     assert len(candidate_60_incomplete_state_names) == 2
     assert len(candidate_60_expected_terminals) == 15
+    candidate_62_expected_containment_failures = {
+        (
+            "ir-s1-test-authorization-file-mismatch-"
+            "fa1175a8eb808b1f97d4847b969eea64e9e689f4abfc0ee2d5872c22495c8f5c"
+        ): (
+            "AUTHORIZATION_FILE_MISMATCH",
+            "VALIDATE_AUTHORIZATION_RECORD",
+            "747AB262BA4482925E65BBAB78F0F58172025FF47E056A2585F0D35BE1D4D2DE",
+        ),
+        (
+            "ir-s1-test-command-descriptor-mutation-"
+            "c14810c52f0b8304f3378850f50a40ae1f93247041d401494faddd136649e8ef"
+        ): (
+            "BOUNDED_BROKER_FAILURE",
+            "ORCHESTRATE_REHEARSAL",
+            "6A689A6980C44D7F294DCC4ABE66A31A95633E90C599B548AC90716A8341226C",
+        ),
+        (
+            "ir-s1-test-consumed-record-mismatch-"
+            "1e3c7c9265c05eb5ce747e824bd92475ad3f1966a311df88adf1e8838e277839"
+        ): (
+            "CONSUMED_RECORD_MISMATCH",
+            "ORCHESTRATE_REHEARSAL",
+            "00CE3D997FED9EB854033236B760778AEB87C0AD1BAC6F6CABAAE742374EB553",
+        ),
+        (
+            "ir-s1-test-identity-manifest-mismatch-"
+            "463373880f003c83b9df7ecc48e25ec206ba2aaf1b8228aeb0f58cc8d2549aad"
+        ): (
+            "GOVERNING_IDENTITY_MISMATCH",
+            "VALIDATE_GOVERNING_IDENTITY_RECORD",
+            "9634759E81D77D69243D697D3A774CF3F0355E71D2F63E3E575923081D18B52E",
+        ),
+        (
+            "ir-s1-test-job-reconciliation-nonconvergence-"
+            "88c663e6a88bfa675fcb2221b75b88c5dc6da4030320d0a3000ad8299a3e5e08"
+        ): (
+            "JOB_RECONCILIATION_NONCONVERGENCE",
+            "TERMINATE_AND_CLEANUP",
+            "36549BEA84777DFFFC4992E80BDA6543ABF43C32BE3858103B71C09A938BA18E",
+        ),
+        (
+            "ir-s1-test-mutable-backend-replacement-000000000-"
+            "6a067700ae34b098430699013210fbf1f9d98fc4b5b252b645ee194bf18f8eb8"
+        ): (
+            "MUTABLE_BACKEND_IDENTITY_MISMATCH",
+            "ORCHESTRATE_REHEARSAL",
+            "E9F963DA6AF4B24DCC72B90F83A38DA026C5080515D4F62C1ADDD2826AA130F0",
+        ),
+    }
+    candidate_62_terminal_without_output_state_names = {
+        "ir-s1-test-cleanup-while-active-83391f181d8c92456ac10635c38c3d1a5ab5f84960690b3e08324a3cec165e64",
+        "ir-s1-test-continuous-filter-drift-2a5a5ea3a02ebf5aac11494318a3f05200e4afba2b6c55b278728117d81a3892",
+        "ir-s1-test-continuous-rule-drift-8c838670cdbe55cda8f1ca8ff1fbf42cf4c1c128d355fee809570a860d65216e",
+        "ir-s1-test-continuous-service-drift-f63fc73880c25f83d7c57dfec3ead05171fea0291a2d4ab703a290269908209c",
+        "ir-s1-test-filter-drift-cdd19a856dd4a8783ad8671b6823e117508bd14cd01f83b7aa892888013d642d",
+        "ir-s1-test-parent-death-269ad5bc7b61305fd6d672847d71b3037ec8cff10cee340bdc5e1c53a1507582",
+        "ir-s1-test-parent-death-after-barrier-afbbf95360e99e8450759162893e7e3ad15b7e92488669851a31f70293884ea8",
+        "ir-s1-test-parent-death-after-lease-ca3a8a0c0c55abd2219cbcb67d6e6e73e976fa5cb6355b1101acf16036bad653",
+        "ir-s1-test-parent-death-before-barrier-d4b861f0a833f2e0c795dbcb364e6ce0da2308b3aa397b8a1e8433c44f684038",
+        "ir-s1-test-profile-drift-302d72e0269a28a9b2a77e0372d5258c14ebb39ee20c4cdd3e9076a001eb9c8a",
+        "ir-s1-test-rule-drift-ddfa68dbd57e708c2c07898166ace2e7c40ec5acbb33d0dd9b171805b9444b39",
+        "ir-s1-test-service-drift-e73ca3b69ebcaeef6492a8fd80acf19fecfdfb4fd3240b954b72bd4d588ce793",
+    }
+    assert len(candidate_62_expected_containment_failures) == 6
+    assert len(candidate_62_terminal_without_output_state_names) == 12
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
         assert not candidate.is_symlink()
@@ -1600,6 +1682,48 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                         terminal["terminal_reason"],
                     ) in candidate_60_expected_terminals
                 candidate_60_attempt_namespaces.append(candidate)
+                continue
+            candidate_62_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 223_526,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_62_current_phase_sha256,
+                }
+            ]
+            if len(candidate_62_current_phase_identities) == 1:
+                assert not child_directories
+                failure_path = candidate / "failure.json"
+                terminal_path = candidate / "terminal.json"
+                output_manifest_path = candidate / "rehearsal-output-manifest.json"
+                assert failure_path.exists() is not terminal_path.exists()
+                if failure_path.exists():
+                    assert not output_manifest_path.exists()
+                    failure = _read_json(failure_path)
+                    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v2"
+                    assert failure["status"] == "FAIL_SYNTHETIC"
+                    assert failure["mode"] == "REHEARSE_TOOL"
+                    diagnostic = failure["failure_diagnostic"]
+                    assert diagnostic["schema"] == "mrie.ir_s1_broker_failure_diagnostic.v2"
+                    if candidate.name in candidate_62_expected_containment_failures:
+                        assert (
+                            failure["detail"],
+                            diagnostic["stage"],
+                            diagnostic["exception_message_sha256"],
+                        ) == candidate_62_expected_containment_failures[candidate.name]
+                else:
+                    terminal = _read_json(terminal_path)
+                    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v7"
+                    assert terminal["status"] == "PASS_SYNTHETIC"
+                    assert terminal["job_terminated"] is True
+                    assert output_manifest_path.exists() is (
+                        candidate.name not in candidate_62_terminal_without_output_state_names
+                    )
+                candidate_62_attempt_namespaces.append(candidate)
                 continue
         if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
@@ -2026,6 +2150,55 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "21B910FDC05FDD5611D139AEEB861D3978500461FF058B9A2B4B1098FB0F9A2D"
     )
 
+    candidate_62_manifest = []
+    candidate_62_failure_roots = 0
+    candidate_62_terminal_roots = 0
+    candidate_62_terminal_output_present_roots = 0
+    candidate_62_terminal_output_absent_roots = 0
+    candidate_62_expected_containment_roots = 0
+    for candidate in sorted(candidate_62_attempt_namespaces):
+        evidence_paths = sorted(candidate.iterdir())
+        failure_present = (candidate / "failure.json").exists()
+        terminal_present = (candidate / "terminal.json").exists()
+        output_present = (candidate / "rehearsal-output-manifest.json").exists()
+        assert failure_present is not terminal_present
+        if failure_present:
+            assert not output_present
+            candidate_62_failure_roots += 1
+            if candidate.name in candidate_62_expected_containment_failures:
+                candidate_62_expected_containment_roots += 1
+        else:
+            candidate_62_terminal_roots += 1
+            if output_present:
+                candidate_62_terminal_output_present_roots += 1
+            else:
+                candidate_62_terminal_output_absent_roots += 1
+        for evidence_path in evidence_paths:
+            evidence_bytes = evidence_path.read_bytes()
+            candidate_62_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_62_manifest_bytes = json.dumps(
+        candidate_62_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_62_attempt_namespaces) == 48
+    assert candidate_62_failure_roots == 19
+    assert candidate_62_terminal_roots == 29
+    assert candidate_62_terminal_output_present_roots == 17
+    assert candidate_62_terminal_output_absent_roots == 12
+    assert candidate_62_expected_containment_roots == 6
+    assert len(candidate_62_manifest) == 1_318
+    assert sum(item["bytes"] for item in candidate_62_manifest) == 5_353_375
+    assert len(candidate_62_manifest_bytes) == 293_138
+    assert hashlib.sha256(candidate_62_manifest_bytes).hexdigest().upper() == (
+        "1DFB0E5191B70F2F05ACBD47C97DC0759A5C230DDF1055140654B4C5182A98FA"
+    )
+
     assert (
         len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v1"])
         + len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v2"])
@@ -2037,7 +2210,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_57_attempt_namespaces)
         + len(candidate_59_attempt_namespaces)
         + len(candidate_60_attempt_namespaces)
-        == 442
+        + len(candidate_62_attempt_namespaces)
+        == 490
     )
     assert (
         294
@@ -2050,7 +2224,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_57_manifest)
         + len(candidate_59_manifest)
         + len(candidate_60_manifest)
-        == 6_893
+        + len(candidate_62_manifest)
+        == 8_211
     )
     assert (
         596_618
@@ -2063,7 +2238,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + sum(item["bytes"] for item in candidate_57_manifest)
         + sum(item["bytes"] for item in candidate_59_manifest)
         + sum(item["bytes"] for item in candidate_60_manifest)
-        == 23_663_732
+        + sum(item["bytes"] for item in candidate_62_manifest)
+        == 29_017_107
     )
 
     for candidate in prior_namespaces:
@@ -2231,9 +2407,20 @@ def _assert_canonical_capacity_sentinels_match_every_exact_byte_bound() -> None:
     assert tuple(map(len, (sample, batch, inventory, timeout_tail))) == (
         4_096,
         43_018,
-        58_073,
+        34_997,
         45_065,
     )
+    fixture_inventory_bytes = (
+        1_024 + CAPACITY_FIXTURE_INVENTORY_MEMBERS * 640 + CAPACITY_FIXTURE_INVENTORY_MEMBERS
+    )
+    assert fixture_inventory_bytes == 25_382
+    fixture_final_phase_bytes = (
+        34 * 65_536
+        + CAPACITY_MAXIMUM_BATCHES_TOTAL * 43_018
+        + fixture_inventory_bytes
+        + 2 * 65_536
+    )
+    assert fixture_final_phase_bytes == CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND == 2_556_750
 
 
 def _capacity_contract() -> dict[str, Any]:
@@ -2243,7 +2430,11 @@ def _capacity_contract() -> dict[str, Any]:
     deadline_ticks = (COMMAND_MAXIMUM_DURATION_MILLISECONDS * frequency.value + 999) // 1000
     cadence_ticks = (500 * frequency.value + 999) // 1000
     calculated_samples = 1 + (deadline_ticks - 1) // cadence_ticks
-    assert calculated_samples <= CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
+    calculated_batches = (
+        calculated_samples + CAPACITY_SAMPLES_PER_BATCH - 1
+    ) // CAPACITY_SAMPLES_PER_BATCH
+    assert calculated_samples == CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
+    assert calculated_batches == CAPACITY_MAXIMUM_BATCHES_PER_COMMAND
     return {
         "aggregate_supervisory_handle_cap": 288,
         "auxiliary_handle_cap_per_process": 16,
@@ -2270,7 +2461,7 @@ def _capacity_contract() -> dict[str, Any]:
         "half_open_cadence_formula": "1+floor((D-1)/C)",
         "inventory_fixed_bytes": 1024,
         "inventory_item_max_bytes": 640,
-        "inventory_max_bytes": 58073,
+        "inventory_max_bytes": 34997,
         "maximum_batches_per_command": CAPACITY_MAXIMUM_BATCHES_PER_COMMAND,
         "maximum_batches_total": CAPACITY_MAXIMUM_BATCHES_TOTAL,
         "maximum_commands": CAPACITY_MAXIMUM_COMMANDS,
@@ -2336,14 +2527,19 @@ def _payload(rehearsal_id: str, scenario: str) -> dict[str, Any]:
         "identities": governing_identities,
         "schema": "mrie.ir_s1_governing_identity_manifest.v1",
     }
-    shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
+    transition_fixture = scenario in TRANSITION_FIXTURE_DEADLINE_SCENARIOS
+    shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS or transition_fixture
     expected_deadline_duration = (
         BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS
         if scenario == "batch_flush_deadline_crossing"
         else (
-            SHORT_FIXTURE_DEADLINE_MILLISECONDS
-            if shorter_fixture
-            else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+            TRANSITION_FIXTURE_DEADLINE_MILLISECONDS
+            if transition_fixture
+            else (
+                SHORT_FIXTURE_DEADLINE_MILLISECONDS
+                if shorter_fixture
+                else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+            )
         )
     )
     return {
@@ -3191,8 +3387,14 @@ def _assert_command_timeout_evidence(
         assert (state_root / "command-output-0001.json").is_file()
         assert (state_root / "command-complete-0001.json").is_file()
         assert not list(state_root.glob("monitor-overrun-observed-*.json"))
-        assert cadence_paths
-        cadence_ticks = int(batch_records[-1]["samples"][-1]["cadence_ticks"])
+        assert not cadence_paths
+        assert timeout["durable_batch_chain_sha256"] == "0" * 64
+        assert timeout["uncommitted_tail_disposition"] == (
+            "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
+        )
+        assert timeout["uncommitted_tail_count"] == 2
+        assert timeout["last_admitted_cadence_sequence"] == 2
+        cadence_ticks = int(_capacity_contract()["cadence_ticks"])
         assert observed_ticks >= int(timeout["scheduled_monotonic_ticks"]) + cadence_ticks
         completed = _read_json(state_root / "command-complete-0001.json")
         assert int(completed["admitted_monotonic_ticks"]) < deadline_ticks <= observed_ticks
@@ -3548,6 +3750,7 @@ def _assert_bounded_failure(
 ) -> dict[str, Any]:
     failure = _read_json(state_root / "failure.json")
     assert set(failure) == AUTHORIZATION_BINDING_KEYS | {
+        "create_once_publication_disposition",
         "detail",
         "failure_diagnostic",
         "mode",
@@ -3555,9 +3758,18 @@ def _assert_bounded_failure(
         "status",
     }
     _assert_authorization_binding(state_root, failure)
+    assert failure["create_once_publication_disposition"] in {
+        "NONE",
+        "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE",
+    }
+    assert failure["create_once_publication_disposition"] == (
+        "CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"
+        if scenario == "unexpected_evidence_artifact"
+        else "NONE"
+    )
     assert failure["detail"] == expected_detail
     assert failure["mode"] == "REHEARSE_TOOL"
-    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v2"
+    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v3"
     assert failure["status"] == "FAIL_SYNTHETIC"
     _assert_broker_failure_diagnostic(
         failure["failure_diagnostic"], state_root=state_root, scenario=scenario
@@ -3687,14 +3899,19 @@ def _assert_command_deadline(
         deadline["command_binding_sha256"]
         == hashlib.sha256(_canonical_bytes(expected_binding)).hexdigest().upper()
     )
-    shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
+    transition_fixture = scenario in TRANSITION_FIXTURE_DEADLINE_SCENARIOS
+    shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS or transition_fixture
     expected_duration = (
         BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS
         if scenario == "batch_flush_deadline_crossing"
         else (
-            SHORT_FIXTURE_DEADLINE_MILLISECONDS
-            if shorter_fixture
-            else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+            TRANSITION_FIXTURE_DEADLINE_MILLISECONDS
+            if transition_fixture
+            else (
+                SHORT_FIXTURE_DEADLINE_MILLISECONDS
+                if shorter_fixture
+                else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+            )
         )
     )
     expected_policy = "AUTHORIZED_SHORTER_FIXTURE" if shorter_fixture else "UNIVERSAL_MAXIMUM"
@@ -4132,9 +4349,9 @@ def _assert_output_manifest(
             manifest["aggregate_handle_peak_with_auxiliary"]
             == CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY
         )
-        assert manifest["capacity_fixture_samples_per_command"] == 200
-        assert manifest["capacity_fixture_total_samples"] == 400
-        assert manifest["capacity_fixture_total_batches"] == 40
+        assert manifest["capacity_fixture_samples_per_command"] == 20
+        assert manifest["capacity_fixture_total_samples"] == 40
+        assert manifest["capacity_fixture_total_batches"] == 4
         assert len(list(state_root.iterdir())) == CAPACITY_FIXTURE_FINAL_JSON_RECORDS
         assert sum(path.stat().st_size for path in state_root.iterdir()) <= (
             CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND
@@ -4210,7 +4427,7 @@ def _assert_evidence_inventory(
     assert inventory["hard_item_cap"] == CAPACITY_MAXIMUM_INVENTORY_MEMBERS
     assert inventory["publication_stage"] == "INVENTORY_SEALED"
     assert inventory["item_count"] <= CAPACITY_MAXIMUM_INVENTORY_MEMBERS
-    assert len(inventory_bytes) <= 58_073
+    assert len(inventory_bytes) <= 34_997
     assert inventory_bytes == _canonical_bytes(inventory)
     assert inventory["item_count"] == terminal["evidence_inventory_count"]
     assert inventory["item_count"] == len(inventory["items"])
@@ -4291,12 +4508,12 @@ def _assert_common_terminal(
     assert set(terminal) == TERMINAL_KEYS
     terminal_registry = _canonical_bytes(sorted(TERMINAL_KEYS))
     assert len(TERMINAL_KEYS) == 87
-    assert len(terminal_registry) == 2_556
+    assert len(terminal_registry) == 2_554
     assert hashlib.sha256(terminal_registry).hexdigest().upper() == (
-        "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0"
+        "F614CEAB66B437345E47C9F581DBE5D41AC28CB062C34E61B909244B56BC428D"
     )
     _assert_authorization_binding(state_root, terminal)
-    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v7"
+    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v8"
     assert terminal["mode"] == "REHEARSE_TOOL"
     assert terminal["scenario"] == scenario
     assert terminal["status"] == "PASS_SYNTHETIC"
@@ -4365,11 +4582,11 @@ def _assert_common_terminal(
     assert terminal["broker_registry_reuses"] >= 0
     capacity_fixture = scenario == "fast_schedule_capacity_boundary"
     assert terminal["capacity_fixture_command_count"] == (2 if capacity_fixture else 0)
-    assert terminal["capacity_fixture_samples_per_command"] == (200 if capacity_fixture else 0)
-    assert terminal["capacity_fixture_total_samples"] == (400 if capacity_fixture else 0)
-    assert terminal["capacity_fixture_total_batches"] == (40 if capacity_fixture else 0)
-    assert terminal["capacity_fixture_sample401_rejected"] is capacity_fixture
-    assert terminal["capacity_fixture_batch41_rejected"] is capacity_fixture
+    assert terminal["capacity_fixture_samples_per_command"] == (20 if capacity_fixture else 0)
+    assert terminal["capacity_fixture_total_samples"] == (40 if capacity_fixture else 0)
+    assert terminal["capacity_fixture_total_batches"] == (4 if capacity_fixture else 0)
+    assert terminal["capacity_fixture_sample41_rejected"] is capacity_fixture
+    assert terminal["capacity_fixture_batch5_rejected"] is capacity_fixture
     assert terminal["capacity_fixture_handle129_rejected"] is capacity_fixture
     assert terminal["deadline_permit_binding_mismatch_rejected"] is (
         scenario == "deadline_permit_binding_mismatch"
@@ -4391,14 +4608,19 @@ def _assert_common_terminal(
     assert terminal["final_continuous_batch_sha256"] == expected_chain_head
     assert terminal["total_continuous_batches"] == expected_batch_count
     assert terminal["total_continuous_samples"] == expected_sample_count
-    shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS
+    transition_fixture = scenario in TRANSITION_FIXTURE_DEADLINE_SCENARIOS
+    shorter_fixture = scenario in SHORT_FIXTURE_DEADLINE_SCENARIOS or transition_fixture
     assert terminal["command_deadline_duration_milliseconds"] == (
         BATCH_FLUSH_FIXTURE_DEADLINE_MILLISECONDS
         if scenario == "batch_flush_deadline_crossing"
         else (
-            SHORT_FIXTURE_DEADLINE_MILLISECONDS
-            if shorter_fixture
-            else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+            TRANSITION_FIXTURE_DEADLINE_MILLISECONDS
+            if transition_fixture
+            else (
+                SHORT_FIXTURE_DEADLINE_MILLISECONDS
+                if shorter_fixture
+                else COMMAND_MAXIMUM_DURATION_MILLISECONDS
+            )
         )
     )
     assert terminal["command_deadline_policy"] == (
@@ -4747,18 +4969,30 @@ def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None
     assert len(RECORD_CONTRACT_SPECIFICATIONS) == 41
     assert len(compact_contract) == 5_076
     assert hashlib.sha256(compact_contract).hexdigest().upper() == (
-        "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD"
+        "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770"
     )
     expanded_contract = _canonical_bytes(_record_contract_manifest())
     expanded_sha256 = hashlib.sha256(expanded_contract).hexdigest().upper()
-    assert len(expanded_contract) == 10_848
-    assert expanded_sha256 == "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6"
+    assert len(expanded_contract) == 10_847
+    assert expanded_sha256 == "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB"
     assert expanded_sha256 != "0F579F4BEFF6A1D83EAF830851E591AA9C77302ED02BBE50B392927F16B96825"
 
     timeout_registry = _canonical_bytes(list(TIMEOUT_SCENARIO_REGISTRY))
     assert len(timeout_registry) == 276
     assert hashlib.sha256(timeout_registry).hexdigest().upper() == (
         TIMEOUT_SCENARIO_REGISTRY_SHA256
+    )
+    short_registry = _canonical_bytes(list(SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY))
+    assert len(short_registry) == 118
+    assert hashlib.sha256(short_registry).hexdigest().upper() == (
+        SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY_SHA256
+    )
+    transition_registry = _canonical_bytes(
+        list(TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY)
+    )
+    assert len(transition_registry) == 135
+    assert hashlib.sha256(transition_registry).hexdigest().upper() == (
+        TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY_SHA256
     )
     assert hashlib.sha256(_canonical_bytes(sorted(COMMAND_TIMEOUT_KEYS))).hexdigest().upper() == (
         "71067DDD2A355E98E96B37BC8C771F1A5A3B45B21B3ABBC86F02366A9CCD7D4B"
@@ -4768,9 +5002,9 @@ def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None
     ).hexdigest().upper() == ("7833057F3D09AFCE24B526F7C98A222E2480DE1D7FB4F8E5C32CDF4C735C8498")
     terminal_registry = _canonical_bytes(sorted(TERMINAL_KEYS))
     assert len(TERMINAL_KEYS) == 87
-    assert len(terminal_registry) == 2_556
+    assert len(terminal_registry) == 2_554
     assert hashlib.sha256(terminal_registry).hexdigest().upper() == (
-        "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0"
+        "F614CEAB66B437345E47C9F581DBE5D41AC28CB062C34E61B909244B56BC428D"
     )
 
 
@@ -4948,8 +5182,8 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
             for sample in _read_json(batch)["samples"]
         )
     elif scenario == "fast_schedule_capacity_boundary":
-        assert terminal["total_continuous_samples"] == 400
-        assert terminal["total_continuous_batches"] == 40
+        assert terminal["total_continuous_samples"] == 40
+        assert terminal["total_continuous_batches"] == 4
         assert terminal["evidence_inventory_count"] == CAPACITY_FIXTURE_INVENTORY_MEMBERS
         assert terminal["broker_registry_peak"] == CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK
         assert terminal["job_terminated"] is True
@@ -4959,7 +5193,7 @@ def test_exact_entry_paths_contain_every_rehearsal_scenario(scenario: str) -> No
         assert {
             _read_json(path)["exit_code"] for path in state_root.glob("command-complete-*.json")
         } == {410}
-        assert not (state_root / "continuous-revalidation-batch-0041.json").exists()
+        assert not (state_root / "continuous-revalidation-batch-0005.json").exists()
         assert {
             sample["evidence_basis"]
             for batch in state_root.glob("continuous-revalidation-batch-*.json")
@@ -5110,7 +5344,7 @@ def test_invariant_specific_broker_failures_are_bounded(scenario: str) -> None:
     elif scenario == "mutable_backend_replacement":
         assert len(rehearsal_id) == 48
         assert len(str(state_root)) == CAPACITY_MAXIMUM_STATE_ROOT_CHARACTERS
-        batch_path = state_root / "continuous-revalidation-batch-0040.json"
+        batch_path = state_root / "continuous-revalidation-batch-0004.json"
         mutable_path = state_root / "mutable-backend-swap" / "retained-original.json"
         replacement_path = state_root / "fake-policy-backend.json.replacement"
         assert len(str(batch_path)) == 224
@@ -5483,14 +5717,66 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert "$commandMaximumDurationMilliseconds = 10000" in broker
     assert "$shortFixtureDeadlineMilliseconds = 2500" in coordinator
     assert "$shortFixtureDeadlineMilliseconds = 2500" in broker
+    assert "$transitionFixtureDeadlineMilliseconds = 9000" in coordinator
+    assert "$transitionFixtureDeadlineMilliseconds = 9000" in broker
     assert "$batchFlushFixtureDeadlineMilliseconds = 6000" in coordinator
     assert "$batchFlushFixtureDeadlineMilliseconds = 6000" in broker
+    for registry_sha256 in (
+        "3FE47A16E98B80D71BA6C411E9E047ED0FD9FC83281AC41C87282548492AB9CB",
+        "268B5A944654103A3FFCA3D9BCA466C55F79828A8E2B6F4D71665933F9C6EC55",
+    ):
+        assert registry_sha256 in coordinator
+        assert registry_sha256 in broker
+    short_registry_block = """$shortFixtureDeadlineScenarios = @(
+    "batch_flush_deadline_crossing",
+    "command_timeout",
+    "deadline_cadence_collision",
+    "posttermination_observation_failure"
+)"""
+    transition_registry_block = """$transitionFixtureDeadlineScenarios = @(
+    "completion_handoff_deadline_crossing",
+    "deadline_revalidation_crossing",
+    "delayed_permit_consumption",
+    "next_deadline_transition_pause"
+)"""
+    for source in (coordinator, broker):
+        assert source.count(short_registry_block) == 1
+        assert source.count(transition_registry_block) == 1
+        assert "$shortFixtureDeadlineScenarioRegistryBytes.Length -ne 118" in source
+        assert "$transitionFixtureDeadlineScenarioRegistryBytes.Length -ne 135" in source
+        assert "$maxSamples -ne $capacityMaximumSamplesPerCommand" in source
+        assert "$maxBatchesPerCommand -ne $capacityMaximumBatchesPerCommand" in source
+        assert "$maxSamples -gt $capacityMaximumSamplesPerCommand" not in source
     assert "$monitorOverrunForcedObservationMilliseconds = 5500" in broker
     assert "$monitorOverrunReconciliationTimeoutMilliseconds = 1000" in broker
     assert "$monitorOverrunPublicationReserveMilliseconds = 1000" in broker
     assert "$monitorOverrunRequiredBudgetMilliseconds = 7500" in broker
     assert "$continuousCadenceMilliseconds = 500" in coordinator
     assert broker.count("$continuousCadenceMilliseconds = 500") == 2
+    wait_helper_start = broker.index("function Wait-UntilIrS1MonotonicTicks {")
+    wait_helper_end = broker.index("\nfunction Get-IrS1CapacityContract {", wait_helper_start)
+    wait_helper = broker[wait_helper_start:wait_helper_end]
+    for wait_fragment in (
+        "$TargetTicks -le 0 -or $frequency -le 0",
+        "$observedTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
+        "if ($observedTicks -ge $TargetTicks)",
+        "$remainingTicks = $TargetTicks - $observedTicks",
+        "[System.Math]::Ceiling(",
+        "[System.Math]::Max(1, [System.Math]::Min(20, $remainingMilliseconds))",
+    ):
+        assert wait_fragment in wait_helper
+    assert wait_helper.count("return") == 1
+    assert "return $" not in wait_helper
+    assert broker.count("Wait-UntilIrS1MonotonicTicks") == 7
+    assert broker.count("-TargetTicks ([long]$context.DeadlineTicks)") == 2
+    assert broker.count("-TargetTicks $CommandDeadlineTicks") == 2
+    assert broker.count(
+        "-TargetTicks ([long]$script:activeCommandDeadlineContext.DeadlineTicks)"
+    ) == 1
+    assert broker.count(
+        "-TargetTicks ([long]$completionHandoffPermit.Permit.DeadlineTicks)"
+    ) == 1
+    assert "Start-Sleep -Milliseconds ($commandDeadlineDurationMilliseconds + 100)" not in broker
     assert "(($capacitySamplesPerBatch + 1) * $continuousCadenceMilliseconds)" in broker
     assert broker.count("return (Write-MonitorOverrunEvidence `") == 6
     assert broker.count("-BoundMilliseconds $monitorOverrunReconciliationTimeoutMilliseconds") == 1
@@ -5506,6 +5792,24 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     monitor_helper_start = broker.index("function Write-MonitorOverrunEvidence {")
     timeout_result_start = broker.index("function New-CommandTimeoutResult {")
     monitor_helper = broker[monitor_helper_start:timeout_result_start]
+    monitor_helper_deadline = monitor_helper.index(
+        "if ($ObservedMonotonicTicks -ge $CommandDeadlineTicks)"
+    )
+    monitor_helper_interval = monitor_helper.index(
+        "if ($ObservedMonotonicTicks -lt $intervalDeadlineTicks)"
+    )
+    monitor_helper_child_exit = monitor_helper.index(
+        'if ($ObservedTerminalSignal -ceq "CHILD_EXITED")'
+    )
+    monitor_helper_reconciliation = monitor_helper.index(
+        "$overrunReconciliation = Invoke-TerminateFirstBoundedJobReconciliation"
+    )
+    assert (
+        monitor_helper_deadline
+        < monitor_helper_interval
+        < monitor_helper_child_exit
+        < monitor_helper_reconciliation
+    )
     assert monitor_helper.index("$beforeOverrunReconciliationTicks = ") < monitor_helper.index(
         "$overrunReconciliation = Invoke-TerminateFirstBoundedJobReconciliation"
     )
@@ -5526,6 +5830,63 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert "$afterOverrunPublicationTicks" not in broker
     assert "MONITOR_OVERRUN_AFTER_PUBLICATION_DEADLINE" not in broker
     assert '$monitorResult.Outcome -cnotin @("TIMEOUT", "MONITOR_OVERRUN") -and' in broker
+    monitor_loop_start = broker.index("function Invoke-ContinuousChildMonitoring {")
+    monitor_loop_end = broker.index("\nfunction Assert-ValidStopRequest {", monitor_loop_start)
+    monitor_loop = broker[monitor_loop_start:monitor_loop_end]
+    observed_terminal_signal_derivation = "\n".join(
+        (
+            "        $activeProcesses = [MrieIrS1BrokerJob]::Active($jobHandle)",
+            "        $observedTerminalSignal = if (-not $coordinatorAlive) {",
+            '            "COORDINATOR_LOST"',
+            "        }",
+            "        elseif ($stopRequested) {",
+            '            "STOP_REQUESTED"',
+            "        }",
+            "        elseif ($activeProcesses -eq 0) {",
+            '            "CHILD_EXITED"',
+            "        }",
+            "        else {",
+            '            "NONE"',
+            "        }",
+            "        $afterTerminalObservationTicks = [System.Diagnostics.Stopwatch]::GetTimestamp()",
+        )
+    )
+    assert monitor_loop.count(observed_terminal_signal_derivation) == 1
+    after_job_deadline = monitor_loop.index('-PrecedenceStage "AFTER_JOB_OBSERVATION"')
+    child_exit_guard = monitor_loop.index(
+        'if ($observedTerminalSignal -ceq "CHILD_EXITED")', after_job_deadline
+    )
+    child_exit_return = monitor_loop.index(
+        'Outcome = "CHILD_EXITED"; SampleCount = $commandSampleCount', child_exit_guard
+    )
+    cadence_overrun = monitor_loop.index(
+        "if ($afterTerminalObservationTicks -ge $intervalDeadlineTicks)", child_exit_return
+    )
+    sample_admission = monitor_loop.index(
+        "$sample = Write-ContinuousRevalidationSample", cadence_overrun
+    )
+    assert (
+        after_job_deadline
+        < child_exit_guard
+        < child_exit_return
+        < cadence_overrun
+        < sample_admission
+    )
+    forced_overrun_marker = "if ($forceDeadlineCrossingDuringTerminalObservation) {"
+    assert monitor_loop.count(forced_overrun_marker) == 1
+    forced_overrun_start = monitor_loop.index(forced_overrun_marker)
+    forced_overrun_end = monitor_loop.index(
+        "$beforeCoordinatorObservationTicks =", forced_overrun_start
+    )
+    forced_overrun_source = monitor_loop[forced_overrun_start:forced_overrun_end]
+    forced_overrun_signal = '-ObservedTerminalSignal "NONE"'
+    assert forced_overrun_source.count(forced_overrun_signal) == 1
+    mutated_forced_overrun_source = forced_overrun_source.replace(
+        forced_overrun_signal,
+        '-ObservedTerminalSignal "CHILD_EXITED"',
+        1,
+    )
+    assert forced_overrun_signal not in mutated_forced_overrun_source
     assert '"WINDOWS_POWERSHELL_SHORT_1500MS_V1"' in coordinator
     assert '"WINDOWS_POWERSHELL_SHORT_1500MS_V1"' in broker
     assert '"WINDOWS_POWERSHELL_OVERRUN_8000MS_V1"' in coordinator
@@ -5558,6 +5919,119 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         loop_start,
     )
     assert loop_start < readiness_wait < binding_acquisition < deadline_issue
+
+    def independent_command_evidence_binding_holds(source: str) -> bool:
+        try:
+            evidence_start = source.index("function Add-CoordinatorCommandEvidence {")
+            evidence_end = source.index("\nfunction Write-EvidenceInventory {", evidence_start)
+            evidence = source[evidence_start:evidence_end]
+            output_identity = evidence.index("$outputIdentity = Add-RetainedPathIdentity")
+            output_read = evidence.index(
+                "$output = Read-StrictJson -Path $outputPath -Identity $outputIdentity"
+            )
+            output_hash = evidence.index(
+                "$outputSha256 = Get-FileSha256 -Path $outputPath -Identity $outputIdentity"
+            )
+            output_provenance = evidence.index(
+                'Add-EvidenceProvenance -Path $outputPath -Writer "COORDINATOR"'
+            )
+            output_absence = evidence.index(
+                "An absent coordinator command-output artifact has a retained hash binding."
+            )
+            output_conflict = evidence.index(
+                "A coordinator command-output artifact conflicts with its retained hash binding."
+            )
+            output_assignment = evidence.index(
+                "$script:activeCommandDeadlineContext.CommandOutputSha256 = $outputSha256"
+            )
+            complete_identity = evidence.index("$completeIdentity = Add-RetainedPathIdentity")
+            complete_read = evidence.index(
+                "$complete = Read-StrictJson -Path $completePath -Identity $completeIdentity"
+            )
+            complete_hash = evidence.index(
+                "$completeSha256 = Get-FileSha256 -Path $completePath -Identity $completeIdentity"
+            )
+            complete_provenance = evidence.index(
+                'Add-EvidenceProvenance -Path $completePath -Writer "COORDINATOR"'
+            )
+            complete_absence = evidence.index(
+                "An absent coordinator command-complete artifact has a retained hash binding."
+            )
+            complete_requires_output = evidence.index('$outputSha256 -ceq "NONE" -or')
+            complete_conflict = evidence.index(
+                "A coordinator command-complete artifact conflicts with its retained hash binding."
+            )
+            complete_assignment = evidence.index(
+                "$script:activeCommandDeadlineContext.CommandCompleteSha256 = $completeSha256"
+            )
+            normal_call = source.index(
+                "            Add-CoordinatorCommandEvidence -MaximumOrdinal $ordinal"
+            )
+            normal_binding_assertion = source.index(
+                "Completed command evidence lacks independent retained hash bindings.", normal_call
+            )
+            normal_permit = source.index(
+                "$completionHandoffPermit = Resolve-ActiveCommandDeadline", normal_binding_assertion
+            )
+            post_call = source.index(
+                "    Add-CoordinatorCommandEvidence -MaximumOrdinal $commandCount"
+            )
+            post_retention = source.index("    Assert-RetainedPathIdentities", post_call)
+            post_terminal = source.index(
+                "    if ($null -eq $script:activeCommandDeadlineContext)", post_retention
+            )
+        except ValueError:
+            return False
+        return (
+            output_identity
+            < output_read
+            < output_hash
+            < output_provenance
+            < output_absence
+            < output_conflict
+            < output_assignment
+            < complete_identity
+            < complete_read
+            < complete_hash
+            < complete_provenance
+            < complete_absence
+            < complete_requires_output
+            < complete_conflict
+            < complete_assignment
+            and '-cnotin @("NONE", $outputSha256)' in evidence
+            and '-cnotin @("NONE", $completeSha256)' in evidence
+            and '$script:activeCommandDeadlineContext.State -cin @("ACTIVE", "ACCEPTED")'
+            in evidence
+            and normal_call < normal_binding_assertion < normal_permit
+            and post_call < post_retention < post_terminal
+            and source.count("Add-CoordinatorCommandEvidence") == 3
+        )
+
+    assert independent_command_evidence_binding_holds(broker)
+    for binding_mutation in (
+        replace_unique_static_mutation(
+            broker,
+            "$outputIdentity = Add-RetainedPathIdentity",
+            "$outputIdentity = $null # removed retained identity",
+        ),
+        replace_unique_static_mutation(
+            broker,
+            "$completeIdentity = Add-RetainedPathIdentity",
+            "$completeIdentity = $null # removed retained identity",
+        ),
+        replace_unique_static_mutation(
+            broker,
+            'Add-EvidenceProvenance -Path $outputPath -Writer "COORDINATOR"',
+            'Add-EvidenceProvenance -Path $outputPath -Writer "BROKER"',
+        ),
+        replace_unique_static_mutation(
+            broker,
+            "    Add-CoordinatorCommandEvidence -MaximumOrdinal $commandCount",
+            "",
+        ),
+    ):
+        assert not independent_command_evidence_binding_holds(binding_mutation)
+
     assert "[long]$TimeoutDeadline = 0" not in broker
     assert "function Wait-ForCommandPathOrLoss" in broker
     assert "[Parameter(Mandatory = $true)][long]$CommandDeadlineTicks" in broker
@@ -5583,26 +6057,26 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
 
     for source in (coordinator, broker):
         assert "$compactRecordContractBytes.Length -ne 5076" in source
-        assert "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD" in source
-        assert "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6" in source
+        assert "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770" in source
+        assert "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB" in source
         assert "585B1EA947E2E499D97AF3EE3D0C0BF445BDC04E34E93389E96A1CCA50E3927E" not in source
         assert "815F0F06D002544F4888D24A9DA1679B961A126F6B363A1EE8512338C9A2E0F9" not in source
-    assert "$recordContractBytes.Length -ne 10848" in coordinator
-    assert "$expectedRecordContractBytes.Length -ne 10848" in broker
+    assert "$recordContractBytes.Length -ne 10847" in coordinator
+    assert "$expectedRecordContractBytes.Length -ne 10847" in broker
 
     for literal in (
         "$capacityMaximumCommands = 2",
-        "$capacityMaximumSamplesPerCommand = 200",
-        "$capacityMaximumSamplesTotal = 400",
+        "$capacityMaximumSamplesPerCommand = 20",
+        "$capacityMaximumSamplesTotal = 40",
         "$capacitySamplesPerBatch = 10",
-        "$capacityMaximumBatchesPerCommand = 20",
-        "$capacityMaximumBatchesTotal = 40",
+        "$capacityMaximumBatchesPerCommand = 2",
+        "$capacityMaximumBatchesTotal = 4",
         "$capacityFixedPreInventoryRecords = 49",
-        "$capacityMaximumInventoryMembers = 89",
-        "$capacityMaximumFinalJsonRecords = 92",
-        "$capacityHardRootEntryCap = 96",
+        "$capacityMaximumInventoryMembers = 53",
+        "$capacityMaximumFinalJsonRecords = 56",
+        "$capacityHardRootEntryCap = 60",
         "$capacityHardEvidenceByteCeiling = 8388608",
-        "$capacityCalculatedEvidenceBytes = 6087389",
+        "$capacityCalculatedEvidenceBytes = 3705017",
         "$capacityMaximumStateRootCharacters = 184",
         "$capacityMaximumDerivedPathCharacters = 228",
         "$capacityHardPathCharacters = 240",
@@ -5762,14 +6236,15 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     }
     assert "SYNTHETIC_CAPACITY_BOUNDARY" in broker
     assert "ACTUAL_MONOTONIC_REVALIDATION" in broker
-    assert "$capacityFixtureSamplesPerCommand = 200" in combined
-    assert "$capacityFixtureTotalSamples = 400" in combined
-    assert "$capacityFixtureTotalBatches = 40" in combined
-    assert "$capacityFixtureInventoryMembers = 74" in combined
-    assert "$capacityFixtureFinalJsonRecords = 77" in combined
-    assert "$capacityFixtureFinalPhaseByteBound = 4128474" in combined
+    assert "$capacityFixtureSamplesPerCommand = 20" in combined
+    assert "$capacityFixtureTotalSamples = 40" in combined
+    assert "$capacityFixtureTotalBatches = 4" in combined
+    assert "$capacityFixtureInventoryMembers = 38" in combined
+    assert "$capacityFixtureFinalJsonRecords = 41" in combined
+    assert "$capacityFixtureFinalPhaseByteBound = 2556750" in combined
+    assert "$calculatedFixtureInventoryBytes -ne 25382" in combined
     assert "$capacityFixtureCoordinatorRetainedIdentityPeak = 56" in combined
-    assert "$capacityFixtureAggregateHandlePeakWithAuxiliary = 190" in combined
+    assert "$capacityFixtureAggregateHandlePeakWithAuxiliary = 154" in combined
     assert "[System.StringComparer]::OrdinalIgnoreCase" in broker
     assert "CreateWriteFlush" in combined
     for source in (coordinator, broker):
@@ -5911,7 +6386,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         == 6
     )
     assert deadline_wrapper.count("$script:createOnceCommittedFailure = $true") == 5
-    assert broker.count("CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE") == 13
+    assert broker.count("CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE") == 14
     for source in (coordinator, broker):
         assert source.count("$script:createOnceRecoveryIdentities = @()") == 1
         assert "$script:pendingCreateOnceRecoveryIdentity = $null" in source
@@ -6381,10 +6856,10 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         "transition",
     )
 
-    def candidate61_atomic_contract_holds(
+    def candidate61_atomic_contract_results(
         coordinator_source: str,
         source: str,
-    ) -> bool:
+    ) -> tuple[tuple[str, bool], ...]:
         try:
             core_start = source.index(
                 "private static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushCore("
@@ -6422,7 +6897,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             )
             long_running = coordinator_source[long_running_start:long_running_end]
         except ValueError:
-            return False
+            return (("source_marker_parse", False),)
         ordered_markers = (
             "FlushFileBuffers(handle)",
             "Failed staged create-once write left namespace residue.",
@@ -6443,16 +6918,20 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         )
         try:
             marker_indexes = [core.index(marker) for marker in ordered_markers]
+            pending_validation_index = wrapper.index(
+                '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"'
+            )
             wrapper_indexes = [
                 wrapper.index('$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"'),
                 wrapper.index(
                     "$publication = [MrieIrS1RetainedPath]::CreateWriteFlushBeforeDeadline("
                 ),
                 wrapper.index('if ($publication.Disposition -ceq "DEADLINE_REJECTED")'),
+                pending_validation_index,
                 wrapper.index(
-                    '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"'
+                    '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",',
+                    pending_validation_index + 1,
                 ),
-                wrapper.index('"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",'),
                 wrapper.index(
                     '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"'
                 ),
@@ -6473,7 +6952,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
                 monitor.index('$overrunContext.State = "MONITOR_OVERRUN_COMMITTED"'),
             ]
         except ValueError:
-            return False
+            return (("contract_marker_parse", False),)
         post_move = core[move_start:prepublication_cleanup]
         initialization_index = source.find(candidate61_retention_initialization)
         residual_guard_index = source.find("if ($UnexpectedArguments.Count -ne 0) {")
@@ -6483,105 +6962,299 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             "$brokerProcess.WaitForExit($failurePublicationExitBudgetMilliseconds)"
         )
         return (
-            marker_indexes == sorted(marker_indexes)
-            and wrapper_indexes == sorted(wrapper_indexes)
-            and binding_fields == candidate61_binding_fields
-            and binding_commit_indexes == sorted(binding_commit_indexes)
-            and "DeleteExact" not in post_move
-            and "File.Delete" not in post_move
-            and "Directory.Delete" not in post_move
-            and candidate61_retained_admission_block in core
-            and candidate61_immediate_admission_block in core
-            and candidate61_postmove_bridge_block in core
-            and candidate61_strict_final_block in core
-            and candidate61_failed_bridge_cleanup_block in core
-            and candidate61_prepublication_cleanup_block in core
-            and candidate61_initial_write_cleanup_block in core
-            and candidate61_exclusive_staged_create in core
-            and core.count('string stagingPath = finalPath + ".pending";') == 1
-            and core.count("if (!FlushFileBuffers(handle))") == 1
-            and core.count(candidate61_writer_close_before_bridge) == 1
-            and "uint access = GenericRead | GenericWrite | DeleteAccess;" in core
-            and "SetFileInformationByHandle(\n"
-            "                    handle,\n"
-            "                    FileDispositionInfo,"
-            in core
-            and source.count("new MrieIrS1CreateOnceDeadlineResult(") == 6
-            and source.count("OpenWithCapabilities(") == 6
-            and source.count("private const uint MoveFileWriteThrough = 0x00000008;") == 1
-            and "MoveFileReplaceExisting" not in source
-            and "SharedWriterExpected" not in source
-            and "sharedWriterExpected" not in source
-            and "writeAccessRetained" not in source
-            and "expectSharedWriter" not in source
-            and "retainWriteAccess" not in source
-            and source.count(candidate61_staged_path_capacity) == 1
-            and "public string Disposition { get; private set; }" in source
-            and "public long AdmissionTicks { get; private set; }" in source
-            and "public MrieIrS1RetainedPath Identity { get; private set; }" in source
-            and "public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }" in source
-            and "public int FailureHResult { get; private set; }" in source
-            and ordinary_wrapper.count(candidate61_ordinary_create_wrapper_call) == 1
-            and source.count(candidate61_broker_ordinary_create_forward) == 1
-            and ordinary_wrapper.count(candidate61_replacement_fixture_writer) == 1
-            and ordinary_wrapper.count(candidate61_ordinary_strict_result_shape) == 1
-            and ordinary_wrapper.count(candidate61_ordinary_unaccepted_result_shape) == 1
-            and ordinary_wrapper.count(candidate61_ordinary_invalid_strict_handling) == 1
-            and ordinary_wrapper.count(candidate61_ordinary_invalid_unaccepted_handling) == 1
-            and ordinary_wrapper.count(candidate61_ordinary_unaccepted_handling) == 1
-            and ordinary_wrapper.count(candidate61_ordinary_unknown_handling) == 1
-            and wrapper.count(candidate61_deadline_wrapper_call) == 1
-            and wrapper.count(candidate61_deadline_rejected_result_shape) == 1
-            and wrapper.count(candidate61_deadline_unaccepted_result_shape) == 1
-            and wrapper.count(candidate61_deadline_strict_result_shape) == 1
-            and wrapper.count(candidate61_deadline_invalid_unaccepted_handling) == 1
-            and wrapper.count(candidate61_deadline_unaccepted_handling) == 1
-            and wrapper.count(candidate61_deadline_unknown_handling) == 1
-            and wrapper.count(candidate61_deadline_invalid_strict_handling) == 1
-            and wrapper.count('$CommitContext.State = "ACTIVE"') == 2
-            and wrapper.count('$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"') == 1
-            and wrapper.count(
-                '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"'
-            )
-            == 1
-            and wrapper.count(
-                '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"'
-            )
-            == 6
-            and wrapper.count("$script:createOnceCommittedFailure = $true") == 5
-            and source.count("CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE") == 13
-            and "-CommitContext $overrunContext `\n        -EvidenceName $overrunEvidenceName `"
-            in monitor
-            and "monitor_overrun_evidence_sha256 = $retainedOverrunEvidenceSha256" in binding
-            and "gate_sequence = $monitorOverrunGateSequence" in binding
-            and candidate61_terminal_acceptance_block in source
-            and source.count(timeout_guard_states) == 2
-            and candidate61_retention_initialization in source
-            and 0 <= residual_guard_index < initialization_index < first_ordinary_writer_index
-            and source.count(candidate61_registry_failure_transfer) == 2
-            and source.count(candidate61_pending_recovery_disposal) == 1
-            and source.count(candidate61_recovery_disposal) == 1
-            and '$script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED"'
-            in source
-            and '$overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"' in source
-            and "$continuousCadenceMilliseconds = 500" in coordinator_source
-            and source.count("$continuousCadenceMilliseconds = 500") == 2
-            and "$shortFixtureDeadlineMilliseconds = 2500" in coordinator_source
-            and "$batchFlushFixtureDeadlineMilliseconds = 6000" in coordinator_source
-            and "$monitorOverrunForcedObservationMilliseconds = 5500" in source
-            and "$monitorOverrunReconciliationTimeoutMilliseconds = 1000" in source
-            and "$monitorOverrunPublicationReserveMilliseconds = 1000" in source
-            and "$monitorOverrunRequiredBudgetMilliseconds = 7500" in source
-            and "job_reconciliation_nonconvergence" not in long_running
-            and "$predecessorIdentity.ReadAllBytes($maxRecordBytes)" in coordinator_source
-            and "$failurePublicationExitBudgetMilliseconds = 13000" in coordinator_source
-            and "$monitorOverrunReconciliationTimeoutMilliseconds +\n"
-            "            (2 * $jobReconciliationTimeoutMilliseconds) + 2000"
-            in coordinator_source
-            and 0 <= coordinator_stop_index < coordinator_failure_wait_index
+            ("core.marker_order", marker_indexes == sorted(marker_indexes)),
+            ("wrapper.marker_order", wrapper_indexes == sorted(wrapper_indexes)),
+            ("binding.fields", binding_fields == candidate61_binding_fields),
+            (
+                "binding.commit_order",
+                binding_commit_indexes == sorted(binding_commit_indexes),
+            ),
+            ("post_move.no_delete_exact", "DeleteExact" not in post_move),
+            ("post_move.no_file_delete", "File.Delete" not in post_move),
+            ("post_move.no_directory_delete", "Directory.Delete" not in post_move),
+            ("core.retained_admission", candidate61_retained_admission_block in core),
+            ("core.immediate_admission", candidate61_immediate_admission_block in core),
+            ("core.postmove_bridge", candidate61_postmove_bridge_block in core),
+            ("core.strict_final", candidate61_strict_final_block in core),
+            ("core.failed_bridge_cleanup", candidate61_failed_bridge_cleanup_block in core),
+            ("core.prepublication_cleanup", candidate61_prepublication_cleanup_block in core),
+            ("core.initial_write_cleanup", candidate61_initial_write_cleanup_block in core),
+            ("core.exclusive_staged_create", candidate61_exclusive_staged_create in core),
+            (
+                "core.staged_name_once",
+                core.count('string stagingPath = finalPath + ".pending";') == 1,
+            ),
+            ("core.flush_once", core.count("if (!FlushFileBuffers(handle))") == 1),
+            (
+                "core.writer_close_once",
+                core.count(candidate61_writer_close_before_bridge) == 1,
+            ),
+            (
+                "core.write_delete_access",
+                "uint access = GenericRead | GenericWrite | DeleteAccess;" in core,
+            ),
+            (
+                "core.disposition_api",
+                "SetFileInformationByHandle(\n"
+                "                    handle,\n"
+                "                    FileDispositionInfo,"
+                in core,
+            ),
+            (
+                "source.result_constructor_count",
+                source.count("new MrieIrS1CreateOnceDeadlineResult(") == 6,
+            ),
+            ("source.open_capabilities_count", source.count("OpenWithCapabilities(") == 6),
+            (
+                "source.move_write_through_flag_once",
+                source.count("private const uint MoveFileWriteThrough = 0x00000008;") == 1,
+            ),
+            ("source.no_replace_existing", "MoveFileReplaceExisting" not in source),
+            ("source.no_shared_writer_property", "SharedWriterExpected" not in source),
+            ("source.no_shared_writer_field", "sharedWriterExpected" not in source),
+            ("source.no_write_access_retained", "writeAccessRetained" not in source),
+            ("source.no_expect_shared_writer", "expectSharedWriter" not in source),
+            ("source.no_retain_write_access", "retainWriteAccess" not in source),
+            (
+                "source.staged_path_capacity_once",
+                source.count(candidate61_staged_path_capacity) == 1,
+            ),
+            (
+                "result.disposition_property",
+                "public string Disposition { get; private set; }" in source,
+            ),
+            (
+                "result.admission_ticks_property",
+                "public long AdmissionTicks { get; private set; }" in source,
+            ),
+            (
+                "result.identity_property",
+                "public MrieIrS1RetainedPath Identity { get; private set; }" in source,
+            ),
+            (
+                "result.recovery_identity_property",
+                "public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }" in source,
+            ),
+            (
+                "result.failure_hresult_property",
+                "public int FailureHResult { get; private set; }" in source,
+            ),
+            (
+                "ordinary.wrapper_call_once",
+                ordinary_wrapper.count(candidate61_ordinary_create_wrapper_call) == 1,
+            ),
+            (
+                "ordinary.forward_once",
+                source.count(candidate61_broker_ordinary_create_forward) == 1,
+            ),
+            (
+                "ordinary.replacement_fixture_writer_once",
+                ordinary_wrapper.count(candidate61_replacement_fixture_writer) == 1,
+            ),
+            (
+                "ordinary.strict_result_shape_once",
+                ordinary_wrapper.count(candidate61_ordinary_strict_result_shape) == 1,
+            ),
+            (
+                "ordinary.unaccepted_result_shape_once",
+                ordinary_wrapper.count(candidate61_ordinary_unaccepted_result_shape) == 1,
+            ),
+            (
+                "ordinary.invalid_strict_handling_once",
+                ordinary_wrapper.count(candidate61_ordinary_invalid_strict_handling) == 1,
+            ),
+            (
+                "ordinary.invalid_unaccepted_handling_once",
+                ordinary_wrapper.count(candidate61_ordinary_invalid_unaccepted_handling) == 1,
+            ),
+            (
+                "ordinary.unaccepted_handling_once",
+                ordinary_wrapper.count(candidate61_ordinary_unaccepted_handling) == 1,
+            ),
+            (
+                "ordinary.unknown_handling_once",
+                ordinary_wrapper.count(candidate61_ordinary_unknown_handling) == 1,
+            ),
+            (
+                "deadline.wrapper_call_once",
+                wrapper.count(candidate61_deadline_wrapper_call) == 1,
+            ),
+            (
+                "deadline.rejected_result_shape_once",
+                wrapper.count(candidate61_deadline_rejected_result_shape) == 1,
+            ),
+            (
+                "deadline.unaccepted_result_shape_once",
+                wrapper.count(candidate61_deadline_unaccepted_result_shape) == 1,
+            ),
+            (
+                "deadline.strict_result_shape_once",
+                wrapper.count(candidate61_deadline_strict_result_shape) == 1,
+            ),
+            (
+                "deadline.invalid_unaccepted_handling_once",
+                wrapper.count(candidate61_deadline_invalid_unaccepted_handling) == 1,
+            ),
+            (
+                "deadline.unaccepted_handling_once",
+                wrapper.count(candidate61_deadline_unaccepted_handling) == 1,
+            ),
+            (
+                "deadline.unknown_handling_once",
+                wrapper.count(candidate61_deadline_unknown_handling) == 1,
+            ),
+            (
+                "deadline.invalid_strict_handling_once",
+                wrapper.count(candidate61_deadline_invalid_strict_handling) == 1,
+            ),
+            ("wrapper.active_state_count", wrapper.count('$CommitContext.State = "ACTIVE"') == 2),
+            (
+                "wrapper.armed_state_once",
+                wrapper.count('$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"')
+                == 1,
+            ),
+            (
+                "wrapper.pending_validation_state_once",
+                wrapper.count(
+                    '$CommitContext.State = "MONITOR_OVERRUN_PUBLISHED_PENDING_VALIDATION"'
+                )
+                == 1,
+            ),
+            (
+                "wrapper.fault_committed_state_count",
+                wrapper.count(
+                    '$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_FAULT_COMMITTED"'
+                )
+                == 6,
+            ),
+            (
+                "wrapper.committed_failure_count",
+                wrapper.count("$script:createOnceCommittedFailure = $true") == 5,
+            ),
+            (
+                "source.committed_without_acceptance_count",
+                source.count("CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE") == 14,
+            ),
+            (
+                "monitor.commit_context_forwarded",
+                "-CommitContext $overrunContext `\n"
+                "        -EvidenceName $overrunEvidenceName `"
+                in monitor,
+            ),
+            (
+                "binding.evidence_sha256",
+                "monitor_overrun_evidence_sha256 = $retainedOverrunEvidenceSha256"
+                in binding,
+            ),
+            ("binding.gate_sequence", "gate_sequence = $monitorOverrunGateSequence" in binding),
+            (
+                "terminal.acceptance_block",
+                candidate61_terminal_acceptance_block in source,
+            ),
+            ("terminal.timeout_guard_count", source.count(timeout_guard_states) == 2),
+            (
+                "retention.initialization_present",
+                candidate61_retention_initialization in source,
+            ),
+            (
+                "retention.initialization_placement",
+                0
+                <= residual_guard_index
+                < initialization_index
+                < first_ordinary_writer_index,
+            ),
+            (
+                "retention.registry_failure_transfer_count",
+                source.count(candidate61_registry_failure_transfer) == 2,
+            ),
+            (
+                "retention.pending_recovery_disposal_once",
+                source.count(candidate61_pending_recovery_disposal) == 1,
+            ),
+            (
+                "retention.recovery_disposal_once",
+                source.count(candidate61_recovery_disposal) == 1,
+            ),
+            (
+                "overrun.active_state_guard",
+                '$script:activeCommandDeadlineContext.State -cne "MONITOR_OVERRUN_COMMITTED"'
+                in source,
+            ),
+            (
+                "overrun.terminal_accepted_state",
+                '$overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"'
+                in source,
+            ),
+            (
+                "timing.coordinator_cadence",
+                "$continuousCadenceMilliseconds = 500" in coordinator_source,
+            ),
+            (
+                "timing.broker_cadence_count",
+                source.count("$continuousCadenceMilliseconds = 500") == 2,
+            ),
+            (
+                "timing.short_fixture_deadline",
+                "$shortFixtureDeadlineMilliseconds = 2500" in coordinator_source,
+            ),
+            (
+                "timing.batch_fixture_deadline",
+                "$batchFlushFixtureDeadlineMilliseconds = 6000" in coordinator_source,
+            ),
+            (
+                "timing.forced_observation",
+                "$monitorOverrunForcedObservationMilliseconds = 5500" in source,
+            ),
+            (
+                "timing.reconciliation_timeout",
+                "$monitorOverrunReconciliationTimeoutMilliseconds = 1000" in source,
+            ),
+            (
+                "timing.publication_reserve",
+                "$monitorOverrunPublicationReserveMilliseconds = 1000" in source,
+            ),
+            (
+                "timing.required_budget",
+                "$monitorOverrunRequiredBudgetMilliseconds = 7500" in source,
+            ),
+            (
+                "scenario.no_long_running_reconciliation_nonconvergence",
+                "job_reconciliation_nonconvergence" not in long_running,
+            ),
+            (
+                "predecessor.strict_read",
+                "$predecessorIdentity.ReadAllBytes($maxRecordBytes)" in coordinator_source,
+            ),
+            (
+                "failure.exit_budget",
+                "$failurePublicationExitBudgetMilliseconds = 13000" in coordinator_source,
+            ),
+            (
+                "failure.budget_formula",
+                "$monitorOverrunReconciliationTimeoutMilliseconds +\n"
+                "            (2 * $jobReconciliationTimeoutMilliseconds) + 2000"
+                in coordinator_source,
+            ),
+            (
+                "failure.stop_before_wait",
+                0 <= coordinator_stop_index < coordinator_failure_wait_index,
+            ),
         )
 
-    def candidate61_coordinator_atomic_contract_holds(source: str) -> bool:
+    def candidate61_atomic_contract_holds(
+        coordinator_source: str,
+        source: str,
+    ) -> bool:
+        results = candidate61_atomic_contract_results(coordinator_source, source)
+        return (
+            len(results) == 83
+            and len({name for name, _passed in results}) == 83
+            and all(passed for _name, passed in results)
+        )
+
+    def candidate61_coordinator_atomic_contract_results(
+        source: str,
+    ) -> tuple[tuple[str, bool], ...]:
         try:
             core_start = source.index(
                 "private static MrieIrS1CreateOnceDeadlineResult CreateWriteFlushCore("
@@ -6626,7 +7299,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
                 recovery_dispose,
             )
         except ValueError:
-            return False
+            return (("source_marker_parse", False),)
         ordered_markers = (
             "FlushFileBuffers(handle)",
             "Failed staged create-once write left namespace residue.",
@@ -6645,85 +7318,251 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         try:
             marker_indexes = [core.index(marker) for marker in ordered_markers]
         except ValueError:
-            return False
+            return (("contract_marker_parse", False),)
         post_move = core[move_start:prepublication_cleanup]
         return (
-            marker_indexes == sorted(marker_indexes)
-            and "DeleteExact" not in post_move
-            and "File.Delete" not in post_move
-            and "Directory.Delete" not in post_move
-            and "uint access = GenericRead | GenericWrite | DeleteAccess;" in core
-            and "SetFileInformationByHandle(\n"
-            "                    handle,\n"
-            "                    FileDispositionInfo,"
-            in core
-            and candidate61_initial_write_cleanup_block in core
-            and candidate61_exclusive_staged_create in core
-            and core.count('string stagingPath = finalPath + ".pending";') == 1
-            and core.count("if (!FlushFileBuffers(handle))") == 1
-            and core.count(candidate61_writer_close_before_bridge) == 1
-            and candidate61_retained_admission_block in core
-            and candidate61_coordinator_immediate_block in core
-            and candidate61_postmove_bridge_block in core
-            and candidate61_coordinator_strict_final_block in core
-            and candidate61_failed_bridge_cleanup_block in core
-            and candidate61_prepublication_cleanup_block in core
-            and source.count("new MrieIrS1CreateOnceDeadlineResult(") == 5
-            and source.count("OpenWithCapabilities(") == 5
-            and source.count("private const uint MoveFileWriteThrough = 0x00000008;") == 1
-            and "MoveFileReplaceExisting" not in source
-            and "SharedWriterExpected" not in source
-            and "sharedWriterExpected" not in source
-            and "writeAccessRetained" not in source
-            and "expectSharedWriter" not in source
-            and "retainWriteAccess" not in source
-            and source.count(candidate61_staged_path_capacity) == 1
-            and "CreateWriteFlushBeforeDeadline(" not in core
-            and "public static MrieIrS1RetainedPath CreateWriteFlush(" not in source
-            and "return Open(finalPath, false, requireSingleLink, allowDelete);" not in core
-            and "public string Disposition { get; private set; }" in source
-            and "public long AdmissionTicks { get; private set; }" in source
-            and "public MrieIrS1RetainedPath Identity { get; private set; }" in source
-            and "public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }" in source
-            and "public int FailureHResult { get; private set; }" in source
-            and "$publication = [MrieIrS1RetainedPath]::CreateWriteFlush(" in wrapper
-            and 'if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal))'
-            not in source
-            and '$publication.Disposition -ceq "PUBLISHED_STRICT_RETAINED"' in wrapper
-            and '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",' in wrapper
-            and '"PUBLISHED_UNACCEPTED_UNVERIFIED"' in wrapper
-            and wrapper.count("$script:createOnceCommittedFailure = $true") == 5
-            and wrapper.count(candidate61_registry_failure_transfer) == 1
-            and wrapper.count(candidate61_ordinary_strict_result_shape) == 1
-            and wrapper.count(candidate61_ordinary_unaccepted_result_shape) == 1
-            and wrapper.count(candidate61_coordinator_invalid_strict_handling) == 1
-            and wrapper.count(candidate61_coordinator_invalid_unaccepted_handling) == 1
-            and wrapper.count(candidate61_coordinator_unaccepted_handling) == 1
-            and wrapper.count(candidate61_coordinator_unknown_handling) == 1
-            and "$script:pendingCreateOnceRecoveryIdentity = $createdIdentity" in wrapper
-            and "$createdIdentity.Dispose()" not in wrapper
-            and wrapper.count(candidate61_ordinary_create_wrapper_call) == 1
-            and source.count(candidate61_coordinator_ordinary_create_forward) == 1
-            and source.count(candidate61_retention_initialization) == 1
-            and residual_guard < initialization < first_writer
-            and source.count(candidate61_coordinator_ownership_block) == 1
-            and source.count("$ownsStateRoot = $true") == 1
-            and stop_token < ownership < first_writer
-            and source.count(candidate61_pending_recovery_disposal) == 1
-            and source.count(candidate61_recovery_disposal) == 1
-            and finalizer < pending_dispose < recovery_dispose < registry_dispose
-            and "$continuousCadenceMilliseconds = 500" in source
-            and "$predecessorIdentity.ReadAllBytes($maxRecordBytes)" in source
-            and "$failurePublicationExitBudgetMilliseconds = 13000" in source
-            and "$monitorOverrunReconciliationTimeoutMilliseconds +\n"
-            "            (2 * $jobReconciliationTimeoutMilliseconds) + 2000"
-            in source
-            and "job_reconciliation_nonconvergence" not in long_running
-            and failure_stop < failure_wait
+            ("core.marker_order", marker_indexes == sorted(marker_indexes)),
+            ("post_move.no_delete_exact", "DeleteExact" not in post_move),
+            ("post_move.no_file_delete", "File.Delete" not in post_move),
+            ("post_move.no_directory_delete", "Directory.Delete" not in post_move),
+            (
+                "core.write_delete_access",
+                "uint access = GenericRead | GenericWrite | DeleteAccess;" in core,
+            ),
+            (
+                "core.disposition_api",
+                "SetFileInformationByHandle(\n"
+                "                    handle,\n"
+                "                    FileDispositionInfo,"
+                in core,
+            ),
+            ("core.initial_write_cleanup", candidate61_initial_write_cleanup_block in core),
+            ("core.exclusive_staged_create", candidate61_exclusive_staged_create in core),
+            (
+                "core.staged_name_once",
+                core.count('string stagingPath = finalPath + ".pending";') == 1,
+            ),
+            ("core.flush_once", core.count("if (!FlushFileBuffers(handle))") == 1),
+            (
+                "core.writer_close_once",
+                core.count(candidate61_writer_close_before_bridge) == 1,
+            ),
+            ("core.retained_admission", candidate61_retained_admission_block in core),
+            (
+                "core.immediate_admission",
+                candidate61_coordinator_immediate_block in core,
+            ),
+            ("core.postmove_bridge", candidate61_postmove_bridge_block in core),
+            (
+                "core.strict_final",
+                candidate61_coordinator_strict_final_block in core,
+            ),
+            ("core.failed_bridge_cleanup", candidate61_failed_bridge_cleanup_block in core),
+            ("core.prepublication_cleanup", candidate61_prepublication_cleanup_block in core),
+            (
+                "source.result_constructor_count",
+                source.count("new MrieIrS1CreateOnceDeadlineResult(") == 5,
+            ),
+            ("source.open_capabilities_count", source.count("OpenWithCapabilities(") == 5),
+            (
+                "source.move_write_through_flag_once",
+                source.count("private const uint MoveFileWriteThrough = 0x00000008;") == 1,
+            ),
+            ("source.no_replace_existing", "MoveFileReplaceExisting" not in source),
+            ("source.no_shared_writer_property", "SharedWriterExpected" not in source),
+            ("source.no_shared_writer_field", "sharedWriterExpected" not in source),
+            ("source.no_write_access_retained", "writeAccessRetained" not in source),
+            ("source.no_expect_shared_writer", "expectSharedWriter" not in source),
+            ("source.no_retain_write_access", "retainWriteAccess" not in source),
+            (
+                "source.staged_path_capacity_once",
+                source.count(candidate61_staged_path_capacity) == 1,
+            ),
+            (
+                "core.no_deadline_create_entry",
+                "CreateWriteFlushBeforeDeadline(" not in core,
+            ),
+            (
+                "source.no_public_retained_create_entry",
+                "public static MrieIrS1RetainedPath CreateWriteFlush(" not in source,
+            ),
+            (
+                "core.no_reopen_without_retention",
+                "return Open(finalPath, false, requireSingleLink, allowDelete);" not in core,
+            ),
+            (
+                "result.disposition_property",
+                "public string Disposition { get; private set; }" in source,
+            ),
+            (
+                "result.admission_ticks_property",
+                "public long AdmissionTicks { get; private set; }" in source,
+            ),
+            (
+                "result.identity_property",
+                "public MrieIrS1RetainedPath Identity { get; private set; }" in source,
+            ),
+            (
+                "result.recovery_identity_property",
+                "public MrieIrS1RetainedPath RecoveryIdentity { get; private set; }" in source,
+            ),
+            (
+                "result.failure_hresult_property",
+                "public int FailureHResult { get; private set; }" in source,
+            ),
+            (
+                "wrapper.publication_call",
+                "$publication = [MrieIrS1RetainedPath]::CreateWriteFlush(" in wrapper,
+            ),
+            (
+                "source.no_replacement_suffix_exception",
+                'if ($Path.EndsWith(".replacement", [System.StringComparison]::Ordinal))'
+                not in source,
+            ),
+            (
+                "wrapper.strict_disposition",
+                '$publication.Disposition -ceq "PUBLISHED_STRICT_RETAINED"' in wrapper,
+            ),
+            (
+                "wrapper.recovery_disposition",
+                '"PUBLISHED_UNACCEPTED_RECOVERY_RETAINED",' in wrapper,
+            ),
+            (
+                "wrapper.unverified_disposition",
+                '"PUBLISHED_UNACCEPTED_UNVERIFIED"' in wrapper,
+            ),
+            (
+                "wrapper.committed_failure_count",
+                wrapper.count("$script:createOnceCommittedFailure = $true") == 5,
+            ),
+            (
+                "wrapper.registry_failure_transfer_once",
+                wrapper.count(candidate61_registry_failure_transfer) == 1,
+            ),
+            (
+                "wrapper.strict_result_shape_once",
+                wrapper.count(candidate61_ordinary_strict_result_shape) == 1,
+            ),
+            (
+                "wrapper.unaccepted_result_shape_once",
+                wrapper.count(candidate61_ordinary_unaccepted_result_shape) == 1,
+            ),
+            (
+                "wrapper.invalid_strict_handling_once",
+                wrapper.count(candidate61_coordinator_invalid_strict_handling) == 1,
+            ),
+            (
+                "wrapper.invalid_unaccepted_handling_once",
+                wrapper.count(candidate61_coordinator_invalid_unaccepted_handling) == 1,
+            ),
+            (
+                "wrapper.unaccepted_handling_once",
+                wrapper.count(candidate61_coordinator_unaccepted_handling) == 1,
+            ),
+            (
+                "wrapper.unknown_handling_once",
+                wrapper.count(candidate61_coordinator_unknown_handling) == 1,
+            ),
+            (
+                "retention.pending_identity_assignment",
+                "$script:pendingCreateOnceRecoveryIdentity = $createdIdentity" in wrapper,
+            ),
+            ("retention.no_early_created_dispose", "$createdIdentity.Dispose()" not in wrapper),
+            (
+                "ordinary.wrapper_call_once",
+                wrapper.count(candidate61_ordinary_create_wrapper_call) == 1,
+            ),
+            (
+                "ordinary.forward_once",
+                source.count(candidate61_coordinator_ordinary_create_forward) == 1,
+            ),
+            (
+                "retention.initialization_once",
+                source.count(candidate61_retention_initialization) == 1,
+            ),
+            (
+                "retention.initialization_placement",
+                residual_guard < initialization < first_writer,
+            ),
+            (
+                "ownership.block_once",
+                source.count(candidate61_coordinator_ownership_block) == 1,
+            ),
+            ("ownership.claim_once", source.count("$ownsStateRoot = $true") == 1),
+            ("ownership.placement", stop_token < ownership < first_writer),
+            (
+                "retention.pending_recovery_disposal_once",
+                source.count(candidate61_pending_recovery_disposal) == 1,
+            ),
+            (
+                "retention.recovery_disposal_once",
+                source.count(candidate61_recovery_disposal) == 1,
+            ),
+            (
+                "retention.finalizer_disposal_order",
+                finalizer < pending_dispose < recovery_dispose < registry_dispose,
+            ),
+            ("timing.cadence", "$continuousCadenceMilliseconds = 500" in source),
+            (
+                "predecessor.strict_read",
+                "$predecessorIdentity.ReadAllBytes($maxRecordBytes)" in source,
+            ),
+            (
+                "failure.exit_budget",
+                "$failurePublicationExitBudgetMilliseconds = 13000" in source,
+            ),
+            (
+                "failure.budget_formula",
+                "$monitorOverrunReconciliationTimeoutMilliseconds +\n"
+                "            (2 * $jobReconciliationTimeoutMilliseconds) + 2000"
+                in source,
+            ),
+            (
+                "scenario.no_long_running_reconciliation_nonconvergence",
+                "job_reconciliation_nonconvergence" not in long_running,
+            ),
+            ("failure.stop_before_wait", failure_stop < failure_wait),
         )
 
-    assert candidate61_atomic_contract_holds(coordinator, broker)
-    assert candidate61_coordinator_atomic_contract_holds(coordinator)
+    def candidate61_coordinator_atomic_contract_holds(source: str) -> bool:
+        results = candidate61_coordinator_atomic_contract_results(source)
+        return (
+            len(results) == 66
+            and len({name for name, _passed in results}) == 66
+            and all(passed for _name, passed in results)
+        )
+
+    candidate61_atomic_contract_baseline = candidate61_atomic_contract_results(
+        coordinator,
+        broker,
+    )
+    assert len(candidate61_atomic_contract_baseline) == 83
+    assert len({name for name, _passed in candidate61_atomic_contract_baseline}) == 83
+    candidate61_atomic_contract_failures = tuple(
+        name for name, passed in candidate61_atomic_contract_baseline if not passed
+    )
+    assert not candidate61_atomic_contract_failures, candidate61_atomic_contract_failures
+    candidate61_coordinator_atomic_contract_baseline = (
+        candidate61_coordinator_atomic_contract_results(coordinator)
+    )
+    assert len(candidate61_coordinator_atomic_contract_baseline) == 66
+    assert (
+        len(
+            {
+                name
+                for name, _passed in candidate61_coordinator_atomic_contract_baseline
+            }
+        )
+        == 66
+    )
+    candidate61_coordinator_atomic_contract_failures = tuple(
+        name
+        for name, passed in candidate61_coordinator_atomic_contract_baseline
+        if not passed
+    )
+    assert not candidate61_coordinator_atomic_contract_failures, (
+        candidate61_coordinator_atomic_contract_failures
+    )
     candidate61_atomic_broker_mutations = (
         replace_unique_static_mutation(
             broker,
@@ -7559,8 +8398,9 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             and branch.count("Write-CreateOnceJson") == 1
             and branch.count(stderr_marker) == 1
             and len(re.findall(r"(?m)^\s*exit 1\s*$", branch)) == 1
+            and 'create_once_publication_disposition = "NONE"' in branch
             and f'detail = "{detail}"' in branch
-            and 'schema = "mrie.ir_s1_boundary_tool_failure.v2"' in branch
+            and 'schema = "mrie.ir_s1_boundary_tool_failure.v3"' in branch
             and f"throw {exception_variable}" not in branch
         )
 
@@ -7640,8 +8480,13 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             ),
             replace_unique_static_mutation(
                 branch,
-                'schema = "mrie.ir_s1_boundary_tool_failure.v2"',
+                'schema = "mrie.ir_s1_boundary_tool_failure.v3"',
                 'schema = "mrie.ir_s1_boundary_tool_failure.v1"',
+            ),
+            replace_unique_static_mutation(
+                branch,
+                'create_once_publication_disposition = "NONE"',
+                'create_once_publication_disposition = "UNKNOWN"',
             ),
         )
         for mutation in negative_mutations:
@@ -7662,11 +8507,15 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         '$script:publicationStage -ceq "PRE_INVENTORY")'
     )
     outer_failure_start = broker_catch.index("$failure = [ordered]@{", catch_publication_guard)
+    outer_failure_disposition = broker_catch.index(
+        "create_once_publication_disposition = $createOncePublicationDisposition",
+        outer_failure_start,
+    )
     outer_failure_diagnostic = broker_catch.index(
         "failure_diagnostic = $brokerFailureDiagnostic", outer_failure_start
     )
     outer_failure_schema = broker_catch.index(
-        'schema = "mrie.ir_s1_boundary_tool_failure.v2"', outer_failure_start
+        'schema = "mrie.ir_s1_boundary_tool_failure.v3"', outer_failure_start
     )
     outer_failure_publication = broker_catch.index(
         'Write-CreateOnceJson -Path (Join-Path $stateRoot "failure.json") -Value $failure',
@@ -7699,7 +8548,17 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         broker_catch.index("Stop-And-ReconcileJob"),
         broker_catch.index("Remove-FakeInstances"),
         catch_publication_guard,
+        broker_catch.index("$failureDetail = if (", catch_publication_guard),
+        broker_catch.index(
+            '$script:failureDetail -ceq "UNEXPECTED_EVIDENCE_ARTIFACT"',
+            catch_publication_guard,
+        ),
+        broker_catch.index(
+            "$createOncePublicationDisposition = if ($script:createOnceCommittedFailure)",
+            catch_publication_guard,
+        ),
         outer_failure_start,
+        outer_failure_disposition,
         outer_failure_diagnostic,
         outer_failure_schema,
         outer_failure_publication,
@@ -7748,8 +8607,20 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         assert not exact_generic_diagnostic_constructor(mutation)
 
     outer_failure_source = broker_catch[outer_failure_start:outer_failure_publication]
+    assert (
+        "create_once_publication_disposition = $createOncePublicationDisposition"
+        in outer_failure_source
+    )
     assert "failure_diagnostic = $brokerFailureDiagnostic" in outer_failure_source
-    assert 'schema = "mrie.ir_s1_boundary_tool_failure.v2"' in outer_failure_source
+    assert 'schema = "mrie.ir_s1_boundary_tool_failure.v3"' in outer_failure_source
+    assert '$script:failureDetail -ceq "UNEXPECTED_EVIDENCE_ARTIFACT"' in broker_catch
+    assert '$scenario -ceq "unexpected_evidence_artifact" -and' not in broker_catch
+    assert (
+        '$createOncePublicationDisposition = if ($script:createOnceCommittedFailure)'
+        in broker_catch
+    )
+    assert broker_catch.count('"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"') == 2
+    assert broker_catch.count('"NONE"') >= 1
     assert (
         "exception_message_scalar_repaired = "
         "[bool]$brokerFailureScalarMessage.Repaired" in broker_catch

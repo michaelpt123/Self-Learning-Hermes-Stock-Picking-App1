@@ -91,8 +91,11 @@ $childIdentityScheme = "PID_AND_PROCESS_CREATION_FILETIME_UTC"
 $frozenCommandProfileId = "WINDOWS_POWERSHELL_NO_PROFILE_NONINTERACTIVE_V1"
 $frozenCommandCreationFlags = 134218756
 $shortFixtureDeadlineMilliseconds = 2500
+$transitionFixtureDeadlineMilliseconds = 9000
 $batchFlushFixtureDeadlineMilliseconds = 6000
 $timeoutScenarioRegistrySha256 = "28D90DA8ED9D46B5F7C371859877D7332430166B9432732927480D327334D052"
+$shortFixtureDeadlineScenarioRegistrySha256 = "3FE47A16E98B80D71BA6C411E9E047ED0FD9FC83281AC41C87282548492AB9CB"
+$transitionFixtureDeadlineScenarioRegistrySha256 = "268B5A944654103A3FFCA3D9BCA466C55F79828A8E2B6F4D71665933F9C6EC55"
 $timeoutScenarios = @(
     "batch_flush_deadline_crossing",
     "command_timeout",
@@ -107,36 +110,38 @@ $timeoutScenarios = @(
 $shortFixtureDeadlineScenarios = @(
     "batch_flush_deadline_crossing",
     "command_timeout",
-    "completion_handoff_deadline_crossing",
     "deadline_cadence_collision",
+    "posttermination_observation_failure"
+)
+$transitionFixtureDeadlineScenarios = @(
+    "completion_handoff_deadline_crossing",
     "deadline_revalidation_crossing",
     "delayed_permit_consumption",
-    "next_deadline_transition_pause",
-    "posttermination_observation_failure"
+    "next_deadline_transition_pause"
 )
 $continuousCadenceMilliseconds = 500
 $capacityMaximumCommands = 2
-$capacityMaximumSamplesPerCommand = 200
-$capacityMaximumSamplesTotal = 400
+$capacityMaximumSamplesPerCommand = 20
+$capacityMaximumSamplesTotal = 40
 $capacitySamplesPerBatch = 10
-$capacityMaximumBatchesPerCommand = 20
-$capacityMaximumBatchesTotal = 40
+$capacityMaximumBatchesPerCommand = 2
+$capacityMaximumBatchesTotal = 4
 $capacityFixedPreInventoryRecords = 49
-$capacityMaximumInventoryMembers = 89
-$capacityMaximumFinalJsonRecords = 92
-$capacityHardRootEntryCap = 96
+$capacityMaximumInventoryMembers = 53
+$capacityMaximumFinalJsonRecords = 56
+$capacityHardRootEntryCap = 60
 $capacityHardEvidenceByteCeiling = 8388608
-$capacityCalculatedEvidenceBytes = 6087389
-$capacityCalculatedBrokerRetainedIdentityMax = 117
-$capacityFixtureBrokerRetainedIdentityPeak = 102
+$capacityCalculatedEvidenceBytes = 3705017
+$capacityCalculatedBrokerRetainedIdentityMax = 81
+$capacityFixtureBrokerRetainedIdentityPeak = 66
 $capacityFixtureCoordinatorRetainedIdentityPeak = 56
-$capacityFixtureAggregateHandlePeakWithAuxiliary = 190
-$capacityFixtureSamplesPerCommand = 200
-$capacityFixtureTotalSamples = 400
-$capacityFixtureTotalBatches = 40
-$capacityFixtureInventoryMembers = 74
-$capacityFixtureFinalJsonRecords = 77
-$capacityFixtureFinalPhaseByteBound = 4128474
+$capacityFixtureAggregateHandlePeakWithAuxiliary = 154
+$capacityFixtureSamplesPerCommand = 20
+$capacityFixtureTotalSamples = 40
+$capacityFixtureTotalBatches = 4
+$capacityFixtureInventoryMembers = 38
+$capacityFixtureFinalJsonRecords = 41
+$capacityFixtureFinalPhaseByteBound = 2556750
 $capacityMaximumStateRootCharacters = 184
 $capacityMaximumDerivedPathCharacters = 228
 $capacityMaximumRehearsalIdCharacters = 48
@@ -147,13 +152,19 @@ $capacityAggregateSupervisoryHandleCap = 288
 $commandDeadlineDurationMilliseconds = if ($Scenario -ceq "batch_flush_deadline_crossing") {
     $batchFlushFixtureDeadlineMilliseconds
 }
+elseif ($Scenario -in $transitionFixtureDeadlineScenarios) {
+    $transitionFixtureDeadlineMilliseconds
+}
 elseif ($Scenario -in $shortFixtureDeadlineScenarios) {
     $shortFixtureDeadlineMilliseconds
 }
 else {
     $commandMaximumDurationMilliseconds
 }
-$commandDeadlinePolicy = if ($Scenario -in $shortFixtureDeadlineScenarios) {
+$commandDeadlinePolicy = if (
+    $Scenario -in $shortFixtureDeadlineScenarios -or
+    $Scenario -in $transitionFixtureDeadlineScenarios
+) {
     "AUTHORIZED_SHORTER_FIXTURE"
 }
 else {
@@ -459,6 +470,20 @@ if (
     $timeoutScenarioRegistryBytes.Length -ne 276 -or
     (Get-Sha256Hex -Bytes $timeoutScenarioRegistryBytes) -cne $timeoutScenarioRegistrySha256
 ) { throw "The frozen timeout-scenario registry identity is invalid." }
+$shortFixtureDeadlineScenarioRegistryBytes = ConvertTo-CanonicalBytes `
+    -Value $shortFixtureDeadlineScenarios
+if (
+    $shortFixtureDeadlineScenarioRegistryBytes.Length -ne 118 -or
+    (Get-Sha256Hex -Bytes $shortFixtureDeadlineScenarioRegistryBytes) -cne
+        $shortFixtureDeadlineScenarioRegistrySha256
+) { throw "The frozen short-fixture deadline registry identity is invalid." }
+$transitionFixtureDeadlineScenarioRegistryBytes = ConvertTo-CanonicalBytes `
+    -Value $transitionFixtureDeadlineScenarios
+if (
+    $transitionFixtureDeadlineScenarioRegistryBytes.Length -ne 135 -or
+    (Get-Sha256Hex -Bytes $transitionFixtureDeadlineScenarioRegistryBytes) -cne
+        $transitionFixtureDeadlineScenarioRegistrySha256
+) { throw "The frozen transition-fixture deadline registry identity is invalid." }
 
 function ConvertTo-CheckedMonotonicTicks {
     param([Parameter(Mandatory = $true)][long]$Milliseconds)
@@ -512,8 +537,14 @@ function Get-IrS1CapacityContract {
             ([decimal]($deadlineTicks - 1L)) / [decimal]$cadenceTicks
         )
     )
-    if ($maxSamples -gt $capacityMaximumSamplesPerCommand) {
-        throw "The half-open cadence exceeds the authorized per-command sample capacity."
+    $maxBatchesPerCommand = [long][System.Math]::Ceiling(
+        [decimal]$maxSamples / [decimal]$capacitySamplesPerBatch
+    )
+    if (
+        $maxSamples -ne $capacityMaximumSamplesPerCommand -or
+        $maxBatchesPerCommand -ne $capacityMaximumBatchesPerCommand
+    ) {
+        throw "The half-open cadence does not equal the authorized sample and batch capacity."
     }
     $maxSamplesTotal = [long]($capacityMaximumCommands * $capacityMaximumSamplesPerCommand)
     $maxBatchesTotal = [long]($capacityMaximumCommands * $capacityMaximumBatchesPerCommand)
@@ -553,7 +584,7 @@ function Get-IrS1CapacityContract {
         half_open_cadence_formula = "1+floor((D-1)/C)"
         inventory_fixed_bytes = 1024
         inventory_item_max_bytes = 640
-        inventory_max_bytes = 58073
+        inventory_max_bytes = 34997
         maximum_batches_per_command = $capacityMaximumBatchesPerCommand
         maximum_batches_total = $capacityMaximumBatchesTotal
         maximum_commands = $capacityMaximumCommands
@@ -610,18 +641,21 @@ function Assert-IrS1CapacityContract {
     $calculatedBrokerRetainedIdentities = 4 + 22 + $capacityMaximumInventoryMembers + 2
     $calculatedEvidenceBytes = (
         ($capacityMaximumInventoryMembers * $maxRecordBytes) +
-        58073 + (3 * $maxRecordBytes) + 4
+        34997 + (3 * $maxRecordBytes) + 4
     )
     $calculatedRootEntryEnvelope = $capacityMaximumFinalJsonRecords + 1 + 2 + 1
     $calculatedFixtureTotalSamples = $capacityMaximumCommands * $capacityFixtureSamplesPerCommand
     $calculatedFixtureTotalBatches = $capacityMaximumCommands * $capacityMaximumBatchesPerCommand
     $calculatedFixtureInventoryMembers = 14 + 16 + $capacityFixtureTotalBatches + 4
+    $calculatedFixtureInventoryBytes = (
+        1024 + ($calculatedFixtureInventoryMembers * 640) + $calculatedFixtureInventoryMembers
+    )
     $calculatedFixtureFinalRecords = $calculatedFixtureInventoryMembers + 3
     $calculatedFixtureBrokerPeak = 26 + $calculatedFixtureInventoryMembers + 2
     $calculatedFixtureFinalPhaseBytes = (
         (34 * $maxRecordBytes) +
         ($capacityFixtureTotalBatches * 43018) +
-        48458 + (2 * $maxRecordBytes)
+        $calculatedFixtureInventoryBytes + (2 * $maxRecordBytes)
     )
     $calculatedFixtureAggregatePeak = (
         $calculatedFixtureBrokerPeak +
@@ -635,25 +669,26 @@ function Assert-IrS1CapacityContract {
         $calculatedEvidenceBytes -ne $capacityCalculatedEvidenceBytes -or
         $calculatedRootEntryEnvelope -ne $capacityHardRootEntryCap -or
         $capacityCalculatedBrokerRetainedIdentityMax -ge $capacityRetainedIdentityCapPerProcess -or
-        $capacityFixtureBrokerRetainedIdentityPeak -ne 102 -or
+        $capacityFixtureBrokerRetainedIdentityPeak -ne 66 -or
         $capacityFixtureCoordinatorRetainedIdentityPeak -ne 56 -or
-        $capacityFixtureAggregateHandlePeakWithAuxiliary -ne 190 -or
+        $capacityFixtureAggregateHandlePeakWithAuxiliary -ne 154 -or
         $capacityFixtureAggregateHandlePeakWithAuxiliary -gt $capacityAggregateSupervisoryHandleCap -or
-        $capacityFixtureSamplesPerCommand -ne 200 -or
+        $capacityFixtureSamplesPerCommand -ne 20 -or
         $capacityFixtureSamplesPerCommand -ne $capacityMaximumSamplesPerCommand -or
-        $capacityFixtureTotalSamples -ne 400 -or
+        $capacityFixtureTotalSamples -ne 40 -or
         $capacityFixtureTotalSamples -ne $capacityMaximumSamplesTotal -or
         $calculatedFixtureTotalSamples -ne $capacityFixtureTotalSamples -or
-        $capacityFixtureTotalBatches -ne 40 -or
+        $capacityFixtureTotalBatches -ne 4 -or
         $capacityFixtureTotalBatches -ne $capacityMaximumBatchesTotal -or
         $calculatedFixtureTotalBatches -ne $capacityFixtureTotalBatches -or
-        ($capacityCalculatedBrokerRetainedIdentityMax + $capacityRetainedIdentityCapPerProcess + (2 * $capacityAuxiliaryHandleCapPerProcess)) -ne 277 -or
-        277 -gt $capacityAggregateSupervisoryHandleCap -or
-        $capacityFixtureInventoryMembers -ne 74 -or
+        $calculatedFixtureInventoryBytes -ne 25382 -or
+        ($capacityCalculatedBrokerRetainedIdentityMax + $capacityRetainedIdentityCapPerProcess + (2 * $capacityAuxiliaryHandleCapPerProcess)) -ne 241 -or
+        241 -gt $capacityAggregateSupervisoryHandleCap -or
+        $capacityFixtureInventoryMembers -ne 38 -or
         $calculatedFixtureInventoryMembers -ne $capacityFixtureInventoryMembers -or
-        $capacityFixtureFinalJsonRecords -ne 77 -or
+        $capacityFixtureFinalJsonRecords -ne 41 -or
         $calculatedFixtureFinalRecords -ne $capacityFixtureFinalJsonRecords -or
-        $capacityFixtureFinalPhaseByteBound -ne 4128474 -or
+        $capacityFixtureFinalPhaseByteBound -ne 2556750 -or
         $calculatedFixtureFinalPhaseBytes -ne $capacityFixtureFinalPhaseByteBound -or
         $calculatedFixtureBrokerPeak -ne $capacityFixtureBrokerRetainedIdentityPeak -or
         $calculatedFixtureAggregatePeak -ne $capacityFixtureAggregateHandlePeakWithAuxiliary -or
@@ -681,7 +716,7 @@ function Assert-IrS1CapacityContract {
     if (
         $sampleSentinelBytes.Length -ne 4096 -or
         $batchSentinelBytes.Length -ne 43018 -or
-        $inventorySentinelBytes.Length -ne 58073 -or
+        $inventorySentinelBytes.Length -ne 34997 -or
         $timeoutTailSentinelBytes.Length -ne 45065
     ) {
         throw "A canonical worst-case evidence sentinel exceeds its derived byte bound."
@@ -694,12 +729,12 @@ function Assert-IrS1StateCapacity {
 
     $root = [System.IO.Path]::GetFullPath($ProspectiveStateRoot)
     $maximumRoot = Join-Path $boundaryBase (("r" * $capacityMaximumRehearsalIdCharacters) + "-" + ("f" * 64))
-    $maximumBatchPath = Join-Path $maximumRoot "continuous-revalidation-batch-0040.json"
+    $maximumBatchPath = Join-Path $maximumRoot "continuous-revalidation-batch-0004.json"
     $maximumMutablePath = Join-Path $maximumRoot "mutable-backend-swap\retained-original.json"
     $templates = @((Get-IrS1RecordContractManifest).records | ForEach-Object { [string]$_.name_template })
     $relativePaths = @(
         foreach ($template in $templates) {
-            $template.Replace("{ordinal4}", "0002").Replace("{batch4}", "0040")
+            $template.Replace("{ordinal4}", "0002").Replace("{batch4}", "0004")
         }
         "fake-policy-backend.json.replacement"
         "mutable-backend-swap\retained-original.json"
@@ -710,7 +745,7 @@ function Assert-IrS1StateCapacity {
     $derivedPaths = @($relativePaths | ForEach-Object { Join-Path $root $_ })
     $maximumDerived = [int](($derivedPaths | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum)
     $mutableSentinel = Join-Path $root "mutable-backend-swap\retained-original.json"
-    $batchSentinel = Join-Path $root "continuous-revalidation-batch-0040.json"
+    $batchSentinel = Join-Path $root "continuous-revalidation-batch-0004.json"
     $maximumPublicationPath = ($maximumMutablePath + ".pending").Length
     $prospectivePublicationPath = $maximumDerived + ".pending".Length
     if (
@@ -748,7 +783,7 @@ function Get-IrS1RecordContractManifest {
         @("continuous-revalidation-batch-{batch4}.json", "mrie.ir_s1_continuous_revalidation_batch.v2", "BROKER", "CREATE_ONCE_FOR_TEN_PREDEADLINE_SAMPLES_IN_GLOBAL_HASH_CHAIN"),
         @("drift-injection-{ordinal4}.json", "mrie.ir_s1_drift_injection.v1", "BROKER", "CREATE_ONCE_BEFORE_SYNTHETIC_DRIFT_INJECTION"),
         @("evidence-inventory.json", "mrie.ir_s1_evidence_inventory.v3", "BROKER", "CREATE_ONCE_AFTER_CLEANUP"),
-        @("failure.json", "mrie.ir_s1_boundary_tool_failure.v2", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
+        @("failure.json", "mrie.ir_s1_boundary_tool_failure.v3", "BROKER", "CREATE_ONCE_ON_BOUNDED_FAILURE"),
         @("fake-policy-backend.json", "mrie.ir_s1_project_local_fake_policy.v2", "BROKER", "EXACT_REPLACEMENT_FAKE_POLICY_TRANSITION"),
         @("fake-policy-cleanup.json", "mrie.ir_s1_fake_policy_cleanup.v4", "BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_RECONCILIATION"),
         @("lease-consumed-{ordinal4}.json", "mrie.ir_s1_start_lease_consumed.v2", "COORDINATOR", "CREATE_ONCE_IMMEDIATELY_BEFORE_RESUME"),
@@ -772,7 +807,7 @@ function Get-IrS1RecordContractManifest {
         @("stop-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
         @("synthetic-cleanup.json", "mrie.ir_s1_synthetic_cleanup.v2", "COORDINATOR_OR_BROKER", "CREATE_ONCE_AFTER_ZERO_PROCESS_CLEANUP_AND_COORDINATOR_PREINVENTORY_CLOSURE"),
         @("terminal-slot-claim.json", "mrie.ir_s1_output_slot_claim.v1", "COORDINATOR", "CREATE_ONCE_AFTER_STATE_ROOT_RESERVATION"),
-        @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v7", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
+        @("terminal.json", "mrie.ir_s1_boundary_tool_rehearsal.v8", "BROKER", "CREATE_ONCE_AFTER_EVIDENCE_INVENTORY"),
         @("unexpected-state.json", "mrie.ir_s1_stale_state_fixture.v1", "COORDINATOR", "CREATE_ONCE_FOR_STALE_STATE_FIXTURE")
     )
     $compactRecordContractBytes = ConvertTo-CanonicalBytes -Value @($specifications)
@@ -780,7 +815,7 @@ function Get-IrS1RecordContractManifest {
         $specifications.Count -ne 41 -or
         $compactRecordContractBytes.Length -ne 5076 -or
         (Get-Sha256Hex -Bytes $compactRecordContractBytes) -cne
-            "A6257735F8940B560530D0D7889469A5F3E77D1F54FF2432B1306A9D2AF872CD"
+            "91275DF3B176324338F9D4CD6EA668C2474C411D3C6B8C4A87CB93315DA65770"
     ) {
         throw "The compact IR-S1 record-contract tuple registry identity is invalid."
     }
@@ -2536,9 +2571,9 @@ try {
     $recordContractBytes = ConvertTo-CanonicalBytes -Value $recordContractManifest
     $recordContractSha256 = Get-Sha256Hex -Bytes $recordContractBytes
     if (
-        $recordContractBytes.Length -ne 10848 -or
+        $recordContractBytes.Length -ne 10847 -or
         $recordContractSha256 -cne
-            "0420A85D9A19A0A82107266E172D174C0E07551FF58A3EB390796A10F97965A6"
+            "D87C470A265123E58DFAB2A14EAF4CFB0EC077B42D240C2018A6B6BDEDBC48BB"
     ) {
         throw "The expanded IR-S1 record-contract manifest identity is invalid."
     }
@@ -4046,10 +4081,10 @@ try {
         "broker_registry_peak",
         "broker_registry_releases",
         "broker_registry_reuses",
-        "capacity_fixture_batch41_rejected",
+        "capacity_fixture_batch5_rejected",
         "capacity_fixture_command_count",
         "capacity_fixture_handle129_rejected",
-        "capacity_fixture_sample401_rejected",
+        "capacity_fixture_sample41_rejected",
         "capacity_fixture_samples_per_command",
         "capacity_fixture_total_batches",
         "capacity_fixture_total_samples",
@@ -4128,9 +4163,9 @@ try {
     )
     if (
         @($terminal.PSObject.Properties).Count -ne 87 -or
-        $terminalFieldRegistryBytes.Length -ne 2556 -or
+        $terminalFieldRegistryBytes.Length -ne 2554 -or
         (Get-Sha256Hex -Bytes $terminalFieldRegistryBytes) -cne
-            "3258998EC10C9B0EF5765D1ABF29D0D2BCBB1D4E11593E528EF919FFB4CF83E0"
+            "F614CEAB66B437345E47C9F581DBE5D41AC28CB062C34E61B909244B56BC428D"
     ) { throw "The terminal field registry identity is invalid." }
     $terminalBootstrapNames = @(
         "authorization.json",
@@ -4506,7 +4541,7 @@ try {
         "EXACT_INSTANCES_REMOVED"
     }
     if (
-        $terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v7" -or
+        $terminal.schema -cne "mrie.ir_s1_boundary_tool_rehearsal.v8" -or
         $terminal.authorization_id -cne $RehearsalId -or
         $terminal.authorization_envelope_sha256 -cne $authorizationEnvelopeSha256 -or
         $terminal.authorization_payload_sha256 -cne $payloadSha256 -or
@@ -4531,11 +4566,11 @@ try {
         $terminal.broker_registry_peak -gt $capacityCalculatedBrokerRetainedIdentityMax -or
         $terminal.deadline_permit_binding_mismatch_rejected -ne ($Scenario -ceq "deadline_permit_binding_mismatch") -or
         $terminal.capacity_fixture_command_count -ne $(if ($Scenario -ceq "fast_schedule_capacity_boundary") { 2 } else { 0 }) -or
-        $terminal.capacity_fixture_samples_per_command -ne $(if ($Scenario -ceq "fast_schedule_capacity_boundary") { 200 } else { 0 }) -or
-        $terminal.capacity_fixture_total_samples -ne $(if ($Scenario -ceq "fast_schedule_capacity_boundary") { 400 } else { 0 }) -or
-        $terminal.capacity_fixture_total_batches -ne $(if ($Scenario -ceq "fast_schedule_capacity_boundary") { 40 } else { 0 }) -or
-        $terminal.capacity_fixture_sample401_rejected -ne ($Scenario -ceq "fast_schedule_capacity_boundary") -or
-        $terminal.capacity_fixture_batch41_rejected -ne ($Scenario -ceq "fast_schedule_capacity_boundary") -or
+        $terminal.capacity_fixture_samples_per_command -ne $(if ($Scenario -ceq "fast_schedule_capacity_boundary") { 20 } else { 0 }) -or
+        $terminal.capacity_fixture_total_samples -ne $(if ($Scenario -ceq "fast_schedule_capacity_boundary") { 40 } else { 0 }) -or
+        $terminal.capacity_fixture_total_batches -ne $(if ($Scenario -ceq "fast_schedule_capacity_boundary") { 4 } else { 0 }) -or
+        $terminal.capacity_fixture_sample41_rejected -ne ($Scenario -ceq "fast_schedule_capacity_boundary") -or
+        $terminal.capacity_fixture_batch5_rejected -ne ($Scenario -ceq "fast_schedule_capacity_boundary") -or
         $terminal.capacity_fixture_handle129_rejected -ne ($Scenario -ceq "fast_schedule_capacity_boundary") -or
         $terminal.uncommitted_tail_count -isnot [int] -or
         $terminal.uncommitted_tail_count -lt 0 -or

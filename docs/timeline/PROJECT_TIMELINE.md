@@ -6453,3 +6453,49 @@ This file is append-only after its initial creation. Future entries may add veri
   compiler, acceptance, or execution authority.
 - Exact outcome evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_62_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_62_execution_outcome.md).
+
+## October 9, 2026 — Candidate 63 exact static freeze prepared pending fresh independent review
+
+- Candidate 63 corrects only Candidate 62's five P1 and four P2 classes:
+  completed-child/cadence precedence, independent output and completion
+  binding, four transition-fixture deadlines, capacity inside the universal
+  ceiling, unexpected-evidence diagnostic precedence, the valid uncommitted
+  tail, the runtime-path and atomic-publication predicates, and bounds-safe
+  mutation discovery.
+- The corrected timing partition is exact: a four-member authorized-short
+  registry has three ordinary 2,500-millisecond members and one separately
+  selected 6,000-millisecond batch-flush member; four transition fixtures use
+  9,000 milliseconds; the universal ceiling remains 10,000 milliseconds.
+  Capacity is 20 samples per command, 40 total, two batches per command, and
+  four total batches.
+- The exact nine-file ordered compact manifest is 1,175 bytes at SHA-256
+  `FCE5E0E7127B4943608F2109349A2008B2DB5514B3D6C1F901D12263CA849EF0`.
+  The normalized complete phase template is 225,312 bytes at SHA-256
+  `0CFCC96EFED46E930121F03BCBEBF7105F2C0D633B48022F7E50C7160886666A`;
+  all seven lifecycle substitutions reconcile and preserve five Candidate 63
+  semantic lines.
+- Candidate 46's same-directory exclusive `.pending` publication, durable
+  flush and writer close, no-replace `MOVEFILE_WRITE_THROUGH`, strict final
+  retention, complete shared-writer removal, and 228/236/240 path chain remain
+  bound. The exact static inventories remain 68 selectors, 37 coordinator
+  commands, 81 broker commands, 90% coverage floors, and no coverage omit.
+- All eleven prior aggregates remain exact and disjoint at 490 roots / 8,211
+  files / 29,017,107 evidence bytes. Candidate 62 remains permanently retired
+  with its 48-root / 1,318-file / 5,353,375-byte aggregate and must not be
+  rerun or invoked diagnostically.
+- Preparation used exact hashing, static text and marker reconciliation,
+  Windows PowerShell parser-only validation, Git whitespace review, and
+  targeted residue inspection. No Python interpreter, Python AST parser,
+  Ruff process, test, gate, Doctor command, project script, entry path,
+  harness, coordinator, broker, child, Candidate 63 behavior, or embedded C#
+  compiler ran.
+- Candidate 63 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. The next bounded action is a
+  fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review of the
+  final evidence commit, parent, tree, all nine Git blobs and worktree bytes,
+  lifecycle and source fingerprints, corrections, preserved invariants,
+  history, residue, and clean checkout. The freeze grants no acceptance,
+  execution, network/source, live raw/private, `M:`, host-security, or Tier 1
+  authority.
+- Exact preparation evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_63_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_63_static_freeze.md).
