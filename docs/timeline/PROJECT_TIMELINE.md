@@ -6396,3 +6396,60 @@ This file is append-only after its initial creation. Future entries may add veri
   is created or consumed.
 - Exact authorization and mandatory preflight evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_62_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_62_execution_authorization.md).
+
+## October 9, 2026 — Candidate 62 exact execution failed in the focused gate and is retired
+
+- The final read-only preflight at `2026-10-09T20:18:07.642-04:00`
+  confirmed clean authorization commit
+  `afd9c0abbb94c41128ad6c1f5747ec79b3f2c96f`, all nine exact candidate
+  blobs and worktree bytes, the 1,175-byte manifest, authorized and normalized
+  phase identities, dependency lock, environment, residue absence, and all ten
+  earlier aggregates at 442 roots / 6,893 files / 23,663,732 bytes.
+- The sole authorized command began in the agent-recorded `20:18 EDT` minute,
+  passed initial security with 497 tracked files and clear Git-history
+  signatures, passed the dependency check, then stopped as required at the
+  focused gate with `41 passed / 27 failed` in 830.00 seconds. The process
+  exited 1 after 983.4 seconds at `scripts/check.ps1` line 161. No downstream
+  security, full gate or coverage, lint, format, mypy, Doctor, success
+  rehearsal, or final security stage began.
+- All 27 failed selectors reconcile without double-counting to
+  `FIVE_P1 / FOUR_P2 / ZERO_P3`. The P1 classes are completed-child versus
+  monitor-overrun precedence, stale output-only terminal binding, four
+  premature deadline fixtures, an over-budget capacity fixture, and loss of
+  the invariant-specific unexpected-evidence diagnostic. The P2 classes are a
+  deadline-cadence oracle that rejects a valid uncommitted tail, two stale
+  static predicates, and a behavioral mutation-harness range error.
+- The attempt added the distinct exact Candidate 62 aggregate: 48 roots,
+  1,318 files, 5,353,375 evidence bytes, and a 293,138-byte compact recursive
+  manifest at SHA-256
+  `1DFB0E5191B70F2F05ACBD47C97DC0759A5C230DDF1055140654B4C5182A98FA`.
+  It contains 29 complete narrow `PASS_SYNTHETIC` terminals and 19 durable
+  `FAIL_SYNTHETIC` records, with zero incomplete roots. Six bounded failure
+  records are expected containment evidence rather than defects.
+- All eleven preserved aggregates now total exactly 490 roots / 8,211 files /
+  29,017,107 evidence bytes. All nine Candidate 62 source bytes and the ten
+  earlier aggregate identities remained exact; Git was clean at the
+  authorization commit before outcome recording. All 48 cleanup attestations
+  show zero active processes, no process-temporary residue, and no synthetic
+  destination. No `.pending`, focused, coverage-check, top-level report, or
+  reparse residue remains.
+- Candidate 45 failed because final create-once names were visible before
+  complete write, durable flush, and writer close while peer readers permitted
+  the live writer. Candidate 62 retained the corrected same-directory
+  `.pending` write/flush/close, no-replace `MOVEFILE_WRITE_THROUGH`, and strict
+  final retention. Its current findings are distinct from Candidate 45's
+  partial-publication defect.
+- Candidate 62 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED`. No retry, workaround, alternate, or
+  diagnostic invocation is authorized. No network/source, live raw/private,
+  `M:`, dependency/environment, elevation, real host-security, later-
+  checkpoint, brokerage, or Tier 1 action occurred or became authorized.
+- Under the user's continuing reversible Phase 3 authority, the next bounded
+  action is Candidate 63's static correction of only the five P1 and four P2
+  classes, preservation of all eleven aggregates, exact repinning, static and
+  parser checks, and freeze for fresh independent review. This grants no
+  Candidate 63 test, gate, Doctor, entry-path, harness, coordinator, broker,
+  compiler, acceptance, or execution authority.
+- Exact outcome evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_62_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_62_execution_outcome.md).
