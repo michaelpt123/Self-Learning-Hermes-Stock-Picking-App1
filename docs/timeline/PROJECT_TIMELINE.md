@@ -7502,3 +7502,57 @@ This file is append-only after its initial creation. Future entries may add veri
   embedded C# compiler ran while this authorization was recorded.
 - Exact authority and preflight requirements are in
   [`../manifests/ir_s1_replacement_full_candidate_68_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_68_execution_authorization.md).
+
+## October 11, 2026 — Candidate 68 exact offline attempt failed and is permanently retired
+
+- The mandatory preflight passed from clean authorization commit
+  `caa0efe97b81d84391bcbe291dce80e29a49c6ff`, parent
+  `48e2df18e816dd656e26a90606fda3c3c0dc404e`, and tree
+  `6a1288c6f97e6552ada54550aa5a02db348dd88c`. All nine accepted candidate
+  identities, the exact 1,175-byte manifest, phase normalization, fifteen
+  preserved aggregates, residue boundary, lockfile, environment, and
+  pre-existing `.coverage` identity reconciled exactly.
+- The sole authorized command then ran once from the authorized root:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
+  -File .\scripts\check.ps1 -IrS1OfflineVerification`. Windows PowerShell and
+  project code started, consuming Candidate 68's one attempt. It exited 1
+  after 1,404.1 seconds. No retry, alternate invocation, workaround, or
+  diagnostic execution occurred or is authorized.
+- Initial security and the dependency check passed. The exact 68-selector
+  focused gate returned 66 passed / 2 failed in 1,222.70 seconds, and
+  `scripts/check.ps1` stopped as required at line 161. Every downstream stage
+  is `NOT_STARTED / DATA_INSUFFICIENT`.
+- The failures reconcile to `ZERO_CONFIRMED_P1 / TWO_CONFIRMED_P2 /
+  ZERO_P3_OBSERVED / DOWNSTREAM_DATA_INSUFFICIENT`: the
+  `broker_timeout_containment_guard_weakened` test mutation leaves a trailing
+  comma and creates parser-invalid PowerShell instead of a parse-valid
+  semantic weakening, and the checkpoint-preservation selector retains stale
+  exact Doctor-source wording from before Candidate 67's outcome was admitted.
+- Candidate 68 added a distinct exact 48-root / 1,360-file / 4,908,070-byte
+  aggregate. Its 301,105-byte recursive compact manifest has SHA-256
+  `71F7EEED716BDE4BEAA76E39F2273947C1F446354CCB300896429B574AEDA9E8`;
+  the 4,800-byte sorted root-name array has SHA-256
+  `A2AA825EE1040E4C81DBD998ECC0EFDC6EDB753115C6065420513AA6169C1E1F`.
+  Exactly 40 roots have valid narrow terminals, eight have expected durable
+  failure records, and zero are incomplete. All sixteen aggregates now total
+  730 roots / 14,919 files / 53,227,262 evidence bytes.
+- All fifteen prior aggregates independently rehashed exactly. Post-stop
+  reconciliation found zero loose files, nested Candidate 68 directories,
+  `.pending` paths, reparses, focused-argument files, or coverage-check JSON.
+  All 48 scenario-local cleanup attestations and a separate scoped host-process
+  audit reported zero surviving Candidate 68 processes. Git and all frozen
+  candidate bytes remained exact before the terminal governance edit.
+- Candidate 68 is permanently `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. The terminal phase
+  document is exactly 236,549 bytes at SHA-256
+  `9334D72F5138D0F9A9096A90F462B811476CBF41549156101E84387452E3BCC5`.
+  Any correction must be a distinct Candidate 69 or later with a new freeze,
+  fresh independent review, explicit acceptance, and separate committed
+  one-attempt execution authorization.
+- No network/source contact, live raw/private access, `M:` access, dependency
+  or environment change, elevation, real host-security mutation, Tier 1
+  action, brokerage action, recommendation, order, or trade occurred. `IR-R1`,
+  `IR-A1`, Checkpoint 3C, and Phases 6–11 remain unauthorized.
+- Exact terminal evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_68_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_68_execution_outcome.md).
