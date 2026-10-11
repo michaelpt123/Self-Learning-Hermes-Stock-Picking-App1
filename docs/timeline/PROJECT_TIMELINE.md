@@ -7129,3 +7129,62 @@ This file is append-only after its initial creation. Future entries may add veri
   separately recorded one-attempt execution decision before runtime action.
 - Exact terminal evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_66_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_66_execution_outcome.md).
+
+## October 11, 2026 — Candidate 67 bounded correction and unexecuted static freeze prepared
+
+- After Candidate 66's exact terminal outcome and the proposed bounded Tier 3
+  Candidate 67 correction, freeze, static verification, fresh independent
+  review, and one-commit action were stated against clean `main` at
+  `5cf6dfbd1f875bf5f2e53670810a91a4661120c6`, the user replied exactly
+  `continue`. Under Operating Model Rule 8, that context-bound reply authorized
+  only this project-local correction and evidence action; it granted neither
+  candidate acceptance nor execution authority.
+- Candidate 67 corrects only the three reconciled Candidate 66 findings. The
+  monitor-overrun state guard accepts a context gate only when it is the zero
+  no-gate-yet sentinel or exactly the current nonnegative global gate, rejects
+  global overflow, and preserves the exact global-plus-one successor and
+  atomic global/context commit. The committed-failure behavioral mutation now
+  inserts only after the wrapper's `param(...)` block and is bound to the sole
+  intended failed predicate. The parent-death structural oracle now requires
+  the exact 158-entry surface and matching 158-entry unique cardinality.
+- Candidate 66's immutable exact 48-root / 1,358-file / 4,885,180-byte
+  aggregate is admitted as the fourteenth preserved aggregate. Its 300,643-byte
+  recursive compact manifest remains SHA-256
+  `5CB63A1968AF956E801E4DA7BDB93EE016FAF8B77CE25223D12AD598B39C97DB`;
+  39 roots contain valid narrow terminals, nine contain durable failure
+  records, zero are incomplete, 35 have output manifests, and four intentional
+  parent-loss roots do not. All fourteen aggregates total 634 roots / 12,198
+  files / 43,409,421 evidence bytes.
+- The nine frozen Candidate 67 files produce an exact 1,175-byte ordered
+  compact manifest at SHA-256
+  `726BF9C064BCE1E50B03C83152B98D173989828837573B0968AEF2EC5F39EDDE`.
+  The lifecycle-normalized `CURRENT_PHASE.md` template is exactly 234,844 bytes
+  at SHA-256
+  `C6CAD956F865F6C4D04F03A965B6B1C54883DA5B5939FC5511B8CF00A8826108`;
+  all seven substitutions normalize byte-identically. The ordered lifecycle
+  JSON is 7 keys / 1,514 bytes at SHA-256
+  `64040EC007392CC50896804780EE5C0DE68DC53B8F10AE1A66C8021C0513804D`,
+  and the ordered semantic JSON is 36 keys / 41,333 bytes at SHA-256
+  `B320CF82255F459C54277905978E11F1586B5FA3810A12CC91EA844CBA9DFB3E`.
+- Static preparation used exact local byte reads and SHA-256 hashing,
+  in-memory canonical JSON reconstruction, standard-library Python AST
+  parsing, read-only Git inspection, and the Windows PowerShell parser. All
+  four governed PowerShell files parsed with zero errors, all five governed
+  Python files parsed to AST, Git whitespace is clean, and the nine candidate
+  files are UTF-8 without BOM, LF-only, and final-newline terminated. No test,
+  Doctor, project script, gate, entry path, contract harness, coordinator,
+  broker, child, Candidate 67 behavior, or embedded C# compiler ran.
+- Candidate 46's same-directory staged write, durable flush and close,
+  no-replace `MOVEFILE_WRITE_THROUGH` publication, strict final read retention,
+  complete `SharedWriterExpected` removal, 228/236/240 path bounds, 68-selector
+  inventory, exact 37/81 command inventories, and branch-enabled 90-percent
+  coverage with no omissions remain unchanged.
+- Candidate 67 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY`. Its exact final commit and tree
+  are intentionally not asserted in this preparation entry; only the completed
+  freeze and eventual exact commit may govern those values. No network/source
+  contact, live raw/private access, `M:` access, dependency/environment change,
+  elevation, real host-security action, later-checkpoint action, brokerage
+  action, recommendation, order, trade, or Tier 1 action occurred or became
+  authorized. Exact preparation evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_67_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_67_static_freeze.md).

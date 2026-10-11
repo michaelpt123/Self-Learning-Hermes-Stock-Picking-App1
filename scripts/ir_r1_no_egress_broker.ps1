@@ -4453,8 +4453,11 @@ function Write-MonitorOverrunEvidence {
         $overrunContext.MonitorOverrunEvidenceName -cne $overrunEvidenceName -or
         $overrunContext.MonitorOverrunEvidenceSha256 -cne $expectedOverrunEvidenceSha256 -or
         $overrunContext.MonitorOverrunTransitionBindingSha256 -cne "NONE" -or
-        $overrunContext.GateSequence -ne 1 -or
-        $script:deadlineGateSequence -ne 1 -or
+        (
+            $overrunContext.GateSequence -ne 0 -and
+            $overrunContext.GateSequence -ne $script:deadlineGateSequence
+        ) -or
+        $script:deadlineGateSequence -lt 0 -or
         $script:deadlineGateSequence -ge [Int32]::MaxValue
     ) {
         throw "Committed monitor-overrun publication binding is invalid."
