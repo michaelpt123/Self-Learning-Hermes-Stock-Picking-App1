@@ -7556,3 +7556,45 @@ This file is append-only after its initial creation. Future entries may add veri
   `IR-A1`, Checkpoint 3C, and Phases 6–11 remain unauthorized.
 - Exact terminal evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_68_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_68_execution_outcome.md).
+
+## October 11, 2026 — Candidate 69 bounded correction frozen for fresh independent review
+
+- Under the active checkpoint's standing Tier 3 authority and the user's exact
+  direction `continue unless you need me to switch effort levels`, Candidate 69
+  was prepared only as a reversible project-local static correction and
+  governance freeze. GPT-5.6 Sol / Ultra remained the required review effort.
+- Candidate 69 corrects the two Candidate 68 P2 test/oracle classes: the second
+  timeout-containment mutant now removes the terminal state and its preceding
+  comma together so the weakened PowerShell remains parse-valid, and all three
+  stale Doctor exact-source fragments now match the final Candidate 69 wording.
+  No production broker, coordinator, entry-path, publication, schema, timing,
+  selector, command-inventory, coverage, or runtime semantic changed.
+- Candidate 68's immutable exact 48-root / 1,360-file / 4,908,070-byte
+  aggregate is now bound in both executable-boundary preservation sources.
+  Its 301,105-byte recursive manifest remains SHA-256
+  `71F7EEED716BDE4BEAA76E39F2273947C1F446354CCB300896429B574AEDA9E8`;
+  all sixteen aggregates remain exactly 730 roots / 14,919 files / 53,227,262
+  evidence bytes. Candidate 69 creates no aggregate.
+- The nine-file ordered compact manifest is exactly 1,175 bytes at SHA-256
+  `E8D4DF23B9FF5B11D5D3B5506E33F3562D1DD855E7E7761E31928B11441FDB7D`.
+  The normalized phase template is 237,672 bytes at SHA-256
+  `B4E4A44447F267E6146140323BC4E03343F506F3DA717823122D07496FD5E8DE`;
+  the pending phase document is 237,740 bytes at SHA-256
+  `468AA2935BCDBAA1484C3385A3235529FADC0BF6EF759EA80256819C0837F6E9`.
+- Parser-only verification established zero PowerShell parse errors across all
+  four scripts, successful AST parsing across all five Python files, exact
+  lifecycle/semantic/source/registry identities, clean Git whitespace, and
+  UTF-8/no-BOM/LF/final-newline invariants. No test, gate, Doctor, project
+  script, entry path, harness, coordinator, broker, child, candidate behavior,
+  or embedded compiler ran.
+- Candidate 69 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. Fresh
+  independent exact-byte approval is required before the exact candidate
+  identity can be presented for explicit acceptance; acceptance alone will not
+  authorize execution, and a separate committed one-attempt decision remains
+  mandatory.
+- No network/source contact, live raw/private access, `M:` access, dependency
+  or environment change, elevation, real host-security mutation, later-
+  checkpoint action, irreversible action, or Tier 1 action occurred.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_69_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_69_static_freeze.md).

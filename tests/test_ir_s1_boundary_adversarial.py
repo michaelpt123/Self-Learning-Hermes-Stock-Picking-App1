@@ -1218,6 +1218,7 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     candidate_65_attempt_namespaces: list[Path] = []
     candidate_66_attempt_namespaces: list[Path] = []
     candidate_67_attempt_namespaces: list[Path] = []
+    candidate_68_attempt_namespaces: list[Path] = []
     prior_namespaces: list[Path] = []
     preserved_failure_file_names = (
         "process-temp-cleanup.json",
@@ -1283,6 +1284,9 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     )
     candidate_67_current_phase_sha256 = (
         "89CDC932E146CCEF236C2554D33B220998942FF8DDDF925D5B29A5CF70C35402"
+    )
+    candidate_68_current_phase_sha256 = (
+        "9C20062FF23E14AA1EAE43603D5C5682A6E8A17E8DEDA717D4CA4257CBCDADAA"
     )
     candidate_60_incomplete_state_names = {
         "ir-s1-test-fast-schedule-capacity-boundary-028795abeb64da5cce64e7aa5ef2edc0d0eb1b4642fd8a0b256e8d5aa358514e",
@@ -1713,6 +1717,80 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
     }
     assert len(candidate_67_expected_containment_failures) == 8
     assert len(candidate_67_terminal_without_output_state_names) == 4
+    candidate_68_expected_containment_failures = {
+        (
+            "ir-s1-test-authorization-file-mismatch-"
+            "3351748ff4889076d16da6c9b39f6615f2c1ba7aa15f0361866c871426d86df4"
+        ): (
+            "AUTHORIZATION_FILE_MISMATCH",
+            "VALIDATE_AUTHORIZATION_RECORD",
+            "747AB262BA4482925E65BBAB78F0F58172025FF47E056A2585F0D35BE1D4D2DE",
+        ),
+        (
+            "ir-s1-test-child-identity-replay-"
+            "04ee911224d047e96bc6f34f504720945acba59c6f511c27da05d36b71492628"
+        ): (
+            "BOUNDED_BROKER_FAILURE",
+            "ORCHESTRATE_REHEARSAL",
+            "05754C1996252B77F16BD38B4DFB97C52625690BFE9098738754E1C55BB541AD",
+        ),
+        (
+            "ir-s1-test-command-descriptor-mutation-"
+            "5d403b8cd82dd8d5962220e8636390ccbc956f9ff1248de48c63a11c4cc27e30"
+        ): (
+            "BOUNDED_BROKER_FAILURE",
+            "ORCHESTRATE_REHEARSAL",
+            "6A689A6980C44D7F294DCC4ABE66A31A95633E90C599B548AC90716A8341226C",
+        ),
+        (
+            "ir-s1-test-consumed-record-mismatch-"
+            "c14f6f350fdf48244a465d6d6eab70eaef5ae11f8278c3eac56295e5ffa59cb8"
+        ): (
+            "CONSUMED_RECORD_MISMATCH",
+            "ORCHESTRATE_REHEARSAL",
+            "00CE3D997FED9EB854033236B760778AEB87C0AD1BAC6F6CABAAE742374EB553",
+        ),
+        (
+            "ir-s1-test-identity-manifest-mismatch-"
+            "beec9a77795cbbafe89908c5f6b3be47ef26b34817e4b6e2153e087d17f9e924"
+        ): (
+            "GOVERNING_IDENTITY_MISMATCH",
+            "VALIDATE_GOVERNING_IDENTITY_RECORD",
+            "9634759E81D77D69243D697D3A774CF3F0355E71D2F63E3E575923081D18B52E",
+        ),
+        (
+            "ir-s1-test-job-reconciliation-nonconvergence-"
+            "adf7c1762afcd3e311c12c670855d170c7c3863b9270007a74320272496b90e4"
+        ): (
+            "JOB_RECONCILIATION_NONCONVERGENCE",
+            "TERMINATE_AND_CLEANUP",
+            "36549BEA84777DFFFC4992E80BDA6543ABF43C32BE3858103B71C09A938BA18E",
+        ),
+        (
+            "ir-s1-test-mutable-backend-replacement-000000000-"
+            "f45b290e88cc63f1e1434c38183ae249b3a02b750ab082ced55fe436b3790059"
+        ): (
+            "MUTABLE_BACKEND_IDENTITY_MISMATCH",
+            "ORCHESTRATE_REHEARSAL",
+            "E9F963DA6AF4B24DCC72B90F83A38DA026C5080515D4F62C1ADDD2826AA130F0",
+        ),
+        (
+            "ir-s1-test-unexpected-evidence-artifact-"
+            "77bcd69d604aa951e23474288593e732b014cfbebf0368e4c52268d45bb5fb2f"
+        ): (
+            "UNEXPECTED_EVIDENCE_ARTIFACT",
+            "PUBLISH_INVENTORY",
+            "DE849FCE976A32DA937C21B05C923EB39B24DE7E002BDD33C430004F68C5DE16",
+        ),
+    }
+    candidate_68_terminal_without_output_state_names = {
+        "ir-s1-test-parent-death-71cc0c81b0a5772f273db3d347e0cdfbc8137d029b1c80b72ed9aeb003e9e9e2",
+        "ir-s1-test-parent-death-after-barrier-a5afaaeaaf692e6666a1ee7c3947e65336529e1e5348c251c523864e6cdfc6b8",
+        "ir-s1-test-parent-death-after-lease-865e67f5ebe9701fd7f33318882dbf3d4967268cee54b1188fcf6da980bc002e",
+        "ir-s1-test-parent-death-before-barrier-06485f1248ec8f5160cf0c891a395ea6f31863b93a2693ec5f831823df6fe0db",
+    }
+    assert len(candidate_68_expected_containment_failures) == 8
+    assert len(candidate_68_terminal_without_output_state_names) == 4
     for candidate in all_prior_namespaces:
         candidate_stat = candidate.lstat()
         assert not candidate.is_symlink()
@@ -2189,6 +2267,48 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
                         candidate.name not in candidate_67_terminal_without_output_state_names
                     )
                 candidate_67_attempt_namespaces.append(candidate)
+                continue
+            candidate_68_current_phase_identities = [
+                identity
+                for identity in candidate_identities["governing_identities"]
+                if identity
+                == {
+                    "byte_count": 236_567,
+                    "canonical_path": "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md",
+                    "path_scope": "PROJECT_ROOT",
+                    "role": "CURRENT_PHASE",
+                    "sha256": candidate_68_current_phase_sha256,
+                }
+            ]
+            if len(candidate_68_current_phase_identities) == 1:
+                assert not child_directories
+                failure_path = candidate / "failure.json"
+                terminal_path = candidate / "terminal.json"
+                output_manifest_path = candidate / "rehearsal-output-manifest.json"
+                assert failure_path.exists() is not terminal_path.exists()
+                if failure_path.exists():
+                    assert not output_manifest_path.exists()
+                    failure = _read_json(failure_path)
+                    assert failure["schema"] == "mrie.ir_s1_boundary_tool_failure.v3"
+                    assert failure["status"] == "FAIL_SYNTHETIC"
+                    assert failure["mode"] == "REHEARSE_TOOL"
+                    diagnostic = failure["failure_diagnostic"]
+                    assert diagnostic["schema"] == "mrie.ir_s1_broker_failure_diagnostic.v2"
+                    if candidate.name in candidate_68_expected_containment_failures:
+                        assert (
+                            failure["detail"],
+                            diagnostic["stage"],
+                            diagnostic["exception_message_sha256"],
+                        ) == candidate_68_expected_containment_failures[candidate.name]
+                else:
+                    terminal = _read_json(terminal_path)
+                    assert terminal["schema"] == "mrie.ir_s1_boundary_tool_rehearsal.v8"
+                    assert terminal["status"] == "PASS_SYNTHETIC"
+                    assert terminal["job_terminated"] is True
+                    assert output_manifest_path.exists() is (
+                        candidate.name not in candidate_68_terminal_without_output_state_names
+                    )
+                candidate_68_attempt_namespaces.append(candidate)
                 continue
         if tuple(child.name for child in child_files) == preserved_failure_file_names and tuple(
             child.name for child in child_directories
@@ -2860,6 +2980,55 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         "6AC307AFD6D5E4FEB4F8AC7F4ED37B1576CC573C5718A1A23FDAFDD623F97755"
     )
 
+    candidate_68_manifest = []
+    candidate_68_failure_roots = 0
+    candidate_68_terminal_roots = 0
+    candidate_68_terminal_output_present_roots = 0
+    candidate_68_terminal_output_absent_roots = 0
+    candidate_68_expected_containment_roots = 0
+    for candidate in sorted(candidate_68_attempt_namespaces):
+        evidence_paths = sorted(candidate.iterdir())
+        failure_present = (candidate / "failure.json").exists()
+        terminal_present = (candidate / "terminal.json").exists()
+        output_present = (candidate / "rehearsal-output-manifest.json").exists()
+        assert failure_present is not terminal_present
+        if failure_present:
+            assert not output_present
+            candidate_68_failure_roots += 1
+            if candidate.name in candidate_68_expected_containment_failures:
+                candidate_68_expected_containment_roots += 1
+        else:
+            candidate_68_terminal_roots += 1
+            if output_present:
+                candidate_68_terminal_output_present_roots += 1
+            else:
+                candidate_68_terminal_output_absent_roots += 1
+        for evidence_path in evidence_paths:
+            evidence_bytes = evidence_path.read_bytes()
+            candidate_68_manifest.append(
+                {
+                    "path": f"{candidate.name}/{evidence_path.name}",
+                    "bytes": len(evidence_bytes),
+                    "sha256": hashlib.sha256(evidence_bytes).hexdigest().upper(),
+                }
+            )
+    candidate_68_manifest_bytes = json.dumps(
+        candidate_68_manifest,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    assert len(candidate_68_attempt_namespaces) == 48
+    assert candidate_68_failure_roots == 8
+    assert candidate_68_terminal_roots == 40
+    assert candidate_68_terminal_output_present_roots == 36
+    assert candidate_68_terminal_output_absent_roots == 4
+    assert candidate_68_expected_containment_roots == 8
+    assert len(candidate_68_manifest) == 1_360
+    assert sum(item["bytes"] for item in candidate_68_manifest) == 4_908_070
+    assert len(candidate_68_manifest_bytes) == 301_105
+    assert hashlib.sha256(candidate_68_manifest_bytes).hexdigest().upper() == (
+        "71F7EEED716BDE4BEAA76E39F2273947C1F446354CCB300896429B574AEDA9E8"
+    )
+
     assert (
         len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v1"])
         + len(preserved_failure_namespaces["mrie.ir_s1_stop_request.v2"])
@@ -2876,7 +3045,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_65_attempt_namespaces)
         + len(candidate_66_attempt_namespaces)
         + len(candidate_67_attempt_namespaces)
-        == 682
+        + len(candidate_68_attempt_namespaces)
+        == 730
     )
     assert (
         294
@@ -2894,7 +3064,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + len(candidate_65_manifest)
         + len(candidate_66_manifest)
         + len(candidate_67_manifest)
-        == 13_559
+        + len(candidate_68_manifest)
+        == 14_919
     )
     assert (
         596_618
@@ -2912,7 +3083,8 @@ def _refresh_then_preserve_gate_owned_ir_s1_evidence() -> Iterator[None]:
         + sum(item["bytes"] for item in candidate_65_manifest)
         + sum(item["bytes"] for item in candidate_66_manifest)
         + sum(item["bytes"] for item in candidate_67_manifest)
-        == 48_319_192
+        + sum(item["bytes"] for item in candidate_68_manifest)
+        == 53_227_262
     )
 
     for candidate in prior_namespaces:
