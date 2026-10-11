@@ -7280,3 +7280,71 @@ This file is append-only after its initial creation. Future entries may add veri
   authorization was recorded.
 - Exact authority and preflight requirements are in
   [`../manifests/ir_s1_replacement_full_candidate_67_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_67_execution_authorization.md).
+
+## October 11, 2026 — Candidate 67 exact bounded offline execution failed and is retired
+
+- The final mandatory read-only preflight passed from clean authorization
+  commit `4db71367c912ae4f051f9f96ad519df147f8f942`, parent
+  `a4ed2954025435781257b0425597d49604e48e1e`, and tree
+  `13fa9f8beb442340472e9c430ff8869cfbf75564`. It reconciled all nine
+  Candidate 67 identities, exact 1,175-byte ordered-manifest SHA-256
+  `726BF9C064BCE1E50B03C83152B98D173989828837573B0968AEF2EC5F39EDDE`,
+  authorized and normalized phase identities, all fourteen prior aggregates,
+  residue, dependency lock, project-local environment, and exclusions.
+- The sole authorized command ran exactly once:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
+  -File .\scripts\check.ps1 -IrS1OfflineVerification`. It passed initial
+  security and the dependency check, then exited 1 after 1,399.5 seconds when
+  the exact 68-selector focused gate returned 65 passed / 3 failed in 1,220.09
+  seconds. The mandatory stop occurred at `scripts/check.ps1:161`; every later
+  gate stage is `NOT_STARTED / DATA_INSUFFICIENT`.
+- The three failed selectors reconcile to `ZERO_CONFIRMED_P1 /
+  THREE_CONFIRMED_P2 / ZERO_P3_OBSERVED / DOWNSTREAM_DATA_INSUFFICIENT`.
+  One P2 is a behavioral-binding oracle whose generic expected-stderr
+  assertion failed; truncated output leaves the exact mutant case
+  `DATA_INSUFFICIENT`. A second is a parent-death structural helper that still
+  returns false even though its expected, actual, unique, and ordered surfaces
+  reconcile exactly to 158 entries; its deeper false predicate is likewise
+  `DATA_INSUFFICIENT`. The third is a confirmed stale schema-count oracle:
+  expected counts 7/6/4 remained after Candidate 66 evidence raised the exact
+  counts to 8/7/5.
+- Candidate 67 created a distinct exact 48-root / 1,361-file /
+  4,909,771-byte aggregate. Its deterministic 301,341-byte recursive compact
+  manifest has SHA-256
+  `6AC307AFD6D5E4FEB4F8AC7F4ED37B1576CC573C5718A1A23FDAFDD623F97755`.
+  Exactly 40 roots contain valid narrow `PASS_SYNTHETIC` terminals, eight
+  contain expected `FAIL_SYNTHETIC` containment records, and zero are
+  incomplete. Thirty-six terminals have output manifests; the four
+  parent-loss terminals intentionally do not. All fifteen aggregates total
+  682 roots / 13,559 files / 48,319,192 evidence bytes.
+- All 48 cleanup and process-temp attestations report zero active processes
+  and no synthetic destination or process-temp residue. Safe traversal found
+  zero `.pending`, focused, coverage-marker, loose-file, subdirectory, or
+  reparse residue. A separate final host-wide process audit could not start
+  because the sandbox runner returned `CreateProcessAsUserW failed: 5 (Access
+  is denied.)` before PowerShell launched. No elevation or workaround was
+  attempted, so the host-wide surviving Candidate 67 process count is
+  `UNKNOWN`; the scenario-local attestations are not overstated.
+- All nine Candidate 67 identities, the accepted manifest, and all fourteen
+  earlier aggregates remained exact, and Git remained clean at the
+  authorization commit before this outcome record. Initial security and
+  dependency success plus the 48 complete scenario-local outcomes do not
+  override the failed mandatory focused gate.
+- All terminal authority remains `NOT_GRANTED` and unconsumed. No
+  network/source contact, live raw/private access, `M:` access, dependency or
+  environment change, elevation, real host-security action, later-checkpoint
+  action, brokerage action, recommendation, order, or trade occurred. No Tier
+  1 authority was created or consumed.
+- Candidate 67 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. Its terminal phase
+  document is exactly 234,940 bytes at SHA-256
+  `56755D6B134F27030934F49E2A69E0DBAC7D8E88FCD8B69C1D04DBF25B640D23`.
+  No retry, workaround, alternate command, direct entry, selector-only run, or
+  diagnostic invocation is authorized.
+- Any Candidate 68 correction is a separate later bounded offline action. It
+  must preserve all fifteen aggregate identities and receive a new exact
+  freeze, fresh independent exact-byte review, explicit acceptance, and a
+  separately recorded one-attempt execution decision before runtime action.
+- Exact terminal evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_67_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_67_execution_outcome.md).
