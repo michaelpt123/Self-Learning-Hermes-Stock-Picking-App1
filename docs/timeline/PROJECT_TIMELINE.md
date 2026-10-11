@@ -7060,3 +7060,72 @@ This file is append-only after its initial creation. Future entries may add veri
   authorization was recorded.
 - Exact authority and preflight requirements are in
   [`../manifests/ir_s1_replacement_full_candidate_66_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_66_execution_authorization.md).
+
+## October 10, 2026 — Candidate 66 exact bounded offline execution failed and is retired
+
+- The final read-only preflight passed at
+  `2026-10-10T20:30:22.9103710-04:00` from clean authorization commit
+  `a32a88c4382701ef346bc3f59c0146ef0c65a00f`, parent
+  `a56678718edb96a203498278df0a62e9d4c640c0`, and tree
+  `f1699171f04a2488fd7825b85c801aa114e51bee`. It reconciled all nine
+  Candidate 66 identities, the 1,175-byte ordered-manifest SHA-256
+  `D6832B8A083D22218A9BFBC7CD95B2EA133EA993E12B21BF5BE316F53D8B29CD`,
+  the exact authorized and normalized phase documents, all thirteen prior
+  aggregates, residue, dependency lock, and project-local environment.
+- The sole authorized command ran exactly once:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
+  -File .\scripts\check.ps1 -IrS1OfflineVerification`. It passed initial
+  security and the dependency check, then exited 1 after 1,257.7 seconds when
+  the exact 68-selector focused gate returned 65 passed / 3 failed in 1,176.83
+  seconds. The mandatory stop occurred at `scripts/check.ps1:161`; every later
+  gate stage is `DATA_INSUFFICIENT` because it did not run.
+- The three failed selectors reconcile to `ONE_P1 / TWO_P2 / ZERO_P3`. The P1
+  is a deterministic first-command monitor-overrun state defect: the
+  `continuous_filter_drift` path commits no prior cadence batch, so both valid
+  gate counters remain zero, but post-publication validation hard-codes both
+  as one and throws `Committed monitor-overrun publication binding is
+  invalid.` The observation was only 18.8894 milliseconds after its cadence
+  deadline and well before the ten-second command deadline; the child was
+  safely terminated with exit 409 and zero active processes.
+- One P2 is the `broker_committed_failure_flag_inventory_corrupted` mutation,
+  which inserts an assignment before a PowerShell `param` block. The mutant
+  therefore adds `param` to the command inventory and correctly reaches the
+  earlier 82-versus-81 inventory rejection instead of the later diagnostic
+  expected by the test. The other P2 is an internally contradictory
+  parent-death predicate that first requires an exact 158-entry module surface
+  and then requires the same surface's length and unique count to equal 157.
+- Candidate 66 created a distinct exact 48-root / 1,358-file /
+  4,885,180-byte aggregate. Its deterministic 300,643-byte recursive compact
+  manifest has SHA-256
+  `5CB63A1968AF956E801E4DA7BDB93EE016FAF8B77CE25223D12AD598B39C97DB`.
+  Exactly 39 roots contain valid narrow `PASS_SYNTHETIC` terminals, nine
+  contain durable `FAIL_SYNTHETIC` records, and zero are incomplete.
+  Thirty-five terminals have output manifests; the four parent-loss terminals
+  intentionally do not. All fourteen aggregates total 634 roots / 12,198
+  files / 43,409,421 evidence bytes.
+- All 48 cleanup and process-temp attestations report zero active processes
+  and no synthetic destination or process-temp residue. A separate read-only
+  process audit at `2026-10-10T20:54:47.5175132-04:00` found zero surviving
+  Candidate 66 processes. Safe traversal found zero `.pending`, focused,
+  coverage-marker, loose-file, subdirectory, or reparse residue. All nine
+  Candidate 66 identities and all thirteen earlier aggregates remained exact,
+  and Git remained clean at the authorization commit before this outcome
+  record.
+- All terminal authority remains `NOT_GRANTED` and unconsumed. No
+  network/source contact, live raw/private access, `M:` access, dependency or
+  environment change, elevation, real host-security action, later-checkpoint
+  action, brokerage action, recommendation, order, or trade occurred. No Tier
+  1 authority was created or consumed.
+- Candidate 66 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. Its terminal phase
+  document is exactly 231,613 bytes at SHA-256
+  `FE5E988000A7200235B696EB117FDA190DCF87931C9528768A5D7FE3C583CAE0`.
+  No retry, workaround, alternate command, direct entry, or diagnostic
+  invocation is authorized.
+- Any Candidate 67 correction is a separate later bounded offline action. It
+  must preserve all fourteen aggregate identities and receive a new exact
+  freeze, fresh independent exact-byte review, explicit acceptance, and a
+  separately recorded one-attempt execution decision before runtime action.
+- Exact terminal evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_66_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_66_execution_outcome.md).
