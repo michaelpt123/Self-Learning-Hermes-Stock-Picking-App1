@@ -7348,3 +7348,65 @@ This file is append-only after its initial creation. Future entries may add veri
   separately recorded one-attempt execution decision before runtime action.
 - Exact terminal evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_67_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_67_execution_outcome.md).
+
+## October 11, 2026 — Candidate 68 bounded correction and unexecuted static freeze prepared
+
+- After Candidate 67's exact failed execution outcome was committed and the
+  next reversible Tier 3 action was stated as a distinct correction, freeze,
+  static verification, fresh review, and one project-local evidence commit,
+  the user stated exactly: `continue as we did before. You have explicit auth
+  to keep going until you are attempting to make an irreversible change or
+  have a question`. That context-bound authority does not accept Candidate 68
+  and does not authorize execution.
+- Candidate 68 corrects only the three frozen Candidate 67 P2 test/oracle
+  classes. Behavioral cases 48, 55, and 56 now bind their exact earlier
+  diagnostic predicates before retaining the generic strict stderr check and
+  exact 111-case inventory. The parent-death raw expected fixture is exactly
+  84,089 bytes and AST-equal to the exact 84,042-byte actual helper. Preserved
+  failure, diagnostic, and terminal schema occurrence counts are exactly
+  9/8/6. No production runtime behavior, selector, command inventory,
+  publication primitive, schema, timing ceiling, or evidence record changed.
+- The exact nine-file identities are frozen by a 1,175-byte ordered compact
+  JSON manifest at SHA-256
+  `84DB3D3ABFFC4AB95B02725C7E35BADF9407D9BAE78CAF9A160D0CE98171F5FF`.
+  The exact pending `CURRENT_PHASE.md` is 236,521 bytes at SHA-256
+  `A2C9C8E01A1C20F9231C3982898DD396A78FE078D754DF7474250F5DA6B3EA41`
+  and all seven lifecycle documents normalize to the exact 236,453-byte
+  template at SHA-256
+  `CD5B7C25983E396C9404BCBB1FAA6074D810F16DD1D855CC376864197CDA2B78`.
+  The lifecycle mapping is 1,558 bytes at SHA-256
+  `C90895BD96688F556239D692D6FBD59F96F6D7E7A1678DABFABE7697D4D5F65C`;
+  the 37-key semantic contract is 42,974 bytes at SHA-256
+  `6AFB7F14A984CB3E7FC57B20BB79A8145147FC66F9E5C79793166A0420A4F147`.
+- Candidate 67's exact historical outcome is admitted as the fifteenth
+  immutable aggregate: 48 roots / 1,361 files / 4,909,771 bytes with a
+  301,341-byte recursive-manifest SHA-256
+  `6AC307AFD6D5E4FEB4F8AC7F4ED37B1576CC573C5718A1A23FDAFDD623F97755`.
+  All fifteen aggregates remain disjoint at 682 roots / 13,559 files /
+  48,319,192 evidence bytes. The historical exact-mutant/stderr and exact
+  inner parent-death cause remain `DATA_INSUFFICIENT`; Candidate 67 remains
+  retired and must not be invoked diagnostically.
+- Static-only verification used exact local byte reads, SHA-256 hashing,
+  standard-library AST parsing, the Windows PowerShell parser, canonical JSON
+  reconstruction, and read-only Git inspection. All four PowerShell files
+  parsed with zero errors; all five Python files parsed to AST; all nine files
+  are ordinary UTF-8/no-BOM/LF/final-newline sources; Git whitespace is clean;
+  68 selectors, 37/81 command inventories, 83/66 atomic clauses, 60/48 direct
+  mutations, 38/47/111 behavioral inventories, branch-enabled 90-percent
+  coverage without omissions, Candidate 46 atomic publication and strict
+  retention, complete shared-writer removal, and 228/236/240 path bounds are
+  preserved.
+- Candidate 68 remains `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. Three
+  fresh independent exact-byte review tracks plus root reconciliation are
+  required. A zero-finding review must be followed by fresh explicit user
+  acceptance of the exact commit and manifest; acceptance alone must not
+  authorize execution, which requires a later separate exact one-attempt
+  decision.
+- No test, Doctor, project script, gate, entry path, harness, coordinator,
+  broker, child, candidate behavior, embedded C# compiler, network/source
+  access, live raw/private access, dependency/environment change, `M:` access,
+  elevation, real host-security action, irreversible action, or Tier 1 action
+  ran or became authorized.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_68_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_68_static_freeze.md).
