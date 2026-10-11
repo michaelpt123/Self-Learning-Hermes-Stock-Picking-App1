@@ -7188,3 +7188,57 @@ This file is append-only after its initial creation. Future entries may add veri
   action, recommendation, order, trade, or Tier 1 action occurred or became
   authorized. Exact preparation evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_67_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_67_static_freeze.md).
+
+## October 11, 2026 — Candidate 67 independently approved and explicitly accepted without execution authority
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation reviewed exact commit
+  `dea0c2c3888a1807a93171c03b10ab03a4ad631d`, parent
+  `5cf6dfbd1f875bf5f2e53670810a91a4661120c6`, tree
+  `2c06cdeb915e6adc8f0a1f9f6c3ba88764d27470`, all nine ordinary `100644`
+  Git blobs and worktree bytes, and exact 1,175-byte ordered-manifest SHA-256
+  `726BF9C064BCE1E50B03C83152B98D173989828837573B0968AEF2EC5F39EDDE`.
+- The reconciled verdict is `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. It
+  confirmed the sentinel-aware gate-state correction, valid committed-failure
+  mutation placement and sole-failure binding, exact 158-entry parent-death
+  surface, and Candidate 66's exact fourteenth-aggregate admission. A
+  provisional duplicate-predicate concern was withdrawn after exact helper
+  scope proved that the Candidate 67 mutation evaluates only one occurrence.
+- The review also reconciled the exact 234,844-byte normalized phase template
+  at SHA-256
+  `C6CAD956F865F6C4D04F03A965B6B1C54883DA5B5939FC5511B8CF00A8826108`;
+  all seven lifecycle substitutions; lifecycle/semantic/source/registry
+  fingerprints; Candidate 46 atomic publication and strict final retention;
+  complete shared-writer removal; 228/236/240 path bounds; 68 selectors; 37/81
+  command inventories; branch-enabled 90-percent coverage/no-omit policy; all
+  fourteen aggregates at 634 roots / 12,198 files / 43,409,421 bytes; Git
+  whitespace; append-only history; residue; and clean Git.
+- The first post-review `continue` was not acted upon because the preceding
+  handoff had omitted Rule 8's explicit tier label. No file changed. The
+  assistant then presented exactly one Tier 3 governance-only acceptance
+  action naming the exact candidate and manifest, the four governed files, one
+  documentation commit, material lifecycle effect, and all execution
+  exclusions. The user again stated exactly `continue`.
+- Under Operating Model Rule 8, that second context-bound reply accepts only
+  exact Candidate 67 commit
+  `dea0c2c3888a1807a93171c03b10ab03a4ad631d` and exact manifest SHA-256
+  `726BF9C064BCE1E50B03C83152B98D173989828837573B0968AEF2EC5F39EDDE`.
+  It does not authorize execution and creates no standing or later-step
+  authority.
+- The sole lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / UNEXECUTED / EXECUTION_NOT_AUTHORIZED /
+  NOT_EXECUTABLE / STATIC_ONLY`. The accepted canonical phase document is
+  exactly 234,914 bytes at SHA-256
+  `C676E79EABE68C11ED333D6020F7394363E9636655D27F8BCAF34C818F805660`.
+- Candidate 66 remains retired and Candidate 63 remains rejected. No test,
+  gate, Doctor, project script, entry path, harness, coordinator, broker,
+  child, Candidate 67 behavior, embedded C# compiler, network/source access,
+  live raw/private access, `M:` access, dependency/environment change,
+  elevation, host-security action, or Tier 1 action ran or became authorized.
+- The next bounded action is a separate user decision on one exact invocation
+  of `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy
+  Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`. A distinct
+  committed execution-authorization record is required before that command
+  may start. No execution authority currently exists.
+- Exact acceptance evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_67_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_67_acceptance.md).
