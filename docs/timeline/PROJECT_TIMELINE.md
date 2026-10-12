@@ -7758,3 +7758,39 @@ This file is append-only after its initial creation. Future entries may add veri
   real host-security, later-checkpoint, or Tier 1 authority currently exists.
 - Exact terminal evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_69_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_69_execution_outcome.md).
+
+## October 12, 2026 — Candidate 69 future-correction boundary corrected without rewriting immutable evidence
+
+- A post-commit read-only governance audit found one P2 in the prior outcome's
+  forward-looking correction instruction. The historical diagnosis remains
+  exact: Candidate 69's security source contains ten quoted
+  `mrie.ir_s1_boundary_tool_failure.v3` occurrences, while its frozen oracle
+  incorrectly expected nine.
+- The earlier statement at lines 7754–7756 that a future Candidate 70 should
+  change the oracle "from nine to ten" is preserved as historical text under
+  this timeline's append-only rule but is superseded for future action. Candidate
+  70 must also admit Candidate 69's seventeenth aggregate. Under the unchanged
+  explicit per-candidate preservation structure, that admission retains the ten
+  existing governed roles and adds the Candidate 69 verifier, producing eleven
+  quoted occurrences. A ten-count Candidate 70 oracle would recreate the same
+  failure.
+- The corrected boundary requires any future candidate to preserve all seventeen
+  exact aggregates; admit and independently verify Candidate 69 in both
+  executable preservation sources; preserve every governed schema-validation
+  role; and derive any whole-source count from the complete exact frozen source.
+  No required preservation check may be removed or weakened to satisfy a
+  predetermined number. The present unchanged structure yields eleven.
+- The immutable 21,104-byte Candidate 69 outcome remains SHA-256
+  `E6B7F63D96C23A59F404D0CF7F75F0EA6CE41B926D88FAF42256E391BB87D138`
+  at terminal governance commit
+  `8fa4dca5811c799c47e7fb6fd939c70fc39ea7d1`. Its findings, evidence,
+  retirement, and no-rerun boundary are unchanged. The separate 4,866-byte
+  correction addendum has SHA-256
+  `3B54AE324F83A4A47C4B593C60E3AD5C6522FDF32D32849620B2FF7F35EFD823`.
+- This clarification authorizes no Candidate 70 implementation, freeze,
+  acceptance, execution, test, gate, Doctor, project script, network/source,
+  live raw/private or `M:` access, dependency/environment change, elevation,
+  host-security action, later checkpoint, irreversible action, or Tier 1
+  action. A distinct Candidate 70 action remains separately decision-gated.
+- Exact correction evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_69_execution_outcome_correction.md`](../manifests/ir_s1_replacement_full_candidate_69_execution_outcome_correction.md).
