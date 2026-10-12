@@ -7689,3 +7689,72 @@ This file is append-only after its initial creation. Future entries may add veri
   embedded C# compiler ran while this authorization was recorded.
 - Exact authority and preflight requirements are in
   [`../manifests/ir_s1_replacement_full_candidate_69_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_69_execution_authorization.md).
+
+## October 12, 2026 — Candidate 69 exact bounded offline execution failed and is retired
+
+- The four-file authorization record passed three fresh independent read-only
+  reviews at `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` and was committed as
+  clean `main` HEAD
+  `caa32223e19a66f49438ae6008f0990b7f9f4ccb`, parent
+  `f216462f11bbde61d4b31a3a031ce1704e91558f`, tree
+  `39ec52efe85cef4fcc2c1e102b78aa6d664e4b77`.
+- Three independent static preflight tracks plus root reconciliation verified
+  the exact root, clean authorization HEAD, nine accepted file identities,
+  1,175-byte manifest SHA-256
+  `E8D4DF23B9FF5B11D5D3B5506E33F3562D1DD855E7E7761E31928B11441FDB7D`,
+  authorized and normalized phase identities, zero prohibited residue or
+  reparse entries, the exact project-local environment, and all sixteen
+  preserved aggregates at 730 roots / 14,919 files / 53,227,262 bytes.
+- At `2026-10-12T18:04:56.0156957-04:00`, the sole exact command began from
+  the authorized root: `powershell.exe -NoLogo -NoProfile -NonInteractive
+  -ExecutionPolicy Bypass -File .\scripts\check.ps1
+  -IrS1OfflineVerification`. Windows PowerShell and project code started, so
+  Candidate 69's one attempt was consumed.
+- Initial security passed with 523 tracked files and clear Git-history
+  signatures. The dependency check passed. All 68 focused selectors completed
+  in 1,301.47 seconds with 67 passed and one failed. The command exited 1
+  after 1,403.7 seconds when `scripts/check.ps1` stopped at line 161. It was
+  not retried, worked around, or invoked diagnostically.
+- The sole failed selector was
+  `test_ir_s1_gate_preserves_security_and_current_checkpoint_checks`.
+  Candidate 69 correctly added a tenth quoted
+  `mrie.ir_s1_boundary_tool_failure.v3` preservation check for Candidate 68,
+  but `tests/test_ir_s1_synthetic_gate.py:14569` retained the Candidate 68-era
+  exact-count oracle `== 9`. All ten source occurrences have distinct governed
+  roles. The result reconciles to `ZERO_CONFIRMED_P1 / ONE_CONFIRMED_P2 /
+  ZERO_P3_OBSERVED / DOWNSTREAM_DATA_INSUFFICIENT`.
+- Post-focused security, full branch-enabled pytest and explicit 90-percent
+  coverage checks, Ruff, format, strict mypy, module and console
+  Doctor/warehouse checks, the downstream full-gate success-rehearsal
+  repetition, and final security did not run and remain `DATA_INSUFFICIENT`.
+- Candidate 69 added exactly 48 roots / 1,361 files / 4,909,751 bytes. Its
+  301,341-byte recursive compact manifest has SHA-256
+  `F80613D273358CBCB00393033A8525B47A6D4048002EA0684FD995B88491DDCC`;
+  its 4,800-byte sorted-root array has SHA-256
+  `0CEDF5D21BA96C96D0CB29A2A42273B11207BB4921047A7066A0C9451E38E017`.
+  Exactly 40 roots contain valid narrow terminals, eight contain expected
+  failure records, zero are incomplete, 36 have output manifests, and four
+  intentional parent-loss roots do not.
+- All sixteen prior aggregates rehashed exactly after execution. The seventeen
+  preserved aggregates now total 778 roots / 16,280 files / 58,137,013 bytes.
+  All 48 persisted scenario-local cleanup attestations report zero active
+  processes and no process-temp or synthetic-destination residue. No separate
+  live host-process query ran, so the host-wide final count is
+  `DATA_INSUFFICIENT`.
+- All nine Candidate 69 files, the accepted manifest, lockfile, retained root
+  `.coverage`, and prior evidence remained exact; Git stayed clean at the
+  authorization commit until governance recording. No `.pending`, focused,
+  coverage-check, loose-boundary, nested-directory, or reparse residue exists.
+- The sole lifecycle line now produces the exact 237,768-byte terminal phase
+  document at SHA-256
+  `B909DF1A87AEC081A5BB61D6931E5D2829765555D7E4DD2015DF602A5802D85A`.
+  Candidate 69 is `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`.
+- Any correction must be a distinct Candidate 70 or later bounded offline
+  action that preserves all seventeen aggregates and changes the stale oracle
+  from nine to ten without weakening the new preservation check. No such
+  correction, execution, network/source, live raw/private, `M:`, elevation,
+  real host-security, later-checkpoint, or Tier 1 authority currently exists.
+- Exact terminal evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_69_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_69_execution_outcome.md).
