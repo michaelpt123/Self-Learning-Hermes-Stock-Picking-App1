@@ -7794,3 +7794,77 @@ This file is append-only after its initial creation. Future entries may add veri
   action. A distinct Candidate 70 action remains separately decision-gated.
 - Exact correction evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_69_execution_outcome_correction.md`](../manifests/ir_s1_replacement_full_candidate_69_execution_outcome_correction.md).
+
+## October 12, 2026 — Candidate 70 exact static freeze prepared pending fresh independent review
+
+- After Candidate 69's immutable failed outcome and forward-boundary
+  correction addendum were recorded, the next reversible Tier 3 action was
+  limited to a distinct Candidate 70 correction, freeze, static verification,
+  fresh exact-byte review, and one project-local evidence commit. The user
+  stated exactly `continue`. Under Operating Model Rule 8 and the active
+  checkpoint, that context-bound instruction authorized only this bounded
+  static action and created no acceptance or execution authority.
+- Preparation began from clean `main` HEAD
+  `449f089e213af48c6309306d589bababd81cbb69`, whose tree is
+  `8c5a74a246b32d3ca6b7e52910732217b23bac1a`. Candidate 69 remains retired;
+  its one attempt is closed and it was not rerun, worked around, substituted,
+  or invoked diagnostically.
+- Candidate 69's result remains `ZERO_CONFIRMED_P1 / ONE_CONFIRMED_P2 /
+  ZERO_P3_OBSERVED / DOWNSTREAM_DATA_INSUFFICIENT`. The one whole-source
+  schema-count-oracle P2 has three manifestations under the unchanged
+  explicit per-candidate structure: failure schema v3 was source 10 versus
+  oracle 9 and runtime-observed; broker diagnostic schema v2 was source 9
+  versus oracle 8 and statically established but downstream-unobserved; and
+  rehearsal terminal schema v8 was source 7 versus oracle 6 and statically
+  established but downstream-unobserved.
+- Candidate 70 admits and independently verifies Candidate 69's exact
+  48-root / 1,361-file / 4,909,751-byte aggregate and 301,341-byte manifest
+  SHA-256
+  `F80613D273358CBCB00393033A8525B47A6D4048002EA0684FD995B88491DDCC`
+  in the production security validator, the autouse preservation fixture,
+  and its embedded AST-equal mirror. All seventeen preserved aggregates remain
+  exact at 778 roots / 16,280 files / 58,137,013 evidence bytes.
+- The three final whole-source schema-count oracles are corrected to the
+  complete-source counts 11 quoted failure schema v3 roles, 10 quoted broker
+  diagnostic schema v2 roles, and eight quoted rehearsal terminal schema v8
+  roles. No governed role was removed, weakened, consolidated, or omitted.
+  No production broker, coordinator, entry-path, publication, schema, timing,
+  selector, command-inventory, coverage, or runtime semantic changed.
+- The exact expected embedded preservation fixture is 100,799 bytes at
+  SHA-256
+  `46489E8CA4A0D24B25290ACEA055DB46DBD3985DDC64C9B5915C3856365A1C8B`;
+  the exact extracted undecorated adversarial fixture is 100,752 bytes at
+  SHA-256
+  `16BAF50EB226E4893BF34A7504B0DC7EBF5E1616E4DC8CECE32E9E767ACF3101`.
+  Their parsed function ASTs are equal.
+- Candidate 70's exact nine-file ordered compact manifest is 1,175 bytes at
+  SHA-256
+  `B7498C646B1D63150C081CC55C4BB846964EDFB5FC3C392EDEF60D25024C9308`.
+  The normalized phase template is 240,649 bytes at SHA-256
+  `940E5A534B91A197E1D5B6E2F450700819B689469D290FCAA29A7707DF02E0E5`;
+  the pending phase document is 240,717 bytes at SHA-256
+  `CDC2D137BD0542136C0C179E1F430BD13925D3C5F970A99C2EAA68B42FFCA59B`.
+  All seven lifecycle substitutions normalize byte-identically and preserve
+  exactly five Candidate 70 semantic lines.
+- The lifecycle map is 1,558 bytes at SHA-256
+  `556BB5CD3C3027E1D7438F6967A4704968B0A5AF44AF84392CC819ECB3548426`;
+  the 39-key semantic contract is 47,234 bytes at SHA-256
+  `C0F747C560971CAEC1354896D824D0C2CDA5EE810402234239F5EA1458149584`.
+  Source and registry fingerprints, 68 selectors, 37/81 command inventories,
+  branch-enabled 90-percent coverage with no omissions, Candidate 46's atomic
+  staged publication and strict final retention, complete shared-writer
+  removal, and 228/236/240 path bounds remain frozen.
+- Static preparation used only exact local byte reads, hashing, text and
+  marker reconciliation, in-memory canonical serialization, standard-library
+  Python AST parsing, the Windows PowerShell parser, and read-only Git
+  inspection. All five Python files and all four PowerShell files parsed;
+  encoding, final-newline, Git-whitespace, lifecycle, phase-anchor, source,
+  registry, manifest, fixture, and aggregate checks reconciled.
+- Candidate 70 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. No test,
+  gate, Doctor, project script, entry path, contract harness, coordinator,
+  broker, child, candidate behavior, embedded C# compilation, network/source,
+  live raw/private, dependency, `M:`, elevation, real host-security,
+  later-checkpoint, irreversible, or Tier 1 action ran or became authorized.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_70_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_70_static_freeze.md).
