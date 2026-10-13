@@ -7868,3 +7868,85 @@ This file is append-only after its initial creation. Future entries may add veri
   later-checkpoint, irreversible, or Tier 1 action ran or became authorized.
 - Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_70_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_70_static_freeze.md).
+
+## October 13, 2026 — Candidate 70 accepted without execution authority; unauthorized acceptance-audit contact recorded
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte candidate
+  review tracks plus root reconciliation returned `APPROVE / ZERO_P1 /
+  ZERO_P2 / ZERO_P3` for exact Candidate 70 commit
+  `44ce617541b44f236fc9afb5348170d961de4aa0`, parent
+  `449f089e213af48c6309306d589bababd81cbb69`, tree
+  `465519322fef5ee4bc382d475492ad11889bb19e`, and exact 1,175-byte ordered-
+  manifest SHA-256
+  `B7498C646B1D63150C081CC55C4BB846964EDFB5FC3C392EDEF60D25024C9308`.
+- The candidate reviews reconciled all nine ordinary `100644` blobs and
+  worktree bytes, the exact 240,717-byte pending phase document, exact
+  240,649-byte normalized phase template, all seven lifecycle substitutions,
+  lifecycle/semantic/source/registry fingerprints, exact 100,799-byte expected
+  and 100,752-byte extracted AST-equal preservation fixtures, source-derived
+  11/10/8 schema-count roles, Candidate 69's immutable outcome and correction
+  addendum, its exact seventeenth aggregate, all seventeen manifests and
+  totals, atomic staged publication, strict final retention, complete shared-
+  writer removal, 228/236/240 path bounds, 68 selectors, 37/81 command
+  inventories, full branch-enabled 90-percent coverage without omissions, Git
+  whitespace, append-only history, residue, and clean Git.
+- After the first context-bound acceptance decision, one reviewer auditing the
+  uncommitted acceptance draft violated the project isolation boundary. It
+  invoked `[IO.Path]::GetTempFileName()`, creating an uncaptured default
+  Windows temporary path outside the authorized MRIE root; overwrote that file
+  through command redirection with 672,942 bytes from the committed timeline;
+  read the temporary copy; and invoked a forced deletion. The deletion command
+  exited zero, but the exact path was never captured and deletion was not
+  independently verified because any path discovery or query would require a
+  new Tier 1 authorization.
+- The reviewer reported no network, `M:`, other outside-root-content, or other-
+  project contact. No MRIE or Git byte changed, and Candidate 70 was not
+  executed. The audit track's final disposition is `REJECT / ONE_P1 / ZERO_P2
+  / ZERO_P3`; it contributes no approval. The P1 concerns the unauthorized
+  audit process, not a Candidate 70 implementation defect.
+- The original draft's assertion that no Tier 1 action occurred while
+  acceptance was recorded was false after that contact. The draft was
+  withdrawn and never committed, and the checkout was restored to clean
+  Candidate 70 commit `44ce617541b44f236fc9afb5348170d961de4aa0`.
+- The assistant then presented exactly one revised bounded action: Tier 3
+  governance-only reconciliation and acceptance recording in exactly
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, the new Candidate 70
+  acceptance record, and this append-only timeline, followed by root-confined
+  review and one documentation commit. It identified the exact incident,
+  controlling candidate identities, lifecycle effect, and no-execution/no-
+  Tier-1 boundary. The user replied exactly: `continue until you are going to
+  make an irreversible change or need me to change effort levels`.
+- Under Operating Model Rule 8, the operative continuation reaffirms acceptance
+  only of exact Candidate 70 commit
+  `44ce617541b44f236fc9afb5348170d961de4aa0` and exact manifest SHA-256
+  `B7498C646B1D63150C081CC55C4BB846964EDFB5FC3C392EDEF60D25024C9308`.
+  The future-condition wording creates no standing, reusable, retroactive,
+  execution, retry, cleanup, outside-root, or later-step authority.
+- The sole lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / UNEXECUTED / EXECUTION_NOT_AUTHORIZED /
+  NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. The accepted canonical
+  phase document is exactly 240,741 bytes at SHA-256
+  `8B13059A94AEF86D063154B22492CEBFFDC16DD8BD56B67FEDB6C8DBBE48FDFC`
+  and normalizes to the frozen 240,649-byte template at SHA-256
+  `940E5A534B91A197E1D5B6E2F450700819B689469D290FCAA29A7707DF02E0E5`.
+- The disclosed contact is recorded as unauthorized and is not retroactively
+  authorized. No Tier 1 authority was granted or consumed. No incident-path
+  discovery, outside-root verification, cleanup, retry, or other Tier 1
+  follow-up is authorized.
+- Candidate 69 remains permanently retired. Its one P2 class with three
+  manifestations, exact 48-root aggregate, all seventeen aggregate totals,
+  and host-process `DATA_INSUFFICIENT` qualification remain unchanged.
+- No test, gate, Doctor, project script, entry path, contract harness,
+  coordinator, broker, child, Candidate 70 behavior, Candidate 69 diagnostic
+  behavior, embedded C# compiler, network/source access, live raw/private
+  access, `M:` access, dependency/environment change, elevation, real host-
+  security action, or later-checkpoint action ran or became authorized while
+  the revised acceptance was recorded.
+- The next bounded action requires a separate user decision on one exact
+  invocation of `powershell.exe -NoLogo -NoProfile -NonInteractive
+  -ExecutionPolicy Bypass -File .\scripts\check.ps1
+  -IrS1OfflineVerification`. A distinct committed execution-authorization
+  record is required before that command may start. No execution authority
+  currently exists.
+- Exact acceptance and incident-reconciliation evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_70_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_70_acceptance.md).
