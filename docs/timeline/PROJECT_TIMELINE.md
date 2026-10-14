@@ -8009,3 +8009,88 @@ This file is append-only after its initial creation. Future entries may add veri
   later-checkpoint, irreversible, or Tier 1 action is authorized.
 - Exact authorization evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_70_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_70_execution_authorization.md).
+
+## October 13, 2026 — Candidate 70 sole exact offline attempt failed after the focused gate and is retired
+
+- Complete mandatory preflight began from clean `main` authorization commit
+  `f2fd3c08f07143a5d8b1cc70c094d5eac52fa5fc`, parent
+  `9c16e538ca1eeb5df63f646a49a5d65dff477d16`, tree
+  `33ebeace85437961316126c188c112f77a974039`. All nine Candidate 70 files,
+  the exact 1,175-byte ordered manifest SHA-256
+  `B7498C646B1D63150C081CC55C4BB846964EDFB5FC3C392EDEF60D25024C9308`,
+  the authorized phase identity, all seventeen preserved aggregates, residue,
+  dependency lock, project-local environment, and pre-existing coverage
+  identity reconciled exactly.
+- The sole authorized command was dispatched at
+  `2026-10-14T00:38:16.736Z` / `2026-10-13T20:38:16.736-04:00`:
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass
+  -File .\scripts\check.ps1 -IrS1OfflineVerification`. The timestamp is the
+  runner-dispatch timestamp, not an independently observed process-launch
+  timestamp. Windows PowerShell and project code began, consuming and closing
+  Candidate 70's one-attempt authority.
+- Initial security passed with 528 tracked files and clear Git history. The
+  dependency check reported no broken requirements. All 68 frozen focused
+  selectors passed in 1,254.43 seconds.
+- The mandatory post-focused security pass then stopped with exit code 1 and
+  `Test-IrS1CleanState : A hash table can only be added to another hash table`
+  / `AddHashTableToNonHashTable`. Approximate tool-observed wall time was
+  1,514.5 seconds. The full offline pytest and branch-enabled coverage gate,
+  Ruff, format, strict mypy, Doctor/warehouse checks, downstream repeated
+  rehearsal, and final security never started and remain `DATA_INSUFFICIENT`.
+- The confirmed P1 is in the mandatory production clean-state validator.
+  PowerShell variable names are case-insensitive, so the local `$matches`
+  array at `scripts/security_check.ps1:8356` collides with the automatic
+  `$Matches` hashtable written by `-cmatch`; `$matches += $contract` at line
+  8366 therefore throws. The call site is line 10893. Git attribution places
+  the inherited defect in `c6b9a6a`; Candidate 70 did not introduce it. No P2
+  or P3 finding was established.
+- Candidate 70 added exactly 48 flat state roots / 1,361 files / 4,909,780
+  bytes. Their exact 301,341-byte recursive compact manifest has SHA-256
+  `B62B5DE5F47CF17566982DD061247AE45BAC1BCFDDB504CD4417C894F8225EA8`;
+  the 4,800-byte sorted-root array has SHA-256
+  `353B1B5B7BF673789E5E16B771EFFE2C147EB47044D4B70EA607FB4B90E7E7C1`.
+  Forty roots contain valid narrow terminals, eight contain expected
+  containment failures, and zero are incomplete or contain both result types.
+  Thirty-six terminals have valid output manifests; only four intentional
+  parent-loss terminals omit them, and failure roots correctly have none.
+- All 48 process-temporary and synthetic-cleanup records reconcile to zero
+  active processes, no synthetic destination, closed writes, and no temporary
+  residue; all 41 broker cleanup records reconcile to zero active/final
+  processes. Fake-policy cleanup records comprise 30 removals, two no-instance
+  cases, and nine governed conservative-retention fixtures. Candidate 70 roots
+  contain zero nested directories, reparse entries, or `.pending` files, and
+  the boundary has zero loose files.
+- All seventeen prior aggregate manifests independently rehashed unchanged.
+  Candidate 70 is the eighteenth aggregate, bringing the governed boundary to
+  exactly 826 roots / 17,641 files / 63,046,793 evidence bytes. All nine
+  candidate files and their `100644` modes remained exact, and Git remained
+  clean at the authorization commit before this documentation-only outcome
+  record.
+- No separate host-wide process inventory, outside-root Windows-runtime
+  identity check, or incident-path query ran. Host-wide live process state,
+  the outside-root runtime identity, and deletion status for the earlier
+  unknown incident path remain `DATA_INSUFFICIENT`. No path discovery,
+  verification, cleanup, retry, or other outside-root contact is authorized.
+- Candidate 70 is permanently `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. The terminal phase
+  document is exactly 240,745 bytes at SHA-256
+  `B37F87CD44E113CEDF8188CD087DA76079A115326B6C0A5253EF0D554E893AF9`
+  and normalizes to the frozen 240,649-byte template at SHA-256
+  `940E5A534B91A197E1D5B6E2F450700819B689469D290FCAA29A7707DF02E0E5`.
+  No rerun, workaround, alternate entry, selector-only invocation, or
+  diagnostic execution is authorized.
+- A distinct future Candidate 71 correction must admit and independently
+  verify Candidate 70's exact eighteenth aggregate in every established
+  preservation representation, update the exact totals, repin affected
+  identities, and rename all five colliding accumulator occurrences across
+  source lines 8356, 8366, 8370, and 8378 while preserving every unrelated
+  invariant. That reversible correction, freeze, and fresh exact-byte review
+  require a new context-bound decision; acceptance and any one-attempt
+  execution require later separate decisions. This outcome record creates no
+  such authority.
+- No network/source, live raw/private, `M:`, dependency/environment, elevation,
+  real host-security, later-checkpoint, irreversible, brokerage, order, or
+  trade action occurred. No Tier 1 authority was created or consumed.
+- Exact terminal evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_70_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_70_execution_outcome.md).
