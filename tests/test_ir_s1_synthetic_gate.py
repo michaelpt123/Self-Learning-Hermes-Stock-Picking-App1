@@ -47,6 +47,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_70_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_71_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_72_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_73_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -71,6 +72,14 @@ COORDINATOR_SCRIPT = ROOT / "scripts/invoke_ir_r1_offline_verification.ps1"
 BROKER_SCRIPT = ROOT / "scripts/ir_r1_no_egress_broker.ps1"
 ADVERSARIAL_TEST = ROOT / "tests/test_ir_s1_boundary_adversarial.py"
 CURRENT_PHASE = ROOT / "docs/CURRENT_PHASE.md"
+PROJECT_MEMORY = ROOT / "docs/PROJECT_MEMORY.md"
+CANDIDATE_74_FREEZE = ROOT / "docs/manifests/ir_s1_replacement_full_candidate_74_static_freeze.md"
+CANDIDATE_74_DURABLE_HANDOFF = (
+    "Candidate 74 is frozen in the evidence commit carrying this handoff and is pending three "
+    "fresh independent read-only exact-byte review tracks plus root reconciliation. No additional "
+    "Candidate 74 evidence commit is a remaining action. Even unanimous approval creates no "
+    "acceptance or execution authority."
+)
 POWERSHELL = (
     Path(os.environ["SYSTEMROOT"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 )
@@ -14544,6 +14553,27 @@ def test_ir_s1_gate_runs_focused_proof_before_complete_gate() -> None:
     assert "IR-S1 focused lifecycle proof did not pass its exact frozen test inventory." in script
 
 
+def test_candidate_74_governance_corrections_are_durable() -> None:
+    phase = CURRENT_PHASE.read_text(encoding="utf-8")
+    memory = PROJECT_MEMORY.read_text(encoding="utf-8")
+    freeze = CANDIDATE_74_FREEZE.read_text(encoding="utf-8")
+
+    assert CANDIDATE_74_DURABLE_HANDOFF in phase
+    assert CANDIDATE_74_DURABLE_HANDOFF in memory
+    assert CANDIDATE_74_DURABLE_HANDOFF in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_74_DURABLE_HANDOFF in freeze
+    assert "locked four-file Ruff formatting, corrected chronology," not in memory
+    assert "No repository-wide formatted-file count is frozen." in freeze
+    assert (
+        re.search(
+            r"Ruff[^\n]{0,180}\b\d+\s+files(?:\s+formatted|\s+already formatted)",
+            freeze,
+            flags=re.IGNORECASE,
+        )
+        is None
+    )
+
+
 def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     script = CHECK_SCRIPT.read_text(encoding="utf-8")
     security = SECURITY_SCRIPT.read_text(encoding="utf-8")
@@ -14648,7 +14678,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 72 and Candidate 71 rejections, Candidate "\n'
+        '"normalized template with fixed Candidate 73, Candidate 72, and Candidate 71 "\n'
+        '            "rejections, Candidate "\n'
         '            "70, Candidate 69, "\n'
         '            "Candidate 68, Candidate "\n'
         '            "67, Candidate 66, Candidate 65, and Candidate 64 execution-outcome anchors, '
@@ -14671,6 +14702,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_73_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_72_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_71_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
@@ -14708,7 +14740,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 73 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 74 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

@@ -8340,3 +8340,72 @@ This file is append-only after its initial creation. Future entries may add veri
   execution authority.
 - Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_73_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_73_static_freeze.md).
+
+## October 14, 2026 — Candidate 73 independently rejected before execution
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation reviewed exact commit
+  `8edb3ef87006b8acc789c163814b3b576df04b57`, parent
+  `8f33400641b691c6d0fcc04efdf459c765cc8a29`, tree
+  `8e5af0475856a6363b0e39ef59a5023dbb41f15b`, and exact 1,176-byte
+  ordered-manifest SHA-256
+  `A817BFE452FE7FBEA30FC20501BE3D021915D5CBBCA88765A4CBABD340C2A48B`.
+- Root reconciliation returned `REJECT / ZERO_P1 / ZERO_P2 / THREE_P3`.
+  The three documentation-only classes are the stale 428-file Ruff count, the
+  claimed exact project-memory handoff sentence that occurs zero times, and
+  Rule 57's inaccurate “corrected chronology” description for Candidate 72.
+- Exact commit/blob/worktree/manifest identities, the phase template and seven
+  substitutions, lifecycle and 42-key semantic maps, source and registry
+  fingerprints, all eighteen aggregates, publication and retention semantics,
+  228/236/240 path bounds, 68 selectors, 37/81 command inventories, coverage
+  policy, append-only history, residue, and clean Git otherwise reconciled.
+- Candidate 73 is rejected, unexecuted, not accepted, prohibited from
+  execution, and creates no acceptance, execution, irreversible, or Tier 1
+  authority. No test, Doctor, project script, gate, candidate behavior,
+  embedded compilation, network/source, protected-data, `M:`, host-security,
+  incident-path, or Tier 1 action occurred.
+- Exact rejection evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_73_rejection.md`](../manifests/ir_s1_replacement_full_candidate_73_rejection.md).
+
+## October 14, 2026 — Candidate 74 exact static freeze prepared pending fresh independent review
+
+- The user's direct straight-through instruction expressly continues the same
+  bounded reversible Tier 3 correction-and-review loop into materially new
+  candidates. It grants no acceptance, execution, irreversible, or Tier 1
+  authority.
+- Candidate 74 records Candidate 73's exact rejection, removes numeric
+  repository-wide Ruff formatted-file counts from successor evidence, binds
+  one durable commit-safe handoff, corrects Rule 57's historical wording, adds
+  Candidate 73's fixed rejection anchor, rotates the lifecycle, and repins the
+  induced identities. It makes no runtime-behavior change.
+- The exact nine-file ordered compact manifest is 1,176 bytes at SHA-256
+  `1667EA4B552A7072705530A75D27AA5C1FB8F1005A94835CB45E9A5C40516F0E`.
+  The normalized phase template is 247,590 bytes at SHA-256
+  `FAD1F9DB27B00D310573F647AC645343D83F7332152273C12E7D29C100DBD6C8`;
+  the pending phase document is 247,658 bytes at SHA-256
+  `471A55BC367B3A24B0853D97544772A8DFC4C3FF9B5F1E6586BFA42E4E231BB5`.
+- The lifecycle map is 1,558 bytes at SHA-256
+  `51589F4AC39BBB3F01452F8C0679AA426938F47BA56785E762E34FB7CC6CA0A2`;
+  the 43-key semantic map is 54,309 bytes at SHA-256
+  `30E188CEFA3BF66FAD1FA08CCEEA66E304870014A76E88A22E925857EB70CF76`.
+- All eighteen aggregates remain exact at 826 roots / 17,641 files /
+  63,046,793 evidence bytes. The 68 selectors, 37/81 command inventories,
+  branch-enabled 90-percent coverage/no-omit policy, Candidate 46 atomic
+  publication and strict retention, complete shared-writer removal, and
+  228/236/240 path bounds are preserved.
+- Static preparation used only project-local byte reads and hashes, isolated
+  Python AST parsing, the PowerShell parser, compact serialization, read-only
+  Git inspection, the locked Ruff formatter on the four mechanically affected
+  Python files, and locked Ruff checking. No test, gate, Doctor, project
+  script, entry path, harness, coordinator, broker, child, Candidate 70,
+  Candidate 71, Candidate 72, Candidate 73, or Candidate 74 behavior, or
+  embedded compiler ran. No network/source, live raw/private, dependency,
+  `M:`, elevation, real host-security, host-process, outside-root incident-path,
+  later-checkpoint, irreversible, or Tier 1 action occurred.
+- Candidate 74 is frozen in the evidence commit carrying this handoff and is
+  `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / NOT_ACCEPTED /
+  NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. Three fresh independent
+  read-only exact-byte review tracks plus root reconciliation remain. Unanimous
+  approval would create neither acceptance nor execution authority.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_74_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_74_static_freeze.md).
