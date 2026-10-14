@@ -8409,3 +8409,54 @@ This file is append-only after its initial creation. Future entries may add veri
   approval would create neither acceptance nor execution authority.
 - Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_74_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_74_static_freeze.md).
+
+## October 14, 2026 — Candidate 74 independently approved and explicitly accepted without execution authority
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation reviewed exact commit
+  `4bab2a709733964373ac6a1818cdfceee1fa6980`, parent
+  `8edb3ef87006b8acc789c163814b3b576df04b57`, tree
+  `148aa51127ce354193cc6ad3988cdae3764709cf`, all nine ordinary `100644` Git
+  blobs and worktree bytes, and exact 1,176-byte ordered-manifest SHA-256
+  `1667EA4B552A7072705530A75D27AA5C1FB8F1005A94835CB45E9A5C40516F0E`.
+- The reconciled verdict is `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`. It
+  confirmed Candidate 73's three documentation-only corrections, the exact
+  durable handoff wording, and the removal of a self-changing numeric
+  repository-wide Ruff formatted-file count from successor evidence.
+- The review also reconciled the exact 247,590-byte normalized phase template
+  at SHA-256
+  `FAD1F9DB27B00D310573F647AC645343D83F7332152273C12E7D29C100DBD6C8`;
+  all seven lifecycle substitutions; lifecycle/semantic/source/registry
+  fingerprints; Candidate 46 atomic publication and strict final retention;
+  complete shared-writer removal; 228/236/240 path bounds; 68 selectors; 37/81
+  command inventories; branch-enabled 90-percent coverage/no-omit policy; all
+  eighteen aggregates at 826 roots / 17,641 files / 63,046,793 bytes; Git
+  whitespace; append-only history; residue; and clean Git.
+- The assistant presented exactly one Tier 3 governance-only acceptance action
+  naming the exact candidate and manifest, the four governed files, material
+  lifecycle effect, and all execution exclusions. The user stated exactly
+  `continue authorized`.
+- Under Operating Model Rule 8, that unambiguous context-bound reply accepts
+  only exact Candidate 74 commit
+  `4bab2a709733964373ac6a1818cdfceee1fa6980` and exact manifest SHA-256
+  `1667EA4B552A7072705530A75D27AA5C1FB8F1005A94835CB45E9A5C40516F0E`.
+  It does not authorize execution and creates no standing or later-step
+  authority.
+- The sole lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / UNEXECUTED / EXECUTION_NOT_AUTHORIZED /
+  NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. The accepted canonical
+  phase document is exactly 247,682 bytes at SHA-256
+  `CA6D828BBFAA37D9F6C0AE3A171938183EB3A28C3DCFAE4D69B633F023B47168`.
+- Candidate 73 remains rejected and Candidate 70 remains retired. No test,
+  gate, Doctor, project script, entry path, harness, coordinator, broker,
+  child, Candidate 74 behavior, predecessor diagnostic behavior, embedded C#
+  compiler, network/source access, live raw/private access, `M:` access,
+  dependency/environment change, elevation, host-security action, or Tier 1
+  action ran or became authorized.
+- The next bounded action is a separate user decision on one exact invocation
+  of `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy
+  Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`. A distinct
+  committed execution-authorization record is required before that command
+  may start. No execution authority currently exists.
+- Exact acceptance evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_74_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_74_acceptance.md).
