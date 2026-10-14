@@ -7950,3 +7950,62 @@ This file is append-only after its initial creation. Future entries may add veri
   currently exists.
 - Exact acceptance and incident-reconciliation evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_70_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_70_acceptance.md).
+
+## October 13, 2026 — Candidate 70 separately authorized for one exact bounded offline execution
+
+- The assistant presented exactly one Tier 2 action: record and perform one
+  exact bounded offline execution of accepted Candidate 70. The presentation
+  named exact candidate commit
+  `44ce617541b44f236fc9afb5348170d961de4aa0`, acceptance commit
+  `9c16e538ca1eeb5df63f646a49a5d65dff477d16`, exact 13,466-byte acceptance-
+  record SHA-256
+  `AE60FEC0C34A510153CFB18861A57F809749E9AB194EB274977BF12EE9DD293E`,
+  exact 1,175-byte ordered-manifest SHA-256
+  `B7498C646B1D63150C081CC55C4BB846964EDFB5FC3C392EDEF60D25024C9308`,
+  four-file authorization-recording scope, clean preflight, exact command,
+  one-attempt semantics, material effects, incident-path exclusion, and all
+  other exclusions.
+- The user replied exactly: `continue straight thru. You have my explicit
+  authorization to just keep going. We don't need to keep wasting time by you
+  sitting there waiting for me to simply say continue`.
+- Under Operating Model Rule 8, the operative context-bound `continue`
+  separately authorizes exactly one invocation from the authorized project
+  root of `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy
+  Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification`. The broader
+  wording does not create standing, reusable, retroactive, retry, workaround,
+  outside-root, Tier 1, or unnamed later-step authority.
+- The authorization record changes exactly `docs/CURRENT_PHASE.md`,
+  `docs/PROJECT_MEMORY.md`, the new Candidate 70 execution-authorization
+  record, and this append-only timeline in one documentation commit before any
+  project behavior starts.
+- The sole lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / SEPARATELY_AUTHORIZED /
+  ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / EXECUTABLE_ONCE /
+  NO_TIER_1_AUTHORITY`. The authorized phase document is exactly 240,763 bytes
+  at SHA-256
+  `B2EC90435E666D60670C09A50081155CAF91F3F6AA1B0C6EE613CD1ADCCCF850`
+  and normalizes to the exact 240,649-byte template at SHA-256
+  `940E5A534B91A197E1D5B6E2F450700819B689469D290FCAA29A7707DF02E0E5`.
+- The command may start only after the authorization commit is clean `HEAD`,
+  all nine Candidate 70 files and the ordered manifest reconcile, the
+  authorized phase identity normalizes exactly, all seventeen preserved
+  aggregates remain exact at 778 roots / 16,280 files / 58,137,013 bytes,
+  documented residue is absent, and the dependency/environment identities
+  remain unchanged.
+- Once Windows PowerShell or project code starts, every terminal result closes
+  Candidate 70's sole attempt. No retry, workaround, alternate invocation, or
+  diagnostic execution is authorized. A nonzero result must be preserved
+  accurately and retires Candidate 70.
+- The acceptance-record audit incident remains record-only. No attempt to
+  discover, query, verify, clean, retry, or otherwise contact its unknown
+  outside-root path is authorized.
+- Before the authorization commit and preflight complete, no test, gate,
+  Doctor, project script, entry path, contract harness, coordinator, broker,
+  child, Candidate 70 behavior, embedded compilation, or other project
+  behavior runs. The sole exact command may later run only the frozen project-
+  local fake-backend and harmless synthetic-child workflow.
+- No network/source, live raw/private, `M:`, outside-root, dependency or
+  environment change, elevation, real host-security, prior-candidate,
+  later-checkpoint, irreversible, or Tier 1 action is authorized.
+- Exact authorization evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_70_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_70_execution_authorization.md).
