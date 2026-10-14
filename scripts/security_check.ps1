@@ -179,8 +179,8 @@ function Test-IrS1EntryContracts {
         },
         @{
             Path = Join-Path $projectRoot "tests\test_ir_s1_boundary_adversarial.py"
-            ByteCount = [long]479066
-            Sha256 = "5DAE888D6D79FC00A49C328AA1514474B38276064F06A909A3790F83F3902020"
+            ByteCount = [long]487421
+            Sha256 = "6DC65D00E2B624C650B47630856A80CD3F9B5E4EB71A997F31805C0B204F7B07"
         }
     )
     foreach ($frozenFileContract in $irS1FrozenFileContracts) {
@@ -5452,6 +5452,8 @@ function Get-IrS1PreservedFailureStates {
         "9C20062FF23E14AA1EAE43603D5C5682A6E8A17E8DEDA717D4CA4257CBCDADAA"
     $candidate69CurrentPhaseSha256 =
         "B948755B39A4CAD986D9A02D740D9905B00FDE10888E12D4C4CBD5A0652FA52B"
+    $candidate70CurrentPhaseSha256 =
+        "B2EC90435E666D60670C09A50081155CAF91F3F6AA1B0C6EE613CD1ADCCCF850"
     $aggregateContracts = @(
         [pscustomobject]@{
             Candidate = 33
@@ -5605,19 +5607,28 @@ function Get-IrS1PreservedFailureStates {
             RootCount = 48
             Schema = "mrie.ir_s1_candidate_69_failed_attempt.v1"
             TotalEvidenceBytes = 4909751
+        },
+        [pscustomobject]@{
+            Candidate = 70
+            FileCount = 1361
+            ManifestBytes = 301341
+            ManifestSha256 = "B62B5DE5F47CF17566982DD061247AE45BAC1BCFDDB504CD4417C894F8225EA8"
+            RootCount = 48
+            Schema = "mrie.ir_s1_candidate_70_failed_attempt.v1"
+            TotalEvidenceBytes = 4909780
         }
     )
     if (
-        @($aggregateContracts).Count -ne 17 -or
-        [long](($aggregateContracts | Measure-Object RootCount -Sum).Sum) -ne 778 -or
-        [long](($aggregateContracts | Measure-Object FileCount -Sum).Sum) -ne 16280 -or
-        [long](($aggregateContracts | Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 58137013
+        @($aggregateContracts).Count -ne 18 -or
+        [long](($aggregateContracts | Measure-Object RootCount -Sum).Sum) -ne 826 -or
+        [long](($aggregateContracts | Measure-Object FileCount -Sum).Sum) -ne 17641 -or
+        [long](($aggregateContracts | Measure-Object TotalEvidenceBytes -Sum).Sum) -ne 63046793
     ) {
         throw "The combined preserved IR-S1 evidence aggregate contract is invalid."
     }
     $preservedStateNamesBySchema = @{}
     foreach ($aggregateContract in @(
-        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56, 57, 59, 60, 62, 64, 65, 66, 67, 68, 69) }
+        $aggregateContracts | Where-Object { $_.Candidate -notin @(43, 49, 53, 55, 56, 57, 59, 60, 62, 64, 65, 66, 67, 68, 69, 70) }
     )) {
         $preservedStateNamesBySchema.Add(
             [string]$aggregateContract.Schema,
@@ -5639,6 +5650,7 @@ function Get-IrS1PreservedFailureStates {
     $candidate67StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate68StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate69StateNames = [System.Collections.Generic.List[string]]::new()
+    $candidate70StateNames = [System.Collections.Generic.List[string]]::new()
     $candidate43CommonRootCount = 0
     $candidate43StaleRootCount = 0
     $candidate55FailureRootCount = 0
@@ -5687,6 +5699,11 @@ function Get-IrS1PreservedFailureStates {
     $candidate69TerminalOutputPresentRootCount = 0
     $candidate69TerminalOutputAbsentRootCount = 0
     $candidate69ExpectedContainmentRootCount = 0
+    $candidate70FailureRootCount = 0
+    $candidate70TerminalRootCount = 0
+    $candidate70TerminalOutputPresentRootCount = 0
+    $candidate70TerminalOutputAbsentRootCount = 0
+    $candidate70ExpectedContainmentRootCount = 0
     $candidate60IncompleteStateNames = [string[]]@(
         "ir-s1-test-fast-schedule-capacity-boundary-028795abeb64da5cce64e7aa5ef2edc0d0eb1b4642fd8a0b256e8d5aa358514e",
         "ir-s1-test-job-reconciliation-nonconvergence-1306382b059d59f15c82b70972bed0eaea6d155fb81c04685c394c266032bbf0"
@@ -6146,6 +6163,68 @@ function Get-IrS1PreservedFailureStates {
         $candidate69TerminalWithoutOutputStateNames.Count -ne 4
     ) {
         throw "Candidate 69 preserved attempt outcome inventory is invalid."
+    }
+    $candidate70ExpectedContainmentFailures = [ordered]@{
+        "ir-s1-test-authorization-file-mismatch-1fc2f6ca09ff3f972807eee0ad9a8b9d1a9a7a1b972ef1349105ca2447d0f71c" =
+            [pscustomobject]@{
+                Detail = "AUTHORIZATION_FILE_MISMATCH"
+                Stage = "VALIDATE_AUTHORIZATION_RECORD"
+                MessageSha256 = "747AB262BA4482925E65BBAB78F0F58172025FF47E056A2585F0D35BE1D4D2DE"
+            }
+        "ir-s1-test-child-identity-replay-de462111bc0f20e3d849867579200048e218731aa31c21b198500c1dbdedfc8e" =
+            [pscustomobject]@{
+                Detail = "BOUNDED_BROKER_FAILURE"
+                Stage = "ORCHESTRATE_REHEARSAL"
+                MessageSha256 = "05754C1996252B77F16BD38B4DFB97C52625690BFE9098738754E1C55BB541AD"
+            }
+        "ir-s1-test-command-descriptor-mutation-f928f9b8691a3fe950eff7a71276474933a65e70dc00a27d96d0bfce87e1866c" =
+            [pscustomobject]@{
+                Detail = "BOUNDED_BROKER_FAILURE"
+                Stage = "ORCHESTRATE_REHEARSAL"
+                MessageSha256 = "6A689A6980C44D7F294DCC4ABE66A31A95633E90C599B548AC90716A8341226C"
+            }
+        "ir-s1-test-consumed-record-mismatch-1a8a08b00d09318e6e0cf3bbbdf00cb4c731c4797658b31d4e8ed1ee4670df8f" =
+            [pscustomobject]@{
+                Detail = "CONSUMED_RECORD_MISMATCH"
+                Stage = "ORCHESTRATE_REHEARSAL"
+                MessageSha256 = "00CE3D997FED9EB854033236B760778AEB87C0AD1BAC6F6CABAAE742374EB553"
+            }
+        "ir-s1-test-identity-manifest-mismatch-d78c512bcbc10626cf9984f313748344d39b4e451f6e7750851478a30889871a" =
+            [pscustomobject]@{
+                Detail = "GOVERNING_IDENTITY_MISMATCH"
+                Stage = "VALIDATE_GOVERNING_IDENTITY_RECORD"
+                MessageSha256 = "9634759E81D77D69243D697D3A774CF3F0355E71D2F63E3E575923081D18B52E"
+            }
+        "ir-s1-test-job-reconciliation-nonconvergence-d7da19015fc24359dcc0b16ba665a01032ab53259de64c34a39498fd992fae16" =
+            [pscustomobject]@{
+                Detail = "JOB_RECONCILIATION_NONCONVERGENCE"
+                Stage = "TERMINATE_AND_CLEANUP"
+                MessageSha256 = "36549BEA84777DFFFC4992E80BDA6543ABF43C32BE3858103B71C09A938BA18E"
+            }
+        "ir-s1-test-mutable-backend-replacement-000000000-3c2e519010b523395315c912ee2a6ac82cf5a65c2642817ad78893a827e8315b" =
+            [pscustomobject]@{
+                Detail = "MUTABLE_BACKEND_IDENTITY_MISMATCH"
+                Stage = "ORCHESTRATE_REHEARSAL"
+                MessageSha256 = "E9F963DA6AF4B24DCC72B90F83A38DA026C5080515D4F62C1ADDD2826AA130F0"
+            }
+        "ir-s1-test-unexpected-evidence-artifact-bbea9e7fe0de72ccf2e5dedd76ac0dbc1a3e6f49efaf2899df158f44e97b0486" =
+            [pscustomobject]@{
+                Detail = "UNEXPECTED_EVIDENCE_ARTIFACT"
+                Stage = "PUBLISH_INVENTORY"
+                MessageSha256 = "DE849FCE976A32DA937C21B05C923EB39B24DE7E002BDD33C430004F68C5DE16"
+            }
+    }
+    $candidate70TerminalWithoutOutputStateNames = [string[]]@(
+        "ir-s1-test-parent-death-495fa96d009f1850aeb3dc5892c64cc72de71aad0d7c952f928ff040c9e25410",
+        "ir-s1-test-parent-death-after-barrier-adf2b1e335735360768ec02fc154f3590ff325e1c4b11e2f0b78928f2b2798cc",
+        "ir-s1-test-parent-death-after-lease-c40f381eca8cd034ddff937d5f386cf33da10f23ece0000a6dafe44ea3c4e751",
+        "ir-s1-test-parent-death-before-barrier-16c248d99729ca5121799ae6b32b3a676c70b1497a86af25a260a556d0b47f17"
+    )
+    if (
+        @($candidate70ExpectedContainmentFailures.Keys).Count -ne 8 -or
+        $candidate70TerminalWithoutOutputStateNames.Count -ne 4
+    ) {
+        throw "Candidate 70 preserved attempt outcome inventory is invalid."
     }
     foreach ($stateDirectory in $StateDirectories) {
         Assert-IrS1GuardedBoundaryEntry `
@@ -7470,6 +7549,115 @@ function Get-IrS1PreservedFailureStates {
                 [void]$candidate69StateNames.Add($stateName)
                 continue
             }
+            $candidate70CurrentPhaseIdentities = @(
+                $candidateIdentities.governing_identities |
+                    Where-Object {
+                        [long]$_.byte_count -eq 240763 -and
+                        [string]$_.canonical_path -ceq
+                            "C:/Projects/Market Rotation Intelligence Engine/docs/CURRENT_PHASE.md" -and
+                        [string]$_.path_scope -ceq "PROJECT_ROOT" -and
+                        [string]$_.role -ceq "CURRENT_PHASE" -and
+                        [string]$_.sha256 -ceq $candidate70CurrentPhaseSha256
+                    }
+            )
+            if ($candidate70CurrentPhaseIdentities.Count -eq 1) {
+                if ($directoryNames.Count -ne 0) {
+                    throw "Candidate 70 preserved attempt evidence topology differs from its recorded identity."
+                }
+                $candidate70FailurePath = Join-Path $stateDirectory "failure.json"
+                $candidate70TerminalPath = Join-Path $stateDirectory "terminal.json"
+                $candidate70OutputManifestPath =
+                    Join-Path $stateDirectory "rehearsal-output-manifest.json"
+                $candidate70FailurePresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate70FailurePath
+                )
+                $candidate70TerminalPresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate70TerminalPath
+                )
+                $candidate70OutputManifestPresent = (
+                    Test-IrS1GuardedBoundaryFilePresent `
+                        -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                        -Path $candidate70OutputManifestPath
+                )
+                if ($candidate70FailurePresent -eq $candidate70TerminalPresent) {
+                    throw "Candidate 70 preserved attempt evidence has an invalid terminal disposition."
+                }
+                if ($candidate70FailurePresent) {
+                    if ($candidate70OutputManifestPresent) {
+                        throw "Candidate 70 preserved failure evidence unexpectedly has an output manifest."
+                    }
+                    $candidate70Failure = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate70FailurePath |
+                            ConvertFrom-Json
+                    )
+                    if (
+                        [string]$candidate70Failure.schema -cne
+                            "mrie.ir_s1_boundary_tool_failure.v3" -or
+                        [string]$candidate70Failure.status -cne "FAIL_SYNTHETIC" -or
+                        [string]$candidate70Failure.mode -cne "REHEARSE_TOOL" -or
+                        [string]$candidate70Failure.failure_diagnostic.schema -cne
+                            "mrie.ir_s1_broker_failure_diagnostic.v2"
+                    ) {
+                        throw "Candidate 70 preserved attempt failure evidence has an invalid outcome."
+                    }
+                    if (@($candidate70ExpectedContainmentFailures.Keys) -ccontains $stateName) {
+                        $candidate70ExpectedContainment =
+                            $candidate70ExpectedContainmentFailures[$stateName]
+                        if (
+                            [string]$candidate70Failure.detail -cne
+                                [string]$candidate70ExpectedContainment.Detail -or
+                            [string]$candidate70Failure.failure_diagnostic.stage -cne
+                                [string]$candidate70ExpectedContainment.Stage -or
+                            [string]$candidate70Failure.failure_diagnostic.exception_message_sha256 -cne
+                                [string]$candidate70ExpectedContainment.MessageSha256
+                        ) {
+                            throw "Candidate 70 expected containment evidence differs from its recorded identity."
+                        }
+                        $candidate70ExpectedContainmentRootCount++
+                    }
+                    $candidate70FailureRootCount++
+                }
+                else {
+                    $candidate70Terminal = (
+                        Read-IrS1GuardedBoundaryText `
+                            -GuardedBoundaryEntries $GuardedBoundaryEntries `
+                            -Path $candidate70TerminalPath |
+                            ConvertFrom-Json
+                    )
+                    if (
+                        [string]$candidate70Terminal.schema -cne
+                            "mrie.ir_s1_boundary_tool_rehearsal.v8" -or
+                        [string]$candidate70Terminal.status -cne "PASS_SYNTHETIC" -or
+                        [bool]$candidate70Terminal.job_terminated -ne $true
+                    ) {
+                        throw "Candidate 70 preserved attempt terminal evidence has an invalid outcome."
+                    }
+                    $candidate70TerminalShouldLackOutput = (
+                        $candidate70TerminalWithoutOutputStateNames -ccontains $stateName
+                    )
+                    if (
+                        $candidate70OutputManifestPresent -eq
+                            $candidate70TerminalShouldLackOutput
+                    ) {
+                        throw "Candidate 70 preserved terminal output disposition differs from its recorded identity."
+                    }
+                    if ($candidate70OutputManifestPresent) {
+                        $candidate70TerminalOutputPresentRootCount++
+                    }
+                    else {
+                        $candidate70TerminalOutputAbsentRootCount++
+                    }
+                    $candidate70TerminalRootCount++
+                }
+                [void]$candidate70StateNames.Add($stateName)
+                continue
+            }
         }
         if (
             ($fileNames -join "`n") -ceq ($legacyExpectedFileNames -join "`n") -and
@@ -7634,6 +7822,15 @@ function Get-IrS1PreservedFailureStates {
     ) {
         throw "Candidate 69 preserved attempt evidence outcomes differ from their recorded identity."
     }
+    if (
+        $candidate70FailureRootCount -ne 8 -or
+        $candidate70TerminalRootCount -ne 40 -or
+        $candidate70TerminalOutputPresentRootCount -ne 36 -or
+        $candidate70TerminalOutputAbsentRootCount -ne 4 -or
+        $candidate70ExpectedContainmentRootCount -ne 8
+    ) {
+        throw "Candidate 70 preserved attempt evidence outcomes differ from their recorded identity."
+    }
 
     $preservedStates = [System.Collections.Generic.HashSet[string]]::new(
         [System.StringComparer]::OrdinalIgnoreCase
@@ -7684,6 +7881,9 @@ function Get-IrS1PreservedFailureStates {
         }
         elseif ([int]$aggregateContract.Candidate -eq 69) {
             $preservedStateNames = $candidate69StateNames
+        }
+        elseif ([int]$aggregateContract.Candidate -eq 70) {
+            $preservedStateNames = $candidate70StateNames
         }
         else {
             $preservedStateNames =
@@ -7768,7 +7968,7 @@ function Get-IrS1PreservedFailureStates {
                     )
                     $orderedRecursiveFilePaths
                 }
-                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56, 57, 59, 60, 62, 64, 65, 66, 67, 68, 69)) {
+                elseif ([int]$aggregateContract.Candidate -in @(43, 49, 55, 56, 57, 59, 60, 62, 64, 65, 66, 67, 68, 69, 70)) {
                     $preReadinessFileNames = [string[]]@(
                         Get-IrS1GuardedBoundaryFilePaths `
                             -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -7816,7 +8016,7 @@ function Get-IrS1PreservedFailureStates {
             throw "Candidate $($aggregateContract.Candidate) preserved IR-S1 evidence differs from its recorded exact aggregate."
         }
     }
-    if ($preservedStates.Count -ne 778) {
+    if ($preservedStates.Count -ne 826) {
         throw "The combined preserved IR-S1 evidence root count is invalid."
     }
     return ,$preservedStates
@@ -7830,7 +8030,7 @@ function Test-IrS1CleanState {
 
     $boundaryBase = Join-Path $projectRoot "reports\ir-s1-boundary"
     if (-not [System.IO.Directory]::Exists($boundaryBase)) {
-        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, Candidate 56, Candidate 57, Candidate 59, Candidate 60, Candidate 62, Candidate 64, Candidate 65, Candidate 66, Candidate 67, Candidate 68, and Candidate 69 preserved attempt evidence boundary is required."
+        throw "Candidate 33, Candidate 34, Candidate 43, Candidate 49, Candidate 53, Candidate 55, Candidate 56, Candidate 57, Candidate 59, Candidate 60, Candidate 62, Candidate 64, Candidate 65, Candidate 66, Candidate 67, Candidate 68, Candidate 69, and Candidate 70 preserved attempt evidence boundary is required."
     }
     Assert-IrS1GuardedBoundaryEntry `
         -GuardedBoundaryEntries $GuardedBoundaryEntries `
@@ -8353,7 +8553,7 @@ function Test-IrS1CleanState {
                     throw "IR-S1 evidence is not exact canonical JSON v1."
                 }
             }
-            $matches = @()
+            $contractMatches = @()
             foreach ($contract in $contractRecords) {
                 $contractPattern = "^" + [regex]::Escape([string]$contract.name_template).Replace(
                     "\{ordinal4}",
@@ -8363,11 +8563,11 @@ function Test-IrS1CleanState {
                     "[0-9]{4}"
                 ) + "$"
                 if ($jsonName -cmatch $contractPattern) {
-                    $matches += $contract
+                    $contractMatches += $contract
                 }
             }
             if (
-                $matches.Count -eq 0 -and
+                $contractMatches.Count -eq 0 -and
                 $scenario -ceq "unexpected_evidence_artifact" -and
                 $jsonName -ceq "uncontracted-safe-name.json" -and
                 $record.schema -ceq "mrie.ir_s1_uncontracted_fixture.v1"
@@ -8375,7 +8575,7 @@ function Test-IrS1CleanState {
                 $uncontractedArtifactSeen = $true
                 continue
             }
-            if ($matches.Count -ne 1 -or $record.schema -cne [string]$matches[0].schema) {
+            if ($contractMatches.Count -ne 1 -or $record.schema -cne [string]$contractMatches[0].schema) {
                 throw "IR-S1 evidence does not match exactly one current record contract."
             }
         }
