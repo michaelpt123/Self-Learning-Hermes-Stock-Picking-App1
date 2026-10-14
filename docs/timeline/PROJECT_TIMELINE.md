@@ -8460,3 +8460,48 @@ This file is append-only after its initial creation. Future entries may add veri
   may start. No execution authority currently exists.
 - Exact acceptance evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_74_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_74_acceptance.md).
+
+## October 14, 2026 — Candidate 74 separately authorized for one exact bounded offline execution
+
+- After Candidate 74's exact approval and acceptance, the assistant presented
+  exactly one Tier 2 action: record and perform one exact bounded offline
+  execution. It named exact candidate commit
+  `4bab2a709733964373ac6a1818cdfceee1fa6980`, acceptance commit
+  `c05e672f5784f85335ffa7df55696423d0968122`, exact 1,176-byte ordered-
+  manifest SHA-256
+  `1667EA4B552A7072705530A75D27AA5C1FB8F1005A94835CB45E9A5C40516F0E`,
+  the four-file authorization-recording scope, sole command, clean preflight,
+  one-attempt consumption semantics, material effects, and exclusions.
+- The user then stated exactly `continue`. Under Operating Model Rule 8, that
+  immediate context separately authorizes only the exact Candidate 74 action
+  presented. It creates no standing, retry, alternate-command, later-step, or
+  Tier 1 authority.
+- The sole lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / SEPARATELY_AUTHORIZED /
+  ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / EXECUTABLE_ONCE /
+  NO_TIER_1_AUTHORITY`. The authorized canonical phase document is exactly
+  247,704 bytes at SHA-256
+  `CCDA085F08C4E1485BDE9417D6CE6CEE9A3A2BFA5A61FBA935761DBD1FFDB5F7`
+  and normalizes to the exact 247,590-byte template at SHA-256
+  `FAD1F9DB27B00D310573F647AC645343D83F7332152273C12E7D29C100DBD6C8`.
+- The only permitted runtime command, after this authorization record is
+  committed as clean `HEAD` and every mandatory preflight passes, is:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- Candidate 74 receives one exact attempt. Once Windows PowerShell or project
+  code begins, every terminal result closes the attempt. Failure permanently
+  retires Candidate 74 with no retry, workaround, alternate invocation, or
+  diagnostic execution. A successful exit remains pending fresh independent
+  exact-byte review and creates no later or Tier 1 authority.
+- All eighteen preserved aggregates remain exact at 826 roots / 17,641 files /
+  63,046,793 bytes. The command may create only ignored, project-local Candidate
+  74 synthetic evidence, coverage and analysis artifacts, harmless synthetic-
+  child activity, and ordinary tool caches under the frozen fake backend.
+- No project code ran while this authorization was recorded. No network/source,
+  live raw/private, `M:`, outside-root, dependency/environment, elevation, real
+  host-security, irreversible, later-checkpoint, or Tier 1 action is authorized.
+- Exact authorization evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_74_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_74_execution_authorization.md).
