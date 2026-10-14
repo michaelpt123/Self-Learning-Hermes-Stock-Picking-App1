@@ -220,7 +220,7 @@ def test_console_script(arguments: list[str], expected: str) -> None:
 
 def test_cli_doctor_human_output() -> None:
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 72 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 73 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     result = RUNNER.invoke(app, ["doctor", "--offline-no-protected-data"])
