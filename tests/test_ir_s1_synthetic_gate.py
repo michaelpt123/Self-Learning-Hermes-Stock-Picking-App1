@@ -45,6 +45,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_68_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_69_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_70_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_71_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -819,8 +820,8 @@ FROZEN_CORE_IDENTITIES = {
         "27E63840BF97509096ED3A13A11B90BE6177ECD12B14C82AE42F80AE9F383FDE",
     ),
     "tests/test_ir_s1_boundary_adversarial.py": (
-        487421,
-        "6DC65D00E2B624C650B47630856A80CD3F9B5E4EB71A997F31805C0B204F7B07",
+        486716,
+        "ED523AD0505AD0AB12C8A9E7307AB05CF47BCAE874166258641B6E5BFDF63A0B",
     ),
 }
 
@@ -974,7 +975,7 @@ def _entry_contract_function(security_source: str) -> str:
 
 def _ordinal_index_helper_function(security_source: str) -> str:
     start_marker = "function Get-IrS1OrdinalIndexAfter {"
-    end_marker = '\nif ($projectRoot -cne $expectedRoot) {'
+    end_marker = "\nif ($projectRoot -cne $expectedRoot) {"
     assert security_source.count(start_marker) == 1
     assert security_source.count(end_marker) == 1
     start = security_source.index(start_marker)
@@ -1102,9 +1103,7 @@ if (-not [System.IO.File]::Exists($syntheticChildPath)) {
     start_marker_index = coordinator_source.find(start_marker)
     end_marker_index = coordinator_source.find(end_marker)
     marker_order_is_exact = (
-        start_marker_is_sole
-        and end_marker_is_sole
-        and 0 <= start_marker_index < end_marker_index
+        start_marker_is_sole and end_marker_is_sole and 0 <= start_marker_index < end_marker_index
     )
     if marker_order_is_exact:
         start = start_marker_index + len(start_marker)
@@ -1155,10 +1154,10 @@ def _runtime_path_guard_contract_is_exact(coordinator_source: str) -> bool:
 
 def _parent_death_cleanup_contract_is_exact(adversarial_source: str) -> bool:
     source_bytes = adversarial_source.encode("utf-8")
-    if len(source_bytes) != 487421:
+    if len(source_bytes) != 486716:
         return False
     if hashlib.sha256(source_bytes).hexdigest().upper() != (
-        "6DC65D00E2B624C650B47630856A80CD3F9B5E4EB71A997F31805C0B204F7B07"
+        "ED523AD0505AD0AB12C8A9E7307AB05CF47BCAE874166258641B6E5BFDF63A0B"
     ):
         return False
     try:
@@ -1457,8 +1456,8 @@ def _capacity_contract() -> dict[str, Any]:
     assert fixture_calculated_batches == 2
     assert calculated_batches == CAPACITY_MAXIMUM_BATCHES_PER_COMMAND
     assert CAPACITY_SAMPLES_PER_BATCH * 500 == COMMAND_MAXIMUM_DURATION_MILLISECONDS
-    assert CAPACITY_FIXTURE_SAMPLES_PER_BATCH + 1 == calculated_samples
-    assert 2 * 10 == calculated_samples
+    assert calculated_samples == CAPACITY_FIXTURE_SAMPLES_PER_BATCH + 1
+    assert calculated_samples == 2 * 10
     assert CAPACITY_SAMPLES_PER_BATCH * cadence_ticks >= deadline_ticks
     return {'aggregate_supervisory_handle_cap': 288, 'auxiliary_handle_cap_per_process': 16, 'cadence_milliseconds': 500, 'cadence_ticks': str(cadence_ticks), 'calculated_broker_retained_identity_max': CAPACITY_CALCULATED_BROKER_RETAINED_IDENTITY_MAX, 'calculated_evidence_bytes': CAPACITY_CALCULATED_EVIDENCE_BYTES, 'calculated_max_samples_per_command': calculated_samples, 'capacity_fixture_aggregate_handle_peak_with_auxiliary': CAPACITY_FIXTURE_AGGREGATE_HANDLE_PEAK_WITH_AUXILIARY, 'capacity_fixture_broker_retained_identity_peak': CAPACITY_FIXTURE_BROKER_RETAINED_IDENTITY_PEAK, 'capacity_fixture_coordinator_retained_identity_peak': CAPACITY_FIXTURE_COORDINATOR_RETAINED_IDENTITY_PEAK, 'capacity_fixture_final_json_records': CAPACITY_FIXTURE_FINAL_JSON_RECORDS, 'capacity_fixture_final_phase_byte_bound': CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND, 'capacity_fixture_inventory_members': CAPACITY_FIXTURE_INVENTORY_MEMBERS, 'capacity_fixture_samples_per_command': CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND, 'capacity_fixture_total_batches': CAPACITY_MAXIMUM_BATCHES_TOTAL, 'capacity_fixture_total_samples': CAPACITY_MAXIMUM_SAMPLES_TOTAL, 'command_deadline_milliseconds': COMMAND_MAXIMUM_DURATION_MILLISECONDS, 'command_deadline_ticks': str(deadline_ticks), 'fixed_preinventory_records': CAPACITY_FIXED_PREINVENTORY_RECORDS, 'hard_evidence_byte_ceiling': CAPACITY_HARD_EVIDENCE_BYTE_CEILING, 'hard_path_characters': CAPACITY_HARD_PATH_CHARACTERS, 'hard_root_entry_cap': CAPACITY_HARD_ROOT_ENTRY_CAP, 'half_open_cadence_formula': '1+floor((D-1)/C)', 'inventory_fixed_bytes': 1024, 'inventory_item_max_bytes': 640, 'inventory_max_bytes': 34997, 'maximum_batches_per_command': CAPACITY_MAXIMUM_BATCHES_PER_COMMAND, 'maximum_batches_total': CAPACITY_MAXIMUM_BATCHES_TOTAL, 'maximum_commands': CAPACITY_MAXIMUM_COMMANDS, 'maximum_derived_path_characters': CAPACITY_MAXIMUM_DERIVED_PATH_CHARACTERS, 'maximum_final_json_records': CAPACITY_MAXIMUM_FINAL_JSON_RECORDS, 'maximum_inventory_members': CAPACITY_MAXIMUM_INVENTORY_MEMBERS, 'maximum_samples_per_batch': CAPACITY_SAMPLES_PER_BATCH, 'maximum_samples_per_command': CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND, 'maximum_samples_total': CAPACITY_MAXIMUM_SAMPLES_TOTAL, 'maximum_state_root_characters': CAPACITY_MAXIMUM_STATE_ROOT_CHARACTERS, 'monotonic_frequency': str(frequency.value), 'publication_stages': ['PRE_INVENTORY', 'INVENTORY_SEALING', 'INVENTORY_SEALED', 'TERMINAL_WRITING', 'TERMINAL_WRITTEN', 'OUTPUT_WRITTEN'], 'record_max_bytes': 65536, 'retained_identity_cap_per_process': 128, 'sample_max_bytes': 1900, 'sample_batch_fixed_bytes': 2048, 'sample_batch_max_bytes': 43018, 'schema': 'mrie.ir_s1_capacity_contract.v3', 'timeout_record_max_bytes': 8192, 'timeout_tail_max_bytes': 45065}
 def _governing_identities() -> list[dict[str, Any]]:
@@ -5204,10 +5203,10 @@ def test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state() ->
             if actual_remaining_source is None:
                 return False
             actual_remaining_source_bytes = actual_remaining_source.encode("utf-8")
-            if len(actual_remaining_source_bytes) != 177836:
+            if len(actual_remaining_source_bytes) != 177265:
                 return False
             if hashlib.sha256(actual_remaining_source_bytes).hexdigest().upper() != (
-                "60B02AB502D7F0EDDB40FA1ACCD24E6FA9ABA7BC7F15A2E81D92753EC7622971"
+                "B4A9B1DD59BE655110ED34A6753C666740428BF9728CA2DE7DB80CE382C9C240"
             ):
                 return False
             continue
@@ -8488,7 +8487,7 @@ def _candidate55_boundary_pre_read_inventory_is_exact(security_source: str) -> b
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "EA8869A9C8482A36EF35F437F21AED98F8AC091257E0A957310EFF11D5C56B33"
+        "7A81D119086E206FE3778262F00A46385CBAC849DA5383A3B0228DD3575F7BF7"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -8596,7 +8595,7 @@ def _candidate27_security_contract_surface_is_exact(security_source: str) -> boo
     if security_source.index(ordinal_index_helper) >= security_source.index(contract_function):
         return False
     if hashlib.sha256(contract_function.encode("utf-8")).hexdigest().upper() != (
-        "511998E1DE07AEE81EF9A3C653DF77110D6B4699A67FD7EB68789F81CBC4409C"
+        "4D2844BA7B8D70C1E6C692CA6225C98F1D6DDB5514A7EF9528DD33E2DCF71871"
     ):
         return False
     invocation = "\n        Test-IrS1EntryContracts\n"
@@ -10149,18 +10148,18 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
         + coordinator_source[failure_cleanup_start:]
     )
     fixture_deadline_partitions = (
-        '$shortFixtureDeadlineScenarios = @(\n'
+        "$shortFixtureDeadlineScenarios = @(\n"
         '    "batch_flush_deadline_crossing",\n'
         '    "command_timeout",\n'
         '    "deadline_cadence_collision",\n'
         '    "posttermination_observation_failure"\n'
-        ')\n'
-        '$transitionFixtureDeadlineScenarios = @(\n'
+        ")\n"
+        "$transitionFixtureDeadlineScenarios = @(\n"
         '    "completion_handoff_deadline_crossing",\n'
         '    "deadline_revalidation_crossing",\n'
         '    "delayed_permit_consumption",\n'
         '    "next_deadline_transition_pause"\n'
-        ')'
+        ")"
     )
     assert coordinator_source.count(fixture_deadline_partitions) == 1
     assert broker_source.count(fixture_deadline_partitions) == 1
@@ -12429,10 +12428,10 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
             "broker_terminal_signal_child_exit_mapping_corrupted",
             _replace_once(
                 broker_source,
-                '        elseif ($commandCompleteObserved -or $activeProcesses -eq 0) {\n'
+                "        elseif ($commandCompleteObserved -or $activeProcesses -eq 0) {\n"
                 '            "CHILD_EXITED"\n'
                 "        }",
-                '        elseif ($commandCompleteObserved -or $activeProcesses -eq 0) {\n'
+                "        elseif ($commandCompleteObserved -or $activeProcesses -eq 0) {\n"
                 '            "NONE"\n'
                 "        }",
             ),
@@ -12479,9 +12478,9 @@ def test_ir_s1_candidate23_security_contract_is_behaviorally_bound(tmp_path: Pat
             "broker_generic_failure_primary_scenario_gated",
             _replace_once(
                 broker_source,
-                '            $failureDetail = if (\n'
+                "            $failureDetail = if (\n"
                 '                $script:failureDetail -ceq "UNEXPECTED_EVIDENCE_ARTIFACT"',
-                '            $failureDetail = if (\n'
+                "            $failureDetail = if (\n"
                 '                $scenario -ceq "unexpected_evidence_artifact" -and\n'
                 '                $script:failureDetail -ceq "UNEXPECTED_EVIDENCE_ARTIFACT"',
             ),
@@ -14648,7 +14647,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 70, Candidate 69, Candidate 68, Candidate "\n'
+        '"normalized template with fixed Candidate 71 rejection, Candidate 70, Candidate 69, "\n'
+        '            "Candidate 68, Candidate "\n'
         '            "67, Candidate 66, Candidate 65, and Candidate 64 execution-outcome anchors, '
         'Candidate "\n'
         '            "63 rejection, "\n'
@@ -14658,8 +14658,9 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         '            "outcomes, Candidate 58 rejection, Candidate 57, Candidate 56, and Candidate '
         '55 "' in doctor_source
     )
-    assert '"execution-outcome anchors, Candidate 54 rejection, Candidate 53 execution-outcome, "' in (
-        doctor_source
+    assert (
+        '"execution-outcome anchors, Candidate 54 rejection, Candidate 53 execution-outcome, "'
+        in (doctor_source)
     )
     assert '"fixed Candidate 52, Candidate 51, and Candidate 50 rejections, Candidate 49 and "' in (
         doctor_source
@@ -14668,6 +14669,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_71_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
@@ -14703,7 +14705,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 71 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 72 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

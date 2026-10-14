@@ -137,9 +137,7 @@ TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY = (
 TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY_SHA256 = (
     "268B5A944654103A3FFCA3D9BCA466C55F79828A8E2B6F4D71665933F9C6EC55"
 )
-TRANSITION_FIXTURE_DEADLINE_SCENARIOS = frozenset(
-    TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY
-)
+TRANSITION_FIXTURE_DEADLINE_SCENARIOS = frozenset(TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY)
 CAPACITY_MAXIMUM_COMMANDS = 2
 CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND = 20
 CAPACITY_MAXIMUM_SAMPLES_TOTAL = 40
@@ -3591,9 +3589,7 @@ def _assert_canonical_capacity_sentinels_match_every_exact_byte_bound() -> None:
     )
     timeout_tail = _canonical_capacity_sentinel(
         "mrie.ir_s1_command_timeout_observed.v5",
-        8_192
-        + (CAPACITY_SAMPLES_PER_BATCH - 1) * len(sample)
-        + (CAPACITY_SAMPLES_PER_BATCH - 1),
+        8_192 + (CAPACITY_SAMPLES_PER_BATCH - 1) * len(sample) + (CAPACITY_SAMPLES_PER_BATCH - 1),
     )
     assert tuple(map(len, (sample, batch, inventory, timeout_tail))) == (
         1_900,
@@ -3608,10 +3604,7 @@ def _assert_canonical_capacity_sentinels_match_every_exact_byte_bound() -> None:
     )
     assert fixture_inventory_bytes == 25_382
     fixture_final_phase_bytes = (
-        34 * 65_536
-        + CAPACITY_MAXIMUM_BATCHES_TOTAL * 43_018
-        + fixture_inventory_bytes
-        + 2 * 65_536
+        34 * 65_536 + CAPACITY_MAXIMUM_BATCHES_TOTAL * 43_018 + fixture_inventory_bytes + 2 * 65_536
     )
     assert fixture_final_phase_bytes == CAPACITY_FIXTURE_FINAL_PHASE_BYTE_BOUND == 2_556_750
 
@@ -3635,8 +3628,8 @@ def _capacity_contract() -> dict[str, Any]:
     assert fixture_calculated_batches == 2
     assert calculated_batches == CAPACITY_MAXIMUM_BATCHES_PER_COMMAND
     assert CAPACITY_SAMPLES_PER_BATCH * 500 == COMMAND_MAXIMUM_DURATION_MILLISECONDS
-    assert CAPACITY_FIXTURE_SAMPLES_PER_BATCH + 1 == calculated_samples
-    assert 2 * 10 == calculated_samples
+    assert calculated_samples == CAPACITY_FIXTURE_SAMPLES_PER_BATCH + 1
+    assert calculated_samples == 2 * 10
     assert CAPACITY_SAMPLES_PER_BATCH * cadence_ticks >= deadline_ticks
     return {
         "aggregate_supervisory_handle_cap": 288,
@@ -4292,9 +4285,7 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
     command_batch_counts: dict[int, int] = {}
     command_sample_counts: dict[int, int] = {}
     prior_command_ordinal = 0
-    expected_maximum_batches_per_command = (
-        2 if scenario == "fast_schedule_capacity_boundary" else 1
-    )
+    expected_maximum_batches_per_command = 2 if scenario == "fast_schedule_capacity_boundary" else 1
     observations: list[dict[str, Any]] = []
     for global_batch_sequence, path in enumerate(paths, start=1):
         assert path.name == f"continuous-revalidation-batch-{global_batch_sequence:04d}.json"
@@ -4335,10 +4326,7 @@ def _assert_continuous_revalidation(state_root: Path, scenario: str) -> None:
             )
             observations.append(sample)
         command_sample_counts[command_ordinal] = prior_command_sample_count + len(samples)
-        assert (
-            command_sample_counts[command_ordinal]
-            <= CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
-        )
+        assert command_sample_counts[command_ordinal] <= CAPACITY_MAXIMUM_SAMPLES_PER_COMMAND
         assert record["first_global_cadence_sequence"] == samples[0]["cadence_sequence"]
         assert record["last_global_cadence_sequence"] == samples[-1]["cadence_sequence"]
         batch_payload = {
@@ -4621,9 +4609,7 @@ def _assert_command_timeout_evidence(
         assert not list(state_root.glob("monitor-overrun-observed-*.json"))
         assert not cadence_paths
         assert timeout["durable_batch_chain_sha256"] == "0" * 64
-        assert timeout["uncommitted_tail_disposition"] == (
-            "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
-        )
+        assert timeout["uncommitted_tail_disposition"] == ("PREDEADLINE_UNCOMMITTED_DIAGNOSTIC")
         assert timeout["uncommitted_tail_count"] == 2
         assert timeout["last_admitted_cadence_sequence"] == 2
         cadence_ticks = int(_capacity_contract()["cadence_ticks"])
@@ -6219,9 +6205,7 @@ def test_canonical_json_v1_and_candidate23_exact_registries_are_frozen() -> None
     assert hashlib.sha256(short_registry).hexdigest().upper() == (
         SHORT_FIXTURE_DEADLINE_SCENARIO_REGISTRY_SHA256
     )
-    transition_registry = _canonical_bytes(
-        list(TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY)
-    )
+    transition_registry = _canonical_bytes(list(TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY))
     assert len(transition_registry) == 135
     assert hashlib.sha256(transition_registry).hexdigest().upper() == (
         TRANSITION_FIXTURE_DEADLINE_SCENARIO_REGISTRY_SHA256
@@ -7002,12 +6986,10 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert broker.count("Wait-UntilIrS1MonotonicTicks") == 7
     assert broker.count("-TargetTicks ([long]$context.DeadlineTicks)") == 2
     assert broker.count("-TargetTicks $CommandDeadlineTicks") == 2
-    assert broker.count(
-        "-TargetTicks ([long]$script:activeCommandDeadlineContext.DeadlineTicks)"
-    ) == 1
-    assert broker.count(
-        "-TargetTicks ([long]$completionHandoffPermit.Permit.DeadlineTicks)"
-    ) == 1
+    assert (
+        broker.count("-TargetTicks ([long]$script:activeCommandDeadlineContext.DeadlineTicks)") == 1
+    )
+    assert broker.count("-TargetTicks ([long]$completionHandoffPermit.Permit.DeadlineTicks)") == 1
     assert "Start-Sleep -Milliseconds ($commandDeadlineDurationMilliseconds + 100)" not in broker
     assert "(($fullBatchFixtureSamplesPerBatch + 1) * $continuousCadenceMilliseconds)" in broker
     assert broker.count("return (Write-MonitorOverrunEvidence `") == 5
@@ -7203,8 +7185,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         "$samples.Count -ne $expectedSamplesPerBatch)"
     ) in batch_source
     assert (
-        "$script:observationState.BatchBuffer.Count -eq $expectedSamplesPerBatch"
-        in sample_source
+        "$script:observationState.BatchBuffer.Count -eq $expectedSamplesPerBatch" in sample_source
     )
     assert (
         capacity_source.count(
@@ -7217,9 +7198,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
 
     def governed_batch_threshold_contract_holds(source: str) -> bool:
         try:
-            fixture_start = source.index(
-                "function Invoke-SyntheticCapacityBoundarySamples {"
-            )
+            fixture_start = source.index("function Invoke-SyntheticCapacityBoundarySamples {")
             fixture_end = source.index(
                 "\nfunction Invoke-ContinuousChildMonitoring {", fixture_start
             )
@@ -7231,19 +7210,11 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             and source.count("$capacityFixtureSamplesPerBatch = 19") == 1
             and source.count("$fullBatchFixtureSamplesPerBatch = 10") == 1
             and source.count(exact_target_selector) == 2
-            and source.count(
-                "($capacitySamplesPerBatch * $continuousCadenceMilliseconds) -ne"
-            )
-            == 1
-            and source.count(
-                "($capacityFixtureSamplesPerBatch + 1) -ne $maxSamples"
-            )
-            == 1
-            and source.count("(2 * $fullBatchFixtureSamplesPerBatch) -ne $maxSamples")
-            == 1
+            and source.count("($capacitySamplesPerBatch * $continuousCadenceMilliseconds) -ne") == 1
+            and source.count("($capacityFixtureSamplesPerBatch + 1) -ne $maxSamples") == 1
+            and source.count("(2 * $fullBatchFixtureSamplesPerBatch) -ne $maxSamples") == 1
             and fixture_source.count(
-                "$script:observationState.BatchBuffer.Count -eq "
-                "$capacityFixtureSamplesPerBatch"
+                "$script:observationState.BatchBuffer.Count -eq $capacityFixtureSamplesPerBatch"
             )
             == 1
             and "capacity_fixture_samples_per_batch" not in source
@@ -7279,9 +7250,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     for threshold_mutation in threshold_mutations:
         assert not governed_batch_threshold_contract_holds(threshold_mutation)
 
-    exact_tail_before = capacity_source.index(
-        "$script:observationState.BatchBuffer.Count -ne 1"
-    )
+    exact_tail_before = capacity_source.index("$script:observationState.BatchBuffer.Count -ne 1")
     exact_tail_flush = capacity_source.index(
         "$syntheticTailResult = Write-ContinuousRevalidationBatch",
         exact_tail_before,
@@ -7293,7 +7262,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     )
     assert exact_tail_before < exact_tail_flush < exact_tail_partial < exact_tail_after
     for source in (coordinator, broker):
-        assert '-TargetBytes 1900' in source
+        assert "-TargetBytes 1900" in source
         assert (
             "-TargetBytes (2048 + ($capacitySamplesPerBatch * "
             "$sampleSentinelBytes.Length) + $capacitySamplesPerBatch)"
@@ -7320,12 +7289,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         "$script:syntheticCapacityCommandsCompleted++",
         capacity_zero_guard,
     )
-    assert (
-        capacity_reconciliation
-        < capacity_purpose
-        < capacity_zero_guard
-        < capacity_completion
-    )
+    assert capacity_reconciliation < capacity_purpose < capacity_zero_guard < capacity_completion
 
     def independent_command_evidence_binding_holds(source: str) -> bool:
         try:
@@ -7585,10 +7549,10 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
                 "$script:activeDeadlineTransitionPermit = $null", permit_consumed
             )
             pending_predicate = consumer.index(
-                '''        if (
+                """        if (
             $Transition -ceq "ADMIT_CONTINUOUS_BATCH" -and
             $null -eq $script:pendingBatchAdmission
-        ) {''',
+        ) {""",
                 active_permit_clear,
             )
             pending_throw = consumer.index(
@@ -7611,12 +7575,8 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
                 'UncommittedTailDisposition = "FLUSH_CROSSED_DEADLINE_NOT_ADMITTED"',
                 durable_hash,
             )
-            pending_clear = consumer.index(
-                "$script:pendingBatchAdmission = $null", disposition
-            )
-            timeout_return = consumer.index(
-                "return New-CommandTimeoutResult `", pending_clear
-            )
+            pending_clear = consumer.index("$script:pendingBatchAdmission = $null", disposition)
+            timeout_return = consumer.index("return New-CommandTimeoutResult `", pending_clear)
         except ValueError:
             return False
         return (
@@ -7638,16 +7598,16 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             )
             == 1
             and consumer.count(
-                '''        if (
+                """        if (
             $Transition -ceq "ADMIT_CONTINUOUS_BATCH" -and
             $null -eq $script:pendingBatchAdmission
-        ) {'''
+        ) {"""
             )
             == 1
         )
 
     assert final_adjacent_batch_nonadmission_holds(broker)
-    final_adjacent_cleanup = '''        if ($Transition -ceq "ADMIT_CONTINUOUS_BATCH") {
+    final_adjacent_cleanup = """        if ($Transition -ceq "ADMIT_CONTINUOUS_BATCH") {
             $script:observationState = [pscustomobject]@{
                 CadenceSequence = [int]$script:observationState.CadenceSequence
                 LastObservedTicks = [long]$script:observationState.LastObservedTicks
@@ -7659,15 +7619,15 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             }
             $script:pendingBatchAdmission = $null
         }
-'''
+"""
     assert broker.count(final_adjacent_cleanup) == 1
     assert not final_adjacent_batch_nonadmission_holds(
         replace_unique_static_mutation(broker, final_adjacent_cleanup, "")
     )
-    deadline_guard_and_permit_consumption = '''    if ($finalAdjacentMonotonicTicks -ge [long]$context.DeadlineTicks) {
+    deadline_guard_and_permit_consumption = """    if ($finalAdjacentMonotonicTicks -ge [long]$context.DeadlineTicks) {
         $Permit.Consumed = $true
         $script:activeDeadlineTransitionPermit = $null
-'''
+"""
     for final_adjacent_mutation in (
         replace_unique_static_mutation(
             broker,
@@ -7677,8 +7637,8 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         replace_unique_static_mutation(
             broker,
             deadline_guard_and_permit_consumption,
-            '''    if ($finalAdjacentMonotonicTicks -ge [long]$context.DeadlineTicks) {
-''',
+            """    if ($finalAdjacentMonotonicTicks -ge [long]$context.DeadlineTicks) {
+""",
         ),
         replace_unique_static_mutation(
             broker,
@@ -7702,7 +7662,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         ),
     ):
         assert not final_adjacent_batch_nonadmission_holds(final_adjacent_mutation)
-    outer_timeout_tail_guard = '''            if ($monitorResult.Outcome -ceq "TIMEOUT") {
+    outer_timeout_tail_guard = """            if ($monitorResult.Outcome -ceq "TIMEOUT") {
                 if ($null -ne $script:pendingBatchAdmission) {
                     throw "A timeout retained a pending batch admission."
                 }
@@ -7710,7 +7670,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
                     $script:observationState.UncommittedTailDisposition = "PREDEADLINE_UNCOMMITTED_DIAGNOSTIC"
                 }
             }
-'''
+"""
     assert broker.count(outer_timeout_tail_guard) == 1
     assert "function Invoke-TerminateFirstBoundedJobReconciliation" in broker
     reconciliation_start = broker.index("function Invoke-TerminateFirstBoundedJobReconciliation")
@@ -8566,8 +8526,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
                 "core.disposition_api",
                 "SetFileInformationByHandle(\n"
                 "                    handle,\n"
-                "                    FileDispositionInfo,"
-                in core,
+                "                    FileDispositionInfo," in core,
             ),
             (
                 "source.result_constructor_count",
@@ -8679,8 +8638,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             ("wrapper.active_state_count", wrapper.count('$CommitContext.State = "ACTIVE"') == 2),
             (
                 "wrapper.armed_state_once",
-                wrapper.count('$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"')
-                == 1,
+                wrapper.count('$CommitContext.State = "MONITOR_OVERRUN_PUBLICATION_ARMED"') == 1,
             ),
             (
                 "wrapper.pending_validation_state_once",
@@ -8707,13 +8665,11 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             (
                 "monitor.commit_context_forwarded",
                 "-CommitContext $overrunContext `\n"
-                "        -EvidenceName $overrunEvidenceName `"
-                in monitor,
+                "        -EvidenceName $overrunEvidenceName `" in monitor,
             ),
             (
                 "binding.evidence_sha256",
-                "monitor_overrun_evidence_sha256 = $retainedOverrunEvidenceSha256"
-                in binding,
+                "monitor_overrun_evidence_sha256 = $retainedOverrunEvidenceSha256" in binding,
             ),
             ("binding.gate_sequence", "gate_sequence = $monitorOverrunGateSequence" in binding),
             (
@@ -8727,10 +8683,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             ),
             (
                 "retention.initialization_placement",
-                0
-                <= residual_guard_index
-                < initialization_index
-                < first_ordinary_writer_index,
+                0 <= residual_guard_index < initialization_index < first_ordinary_writer_index,
             ),
             (
                 "retention.registry_failure_transfer_count",
@@ -8751,8 +8704,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             ),
             (
                 "overrun.terminal_accepted_state",
-                '$overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"'
-                in source,
+                '$overrunTerminalContext.State = "MONITOR_OVERRUN_TERMINAL_ACCEPTED"' in source,
             ),
             (
                 "timing.coordinator_cadence",
@@ -8902,8 +8854,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
                 "core.disposition_api",
                 "SetFileInformationByHandle(\n"
                 "                    handle,\n"
-                "                    FileDispositionInfo,"
-                in core,
+                "                    FileDispositionInfo," in core,
             ),
             ("core.initial_write_cleanup", candidate61_initial_write_cleanup_block in core),
             ("core.exclusive_staged_create", candidate61_exclusive_staged_create in core),
@@ -9083,8 +9034,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
             (
                 "failure.budget_formula",
                 "$monitorOverrunReconciliationTimeoutMilliseconds +\n"
-                "            (2 * $jobReconciliationTimeoutMilliseconds) + 2000"
-                in source,
+                "            (2 * $jobReconciliationTimeoutMilliseconds) + 2000" in source,
             ),
             (
                 "scenario.no_long_running_reconciliation_nonconvergence",
@@ -9115,19 +9065,9 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         candidate61_coordinator_atomic_contract_results(coordinator)
     )
     assert len(candidate61_coordinator_atomic_contract_baseline) == 66
-    assert (
-        len(
-            {
-                name
-                for name, _passed in candidate61_coordinator_atomic_contract_baseline
-            }
-        )
-        == 66
-    )
+    assert len({name for name, _passed in candidate61_coordinator_atomic_contract_baseline}) == 66
     candidate61_coordinator_atomic_contract_failures = tuple(
-        name
-        for name, passed in candidate61_coordinator_atomic_contract_baseline
-        if not passed
+        name for name, passed in candidate61_coordinator_atomic_contract_baseline if not passed
     )
     assert not candidate61_coordinator_atomic_contract_failures, (
         candidate61_coordinator_atomic_contract_failures
@@ -10212,7 +10152,7 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
     assert '$script:failureDetail -ceq "UNEXPECTED_EVIDENCE_ARTIFACT"' in broker_catch
     assert '$scenario -ceq "unexpected_evidence_artifact" -and' not in broker_catch
     assert (
-        '$createOncePublicationDisposition = if ($script:createOnceCommittedFailure)'
+        "$createOncePublicationDisposition = if ($script:createOnceCommittedFailure)"
         in broker_catch
     )
     assert broker_catch.count('"CREATE_ONCE_COMMITTED_WITHOUT_COMPLETE_ACCEPTANCE"') == 2
@@ -10289,41 +10229,41 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         assert not exact_broker_failure_writer_inventory(mutation)
 
     pending_batch_initialization = (
-        '$script:activeDeadlineTransitionPermit = $null\n'
-        '$script:pendingBatchAdmission = $null\n'
-        '$script:pendingNextCommandBinding = $null'
+        "$script:activeDeadlineTransitionPermit = $null\n"
+        "$script:pendingBatchAdmission = $null\n"
+        "$script:pendingNextCommandBinding = $null"
     )
     per_command_stage_reset = (
-        '        for ($ordinal = 1; $ordinal -le $commandCount; $ordinal++) {\n'
+        "        for ($ordinal = 1; $ordinal -le $commandCount; $ordinal++) {\n"
         '            $script:brokerStage = "ORCHESTRATE_REHEARSAL"\n'
         '            $suffix = $ordinal.ToString("0000")'
     )
     child_identity_replay_guard = (
         '    $childIdentityRejectionMessage = "The retained child process identity is stale, '
         'replayed, or substituted."\n'
-        '    $identityWasPreviouslyBound = @(\n'
-        '        $script:boundChildProcessIdentities | Where-Object {\n'
-        '            $_.ProcessId -eq [uint32]$childReady.process_id -and\n'
-        '            $_.ProcessCreationFileTimeUtc -ceq '
-        '[string]$childReady.process_creation_filetime_utc -and\n'
-        '            $_.ProcessImagePath -ceq [string]$childReady.process_image_path\n'
-        '        }\n'
-        '    ).Count -ne 0\n'
-        '    if ($identityWasPreviouslyBound) {\n'
-        '        throw $childIdentityRejectionMessage\n'
-        '    }\n'
-        '    $childProcessIdentity = [MrieIrS1BrokerJob]::OpenBoundChild('
-        '$jobHandle, [uint32]$childReady.process_id)'
+        "    $identityWasPreviouslyBound = @(\n"
+        "        $script:boundChildProcessIdentities | Where-Object {\n"
+        "            $_.ProcessId -eq [uint32]$childReady.process_id -and\n"
+        "            $_.ProcessCreationFileTimeUtc -ceq "
+        "[string]$childReady.process_creation_filetime_utc -and\n"
+        "            $_.ProcessImagePath -ceq [string]$childReady.process_image_path\n"
+        "        }\n"
+        "    ).Count -ne 0\n"
+        "    if ($identityWasPreviouslyBound) {\n"
+        "        throw $childIdentityRejectionMessage\n"
+        "    }\n"
+        "    $childProcessIdentity = [MrieIrS1BrokerJob]::OpenBoundChild("
+        "$jobHandle, [uint32]$childReady.process_id)"
     )
     child_identity_post_open_rejection = (
-        '    if (\n'
-        '        $childProcessIdentity.ProcessCreationFileTimeUtc -cne '
-        '[string]$childReady.process_creation_filetime_utc -or\n'
-        '        $childProcessIdentity.ProcessImagePath -cne '
-        '[string]$childReady.process_image_path -or\n'
-        '        -not $childProcessIdentity.IsInJob($jobHandle) -or\n'
-        '        [MrieIrS1BrokerJob]::Active($jobHandle) -ne 1\n'
-        '    ) { $childProcessIdentity.Dispose(); throw $childIdentityRejectionMessage }'
+        "    if (\n"
+        "        $childProcessIdentity.ProcessCreationFileTimeUtc -cne "
+        "[string]$childReady.process_creation_filetime_utc -or\n"
+        "        $childProcessIdentity.ProcessImagePath -cne "
+        "[string]$childReady.process_image_path -or\n"
+        "        -not $childProcessIdentity.IsInJob($jobHandle) -or\n"
+        "        [MrieIrS1BrokerJob]::Active($jobHandle) -ne 1\n"
+        "    ) { $childProcessIdentity.Dispose(); throw $childIdentityRejectionMessage }"
     )
     child_identity_replay_cause = (
         "The retained child process identity is stale, replayed, or substituted."
@@ -10343,8 +10283,8 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
 
     assert exact_candidate_66_runtime_guards(broker)
     child_replay_open = (
-        '    $childProcessIdentity = [MrieIrS1BrokerJob]::OpenBoundChild('
-        '$jobHandle, [uint32]$childReady.process_id)'
+        "    $childProcessIdentity = [MrieIrS1BrokerJob]::OpenBoundChild("
+        "$jobHandle, [uint32]$childReady.process_id)"
     )
     candidate_66_runtime_guard_mutations = (
         replace_unique_static_mutation(
@@ -10365,16 +10305,14 @@ def test_command_deadline_policy_has_no_optional_or_scenario_only_path() -> None
         ),
         replace_unique_static_mutation(
             broker,
-            '            $_.ProcessCreationFileTimeUtc -ceq '
-            '[string]$childReady.process_creation_filetime_utc -and\n',
+            "            $_.ProcessCreationFileTimeUtc -ceq "
+            "[string]$childReady.process_creation_filetime_utc -and\n",
             "            $true -and\n",
         ),
         replace_unique_static_mutation(
             broker,
             child_identity_replay_guard,
-            child_replay_open
-            + "\n"
-            + child_identity_replay_guard.replace(child_replay_open, ""),
+            child_replay_open + "\n" + child_identity_replay_guard.replace(child_replay_open, ""),
         ),
     )
     for mutation in candidate_66_runtime_guard_mutations:
