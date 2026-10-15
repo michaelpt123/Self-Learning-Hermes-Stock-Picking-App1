@@ -8892,3 +8892,66 @@ This file is append-only after its initial creation. Future entries may add veri
   audit, dependency/environment change, elevation, real host-security,
   irreversible, later-checkpoint, or Tier 1 action occurred. No such authority
   was created or consumed.
+
+## October 15, 2026 — Candidate 77 frozen for fresh independent exact-byte review
+
+- After Candidate 76's terminal outcome was committed at clean `main` commit
+  `c93043c12a2e254d3c68bf3f7511fbc897eaf262`, parent
+  `41bb41f0a185562c06f27ada9d2f894e80ff36c3`, and tree
+  `e1f6b50c0e61bb99eca89d0846f0caeffbef09f6`, the assistant presented one
+  exact reversible Tier 3 Candidate 77 correction, freeze, one evidence
+  commit, and fresh-review action. The user stated exactly `continue`.
+- Under Operating Model Rule 8, this authorizes only moving the terminal-to-
+  cleanup receipt correlation until after complete cleanup-ready load and
+  validation; strengthening the existing selected structural oracle with an
+  old-order counterfactual; admitting and read-only verifying Candidate 76's
+  exact twentieth aggregate; rotating and repinning Candidate 77; static
+  verification; one project-local evidence commit; and three fresh independent
+  read-only exact-byte reviews plus root reconciliation. It creates no
+  acceptance, execution, Candidate 78, network, protected-data, dependency,
+  `M:`, outside-root, elevation, real host-security, irreversible,
+  later-checkpoint, or Tier 1 authority.
+- The production correction preserves the early terminal permit-disposition
+  and competing-outcome checks. It now loads `broker-cleanup-ready.json` and
+  validates its exact properties, authorization binding, reconciliation
+  receipt, schema, final cleanup fields, receipt hash, and timeout propagation
+  before the first `$brokerCleanupReady` dereference. The existing selected
+  `test_ir_s1_candidate23_security_contract_is_behaviorally_bound` function
+  rejects a counterfactual restoration of Candidate 76's premature receipt
+  correlation. No top-level test was added or renamed.
+- Read-only reconstruction independently reconciled Candidate 76's exact 48
+  roots / 1,361 files / 4,909,897 bytes, 301,341-byte recursive manifest
+  SHA-256
+  `6072E8874AD1D5948984EA205304EEF61936136431CBA739DC48CB214DE7E95B`,
+  40 terminals, eight expected containment failures, zero incomplete roots,
+  36 output manifests, and four intentional parent-loss omissions. Its root,
+  terminal, failure, and output-list identities also match the terminal outcome
+  exactly. All twenty retained aggregates remain 922 roots / 20,363 files /
+  72,865,298 evidence bytes.
+- The exact Candidate 77 nine-file ordered compact manifest is 1,176 bytes at
+  SHA-256
+  `7075D4C18E372A12502F4EAEA9671193D602669BABA23F6D09362923ABB60B56`.
+  The normalized phase template is exactly 258,754 bytes at SHA-256
+  `0F70B0486908A2922F900EF21FE621BF049D1B3126EABDBE4CAC51D414A0CE16`;
+  the pending phase is 258,822 bytes at SHA-256
+  `51E65B2FFC53E014118FB0115D4466AAE99A9FB848508CBF057BBDB98CA353D8`.
+  All seven lifecycle variants, the 1,558-byte lifecycle map, and the 46-key /
+  59,799-byte semantic map reconcile exactly.
+- Static verification used the PowerShell parser, isolated Python AST and byte
+  analysis, cache-disabled Ruff format and lint checks, Git diff/whitespace,
+  and project-local read-only evidence hashing only. All four PowerShell files
+  parse, all five changed Python candidate files parse and pass Ruff, actual
+  and embedded adversarial fixtures are AST-equal, the exact selector inventory
+  remains 16 synthetic plus 53 adversarial for 69 total, and command inventories
+  remain 37/81. No test, Doctor, project script, gate, entry path, harness,
+  coordinator, broker, child, candidate behavior, or embedded compiler ran.
+- The complete pre-append timeline prefix was exactly 739,620 bytes at SHA-256
+  `18E0A3A186E87FCD1DF4E2AE83102C624FD2EEE181DBAE0C763BD08F9C4D95D7`.
+  Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_77_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_77_static_freeze.md).
+- Candidate 77 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`.
+  Candidate 77 is frozen in the evidence commit carrying this handoff and is
+  pending three fresh independent read-only exact-byte review tracks plus root
+  reconciliation. No additional Candidate 77 evidence commit is a remaining
+  action. Even unanimous approval creates no acceptance or execution authority.
