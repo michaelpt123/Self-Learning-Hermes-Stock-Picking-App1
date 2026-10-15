@@ -8814,3 +8814,81 @@ This file is append-only after its initial creation. Future entries may add veri
   `53FCD87ABEF6E435F705954FB66362D7A4632A9F54584C90A0345EA82379CC7F`.
 - Exact authorization evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_76_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_76_execution_authorization.md).
+
+## October 15, 2026 — Candidate 76 failed mandatory post-focused security and is retired
+
+- The complete mandatory preflight passed from clean `main` authorization
+  commit `41bb41f0a185562c06f27ada9d2f894e80ff36c3`, parent
+  `55a0a64edbd89121b30d7da37c4f4360e902ffa0`, and tree
+  `bc562054844c2c74edbdda02c372bd7363cf7ba3`. All nine candidate files,
+  the 1,176-byte ordered manifest, the authorized and normalized phase
+  identities, nineteen preserved aggregates, dependency lock, project-local
+  environment, root `.coverage`, and residue exclusions reconciled exactly.
+- The exact command ran once from the authorized root:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+  Windows PowerShell and project code started, so the one-attempt authority
+  was consumed and closed. No retry, alternate invocation, workaround, direct
+  entry, or diagnostic execution occurred or is authorized.
+- Initial security passed with 544 tracked files and clear Git-history
+  signatures. The dependency check passed. All 69 exact focused selectors
+  passed in 1,298.80 seconds. These stages are narrow positive evidence, not a
+  complete gate or runtime approval.
+- Mandatory post-focused security then exited 1 after a runner-observed
+  1,758.7 seconds. `Test-IrS1CleanState` dereferenced
+  `$brokerCleanupReady.job_reconciliation_receipt_sha256` at
+  `scripts/security_check.ps1:10185`, but `$brokerCleanupReady` is not loaded
+  until lines 10726–10729. Strict mode therefore produced the observed
+  `VariableIsUndefined` stop. Reported line 11293 is the outer call site.
+- This is `ONE_CONFIRMED_P1 / ZERO_P2 / ZERO_P3_OBSERVED /
+  DOWNSTREAM_DATA_INSUFFICIENT`. The latent defect predates Candidate 76, but
+  it is part of Candidate 76's exact accepted bytes. Full offline pytest and
+  coverage, Ruff, format, strict mypy, Doctor/warehouse, downstream repeated
+  success rehearsal, and final security never started.
+- Candidate 76 created a distinct twentieth aggregate: 48 flat roots, 1,361
+  files, and 4,909,897 evidence bytes. Its deterministic 301,341-byte compact
+  manifest has SHA-256
+  `6072E8874AD1D5948984EA205304EEF61936136431CBA739DC48CB214DE7E95B`;
+  its 4,800-byte sorted-root list has SHA-256
+  `DE78D99B050DEE7DC3B779AA7EDACD702759F4317B7C92756277110979C89C6E`.
+  Forty roots contain valid narrow terminals, eight contain expected
+  containment failures, zero are incomplete, and 36 contain output manifests.
+- All nineteen earlier aggregates remain exact. The complete retained boundary
+  now contains twenty aggregates totaling 922 roots / 20,363 files /
+  72,865,298 evidence bytes. None is a complete successful ordinary synthetic
+  proof.
+- Scenario-local records reconcile all 48 process-temporary and 48 synthetic-
+  destination cleanups and all 41 broker cleanup records to zero active
+  processes. Nine conservative fixtures intentionally retain 17 project-local
+  fake instances as evidence. No live host-wide process query ran, so final
+  host-wide state is `DATA_INSUFFICIENT`.
+- Git remained clean at the authorization commit before governance recording;
+  all nine candidate identities remained exact; `.coverage`,
+  `requirements.lock`, and `.venv` remained unchanged; no write under `data`
+  was detected; and no
+  `.mrie-coverage-check.json`, `.mrie-ir-s1-focused-*`, `.pending`, reparse,
+  nested-root, or loose-boundary residue was present. Five ignored cache or
+  bytecode files with write timestamps inside the runner interval were retained
+  rather than deleted. No pre-run identity baseline was frozen for those files,
+  so they are not Candidate 76 evidence and exact writer attribution remains
+  `DATA_INSUFFICIENT`.
+- Candidate 76 is permanently `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. The terminal phase
+  is exactly 255,109 bytes at SHA-256
+  `68CE16EE857DC8FA6BB17BFFE15D6265ECB380FDFF03309F4235718A40A6C934`.
+  Candidate 77 has not begun and has no authority.
+- The complete pre-outcome timeline prefix was exactly 734,816 bytes at
+  SHA-256
+  `45B01B9F1C67D8F51704523E959FA61EDDA49B1AE0DAFBBA5310244636367E70`.
+  Exact outcome evidence is the 25,053-byte record at SHA-256
+  `C5A2BA3DDB4B30579DCF3C40851D8242733F731C37D9580EF23C66EA82593A30`
+  in
+  [`../manifests/ir_s1_replacement_full_candidate_76_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_76_execution_outcome.md).
+- No network/source contact, live raw/private or `M:` access, outside-root
+  audit, dependency/environment change, elevation, real host-security,
+  irreversible, later-checkpoint, or Tier 1 action occurred. No such authority
+  was created or consumed.
