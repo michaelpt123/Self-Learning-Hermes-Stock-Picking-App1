@@ -49,6 +49,7 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_72_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_73_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_74_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_75_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -86,6 +87,13 @@ CANDIDATE_75_DURABLE_HANDOFF = (
     "Candidate 75 is frozen in the evidence commit carrying this handoff and is pending three "
     "fresh independent read-only exact-byte review tracks plus root reconciliation. No additional "
     "Candidate 75 evidence commit is a remaining action. Even unanimous approval creates no "
+    "acceptance or execution authority."
+)
+CANDIDATE_76_FREEZE = ROOT / "docs/manifests/ir_s1_replacement_full_candidate_76_static_freeze.md"
+CANDIDATE_76_DURABLE_HANDOFF = (
+    "Candidate 76 is frozen in the evidence commit carrying this handoff and is pending three "
+    "fresh independent read-only exact-byte review tracks plus root reconciliation. No additional "
+    "Candidate 76 evidence commit is a remaining action. Even unanimous approval creates no "
     "acceptance or execution authority."
 )
 POWERSHELL = (
@@ -14754,15 +14762,20 @@ def test_candidate_74_governance_corrections_are_durable() -> None:
     memory = PROJECT_MEMORY.read_text(encoding="utf-8")
     candidate_74_freeze = CANDIDATE_74_FREEZE.read_text(encoding="utf-8")
     candidate_75_freeze = CANDIDATE_75_FREEZE.read_text(encoding="utf-8")
+    candidate_76_freeze = CANDIDATE_76_FREEZE.read_text(encoding="utf-8")
 
     assert CANDIDATE_74_DURABLE_HANDOFF not in phase
-    assert CANDIDATE_74_DURABLE_HANDOFF not in memory
+    assert memory.count(CANDIDATE_74_DURABLE_HANDOFF) == 1
     assert CANDIDATE_74_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
     assert CANDIDATE_74_DURABLE_HANDOFF in candidate_74_freeze
-    assert CANDIDATE_75_DURABLE_HANDOFF in phase
-    assert CANDIDATE_75_DURABLE_HANDOFF in memory
-    assert CANDIDATE_75_DURABLE_HANDOFF in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_75_DURABLE_HANDOFF not in phase
+    assert memory.count(CANDIDATE_75_DURABLE_HANDOFF) == 1
+    assert CANDIDATE_75_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
     assert CANDIDATE_75_DURABLE_HANDOFF in candidate_75_freeze
+    assert CANDIDATE_76_DURABLE_HANDOFF in phase
+    assert memory.count(CANDIDATE_76_DURABLE_HANDOFF) == 1
+    assert CANDIDATE_76_DURABLE_HANDOFF in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_76_DURABLE_HANDOFF in candidate_76_freeze
     assert "locked four-file Ruff formatting, corrected chronology," not in memory
     assert "No repository-wide formatted-file count is frozen." in candidate_74_freeze
     assert (
@@ -14810,6 +14823,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         transitioned_phase = phase.replace(lifecycle_anchor, target_anchor, 1)
         assert _current_candidate_lifecycle_state(transitioned_phase) == target_state
         assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
@@ -14880,7 +14894,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 74 execution-outcome, Candidate 73, "\n'
+        '"normalized template with fixed Candidate 75 rejection, Candidate 74 execution-"\n'
+        '            "outcome, Candidate 73, "\n'
         '            "Candidate 72, and Candidate 71 rejections, Candidate "\n'
         '            "70, Candidate 69, "\n'
         '            "Candidate 68, Candidate "\n'
@@ -14904,6 +14919,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_73_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_72_REJECTION_ANCHOR) == 1
@@ -14943,7 +14959,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 75 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 76 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

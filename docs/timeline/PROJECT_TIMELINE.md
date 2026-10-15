@@ -8618,3 +8618,90 @@ This file is append-only after its initial creation. Future entries may add veri
   action. Even unanimous approval creates no acceptance or execution authority.
 - Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_75_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_75_static_freeze.md).
+
+## October 15, 2026 — Candidate 75 rejected in fresh independent exact-byte review
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte static
+  tracks plus root reconciliation reviewed exact Candidate 75 commit
+  `e105d23e61d26fa8d5368a47ea82a88d95b99955`, parent
+  `76e0fc5d63c2ce2c401ee49dd68b4ce176b9f36c`, tree
+  `c73df641b63175653120df4488869f2a6fc51e93`, and exact 1,176-byte
+  ordered-manifest SHA-256
+  `B83C85CF9FC158B9FF3E3C66BBCBEB7652FED47EF92230DD61F2AEE0EEF4DA89`.
+- All three tracks plus root reconciliation returned `REJECT / ZERO_P1 /
+  ONE_P2 / ZERO_P3`. The sole P2 is deterministic: the now-selected
+  `test_candidate_74_governance_corrections_are_durable` asserted that
+  Candidate 74's exact 303-byte durable-handoff sentence was absent from
+  `docs/PROJECT_MEMORY.md`, while that file intentionally preserved the exact
+  sentence once as qualified historical contract text. Candidate 75 therefore
+  would safe-fail the mandatory 69-selector focused gate.
+- Every other reviewed identity and invariant reconciled: all nine blobs and
+  worktree bytes, phase template and seven substitutions, lifecycle and
+  44-key semantic maps, source and registry fingerprints, 16/53/69 selectors,
+  37/81 commands, all nineteen aggregates, publication and retention
+  semantics, path bounds, coverage policy, append-only history, residue, and
+  clean Git.
+- No test, Doctor, project script, gate, entry path, harness, coordinator,
+  broker, child, compiler, candidate behavior, network, protected-data,
+  dependency, `M:`, host-security, irreversible, or Tier 1 action ran.
+  Candidate 75 is `REJECTED / NOT_ACCEPTED / UNEXECUTED /
+  MUST_NOT_BE_EXECUTED / CORRECTION_REQUIRED / NO_TIER_1_AUTHORITY`.
+- Exact rejection evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_75_rejection.md`](../manifests/ir_s1_replacement_full_candidate_75_rejection.md).
+
+## October 15, 2026 — Candidate 76 frozen for fresh independent exact-byte review
+
+- Immediately after the completed Candidate 75 verdict presented one distinct
+  Candidate 76 correction and fresh static-review action as the next step and
+  expressly excluded Candidate 75 acceptance or execution, the user stated
+  exactly: `continue`. Under Operating Model Rule 8, this authorizes only the
+  reversible Tier 3 Candidate 76 correction, freeze, one evidence commit, and
+  fresh exact-byte review. It creates no acceptance, execution, Candidate 77,
+  network, protected-data, dependency, `M:`, elevation, real host-security,
+  irreversible, later-checkpoint, or Tier 1 authority.
+- Candidate 76 changes only Candidate 75's deterministic historical-handoff
+  oracle P2 and exact preservation ripple. It requires exactly one historical
+  Candidate 74 and Candidate 75 handoff occurrence in project memory, removes
+  both predecessor handoffs from the live phase/current freeze anchor, binds
+  Candidate 76's current handoff, adds Candidate 75's fixed rejection anchor,
+  rotates the governed lifecycle, and repins every induced identity. No
+  top-level test was added or renamed; the inventory remains 16 synthetic plus
+  53 adversarial selectors, 69 total.
+- The preparation parent is rejected Candidate 75 commit
+  `e105d23e61d26fa8d5368a47ea82a88d95b99955` with tree
+  `c73df641b63175653120df4488869f2a6fc51e93`. The exact nine-file ordered
+  compact manifest is 1,176 bytes at SHA-256
+  `D649CDADD2FC6223EAA2E66F87E067B0A1F8ED0C5136B63EC6AA9202DC0129BB`.
+- The normalized phase template is 255,013 bytes at SHA-256
+  `0CCF1EB2EA633DECBCDD64EF892B69A8F780B6A6785C933D30053D32C7CF3AC0`;
+  the pending phase is 255,081 bytes at SHA-256
+  `1406E667D3BDC85936F4EDD6C44102D6091D785E54D19FE0AD6071EA03D3C141`;
+  the seven-state lifecycle map is 1,558 bytes at SHA-256
+  `EC3E79A75CE6EE82D196C0D38DDF49F8E32745D0EF44C060FC169433ACC5F66B`;
+  and the 45-key semantic map is 57,893 bytes at SHA-256
+  `EADA7AF10E0AB92242573D104ADA91DEC2955A55387394EE988771246A262034`.
+- The coordinator, broker, adversarial verifier, check script, and security
+  script are byte-identical to Candidate 75. Schemas remain 13/12/10;
+  commands remain 37/81; all nineteen aggregates remain 874 roots / 19,002
+  files / 67,955,401 evidence bytes; and publication, retention, path, and
+  coverage contracts are unchanged.
+- Static-only preparation used project-local byte reads, hashing, AST parsing,
+  compact-JSON reconstruction, read-only Git inspection, the PowerShell parser,
+  and locked Ruff 0.16.4 format checking and linting on the four changed Python
+  files. All four PowerShell files parse with zero errors, all five Python files
+  parse, all four changed Python files are formatted and lint-clean, and the
+  five Candidate 76 semantic lines reconcile. No test, Doctor, project script,
+  gate, entry path, harness, coordinator, broker, child, embedded compiler, or
+  candidate behavior ran.
+- The timeline's complete Candidate 75 prefix was exactly 722,237 bytes at
+  SHA-256
+  `0378B43FB3B01DF4E8861646A8DCD6E0A0CF472729A19D20DCA72EEDFFFE0323`
+  before these append-only entries.
+- Candidate 76 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`.
+  Candidate 76 is frozen in the evidence commit carrying this handoff and is
+  pending three fresh independent read-only exact-byte review tracks plus root
+  reconciliation. No additional Candidate 76 evidence commit is a remaining
+  action. Even unanimous approval creates no acceptance or execution authority.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_76_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_76_static_freeze.md).
