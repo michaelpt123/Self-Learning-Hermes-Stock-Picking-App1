@@ -8505,3 +8505,55 @@ This file is append-only after its initial creation. Future entries may add veri
   host-security, irreversible, later-checkpoint, or Tier 1 action is authorized.
 - Exact authorization evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_74_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_74_execution_authorization.md).
+
+## October 14, 2026 — Candidate 74 failed its one exact focused gate and is retired
+
+- From clean authorization commit
+  `7c7dc19481372e15d40dfa0d4c68bf6c3cbe7e95`, the mandatory preflight passed
+  and the sole exact bounded offline command started. That start exercised and
+  permanently closed Candidate 74's one-attempt execution allowance.
+- Initial security passed with 538 tracked files and clear Git-history
+  signatures. The dependency check passed. The mandatory 68-selector focused
+  gate then returned 67 passed / 1 failed in 1,244.30 seconds and the command
+  stopped at `scripts/check.ps1:161` with exit 1 after runner-observed wall
+  time of 1,571.4 seconds.
+- The failed selector was
+  `tests/test_ir_s1_synthetic_gate.py::test_ir_s1_python_harness_has_exact_non_skippable_inventory`.
+  Candidate 74 added the top-level
+  `test_candidate_74_governance_corrections_are_durable` function but omitted
+  it from the exact synthetic-function tuple and frozen selector list. The
+  self-inventory oracle therefore failed closed: source has 16 synthetic tests,
+  while the frozen gate names 15 synthetic plus 53 adversarial selectors.
+- Independent post-stop reconciliation returned
+  `ZERO_CONFIRMED_P1 / ONE_CONFIRMED_P2 / ZERO_P3_OBSERVED /
+  DOWNSTREAM_DATA_INSUFFICIENT`. Post-focused security and every downstream
+  complete-gate stage are `NOT_STARTED / DATA_INSUFFICIENT`.
+- Candidate 74 added exactly 48 ordinary flat roots / 1,361 files / 4,908,608
+  bytes. Its 301,341-byte recursive compact manifest has SHA-256
+  `8E62E70AB01E17A83738A65D45FE195EC4F6D57E57425FAF3A2A579DAA25D443`;
+  the 4,800-byte sorted-root list has SHA-256
+  `6D98C457CDAE97EDB198C799F1E997A79B08BBF7CD510C283970FBB0755E79A2`.
+  The split is 40 valid narrow terminals / eight expected containment failures
+  / zero incomplete roots, with 36 output manifests and four intentional
+  parent-loss omissions.
+- All eighteen prior aggregates independently rehashed exactly. The nineteen
+  aggregates now total 874 roots / 19,002 files / 67,955,401 evidence bytes.
+  Scenario-local cleanup reconciles to zero active governed-job processes and
+  no loose residue. No separate host-wide process query ran, so host-wide state
+  remains `DATA_INSUFFICIENT`.
+- The lockfile, dedicated `.venv`, pre-existing root `.coverage`, all nine
+  accepted Candidate 74 files, prior evidence, and clean Git identity remained
+  unchanged. No write under `data` was detected; the latest data-file timestamp
+  remains before this attempt. The focused run created or updated only ordinary
+  ignored pytest cache and Python bytecode outside the evidence boundary. No
+  retry or diagnostic execution occurred.
+- Candidate 74 is permanently `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. The terminal phase
+  document is exactly 247,686 bytes at SHA-256
+  `0A0578352C658EF01FF595C1904AA1E1D3F5AC2CA3BF564A6F20EC5BECA91234`.
+  A distinct Candidate 75-or-later correction requires a new exact decision,
+  freeze, fresh independent review, explicit acceptance, and separately
+  committed one-attempt execution authorization. None is created here.
+- Exact outcome evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_74_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_74_execution_outcome.md).
