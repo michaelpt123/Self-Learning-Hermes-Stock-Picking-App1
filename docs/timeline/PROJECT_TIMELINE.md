@@ -8557,3 +8557,64 @@ This file is append-only after its initial creation. Future entries may add veri
   committed one-attempt execution authorization. None is created here.
 - Exact outcome evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_74_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_74_execution_outcome.md).
+
+## October 14, 2026 — Candidate 75 frozen for fresh independent exact-byte review
+
+- Immediately after the assistant presented one exact bounded next action—the
+  distinct Candidate 75 Tier 3 correction, freeze, evidence commit, and three
+  fresh independent exact-byte reviews—the user stated exactly: `continue as
+  much as you can. I am going to bed`.
+- The assistant expressly bound that continuation to Candidate 75 preparation
+  and review only. It creates no acceptance, execution, Candidate 76, network,
+  protected-data, dependency, `M:`, elevation, real host-security, irreversible,
+  later-checkpoint, or Tier 1 authority.
+- Candidate 75 corrects only Candidate 74's safe-failing focused-inventory P2
+  and exact preservation ripple. It adds
+  `test_candidate_74_governance_corrections_are_durable` to the ordered
+  synthetic-function tuple and focused selector list; advances the exact
+  inventory to 16 synthetic plus 53 adversarial selectors for 69 total; admits
+  Candidate 74's exact nineteenth aggregate in production security, the
+  independent adversarial verifier, and the AST-equal embedded mirror; advances
+  source-derived schema oracles to 13/12/10; adds Candidate 74's fixed outcome
+  anchor; rotates the lifecycle; and repins every induced identity.
+- The preparation parent is outcome commit
+  `76e0fc5d63c2ce2c401ee49dd68b4ce176b9f36c` with tree
+  `9a45716e575700defd1436342c213065589a5c3b`. The exact nine-file ordered
+  compact manifest is 1,176 bytes at SHA-256
+  `B83C85CF9FC158B9FF3E3C66BBCBEB7652FED47EF92230DD61F2AEE0EEF4DA89`.
+- The normalized phase template is 251,523 bytes at SHA-256
+  `6626F22CA677469F13E6EE4D66A572FC59908D6D1012EA686B586644D0694AB1`;
+  the pending phase is 251,591 bytes at SHA-256
+  `22939867DA9E3679ED6826D739C01694D13AF7AFB269A24A85B374CD57D9D76D`;
+  the seven-state lifecycle map is 1,558 bytes at SHA-256
+  `AB1471C6BD1225566705779410DDD4028CC9A3F55EA20C4150C5C368C0B88424`;
+  and the 44-key semantic map is 56,295 bytes at SHA-256
+  `21509E983FE79E1BD3634AB7C5C47E8A5BC2DDC66767B8CE80DC69B0F1EE811E`.
+- The exact embedded decorated preservation fixture is 117,509 bytes at
+  SHA-256
+  `7A49AB286761D48208D415CD87998B5CB869694191E224EBE2DB0582E9BE1CB2`;
+  its extracted 117,462-byte undecorated source has SHA-256
+  `E4F0CE11C229C53D325CAAE445C1E80E8D0665755E8D04D6555FD1DCCFC09F73`;
+  and their parsed ASTs are equal. The changed entry-contract helper is 196,575
+  bytes at SHA-256
+  `AF0ED0410CEFC2B613B77B8E91B5CCE01299E3B50292406988999ACC2ADF306A`.
+- All nineteen exact aggregates total 874 roots / 19,002 files / 67,955,401
+  evidence bytes. Candidate 74's newly admitted aggregate remains 48 roots /
+  1,361 files / 4,908,608 bytes with a 301,341-byte manifest SHA-256
+  `8E62E70AB01E17A83738A65D45FE195EC4F6D57E57425FAF3A2A579DAA25D443`
+  and a 40 terminal / eight expected-failure / zero incomplete split.
+- Static-only preparation used project-local byte reads, hashing, AST parsing,
+  compact-JSON reconstruction, read-only Git inspection, the PowerShell parser,
+  and locked Ruff formatting and linting. All four PowerShell files parse, all
+  five Python files parse, the 16-function synthetic tuple exactly matches
+  source, all 69 selectors are unique, and the Candidate 74 durability selector
+  occurs once. No test, Doctor, project script, gate, entry path, harness,
+  coordinator, broker, child, embedded compiler, or candidate behavior ran.
+- Candidate 75 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`.
+  Candidate 75 is frozen in the evidence commit carrying this handoff and is
+  pending three fresh independent read-only exact-byte review tracks plus root
+  reconciliation. No additional Candidate 75 evidence commit is a remaining
+  action. Even unanimous approval creates no acceptance or execution authority.
+- Exact freeze evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_75_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_75_static_freeze.md).

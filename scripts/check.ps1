@@ -186,6 +186,7 @@ $irS1FocusedTests = @(
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_candidate23_exact_contracts_are_frozen",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_python_harness_has_exact_non_skippable_inventory",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_runs_focused_proof_before_complete_gate",
+    "tests/test_ir_s1_synthetic_gate.py::test_candidate_74_governance_corrections_are_durable",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_preserves_security_and_current_checkpoint_checks",
     "tests/test_ir_s1_synthetic_gate.py::test_ir_s1_gate_contains_no_real_boundary_or_network_command",
     "tests/test_ir_s1_boundary_adversarial.py::test_canonical_json_v1_and_candidate23_exact_registries_are_frozen",
@@ -242,7 +243,7 @@ $irS1FocusedTests = @(
     "tests/test_ir_s1_boundary_adversarial.py::test_command_deadline_policy_has_no_optional_or_scenario_only_path",
     "tests/test_ir_s1_boundary_adversarial.py::test_unknown_mode_scenario_and_extra_argument_are_rejected_before_state"
 )
-$irS1ExpectedPassCount = 68
+$irS1ExpectedPassCount = 69
 if (
     $irS1FocusedTests.Count -ne $irS1ExpectedPassCount -or
     @($irS1FocusedTests | Sort-Object -Unique).Count -ne $irS1ExpectedPassCount
