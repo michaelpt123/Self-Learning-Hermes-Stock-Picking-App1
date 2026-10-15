@@ -8705,3 +8705,59 @@ This file is append-only after its initial creation. Future entries may add veri
   action. Even unanimous approval creates no acceptance or execution authority.
 - Exact freeze evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_76_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_76_static_freeze.md).
+
+## October 15, 2026 — Candidate 76 independently approved and explicitly accepted without execution authority
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` for
+  exact Candidate 76 commit `5e24f980495b6783ff1bc2aac9dfc300ef5bf463`,
+  parent `e105d23e61d26fa8d5368a47ea82a88d95b99955`, tree
+  `86e2336558277003a91d74dd3511caef68c16b78`, and exact 1,176-byte
+  ordered-manifest SHA-256
+  `D649CDADD2FC6223EAA2E66F87E067B0A1F8ED0C5136B63EC6AA9202DC0129BB`.
+  The exact static-freeze record remains 19,254 bytes at SHA-256
+  `9503FD566F687F008143F82492669621B9AA2603850E920F2FF1067DB0870E6C`.
+- Review reconciled all nine ordinary `100644` candidate blobs and worktree
+  bytes; the exact 255,013-byte normalized phase-template SHA-256
+  `0CCF1EB2EA633DECBCDD64EF892B69A8F780B6A6785C933D30053D32C7CF3AC0`;
+  all seven lifecycle substitutions; the exact 1,558-byte lifecycle-map
+  SHA-256
+  `EC3E79A75CE6EE82D196C0D38DDF49F8E32745D0EF44C060FC169433ACC5F66B`;
+  the exact 45-key / 57,893-byte semantic-map SHA-256
+  `EADA7AF10E0AB92242573D104ADA91DEC2955A55387394EE988771246A262034`;
+  both corrected one-occurrence historical-handoff oracles; Candidate 75's
+  fixed rejection; unchanged source and registry fingerprints; 13/12/10
+  source-derived schema oracles; 16 synthetic plus 53 adversarial selectors,
+  69 total; 37/81 command inventories; every publication, retention,
+  shared-writer-removal, 228/236/240 path, branch-enabled 90-percent coverage,
+  and no-omit invariant; and all nineteen aggregates totaling 874 roots /
+  19,002 files / 67,955,401 evidence bytes.
+- The durable-handoff truth table reconciled exactly: Candidate 74 has
+  phase/memory/current-anchor/own-freeze counts `0/1/0/2`; Candidate 75 has
+  `0/1/0/1`; and Candidate 76 has `1/1/1/1`. Candidate 76's exact 303-byte
+  freeze-time handoff remains exactly once in project memory as qualified
+  historical contract text and does not override the accepted lifecycle.
+- The exact Tier 3 acceptance-only action identified the candidate commit and
+  manifest, exact four-file governance scope, lifecycle-only effect, strict
+  exclusions, and mandatory stop before any execution. In that exact context,
+  the user stated exactly `continue`. Under Operating Model Rule 8, this
+  accepts only the reviewed Candidate 76 identity and authorizes only one
+  bounded governance commit. It creates no execution, Candidate 77, network,
+  protected-data, dependency, `M:`, elevation, real host-security,
+  irreversible, later-checkpoint, or Tier 1 authority.
+- Candidate 76 is now `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY /
+  NO_TIER_1_AUTHORITY`. The accepted canonical phase document is exactly
+  255,105 bytes at SHA-256
+  `A75FF3899E41CC60EEB845A13AA27B0C2B094AC51F7E2EDCA8A57FA29B2DA3A2`.
+- No test, Doctor, project script, gate, entry path, harness, coordinator,
+  broker, child, embedded compiler, candidate behavior, network,
+  protected-data, dependency, `M:`, host-security, irreversible, or Tier 1
+  action ran. The complete pre-acceptance timeline prefix was exactly 727,914
+  bytes at SHA-256
+  `42EAA7A4B48209F53D5633057716E5229492123734C8F56D3E6673795EF34547`.
+- The next action requires a separate exact decision authorizing one bounded
+  offline execution and a distinct authorization record before the command
+  may start. No such authority exists now, and Candidate 77 must not begin.
+  Exact acceptance evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_76_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_76_acceptance.md).
