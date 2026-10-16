@@ -9225,3 +9225,72 @@ This file is append-only after its initial creation. Future entries may add veri
   retry, full gate, Doctor, project script, coordinator, broker, rehearsal,
   network/source, protected-data, `M:`, outside-root, dependency, elevation,
   host-security, irreversible, later-checkpoint, or Tier 1 action is authorized.
+
+## October 16, 2026 — Candidate 78 independently approved and explicitly accepted without execution authority
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte review
+  tracks plus root reconciliation returned
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` for exact candidate commit
+  `84bf33b003d2f45998102ed5e01fc5340fc14cf1`, sole parent
+  `8984245b6e47c431634faf5881617ea97487c4db`, tree
+  `19de12032e317292638b80b7342031c2948260c0`, and exact 1,176-byte ordered
+  compact-manifest SHA-256
+  `C869CBF5636786FA15688A48E284A680DE21651021A60EA1C4607E4AF6BF26F6`.
+- The transport track confirmed the 65,536-byte confirmed-write protocol,
+  best-effort stdin closure, distinct write/flush/close failures, bounded
+  transport-failure cleanup and drainage, Base64-safe diagnostic evidence, the
+  unchanged ordinary return contract, and production-scale plus deliberate
+  early-reader-close coverage inside the existing selected test. The
+  lifecycle track independently reproduced all seven phase substitutions, the
+  exact 1,558-byte lifecycle map at SHA-256
+  `0772DB8F71A2E9CA9BCBC04E612472654D593F82A17B99624BE055FE295E4925`,
+  and the exact ordered 48-key / 63,295-byte semantic map at SHA-256
+  `A51A9A5CCA6A3F27803AF0C3D4B973BD9F9C60566F675AB183E23FB471230B14`.
+  The governance track and root independently verified the exact commit,
+  blobs, nine-path evidence-commit scope, manifest, static freeze, phase,
+  timeline prefix, Git whitespace, and clean checkout.
+- The focused-selector limitation remains unchanged. The project-local
+  launcher exited 103 before pytest started, with empty stdout and exact
+  85-byte stderr at SHA-256
+  `84863B699C566106F462243CCEC54677D908FF1173B142BF759A0F3C3A63844B`.
+  The ordinary sandbox runner separately failed before command start with
+  `CreateProcessAsUserW error 5`. No test passed or failed, no Candidate 78
+  runtime proof exists, and Candidate 77's immutable
+  `ROOT_CAUSE_NOT_VERIFIED` disposition remains unchanged.
+- After the assistant explained that an earlier `continue` could not
+  retroactively authorize acceptance, it presented exactly one reversible
+  Tier 3 governance-only action naming the exact accepted commit, parent,
+  tree, manifest, four-path scope, lifecycle effect, material effect, and
+  exclusions. The user then stated exactly `continue`. Under Operating Model
+  Rule 8, that distinct context-bound decision authorizes only updating
+  `docs/CURRENT_PHASE.md`, updating `docs/PROJECT_MEMORY.md`, creating the
+  Candidate 78 acceptance record, appending this timeline, performing root-
+  confined static verification, and creating one documentation commit.
+- The sole current lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / UNEXECUTED / EXECUTION_NOT_AUTHORIZED /
+  NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. The accepted phase is
+  exactly 262,262 bytes at SHA-256
+  `4B16ABC389F618720C615EDA18B90E7C9A9D73203D7809730BBB87DC496BB5E2`.
+  The normalized phase template remains exactly 262,170 bytes at SHA-256
+  `F84E4E38B09FABB2171DA81AE027F70FE345ABF3547AB5BA21CD9F554E71C153`.
+- All nine accepted candidate files remain unchanged. The exact static-freeze
+  record remains 15,682 bytes at SHA-256
+  `68C98F7B1345102CC7B097556A629109C895FC407838253E1066304B93758505`.
+  The exact Candidate 78 acceptance record is 12,230 bytes at SHA-256
+  `1FFE79020D8230D2CE3D3BB9F5220AD33E901B5BEB22DB052303DEE411480EF0`;
+  the updated project memory is 364,528 bytes at SHA-256
+  `A8F519FC4708461E9B1D07389E92C92EE6CD9E2B483C82796A5565AF98A097F4`.
+- The complete pre-acceptance timeline prefix is exactly 761,523 bytes at
+  SHA-256
+  `0C59CF093B5F00FECFC28B8F3D7F5530A302F1E9BBA179E9D9A5A96379F94C26`.
+  The acceptance-recording scope is exactly four paths: the lifecycle-only
+  phase substitution, project memory, the new acceptance record, and this
+  append-only timeline.
+- Acceptance creates no Candidate 78 execution or runtime approval, no
+  `PASS_SYNTHETIC` evidence, no successor-candidate authority, no environment
+  repair or selector retry, no full gate, Doctor, project script, coordinator,
+  broker, rehearsal, network/source, protected-data, `M:`, outside-root,
+  dependency, elevation, host-security, irreversible, later-checkpoint, or
+  Tier 1 authority. Any later exact offline execution requires a separately
+  presented action, a new user decision, and a distinct committed execution-
+  authorization record.
