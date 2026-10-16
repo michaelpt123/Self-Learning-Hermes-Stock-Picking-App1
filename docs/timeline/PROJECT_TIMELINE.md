@@ -9361,3 +9361,83 @@ This file is append-only after its initial creation. Future entries may add veri
   result must be recorded in exactly four governance paths and one distinct
   documentation commit, followed by a mandatory stop before fresh review or
   any later authorization.
+
+## October 16, 2026 — Candidate 78 exact bounded offline execution failed and closed
+
+- The exact authorization commit was
+  `53156e2930ba9081f8f68738a925cd6c5e28e2d1`, with sole parent
+  `0248f1daad628e6ce6d7b08e4d52a2ce975f43c8` and tree
+  `04c57f3a632532093db15eb02d32563a9440fcdf`. The complete mandatory
+  root-confined preflight and an independent read-only reconciliation both
+  returned `PASS` before dispatch. They verified clean `main`, the exact nine
+  frozen candidate files and 1,176-byte manifest at SHA-256
+  `C869CBF5636786FA15688A48E284A680DE21651021A60EA1C4607E4AF6BF26F6`,
+  all twenty aggregates at 922 roots / 20,363 files / 72,865,298 bytes, the
+  exact project-local environment and dependency identities, absence of
+  governed residue, and every no-egress and no-Tier-1 boundary.
+- The sole authorized command ran exactly once from the project root:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The runner recorded dispatch at `2026-10-16T18:03:59.839-04:00`
+  (`2026-10-16T22:03:59.839Z`), observed the PowerShell child start at
+  `2026-10-16T18:03:59.967-04:00`
+  (`2026-10-16T22:03:59.967Z`) with PID 24168, and observed terminal exit at
+  `2026-10-16T18:05:35.615-04:00`
+  (`2026-10-16T22:05:35.615Z`) after 95.648 seconds from observed start. Exit
+  was 1 with no signal. Standard output was empty at the empty SHA-256
+  `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855`;
+  standard error was exactly 2,032 bytes at SHA-256
+  `890E9CD7E49F058A586559E880D254EEBB4F2E778266E32D6F8DA9326ED3AC31`.
+- The first mandatory pre-rehearsal security pass terminated with schema
+  `mrie.security_python_transport_failure.v1`, stage `STDIN_WRITE`, zero
+  confirmed stdin bytes from a 1,616,486-byte invocation, a reaped child at
+  exit 103, no kill attempt, and complete stdout and stderr drainage. The
+  retained nested stderr states `No Python at
+  '"C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe'`;
+  the transport exception was `System.IO.IOException`, HRESULT
+  `-2147024787`, with message `The pipe has been ended.` and the terminating
+  throw at `scripts/security_check.ps1:279`.
+- These bytes establish the terminal symptom and failed mandatory stage, but
+  not why the child reported the quoted interpreter path as unavailable. The
+  disposition is therefore `RUNTIME_FAILURE_OBSERVED /
+  ROOT_CAUSE_NOT_VERIFIED / NO_CONFIRMED_P1_P2_P3_ASSIGNMENT /
+  DOWNSTREAM_DATA_INSUFFICIENT`. Dependency checking, the 69-selector focused
+  gate, every later full-gate stage, and evidence publication were not
+  reached. No Candidate 78 test passed or failed, and no `PASS_SYNTHETIC`,
+  coverage, Doctor, downstream-quality, or runtime-approval result exists.
+- The mandatory post-attempt static reconciliation, without rerunning project
+  code, verified clean Git before outcome recording; all nine candidate files
+  exact and untouched; all twenty aggregates unchanged at 922 roots / 20,363
+  files / 72,865,298 bytes; no Candidate 78 state root or governed residue;
+  exact unchanged `requirements.lock`, `.coverage`, and 13,809-file
+  project-local `.venv` identities; and the observed outer-process closure
+  plus reported inner-child reaping and complete stream drainage. No
+  host-wide or protected-data query was authorized or performed, so those
+  uninspected states remain `DATA_INSUFFICIENT`.
+- Candidate 78 is now `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. The terminal phase
+  is exactly 262,266 bytes at SHA-256
+  `159C75AB288B6D8CFB976CCD25080ED88EADE51391AB65AC6BA98C261FC5E36C`.
+  The exact 18,869-byte outcome record has SHA-256
+  `0303912E1A776374A626A73534A6D0FDB086E0A99D70498297A606955BC80F29`
+  and is preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_78_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_78_execution_outcome.md).
+  The outcome-updated project memory is exactly 369,008 bytes at SHA-256
+  `C70F6C93F94936669F8FD7C8E65F22EE765C34C3B6E7B6A2D43769E360812E13`.
+- The complete pre-outcome timeline prefix is exactly 770,166 bytes at
+  SHA-256
+  `459F117E1D2923E343993721526FA282B93CC33CBF20619A7DB27C484E25BADF`.
+  The outcome-recording scope is exactly four paths:
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, the new Candidate 78
+  execution-outcome record, and this append-only timeline.
+- The one-attempt authority is consumed and closed. No retry, workaround,
+  alternate command or interpreter, repair, diagnostic execution, successor
+  candidate, network or source contact, protected-data access, `M:`,
+  outside-root access, dependency change, elevation, real host-security
+  access, irreversible action, later checkpoint, or Tier 1 activity is
+  authorized. Any successor requires a distinct candidate and a later,
+  separately governed action; none begins in this outcome-recording action.
