@@ -9013,3 +9013,62 @@ This file is append-only after its initial creation. Future entries may add veri
   new user decision, and a distinct committed authorization record. No such
   authority exists now. Exact acceptance evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_77_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_77_acceptance.md).
+
+## October 16, 2026 — Candidate 77 separately authorized for one exact bounded offline execution
+
+- After Candidate 77's exact approval, acceptance, clean acceptance commit,
+  and independent acceptance-record reconciliation, the assistant presented
+  exactly one bounded Tier 2/3 action: record the authorization, perform one
+  exact offline execution, and preserve its terminal outcome. It named exact
+  candidate commit `c2780397c1b787cba8149881418bddcd9d23f748`, acceptance
+  commit `d217c25bace35135a40a83325610d36e58db1b09`, exact 11,076-byte
+  acceptance-record SHA-256
+  `DF0DEB53983FF709871715F08B47969DD0BCF623DDC17D5AF5D71313E55BCF92`,
+  exact 1,176-byte ordered-manifest SHA-256
+  `7075D4C18E372A12502F4EAEA9671193D602669BABA23F6D09362923ABB60B56`,
+  the four-file authorization-recording scope, sole command, clean preflight,
+  one-attempt terminal semantics, required outcome recording, material effects,
+  and exclusions.
+- The user then stated exactly `continue`. Under Operating Model Rule 8, that
+  immediate context separately authorizes only the exact Candidate 77 action
+  presented. It creates no standing, retry, alternate-command, later-step, or
+  Tier 1 authority.
+- The sole lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / SEPARATELY_AUTHORIZED /
+  ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / EXECUTABLE_ONCE /
+  NO_TIER_1_AUTHORITY`. The authorized canonical phase document is exactly
+  258,868 bytes at SHA-256
+  `C6C1EE16F9B3AEE6D19AE37F632E28BE10DEA7AD583FA11FD26C2465D67598B1`
+  and normalizes to the exact 258,754-byte template at SHA-256
+  `0F70B0486908A2922F900EF21FE621BF049D1B3126EABDBE4CAC51D414A0CE16`.
+- The only permitted runtime command, after this authorization record is
+  committed as clean `HEAD` and every mandatory preflight passes, is:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- Candidate 77 receives one exact attempt. Once Windows PowerShell or project
+  code begins, every terminal result closes the attempt. Failure permanently
+  retires Candidate 77 with no retry, workaround, alternate invocation, or
+  diagnostic execution. A successful exit remains pending fresh independent
+  exact-byte review and creates no later or Tier 1 authority. A tool-runner
+  failure before PowerShell or project code starts is not runtime evidence and
+  permits only the identical command through an approved non-elevated runner
+  after every preflight passes again.
+- All twenty preserved aggregates remain exact at 922 roots / 20,363 files /
+  72,865,298 bytes. Candidate 76 remains permanently retired. The command may
+  create only ignored, project-local Candidate 77 synthetic evidence, coverage
+  and analysis artifacts, harmless synthetic-child activity, and ordinary tool
+  caches under the frozen fake backend.
+- No project code ran while this authorization was recorded. No network or
+  source, live `data/raw` or `data/private`, `M:`, outside-root, dependency or
+  environment, elevation, real host-security, irreversible, Candidate 78,
+  later-checkpoint, or Tier 1 action is authorized. Any terminal result must be
+  preserved in a distinct Candidate 77 execution-outcome record and committed
+  before further review or acceptance work.
+- The complete pre-authorization timeline prefix was exactly 747,796 bytes at
+  SHA-256
+  `0472CE13029069ADB10A1E90A6584E90121FF6F58D7CDD15CE5CA4F0D180488C`.
+- Exact authorization evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_77_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_77_execution_authorization.md).
