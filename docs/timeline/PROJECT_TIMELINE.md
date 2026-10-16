@@ -9294,3 +9294,70 @@ This file is append-only after its initial creation. Future entries may add veri
   Tier 1 authority. Any later exact offline execution requires a separately
   presented action, a new user decision, and a distinct committed execution-
   authorization record.
+
+## October 16, 2026 — Candidate 78 separately authorized for one exact bounded offline execution
+
+- The controlling accepted identity remains exact candidate commit
+  `84bf33b003d2f45998102ed5e01fc5340fc14cf1`, sole parent
+  `8984245b6e47c431634faf5881617ea97487c4db`, tree
+  `19de12032e317292638b80b7342031c2948260c0`, and exact 1,176-byte ordered
+  compact-manifest SHA-256
+  `C869CBF5636786FA15688A48E284A680DE21651021A60EA1C4607E4AF6BF26F6`.
+  Acceptance commit `0248f1daad628e6ce6d7b08e4d52a2ce975f43c8`, acceptance tree
+  `cb5fea2dde9852ddcbce7300835df806f336cd49`, exact 12,230-byte acceptance
+  record at SHA-256
+  `1FFE79020D8230D2CE3D3BB9F5220AD33E901B5BEB22DB052303DEE411480EF0`, and
+  exact 15,682-byte static-freeze record at SHA-256
+  `68C98F7B1345102CC7B097556A629109C895FC407838253E1066304B93758505`
+  remain immutable. Three fresh independent exact-byte tracks plus root
+  reconciliation returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` for the
+  static candidate; the acceptance record received root static verification
+  only and no separate independent verdict.
+- After the assistant presented one exact composite Tier 2/3 action naming the
+  authorization-recording scope, mandatory static preflight, sole command,
+  one-attempt semantics, terminal-outcome scope, Phase 3 reporting, material
+  effects, and exclusions, the user replied exactly `continue and let me know
+  how much closer we are to completing phase 3`. Under Operating Model Rule 8,
+  only the operative `continue` authorizes that bounded action; the reporting
+  request does not expand runtime scope.
+- The sole current lifecycle line is now `INDEPENDENTLY_APPROVED /
+  EXPLICITLY_ACCEPTED / SEPARATELY_AUTHORIZED /
+  ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / EXECUTABLE_ONCE /
+  NO_TIER_1_AUTHORITY`. The authorized phase is exactly 262,284 bytes at
+  SHA-256
+  `91544D66BCDBF90A9948E170E753523E8F5F9BD90CA8DC63074B61E42D30261D`;
+  the normalized phase template remains exactly 262,170 bytes at SHA-256
+  `F84E4E38B09FABB2171DA81AE027F70FE345ABF3547AB5BA21CD9F554E71C153`.
+  The execution-authorization record is exactly 18,359 bytes at SHA-256
+  `7442A466FC8E56E7B3EE11550FF4C0DBA4EE3766A83809C1F3299B48BDE89FE8`,
+  and the authorization-updated project memory is exactly 365,519 bytes at
+  SHA-256
+  `0DC615CE4E4907D9283D65664218B233E9563D1323324CCEB2560FC7FA54B9D1`.
+- The complete pre-authorization timeline prefix is exactly 765,966 bytes at
+  SHA-256
+  `61102D1E2E1D083C87EF2F4E3DCFA47917F081A35C1218D6DF1CF79771AB466C`.
+  This authorization-recording scope is exactly four paths:
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, the new Candidate 78
+  execution-authorization record, and this append-only timeline. All nine
+  candidate files remain frozen and unchanged; Candidate 77's immutable
+  outcome, all twenty preserved aggregates totaling 922 roots / 20,363 files
+  / 72,865,298 bytes, and every no-egress and no-Tier-1 boundary remain
+  unchanged.
+- After that four-path authorization is committed as clean `HEAD` on `main`
+  and every recorded root-confined preflight passes, the only permitted
+  command is `powershell.exe -NoLogo -NoProfile -NonInteractive
+  -ExecutionPolicy Bypass -File .\scripts\check.ps1
+  -IrS1OfflineVerification`. The known selector limitation remains exit 103
+  before pytest start; it is not runtime proof. A runner failure before
+  PowerShell or project code starts is not runtime evidence and permits only
+  the identical non-elevated Node dispatch after the full preflight passes
+  again. Once PowerShell or project code starts, every terminal result
+  exercises and closes the single attempt.
+- No retry after actual start, workaround, alternate command or interpreter,
+  environment repair, diagnostic execution, successor candidate, network or
+  source contact, live protected-data access, `M:`, outside-root access,
+  dependency change, elevation, real host-security access, irreversible
+  action, later checkpoint, or Tier 1 activity is authorized. The terminal
+  result must be recorded in exactly four governance paths and one distinct
+  documentation commit, followed by a mandatory stop before fresh review or
+  any later authorization.
