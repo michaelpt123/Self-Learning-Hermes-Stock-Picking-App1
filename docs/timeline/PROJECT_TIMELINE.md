@@ -9072,3 +9072,71 @@ This file is append-only after its initial creation. Future entries may add veri
   `0472CE13029069ADB10A1E90A6584E90121FF6F58D7CDD15CE5CA4F0D180488C`.
 - Exact authorization evidence is in
   [`../manifests/ir_s1_replacement_full_candidate_77_execution_authorization.md`](../manifests/ir_s1_replacement_full_candidate_77_execution_authorization.md).
+
+## October 16, 2026 — Candidate 77 failed during the first pre-rehearsal security invocation and is retired
+
+- Authorization commit `09f434167a95b7c832dba77374408b23972921d3`,
+  parent `d217c25bace35135a40a83325610d36e58db1b09`, and tree
+  `a53c6187f10c9efc06d49935efb05675c04ee95f` were clean `HEAD` on `main`.
+  Every mandatory root-confined preflight condition passed: all nine accepted
+  Candidate 77 files and the 1,176-byte compact manifest were exact; the
+  authorized phase was 258,868 bytes at SHA-256
+  `C6C1EE16F9B3AEE6D19AE37F632E28BE10DEA7AD583FA11FD26C2465D67598B1`;
+  all twenty historical aggregates independently matched their exact frozen
+  manifests at 922 roots / 20,363 files / 72,865,298 bytes; the 13,809-file
+  project-local `.venv`, `requirements.lock`, `.coverage`, Git topology, and
+  residue boundary were exact; and no excluded or ambiguous action was needed.
+- The sole authorized command then ran exactly once from the project root:
+
+  ```powershell
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\check.ps1 -IrS1OfflineVerification
+  ```
+
+- The runner recorded dispatch at `2026-10-16T07:56:27.742-04:00`
+  (`2026-10-16T11:56:27.742Z`), reported that the PowerShell child spawned, and
+  observed terminal exit at `2026-10-16T07:58:01.789-04:00`
+  (`2026-10-16T11:58:01.789Z`) after 94.046 seconds. Exit was 1 with no signal.
+  Standard output was empty at the empty SHA-256
+  `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855`.
+  Standard error was exactly 517 bytes at SHA-256
+  `066D13D6812104E58C8FF0E0843B9BD82E114D1929276B805304910DCFAA782D`.
+- The exact error records `Invoke-PythonInvocationEnvelope` at
+  `scripts/security_check.ps1:12066` raising `IOException` while calling
+  `Write(3)`: `The pipe has been ended`. Static control-flow reconciliation
+  places this inside the first mandatory pre-rehearsal security pass. That pass
+  did not complete; dependency checking, the 69-selector focused gate, and all
+  later complete-gate stages were not reached.
+- The terminal symptom is verified, but the retained output does not establish
+  why the Python child ended. The outcome is therefore
+  `RUNTIME_FAILURE_OBSERVED / ROOT_CAUSE_NOT_VERIFIED /
+  NO_CONFIRMED_P1_P2_P3_ASSIGNMENT / DOWNSTREAM_DATA_INSUFFICIENT`. It does not
+  claim successful initial security, a Candidate 77 P1/P2/P3 root cause,
+  `PASS_SYNTHETIC`, runtime approval, coverage, Doctor, or any downstream pass.
+- A post-attempt static audit, without rerunning project code, found clean Git;
+  all nine candidate files exact; no Candidate 77 boundary root or write; all
+  twenty aggregates unchanged at 922 roots / 20,363 files / 72,865,298 bytes;
+  no relevant residue; unchanged `.coverage`; and the exact unchanged
+  13,809-file `.venv` inventory SHA-256
+  `3B362CFE474F305FE9D481E229FE1225BCF80F4D6704E4F581A333F5E882EAF0`.
+  The outer PowerShell termination is observed, but no host-wide process,
+  network, firewall, service, registry, protected-data, or external-state audit
+  was authorized or performed; those questions remain `DATA_INSUFFICIENT`.
+- Candidate 77 is now `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`. The frozen terminal
+  phase is exactly 258,850 bytes at SHA-256
+  `DFD181FFE781237534D8DB9A1DC725E00DDC2344DF0A7BEA9FB3D2BBEA7A01F1`.
+  Candidate 77 produced no aggregate and adds no complete successful ordinary
+  synthetic proof. Candidate 76's immutable outcome and all earlier evidence
+  remain unchanged.
+- The one-attempt authority is consumed and closed. No retry, workaround,
+  alternate command, diagnostic execution, root-cause experiment, repair,
+  cleanup action, Candidate 78, later checkpoint, or Tier 1 activity is
+  authorized. No Tier 1 authority was created or consumed; that governance
+  fact is not represented as host-forensic proof.
+- The complete pre-outcome timeline prefix is exactly 751,479 bytes at SHA-256
+  `724F5978DB6E340424A29DF64A78E8FA6AB40FC5CDFEA05E022C2A15E8305769`.
+  The exact 16,844-byte outcome record has SHA-256
+  `DF6EEF226D507F5E0781A74C8F95286797E8F90364B53054927B12306C7836CC`
+  and is preserved in
+  [`../manifests/ir_s1_replacement_full_candidate_77_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_77_execution_outcome.md).
