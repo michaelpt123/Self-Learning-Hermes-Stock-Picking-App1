@@ -83,6 +83,9 @@ function Invoke-PythonInvocationEnvelope {
     )
     $utf8NoBom = [Text.UTF8Encoding]::new($false, $true)
     $invocationBytes = $utf8NoBom.GetBytes($invocationProgram)
+    $stdinWriteChunkByteCount = 65536
+    $transportFailureExitWaitMilliseconds = 5000
+    $transportFailureDrainWaitMilliseconds = 5000
     $startInfo = [Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $PythonPath
     $startInfo.Arguments = "-I -S -B -X utf8 -"
@@ -96,29 +99,194 @@ function Invoke-PythonInvocationEnvelope {
 
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
+    $processStarted = $false
+    $stdinCloseAttempted = $false
     try {
         if (-not $process.Start()) {
             throw "Security Python invocation process did not start."
         }
+        $processStarted = $true
         $standardOutputTask = $process.StandardOutput.ReadToEndAsync()
         $standardErrorTask = $process.StandardError.ReadToEndAsync()
-        $process.StandardInput.BaseStream.Write(
-            $invocationBytes,
-            0,
-            $invocationBytes.Length
-        )
-        $process.StandardInput.BaseStream.Flush()
-        $process.StandardInput.Close()
-        $process.WaitForExit()
-        $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
-        $standardError = $standardErrorTask.GetAwaiter().GetResult()
-        return [pscustomobject]@{
-            ExitCode = [int]$process.ExitCode
-            StandardOutput = [string]$standardOutput
-            StandardError = [string]$standardError
+
+        $confirmedStdinByteCount = 0
+        $transportFailureStage = $null
+        $transportFailureException = $null
+        $stdinCloseException = $null
+        try {
+            while ($confirmedStdinByteCount -lt $invocationBytes.Length) {
+                $writeByteCount = [Math]::Min(
+                    $stdinWriteChunkByteCount,
+                    $invocationBytes.Length - $confirmedStdinByteCount
+                )
+                $process.StandardInput.BaseStream.Write(
+                    $invocationBytes,
+                    [int]$confirmedStdinByteCount,
+                    [int]$writeByteCount
+                )
+                $confirmedStdinByteCount += $writeByteCount
+            }
         }
+        catch {
+            $transportFailureStage = "STDIN_WRITE"
+            $transportFailureException = $_.Exception.GetBaseException()
+        }
+
+        if ($null -eq $transportFailureException) {
+            try {
+                $process.StandardInput.BaseStream.Flush()
+            }
+            catch {
+                $transportFailureStage = "STDIN_FLUSH"
+                $transportFailureException = $_.Exception.GetBaseException()
+            }
+        }
+
+        try {
+            $process.StandardInput.Close()
+        }
+        catch {
+            if ($null -eq $transportFailureException) {
+                $transportFailureStage = "STDIN_CLOSE"
+                $transportFailureException = $_.Exception.GetBaseException()
+            }
+            else {
+                $stdinCloseException = $_.Exception.GetBaseException()
+            }
+        }
+        finally {
+            $stdinCloseAttempted = $true
+        }
+
+        if ($null -eq $transportFailureException) {
+            $process.WaitForExit()
+            $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
+            $standardError = $standardErrorTask.GetAwaiter().GetResult()
+            return [pscustomobject]@{
+                ExitCode = [int]$process.ExitCode
+                StandardOutput = [string]$standardOutput
+                StandardError = [string]$standardError
+            }
+        }
+
+        $childReaped = $false
+        $childKillAttempted = $false
+        $childKillSucceeded = $false
+        $childWaitException = $null
+        $childKillException = $null
+        $childReapException = $null
+        try {
+            $childReaped = $process.WaitForExit(
+                $transportFailureExitWaitMilliseconds
+            )
+        }
+        catch {
+            $childWaitException = $_.Exception.GetBaseException()
+        }
+
+        if (-not $childReaped) {
+            $childKillAttempted = $true
+            try {
+                $process.Kill()
+                $childKillSucceeded = $true
+            }
+            catch {
+                $childKillException = $_.Exception.GetBaseException()
+            }
+            try {
+                $childReaped = $process.WaitForExit(
+                    $transportFailureExitWaitMilliseconds
+                )
+            }
+            catch {
+                $childReapException = $_.Exception.GetBaseException()
+            }
+        }
+
+        $childExitCode = $null
+        if ($childReaped) {
+            $childExitCode = [int]$process.ExitCode
+        }
+
+        $standardOutput = ""
+        $standardOutputDrain = "TIMEOUT"
+        try {
+            if ($standardOutputTask.Wait($transportFailureDrainWaitMilliseconds)) {
+                $standardOutput = $standardOutputTask.GetAwaiter().GetResult()
+                $standardOutputDrain = "COMPLETE"
+            }
+        }
+        catch {
+            $standardOutputDrain = "FAULTED"
+        }
+
+        $standardError = ""
+        $standardErrorDrain = "TIMEOUT"
+        try {
+            if ($standardErrorTask.Wait($transportFailureDrainWaitMilliseconds)) {
+                $standardError = $standardErrorTask.GetAwaiter().GetResult()
+                $standardErrorDrain = "COMPLETE"
+            }
+        }
+        catch {
+            $standardErrorDrain = "FAULTED"
+        }
+
+        $stdinCloseExceptionType = $null
+        if ($null -ne $stdinCloseException) {
+            $stdinCloseExceptionType = $stdinCloseException.GetType().FullName
+        }
+        $childWaitExceptionType = $null
+        if ($null -ne $childWaitException) {
+            $childWaitExceptionType = $childWaitException.GetType().FullName
+        }
+        $childKillExceptionType = $null
+        if ($null -ne $childKillException) {
+            $childKillExceptionType = $childKillException.GetType().FullName
+        }
+        $childReapExceptionType = $null
+        if ($null -ne $childReapException) {
+            $childReapExceptionType = $childReapException.GetType().FullName
+        }
+
+        $transportDiagnostic = ConvertTo-Json -Compress -Depth 3 -InputObject ([ordered]@{
+            schema = "mrie.security_python_transport_failure.v1"
+            stage = $transportFailureStage
+            confirmed_stdin_bytes = [long]$confirmedStdinByteCount
+            invocation_bytes = [long]$invocationBytes.Length
+            child_reaped = [bool]$childReaped
+            child_exit_code = $childExitCode
+            child_kill_attempted = [bool]$childKillAttempted
+            child_kill_succeeded = [bool]$childKillSucceeded
+            stdout_drain = $standardOutputDrain
+            stderr_drain = $standardErrorDrain
+            standard_output_text_utf8_base64 = [Convert]::ToBase64String(
+                $utf8NoBom.GetBytes([string]$standardOutput)
+            )
+            standard_error_text_utf8_base64 = [Convert]::ToBase64String(
+                $utf8NoBom.GetBytes([string]$standardError)
+            )
+            exception_type = $transportFailureException.GetType().FullName
+            exception_hresult = [int]$transportFailureException.HResult
+            exception_message_utf8_base64 = [Convert]::ToBase64String(
+                $utf8NoBom.GetBytes([string]$transportFailureException.Message)
+            )
+            stdin_close_exception_type = $stdinCloseExceptionType
+            child_wait_exception_type = $childWaitExceptionType
+            child_kill_exception_type = $childKillExceptionType
+            child_reap_exception_type = $childReapExceptionType
+        })
+        throw "Security Python invocation transport failed: $transportDiagnostic"
     }
     finally {
+        if ($processStarted -and -not $stdinCloseAttempted) {
+            try {
+                $process.StandardInput.Close()
+            }
+            catch {
+                # The active exception remains authoritative.
+            }
+        }
         $process.Dispose()
     }
 }

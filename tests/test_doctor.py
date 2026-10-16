@@ -54,6 +54,8 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_74_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_75_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_76_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR,
+    CURRENT_CANDIDATE_77_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -194,7 +196,11 @@ def test_doctor_rejects_phase_without_current_candidate_governance_anchors(
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 77" in checks["phase.current"].explanation
+    assert "Candidate 78" in checks["phase.current"].explanation
+    assert (
+        "Candidate 77 and Candidate 76 execution-outcome"
+        in checks["phase.current"].explanation
+    )
     assert "Candidate 76 execution-outcome" in checks["phase.current"].explanation
     assert "Candidate 75 rejection" in checks["phase.current"].explanation
     assert "Candidate 74 execution-outcome" in checks["phase.current"].explanation
@@ -224,7 +230,9 @@ def test_doctor_current_candidate_template_matches_committed_current_phase() -> 
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert current_phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
     assert current_phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
@@ -348,10 +356,13 @@ def test_doctor_accepts_each_governed_current_candidate_lifecycle_state(
     assert all(
         label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
     )
-    candidate_77_lines = [
-        line for line in transitioned_phase.splitlines() if "Candidate 77" in line
+    candidate_78_lines = [
+        line
+        for line in transitioned_phase.splitlines()
+        if "Candidate 78" in line
+        and line != CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR
     ]
-    assert candidate_77_lines == [
+    assert candidate_78_lines == [
         CURRENT_CANDIDATE_CONTROL_ANCHOR,
         CURRENT_CANDIDATE_ACTIVE_ANCHOR,
         target_anchor,
@@ -449,11 +460,14 @@ def test_doctor_current_candidate_complete_document_transition_semantics(
     current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
     target_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
     transitioned_phase = _replace_current_candidate_lifecycle_state(current_phase, target_anchor)
-    candidate_77_lines = [
-        line for line in transitioned_phase.splitlines() if "Candidate 77" in line
+    candidate_78_lines = [
+        line
+        for line in transitioned_phase.splitlines()
+        if "Candidate 78" in line
+        and line != CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR
     ]
     lifecycle_lines = [
-        line for line in candidate_77_lines if line.startswith("**Candidate 77 lifecycle:**")
+        line for line in candidate_78_lines if line.startswith("**Candidate 78 lifecycle:**")
     ]
 
     assert lifecycle_lines == [target_anchor]
@@ -483,6 +497,11 @@ def test_doctor_current_candidate_complete_document_transition_semantics(
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
+    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
+    assert (
+        transitioned_phase.splitlines().count(CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR)
+        == 1
+    )
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
     assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
@@ -554,13 +573,13 @@ def test_doctor_rejects_current_candidate_lifecycle_marker_with_trailing_text(
 @pytest.mark.parametrize(
     ("mutation", "value"),
     (
-        ("append", "candidate 77 remains pending and not executable."),
-        ("append", "**Active Checkpoint:** conflicting Candidate 77 checkpoint."),
-        ("append", "Candidate\u00a077 remains pending and not executable."),
+        ("append", "candidate 78 remains pending and not executable."),
+        ("append", "**Active Checkpoint:** conflicting Candidate 78 checkpoint."),
+        ("append", "Candidate\u00a078 remains pending and not executable."),
         ("append", "The current correction candidate remains pending and not executable."),
-        ("append", "**Current correction candidate:** Candidate 77 is pending."),
-        ("control_suffix", " Candidate 77 is pending and not executable."),
-        ("active_suffix", " Candidate 77 remains pending and not executable."),
+        ("append", "**Current correction candidate:** Candidate 78 is pending."),
+        ("control_suffix", " Candidate 78 is pending and not executable."),
+        ("active_suffix", " Candidate 78 remains pending and not executable."),
         ("heading", "# MRIE Current Operational Authority"),
         ("status_date_revival", "**Status date:** September 30, 2026"),
     ),

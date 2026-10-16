@@ -51,6 +51,8 @@ from mrie.doctor import (
     CURRENT_CANDIDATE_74_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_75_REJECTION_ANCHOR,
     CURRENT_CANDIDATE_76_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR,
+    CURRENT_CANDIDATE_77_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_ANCHOR,
     CURRENT_CANDIDATE_ACTIVE_TOKEN,
     CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
@@ -102,6 +104,15 @@ CANDIDATE_77_DURABLE_HANDOFF = (
     "Candidate 77 is frozen in the evidence commit carrying this handoff and is pending three "
     "fresh independent read-only exact-byte review tracks plus root reconciliation. No additional "
     "Candidate 77 evidence commit is a remaining action. Even unanimous approval creates no "
+    "acceptance or execution authority."
+)
+CANDIDATE_78_FREEZE = (
+    ROOT / "docs/manifests/ir_s1_replacement_full_candidate_78_static_freeze.md"
+)
+CANDIDATE_78_DURABLE_HANDOFF = (
+    "Candidate 78 is frozen in the evidence commit carrying this handoff and is pending three "
+    "fresh independent read-only exact-byte review tracks plus root reconciliation. No additional "
+    "Candidate 78 evidence commit is a remaining action. Even unanimous approval creates no "
     "acceptance or execution authority."
 )
 POWERSHELL = (
@@ -8904,7 +8915,7 @@ def _candidate55_boundary_pre_read_inventory_is_exact(security_source: str) -> b
 
 def _candidate27_security_contract_surface_is_exact(security_source: str) -> bool:
     if hashlib.sha256(security_source.encode("utf-8")).hexdigest().upper() != (
-        "79633464AFB92284C42DB26DB0CBB68D1CE7CEDE6B36136AC63408426DE6865D"
+        "1873AE2A93968DF9FA62EDD3D502134144433B4FDEBC8FA805108DBD52C16EA5"
     ):
         return False
     preserved_state_selection = """        [System.Collections.Generic.List[string]]$preservedStateNames = $null
@@ -9222,12 +9233,19 @@ def test_ir_s1_security_transports_quoted_multiline_python_via_stdin(tmp_path: P
         "$startInfo.StandardOutputEncoding = $utf8NoBom",
         "$startInfo.StandardErrorEncoding = $utf8NoBom",
         "$invocationBytes = $utf8NoBom.GetBytes($invocationProgram)",
+        "$stdinWriteChunkByteCount = 65536",
+        "while ($confirmedStdinByteCount -lt $invocationBytes.Length)",
         "$process.StandardInput.BaseStream.Write(",
         "$process.StandardInput.BaseStream.Flush()",
         "$process.StandardOutput.ReadToEndAsync()",
         "$process.StandardError.ReadToEndAsync()",
         "$process.StandardInput.Close()",
         "$process.WaitForExit()",
+        "$transportFailureExitWaitMilliseconds = 5000",
+        "$transportFailureDrainWaitMilliseconds = 5000",
+        'schema = "mrie.security_python_transport_failure.v1"',
+        "confirmed_stdin_bytes = [long]$confirmedStdinByteCount",
+        "standard_error_text_utf8_base64 = [Convert]::ToBase64String(",
         "ExitCode = [int]$process.ExitCode",
     ):
         assert stream_transport_fragment in helper
@@ -9238,6 +9256,20 @@ def test_ir_s1_security_transports_quoted_multiline_python_via_stdin(tmp_path: P
     assert "\"_mrie_security_invocation_envelope_base64 = '$InvocationBase64'\"" in security_source
     assert "envelope_base64 = _mrie_security_invocation_envelope_base64" in bootstrap
     assert "sys.stdin.read()" not in bootstrap
+
+    def run_invocation_program(
+        filename: str,
+        program: str,
+    ) -> subprocess.CompletedProcess[str]:
+        harness_path = tmp_path / filename
+        harness_path.write_bytes(
+            b"\xef\xbb\xbf" + program.replace("\n", "\r\n").encode("utf-8")
+        )
+        command = _windows_powershell_file_command(harness_path)
+        assert (
+            _windows_process_command_line_length(command) <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
+        )
+        return _run_windows_powershell_file(harness_path)
 
     def invocation_base64(python_source: str) -> str:
         python_source_base64 = base64.b64encode(python_source.encode("utf-8")).decode("ascii")
@@ -9279,7 +9311,7 @@ if ($result.StandardError.Length -ne 0) {{ throw "Unexpected success-path standa
     )
 )
 """
-    success = _run_windows_powershell_program(success_program)
+    success = run_invocation_program("python-transport-success.ps1", success_program)
 
     assert success.returncode == 0, success.stderr
     assert success.stderr == ""
@@ -9314,11 +9346,83 @@ if ($result.StandardError.Length -eq 0) {{ throw "Expected failure-path standard
 )
 exit $result.ExitCode
 """
-    failure = _run_windows_powershell_program(failure_program)
+    failure = run_invocation_program("python-transport-nonzero.ps1", failure_program)
 
     assert failure.returncode == 23
     assert failure.stdout == ""
     assert base64.b64decode(failure.stderr).decode("utf-8") == "failure — café"
+
+    scale_source = 'print("production-scale transport passed")\n'
+    scale_program = rf"""$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+{helper}
+$pythonEnvelopeBootstrap = @'
+{bootstrap}
+'@
+$productionScaleBootstrap = $pythonEnvelopeBootstrap + "`n#" + ("x" * 1700000)
+if ($productionScaleBootstrap.Length -le 1616086) {{
+    throw "Production-scale bootstrap did not exceed Candidate 77's invocation size."
+}}
+$result = Invoke-PythonInvocationEnvelope `
+    -PythonPath '{python_path}' `
+    -Bootstrap $productionScaleBootstrap `
+    -InvocationBase64 '{invocation_base64(scale_source)}'
+if ($result.ExitCode -ne 0) {{ throw "Unexpected production-scale exit code." }}
+if ($result.StandardError.Length -ne 0) {{ throw "Unexpected production-scale standard error." }}
+[Console]::Out.Write($result.StandardOutput)
+"""
+    scale = run_invocation_program("python-transport-production-scale.ps1", scale_program)
+
+    assert scale.returncode == 0, scale.stderr
+    assert scale.stderr == ""
+    assert scale.stdout.strip() == "production-scale transport passed"
+
+    powershell_path = str(POWERSHELL).replace("'", "''")
+    early_exit_invocation = invocation_base64("print('unreachable')\n")
+    early_exit_program = rf"""$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+{helper}
+$earlyExitBootstrap = "if :`n#" + ("x" * 2097152)
+$transportMessage = $null
+try {{
+    $null = Invoke-PythonInvocationEnvelope `
+        -PythonPath '{powershell_path}' `
+        -Bootstrap $earlyExitBootstrap `
+        -InvocationBase64 '{early_exit_invocation}'
+}}
+catch {{
+    $transportMessage = [string]$_.Exception.Message
+}}
+if ([string]::IsNullOrWhiteSpace($transportMessage)) {{
+    throw "Early child exit did not produce a structured transport failure."
+}}
+[Console]::Out.Write(
+    [Convert]::ToBase64String(
+        [Text.Encoding]::UTF8.GetBytes($transportMessage)
+    )
+)
+"""
+    early_exit = run_invocation_program("python-transport-early-exit.ps1", early_exit_program)
+
+    assert early_exit.returncode == 0, early_exit.stderr
+    assert early_exit.stderr == ""
+    transport_message = base64.b64decode(early_exit.stdout).decode("utf-8")
+    transport_prefix = "Security Python invocation transport failed: "
+    assert transport_message.startswith(transport_prefix)
+    transport_failure = json.loads(transport_message.removeprefix(transport_prefix))
+    assert transport_failure["schema"] == "mrie.security_python_transport_failure.v1"
+    assert transport_failure["stage"] == "STDIN_WRITE"
+    assert transport_failure["confirmed_stdin_bytes"] < transport_failure["invocation_bytes"]
+    assert transport_failure["invocation_bytes"] > 2 * 1024 * 1024
+    assert transport_failure["child_reaped"] is True
+    assert isinstance(transport_failure["child_exit_code"], int)
+    assert transport_failure["stdout_drain"] == "COMPLETE"
+    assert transport_failure["stderr_drain"] == "COMPLETE"
+    assert transport_failure["exception_type"] == "System.IO.IOException"
+    child_stderr = base64.b64decode(
+        transport_failure["standard_error_text_utf8_base64"]
+    )
+    assert child_stderr
 
     def run_doctor_result_block(
         result_block: str,
@@ -15021,6 +15125,7 @@ def test_candidate_74_governance_corrections_are_durable() -> None:
     candidate_75_freeze = CANDIDATE_75_FREEZE.read_text(encoding="utf-8")
     candidate_76_freeze = CANDIDATE_76_FREEZE.read_text(encoding="utf-8")
     candidate_77_freeze = CANDIDATE_77_FREEZE.read_text(encoding="utf-8")
+    candidate_78_freeze = CANDIDATE_78_FREEZE.read_text(encoding="utf-8")
 
     assert CANDIDATE_74_DURABLE_HANDOFF not in phase
     assert memory.count(CANDIDATE_74_DURABLE_HANDOFF) == 1
@@ -15034,10 +15139,14 @@ def test_candidate_74_governance_corrections_are_durable() -> None:
     assert memory.count(CANDIDATE_76_DURABLE_HANDOFF) == 1
     assert CANDIDATE_76_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
     assert CANDIDATE_76_DURABLE_HANDOFF in candidate_76_freeze
-    assert CANDIDATE_77_DURABLE_HANDOFF in phase
+    assert CANDIDATE_77_DURABLE_HANDOFF not in phase
     assert memory.count(CANDIDATE_77_DURABLE_HANDOFF) == 1
-    assert CANDIDATE_77_DURABLE_HANDOFF in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_77_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
     assert CANDIDATE_77_DURABLE_HANDOFF in candidate_77_freeze
+    assert CANDIDATE_78_DURABLE_HANDOFF in phase
+    assert memory.count(CANDIDATE_78_DURABLE_HANDOFF) == 1
+    assert CANDIDATE_78_DURABLE_HANDOFF in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_78_DURABLE_HANDOFF in candidate_78_freeze
     assert "locked four-file Ruff formatting, corrected chronology," not in memory
     assert "No repository-wide formatted-file count is frozen." in candidate_74_freeze
     assert (
@@ -15085,6 +15194,10 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
         transitioned_phase = phase.replace(lifecycle_anchor, target_anchor, 1)
         assert _current_candidate_lifecycle_state(transitioned_phase) == target_state
         assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
+        assert transitioned_phase.splitlines().count(
+            CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR
+        ) == 1
+        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
         assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
@@ -15157,7 +15270,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
     assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
     assert (
-        '"normalized template with fixed Candidate 76 execution-outcome, Candidate 75 rejection, "\n'
+        '"normalized template with fixed Candidate 77 and Candidate 76 execution-outcome anchors, "\n'
+        '            "Candidate 75 rejection, "\n'
         '            "Candidate 74 execution-outcome, Candidate 73, "\n'
         '            "Candidate 72, and Candidate 71 rejections, Candidate "\n'
         '            "70, Candidate 69, "\n'
@@ -15182,6 +15296,8 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR) == 1
+    assert phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
     assert phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
@@ -15223,7 +15339,7 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
     assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
     assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 77 — OFFLINE / GOVERNED_LIFECYCLE / "
+        "IR-S1 Replacement Full Candidate 78 — OFFLINE / GOVERNED_LIFECYCLE / "
         "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
     )
     assert __version__ == EXPECTED_TOOL_VERSION

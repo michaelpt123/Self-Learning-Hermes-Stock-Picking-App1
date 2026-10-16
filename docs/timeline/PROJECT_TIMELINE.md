@@ -9140,3 +9140,88 @@ This file is append-only after its initial creation. Future entries may add veri
   `DF6EEF226D507F5E0781A74C8F95286797E8F90364B53054927B12306C7836CC`
   and is preserved in
   [`../manifests/ir_s1_replacement_full_candidate_77_execution_outcome.md`](../manifests/ir_s1_replacement_full_candidate_77_execution_outcome.md).
+
+## October 16, 2026 — Candidate 78 invocation-transport diagnostic correction frozen for fresh review
+
+- From exact clean `main` preparation parent
+  `8984245b6e47c431634faf5881617ea97487c4db`, parent
+  `09f434167a95b7c832dba77374408b23972921d3`, and tree
+  `05ca90824daccae96d3996b7644d59f7550267d4`, the assistant presented one
+  bounded reversible Tier 2/3 Candidate 78 action. The user stated exactly
+  `continue`; under Operating Model Rule 8 that authorized only the described
+  correction, existing-selector attempt, static verification, freeze, one
+  evidence commit, three fresh independent exact-byte reviews, root
+  reconciliation, and mandatory stop at the verdict.
+- Candidate 77's immutable failure, permanent retirement, exact 16,844-byte
+  outcome SHA-256
+  `DF6EEF226D507F5E0781A74C8F95286797E8F90364B53054927B12306C7836CC`,
+  `ROOT_CAUSE_NOT_VERIFIED` disposition, and zero-aggregate outcome remain
+  unchanged. All twenty exact historical aggregates remain 922 roots / 20,363
+  files / 72,865,298 bytes.
+- Candidate 78 changes only `Invoke-PythonInvocationEnvelope`, its existing
+  selected transport regression, and the induced lifecycle identity ripple.
+  The helper now uses confirmed 65,536-byte chunks; best-effort stdin closure;
+  transport-failure-only bounded wait, kill, reap, and output drainage; and
+  deterministic schema `mrie.security_python_transport_failure.v1` with
+  Base64-safe output and exception evidence. Its normal success and ordinary
+  nonzero-child return contract remains `{ ExitCode, StandardOutput,
+  StandardError }` without a new timeout.
+- The existing
+  `test_ir_s1_security_transports_quoted_multiline_python_via_stdin` selector
+  retains small success, Unicode, and nonzero-exit cases and adds
+  production-scale plus deliberate early-reader-close coverage. The expanded
+  helper is exercised through that selector's existing file-backed Windows
+  PowerShell harness, avoiding the encoded-command length ceiling. No top-level
+  test was added or renamed; the exact inventory remains 16 synthetic plus 53
+  adversarial selectors, 69 total.
+- The exact invocation-helper source is 8,651 bytes at SHA-256
+  `345E7FE37BAE47046C0B4F006074747A3A653F4A33B94FCF6F5036E0F0597FA8`.
+  The exact selected-test source including its final LF is 15,569 bytes at
+  SHA-256
+  `CAD86E5F93893268B80D78B01D47747A3FCB2B595361690D4CEF2FA91D5B759F`.
+- The exact authorized selector command was attempted through the project-local
+  `.venv` launcher. The launcher exited 103 after 26 milliseconds, before
+  pytest started, with empty stdout and exact 85-byte stderr at SHA-256
+  `84863B699C566106F462243CCEC54677D908FF1173B142BF759A0F3C3A63844B`
+  reporting that no Python existed at its configured quoted base-interpreter
+  path. The ordinary sandbox runner separately failed before command start with
+  `CreateProcessAsUserW error 5`. No alternate interpreter, repair, escalation,
+  dependency change, or outside-root inspection was attempted. No test passed
+  or failed, and no Candidate 78 runtime behavior is claimed.
+- The exact nine-file ordered compact manifest is 1,176 bytes at SHA-256
+  `C869CBF5636786FA15688A48E284A680DE21651021A60EA1C4607E4AF6BF26F6`.
+  The first four candidate files remain byte-identical to Candidate 77. The
+  five changed candidate identities and all exact bytes are frozen in
+  [`../manifests/ir_s1_replacement_full_candidate_78_static_freeze.md`](../manifests/ir_s1_replacement_full_candidate_78_static_freeze.md).
+- The pending phase is exactly 262,238 bytes at SHA-256
+  `1FF7B54071C4718E468A5E2764D3CAA2C4BD726DE81AA866673ECEFA99BC77CE`;
+  the normalized template is 262,170 bytes at SHA-256
+  `F84E4E38B09FABB2171DA81AE027F70FE345ABF3547AB5BA21CD9F554E71C153`.
+  All seven lifecycle substitutions reconcile. The exact 1,558-byte lifecycle
+  map has SHA-256
+  `0772DB8F71A2E9CA9BCBC04E612472654D593F82A17B99624BE055FE295E4925`;
+  the exact 48-key / 63,295-byte semantic map has SHA-256
+  `A51A9A5CCA6A3F27803AF0C3D4B973BD9F9C60566F675AB183E23FB471230B14`.
+  Exactly five Candidate 78 semantic lines remain, with Candidate 77's fixed
+  authorization history and outcome each required exactly once.
+- A fresh read-only pre-freeze audit returned
+  `APPROVE PREFREEZE / ZERO_P1 / ZERO_P2`. Root-confined static reconciliation
+  verified exact candidate and phase hashes, marker counts, manifest order,
+  unchanged first-four hashes, authorized changed-path scope, and clean Git
+  whitespace. The exact static-freeze record is 15,682 bytes at SHA-256
+  `68C98F7B1345102CC7B097556A629109C895FC407838253E1066304B93758505`;
+  the updated project memory is 362,086 bytes at SHA-256
+  `62530DE1EB315B346DC06FD4AF7B59487C2BC3238649B4D24F269CE9DAA2EF32`.
+- The pre-append timeline prefix is exactly 755,872 bytes at SHA-256
+  `4576FD3F5AE2CD9C3F111F5FB4230AF0CFBAE3319DE38FB789D035C37A344ED0`.
+  The changed scope is exactly nine paths: five candidate files,
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, the new Candidate 78
+  static-freeze record, and this append-only timeline.
+- Candidate 78 is `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED /
+  NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`. Three
+  fresh independent read-only exact-byte review tracks plus root reconciliation
+  are required next, followed by a mandatory stop at the verdict. No
+  acceptance, execution, successor candidate, environment repair, selector
+  retry, full gate, Doctor, project script, coordinator, broker, rehearsal,
+  network/source, protected-data, `M:`, outside-root, dependency, elevation,
+  host-security, irreversible, later-checkpoint, or Tier 1 action is authorized.
