@@ -8955,3 +8955,61 @@ This file is append-only after its initial creation. Future entries may add veri
   pending three fresh independent read-only exact-byte review tracks plus root
   reconciliation. No additional Candidate 77 evidence commit is a remaining
   action. Even unanimous approval creates no acceptance or execution authority.
+
+## October 16, 2026 — Candidate 77 independently approved and explicitly accepted without execution authority
+
+- Three fresh independent GPT-5.6 Sol / Ultra read-only exact-byte tracks plus
+  root reconciliation returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` for
+  exact Candidate 77 commit `c2780397c1b787cba8149881418bddcd9d23f748`,
+  parent `c93043c12a2e254d3c68bf3f7511fbc897eaf262`, tree
+  `41337fc60083073b29d8b47b92da8a97c5babb39`, and exact 1,176-byte
+  ordered-manifest SHA-256
+  `7075D4C18E372A12502F4EAEA9671193D602669BABA23F6D09362923ABB60B56`.
+  The exact static-freeze record remains 21,693 bytes at SHA-256
+  `B2965ED07CA4169B09C72011F4466B8D24307D4F732EC70699E498533D69C575`.
+- Review reconciled all nine ordinary `100644` candidate blobs and worktree
+  bytes; the exact 258,754-byte normalized phase-template SHA-256
+  `0F70B0486908A2922F900EF21FE621BF049D1B3126EABDBE4CAC51D414A0CE16`;
+  all seven lifecycle substitutions; the exact 1,558-byte lifecycle-map
+  SHA-256
+  `8958161A256ED4063B8B94D2EAA2DA764DD39EF1172B0BA9000F249082BFAE1F`;
+  the exact 46-key / 59,799-byte semantic-map SHA-256
+  `F54B1BC3082A5F61384DC0F0B2AF85B60F66E8D589ECF3ECD3EB3AE57ADB814E`;
+  Candidate 76's immutable terminal outcome; the corrected cleanup-ready load
+  and validation order; the structural counterfactual rejection; unchanged
+  source and registry fingerprints; 13/12/10 source-derived schema oracles;
+  16 synthetic plus 53 adversarial selectors, 69 total; 37/81 command
+  inventories; and every unrelated publication, retention, path, branch-
+  enabled 90-percent coverage, and no-omit invariant.
+- Candidate 76's exact twentieth aggregate remains 48 roots / 1,361 files /
+  4,909,897 bytes with exact 301,341-byte recursive-manifest SHA-256
+  `6072E8874AD1D5948984EA205304EEF61936136431CBA739DC48CB214DE7E95B`,
+  40 terminals, eight expected containment failures, zero incomplete roots,
+  36 output manifests, and four intentional parent-loss omissions. All twenty
+  immutable aggregates remain 922 roots / 20,363 files / 72,865,298 evidence
+  bytes. Candidate 76 remains permanently retired and must not be rerun.
+- The exact Tier 3 acceptance-only action identified the candidate commit,
+  parent, tree, manifest, exact four-file governance scope, lifecycle-only
+  effect, strict exclusions, and mandatory stop after one documentation
+  commit. In that exact context, the user stated exactly `continue`. Under
+  Operating Model Rule 8, this accepts only the reviewed Candidate 77 identity
+  and authorizes only the bounded governance recording. It creates no
+  execution, Candidate 78, network, protected-data, dependency, `M:`, outside-
+  root, elevation, real host-security, irreversible, later-checkpoint, or Tier
+  1 authority.
+- Candidate 77 is now `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED /
+  UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY /
+  NO_TIER_1_AUTHORITY`. The accepted canonical phase document is exactly
+  258,846 bytes at SHA-256
+  `914B1A4B296B34DB9EB2EA2CD1AFC6F7A5303B705EEB214714C3AA694A081EF6`.
+  All nine accepted candidate files remain unchanged.
+- No test, Doctor, project script, gate, entry path, harness, coordinator,
+  broker, child, embedded compiler, candidate behavior, network/source,
+  protected-data, `data/raw`, `data/private`, dependency, `M:`, outside-root,
+  host-security, irreversible, or Tier 1 action ran. The complete pre-
+  acceptance timeline prefix was exactly 743,904 bytes at SHA-256
+  `E3F8075D27670459660474A6C7D57F7F1F259101269655F10884BFED718306CC`.
+- Any later offline execution requires a separately presented exact action, a
+  new user decision, and a distinct committed authorization record. No such
+  authority exists now. Exact acceptance evidence is in
+  [`../manifests/ir_s1_replacement_full_candidate_77_acceptance.md`](../manifests/ir_s1_replacement_full_candidate_77_acceptance.md).
