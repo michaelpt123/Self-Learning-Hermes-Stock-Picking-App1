@@ -9441,3 +9441,59 @@ This file is append-only after its initial creation. Future entries may add veri
   access, irreversible action, later checkpoint, or Tier 1 activity is
   authorized. Any successor requires a distinct candidate and a later,
   separately governed action; none begins in this outcome-recording action.
+
+## October 16, 2026 — Exact configured base-runtime read diagnostic separately authorized
+
+- The controlling clean `main` state is commit
+  `8a57b1d71ffbb2663479ab373d7cff81730c4d24`, sole parent
+  `53156e2930ba9081f8f68738a925cd6c5e28e2d1`, and tree
+  `55910c507d925e0d7124e5f347d5e55d0cf901ef`. Candidate 78 remains
+  permanently `EXECUTION_FAILED / NOT_RUNTIME_APPROVED /
+  RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN /
+  ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`; its exact
+  18,869-byte outcome record remains SHA-256
+  `0303912E1A776374A626A73534A6D0FDB086E0A99D70498297A606955BC80F29`.
+- Root-confined static analysis established that the exact 345-byte
+  `.venv\pyvenv.cfg` at SHA-256
+  `26521AC98055E689282DBABF1C682DBD6972F479470EE2B976C7815191A5CAC2`
+  delegates to the exact outside-root executable
+  `C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe`,
+  while the project-local virtual environment contains launchers but no
+  self-contained base interpreter or `python312.dll`. This supports only an
+  inferred external-runtime availability question; Candidate 78's root cause
+  remains unverified.
+- The assistant presented exactly one bounded Rule 8 action: one
+  non-enumerating metadata query against only that configured executable and,
+  only if it is a direct regular file rather than a link, one read-only
+  content read to record exact bytes and SHA-256. The action is Tier 1 because
+  the target is outside the authorized root. The user then replied exactly
+  `continue`. That reply authorizes only this exact read diagnostic and its
+  four-path governance recording; it does not authorize Python execution,
+  directory enumeration, another target, repair, environment change,
+  Candidate 79 work, or any other Tier 1 activity.
+- The authorization lifecycle is `SEPARATELY_AUTHORIZED / UNQUERIED /
+  ONE_EXACT_OUTSIDE_ROOT_FILE_METADATA_AND_CONTENT_QUERY / READ_ONLY /
+  TIER_1_AUTHORITY_NOT_CONSUMED / NO_RUNTIME_EXECUTION / NO_REPAIR`. The
+  authority is consumed at the first attempted metadata query, including an
+  error result, and closes on every terminal result after contact. There is no
+  retry after contact. A content read is permitted only when metadata proves
+  the exact target is a direct regular file and not a symbolic link.
+- The exact authorization record is 8,557 bytes at SHA-256
+  `170F35BB701EE283EDA6CC54F3A1D8871DB39E96AC1BE46AC7C58475AC8E3707`.
+  The authorization-updated phase is 262,842 bytes at SHA-256
+  `DC248798C48D21DA6328DC6BDD89029DE7FBD21FF1B72008F55FC2AABF48C9DF`,
+  and the authorization-updated project memory is 373,618 bytes at SHA-256
+  `E4C4B6EEB37809182968778972C979CC49E629F54E272EE22699E43040B3DDA9`.
+- The complete pre-authorization timeline prefix is exactly 775,211 bytes at
+  SHA-256
+  `0BD14817FE97001784BCFF13D3E63216203F6BF95A02FEC97FA926701D822A1C`.
+  The authorization-recording scope is exactly four paths:
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`,
+  `docs/manifests/ir_s1_base_runtime_read_diagnostic_authorization.md`, and
+  this append-only timeline. No project code, candidate file, test,
+  dependency, environment file, or protected-data artifact changes.
+- After this four-path authorization is committed and the clean root-confined
+  preflight passes, issue the single query, classify its terminal result,
+  record that result in exactly four outcome paths and one documentation
+  commit, verify the clean committed state, and stop. No execution or repair
+  action may be presented or performed in the same turn.
