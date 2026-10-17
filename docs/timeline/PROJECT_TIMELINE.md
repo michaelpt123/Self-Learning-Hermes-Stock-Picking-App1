@@ -9497,3 +9497,71 @@ This file is append-only after its initial creation. Future entries may add veri
   record that result in exactly four outcome paths and one documentation
   commit, verify the clean committed state, and stop. No execution or repair
   action may be presented or performed in the same turn.
+
+## October 16, 2026 — Configured base-runtime read diagnostic returned terminal EPERM
+
+- The exact authorization was committed on clean `main` as
+  `8a282284cdfd09a8ecf6c837f8efc6ee8359b33b`, with sole parent
+  `8a57b1d71ffbb2663479ab373d7cff81730c4d24` and tree
+  `e14d44cc0778e3acd89bc6a20f33f1f19e8c2bc6`. The commit changed exactly
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`,
+  `docs/manifests/ir_s1_base_runtime_read_diagnostic_authorization.md`, and
+  append-only `docs/timeline/PROJECT_TIMELINE.md`; its checkout was clean
+  before outside-root contact.
+- The committed root-confined preflight reconciled the exact 8,557-byte
+  authorization record at SHA-256
+  `170F35BB701EE283EDA6CC54F3A1D8871DB39E96AC1BE46AC7C58475AC8E3707`,
+  exact authorized phase and memory identities, the exact 345-byte
+  `.venv\pyvenv.cfg` at SHA-256
+  `26521AC98055E689282DBABF1C682DBD6972F479470EE2B976C7815191A5CAC2`,
+  Candidate 78's immutable outcome, and all nine frozen Candidate 78 files
+  against the 1,176-byte ordered compact manifest at SHA-256
+  `C869CBF5636786FA15688A48E284A680DE21651021A60EA1C4607E4AF6BF26F6`.
+- Immediately before the sole permitted outside-root operation, the recorded
+  time was `2026-10-16 21:46:51.960 GMT-4`
+  (`2026-10-17T01:46:51.960Z`). One non-enumerating Node `fs.lstat` query
+  was attempted against exactly
+  `C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe`.
+  It returned terminal `Error / EPERM` at
+  `2026-10-16 21:46:51.961 GMT-4`
+  (`2026-10-17T01:46:51.961Z`) with the exact error:
+
+  ```text
+  EPERM: operation not permitted, lstat 'C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe'
+  ```
+- No metadata was returned. The direct-regular-file condition was therefore
+  not established, and no content read occurred. No parent or sibling
+  enumeration, link following, DLL or alternate-runtime query, target
+  execution, network/source contact, protected-data access, `M:`, elevation,
+  environment change, dependency change, repair, or other outside-root
+  operation occurred.
+- The evidence establishes only `METADATA_QUERY_FAILED / EPERM`. It does not
+  establish whether the target exists, is absent, is a regular file, is a
+  link, is readable through another mechanism, or can execute. It does not
+  distinguish filesystem permissions, sandbox enforcement, another policy
+  boundary, or another cause. Candidate 78 therefore remains
+  `RUNTIME_FAILURE_OBSERVED / ROOT_CAUSE_NOT_VERIFIED /
+  NO_CONFIRMED_P1_P2_P3_ASSIGNMENT / DOWNSTREAM_DATA_INSUFFICIENT` and
+  permanently retired.
+- The one-time Tier 1 authority was consumed at first contact and is closed.
+  The terminal lifecycle is `METADATA_QUERY_FAILED / EPERM /
+  NO_METADATA_RETURNED / NO_CONTENT_READ /
+  TIER_1_AUTHORITY_CONSUMED_AND_CLOSED / NO_RUNTIME_EXECUTION / NO_REPAIR /
+  NO_RETRY`. There is no retry, escalation, alternate API or query,
+  execution, repair, or Candidate 79 authority.
+- The exact outcome record is 7,875 bytes at SHA-256
+  `4B37948F1C1FA2FAEAE1044939416A0988B6541177A2B4EFD0F53196C41EFB9D`.
+  The terminal phase is 263,845 bytes at SHA-256
+  `241617AD4972E69CC3C4B7B005AF71767C59C8143E29CEE3460F7FF26C3DDF32`,
+  and the outcome-updated project memory is 374,367 bytes at SHA-256
+  `F554C9D33CE371AA572E899748428A5224DF5F6BEFA9774B5E3128C9BAC1D785`.
+- The complete pre-outcome timeline prefix is exactly 778,758 bytes at
+  SHA-256
+  `2C7C52A4DEC99FDF50F145522B8F532D175BFDBD5BA2296FBEF5F4B38F742994`.
+  The outcome-recording scope is exactly four paths:
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`,
+  `docs/manifests/ir_s1_base_runtime_read_diagnostic_outcome.md`, and this
+  append-only timeline. After the one documentation commit and clean static
+  verification, this action stops. Any later diagnostic, permission change,
+  environment repair, candidate preparation, or execution requires a
+  separately presented exact action and a new user decision.
