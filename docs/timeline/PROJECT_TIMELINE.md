@@ -9565,3 +9565,64 @@ This file is append-only after its initial creation. Future entries may add veri
   verification, this action stops. Any later diagnostic, permission change,
   environment repair, candidate preparation, or execution requires a
   separately presented exact action and a new user decision.
+
+## October 17, 2026 — Base-runtime same-entry Rule 2 rehearsal prepared
+
+- The complete timeline prefix through the terminal configured-base-runtime
+  diagnostic outcome is preserved exactly at 782,702 bytes and SHA-256
+  `1F5180742C8F2CB65CB325CFCF0D0BE79DD1BE5F9A44070634452E34BF998D95`.
+  The preparation began from clean `main` commit
+  `10f3d615a5b1b21d894daab9e3f351ecc2a37a55`, sole parent
+  `8a282284cdfd09a8ecf6c837f8efc6ee8359b33b`, and tree
+  `00fc47024cfa548eaa00db75e0c8dd2c86a4598d`.
+- A post-authorization governance audit applied Operating Model Rule 2: no
+  later Tier 1 authorization request may be made until the exact prospective
+  entry point has completed an executed end-to-end rehearsal against a
+  disposable fixture with captured output. Rule 8 cannot bypass that
+  prerequisite. The unrehearsed authorization draft was discarded, the
+  checkout was restored to the exact clean base above, and no outside-root
+  contact or Tier 1 action occurred during that discarded preparation.
+- The assistant then presented the safe next action as one project-local
+  same-entry disposable-fixture rehearsal with captured output. The user
+  replied exactly `continue`. That decision authorizes only preparation,
+  execution, evidence capture, independent review, and governance recording
+  for the exact in-root rehearsal matrix; it does not authorize dormant
+  `AUTHORIZED_QUERY`, an outside-root query, Candidate 79, or any Tier 1
+  activity.
+- The prospective exact Windows PowerShell entry point is
+  `scripts/invoke_base_runtime_read_diagnostic.ps1`, 10,054 bytes at SHA-256
+  `6E167A780E307ABB9ED03F013EFEA8E369BA49B32AFB795B42886825649A9DFC`.
+  It is ASCII and LF-only with a final LF, no BOM, no NUL, and no trailing
+  whitespace. `Mode` is enforced case-sensitively. `REHEARSAL` is hard-bound
+  to
+  `C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic`.
+  Dormant `AUTHORIZED_QUERY` is statically hard-bound to the configured
+  Python312 root and `python.exe`, but the static binding grants no authority
+  to contact it. Both modes share exactly one `File.GetAttributes` call and a
+  conditional one `File.ReadAllBytes` call.
+- The exact project-local matrix consists of a direct regular file, an absent
+  direct child, and a directory target. The regular fixture bytes are exactly
+  56 bytes at SHA-256
+  `4CE0E4BFEBD73E1304EAD4BC5D508CF75D524DED3FEAB168C1BC1E395831D814`.
+  The directory sentinel bytes are exactly 57 bytes at SHA-256
+  `F3DAB66B81E7B07751E3CAACAC2B9C4908BCBB897D5F498E43C5664DF3CE84F1`.
+  No fixture execution has occurred at this preparation milestone.
+- Independent review of the first preparation draft found that its separate
+  Tier 2/3 freeze manifest conflicted with Operating Model Rule 4, that Rule 2
+  was described imprecisely as granting rather than requiring the prerequisite,
+  and that the documented exact mode tokens were compared case-insensitively.
+  The manifest was removed, authority wording now binds the active checkpoint
+  and exact Rule 8 decision, and every mode comparison is case-sensitive.
+  Any later tool-byte change invalidates the entire matrix and requires it to
+  be repeated.
+- The preparation commit is limited to exactly four paths:
+  `scripts/invoke_base_runtime_read_diagnostic.ps1`,
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, and this append-only
+  timeline, which is the Rule 4-compliant Git/checkpoint/timeline record. After
+  a clean commit, only the three exact
+  `REHEARSAL` cases may run. Their commands, working directory, PowerShell
+  version, tool commit/tree/hash, timestamps, exits, raw stdout and stderr
+  bytes/hashes/Base64, parsed JSON, fixture identities, Git state, and
+  no-outside-contact disposition must be captured. Fresh independent evidence
+  review and project-local outcome recording must follow, then this action
+  stops before any Tier 1 proposal or request.
