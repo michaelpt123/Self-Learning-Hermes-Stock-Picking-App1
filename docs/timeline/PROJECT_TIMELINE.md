@@ -9748,3 +9748,54 @@ This file is append-only after its initial creation. Future entries may add veri
   after clean verification; stop before any Tier 1 proposal or request. Any
   later Tier 1 proposal must be separately presented and requires a new user
   decision.
+
+## 2026-10-18 — Base-runtime same-entry read diagnostic separately authorized
+
+- Clean pre-authorization `main` was exact commit
+  `a0b1395546490b40f2d8d43b9d2088d6acba3866`, sole parent
+  `4ef81f92e5a1670854fb984881137a555e392861`, and tree
+  `f8cbd64257fbd04994f4cd12397912417f98d7f8`; tracked status was empty.
+- The exact immutable entry point remained 10,054 bytes at SHA-256
+  `6E167A780E307ABB9ED03F013EFEA8E369BA49B32AFB795B42886825649A9DFC`
+  and Git blob `b25b971646e18f352e8b1a4e734be3736e28ed40`. Its completed Rule 2
+  rehearsal evidence remained 40,064 bytes at SHA-256
+  `4ED30120381BADFB72447DDFD208746474E0062EB9773CD9542517EBDFA9AFAA`.
+  Three fresh rehearsal-evidence reviews had each returned
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- The assistant presented exactly one bounded Tier 1 action: record and commit
+  authorization, obtain fresh independent exact-byte review, dispatch the
+  immutable same entry point once without elevation, capture its terminal
+  evidence, record and commit the outcome, verify clean, and stop. The user
+  replied exactly `continue` on `2026-10-18`; Operating Model Rule 8 therefore
+  authorizes only that exact lifecycle.
+- The exact external input root is
+  `C:\Users\Michael\AppData\Local\Programs\Python\Python312`. The exact
+  external target is
+  `C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe`.
+  The sole permitted external operations are one
+  `System.IO.File.GetAttributes` call and, only if returned attributes prove a
+  direct regular non-reparse, non-directory, non-device file, one
+  `System.IO.File.ReadAllBytes` call and in-memory SHA-256.
+- The sole authorized command is:
+
+  ```text
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projects\Market Rotation Intelligence Engine\scripts\invoke_base_runtime_read_diagnostic.ps1" -Mode AUTHORIZED_QUERY -TargetPath "C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe" -InputRoot "C:\Users\Michael\AppData\Local\Programs\Python\Python312"
+  ```
+
+- Tier 1 authority is consumed at the first attempted outside-root
+  `File.GetAttributes` call. Every result after contact is terminal. There is
+  no retry, alternate API/path/target/interpreter, directory enumeration,
+  target execution, elevation, repair, environment or dependency change,
+  Candidate 79 action, or other Tier 1 authority. A conclusively pre-contact
+  start or guard failure does not consume authority but creates no automatic
+  redispatch. Ambiguous contact is treated as consumed.
+- Exactly four authorization-recording paths changed:
+  `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, new
+  `docs/manifests/ir_s1_base_runtime_read_diagnostic_same_entry_authorization.md`,
+  and this append-only timeline. No tool, candidate, source, test, data,
+  environment, dependency, aggregate, or prior evidence byte changed.
+- The committed authorization must be clean and receive fresh independent
+  read-only exact-byte `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3` before the sole
+  dispatch. At this recording point there has been zero outside-root contact
+  under this grant, zero metadata calls, zero content reads, zero target
+  executions, and zero authority consumption.
