@@ -9799,3 +9799,73 @@ This file is append-only after its initial creation. Future entries may add veri
   dispatch. At this recording point there has been zero outside-root contact
   under this grant, zero metadata calls, zero content reads, zero target
   executions, and zero authority consumption.
+
+## 2026-10-18 — Base-runtime same-entry query returned terminal access denial
+
+- The complete pre-outcome timeline prefix is preserved exactly at 804,985
+  bytes and SHA-256
+  `E2B567EAF6FAC81D3510F0064144C13E4E4698BF83FCACE65A0E75058A1D7C0E`.
+  Clean authorization commit
+  `22f59eda2988cce5130fd8bc2288742b8b6da1a7`, sole parent
+  `a0b1395546490b40f2d8d43b9d2088d6acba3866`, and tree
+  `3d507bb29a2f49bb325f59edc03d298da30b6b20` changed exactly the four
+  authorized documentation paths and were clean before dispatch.
+- The authorization record was exactly 11,884 bytes at SHA-256
+  `4E427C618AF855F122FBB3B4DF250B734E20FEE8ECC3B45BFA8DB8FC4830B7BE`.
+  The immutable entry point remained 10,054 bytes at SHA-256
+  `6E167A780E307ABB9ED03F013EFEA8E369BA49B32AFB795B42886825649A9DFC`
+  and blob `b25b971646e18f352e8b1a4e734be3736e28ed40`. Three fresh independent
+  exact-byte tracks each returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- The final root-confined preflight passed at `2026-10-18T13:16:10.726Z`.
+  The sole exact command was:
+
+  ```text
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projects\Market Rotation Intelligence Engine\scripts\invoke_base_runtime_read_diagnostic.ps1" -Mode AUTHORIZED_QUERY -TargetPath "C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe" -InputRoot "C:\Users\Michael\AppData\Local\Programs\Python\Python312"
+  ```
+
+- The Node-backed wrapper dispatched once at `2026-10-18T13:16:34.445Z`
+  and returned at `2026-10-18T13:16:35.242Z`. PID `13308` exited 0 with no
+  signal or spawn error. The 797-millisecond interval includes process startup,
+  governed query, JSON serialization, and process teardown; exit zero means
+  only that the tool emitted its captured terminal JSON.
+- The tool recorded guard accepted, metadata query attempted, content read not
+  attempted, and classification `METADATA_QUERY_FAILED`. Its one
+  `System.IO.File.GetAttributes` call began at
+  `2026-10-18T13:16:34.7445499+00:00` and returned terminal at
+  `2026-10-18T13:16:34.7636796+00:00` with outer
+  `System.Management.Automation.MethodInvocationException`, outer HRESULT
+  `-2146233087`, inner `System.UnauthorizedAccessException`, inner HRESULT
+  `-2147024891`, and exact inner message
+  `Access to the path 'C:\Users\Michael\AppData\Local\Programs\Python\Python312\python.exe' is denied.`
+- Exact stdout was 3,588 bytes at SHA-256
+  `3536D92DA0AA4A674462FF6CF0A8199F4AD41C3F2B2A5CB3A030FA7BC682C928`.
+  Its complete raw Base64 is:
+
+  ```text
+  eyJzY2hlbWEiOiJtcmllLmJhc2VfcnVudGltZV9yZWFkX2RpYWdub3N0aWMudjEiLCJtb2RlIjoiQVVUSE9SSVpFRF9RVUVSWSIsInRhcmdldFBhdGgiOiJDOlxcVXNlcnNcXE1pY2hhZWxcXEFwcERhdGFcXExvY2FsXFxQcm9ncmFtc1xcUHl0aG9uXFxQeXRob24zMTJcXHB5dGhvbi5leGUiLCJpbnB1dFJvb3QiOiJDOlxcVXNlcnNcXE1pY2hhZWxcXEFwcERhdGFcXExvY2FsXFxQcm9ncmFtc1xcUHl0aG9uXFxQeXRob24zMTIiLCJndWFyZEFjY2VwdGVkIjp0cnVlLCJtZXRhZGF0YVF1ZXJ5QXR0ZW1wdGVkIjp0cnVlLCJjb250ZW50UmVhZEF0dGVtcHRlZCI6ZmFsc2UsImJlZm9yZUd1YXJkVXRjIjoiMjAyNi0xMC0xOFQxMzoxNjozNC42ODkwODk2KzAwOjAwIiwiYXV0aG9yaXplZElucHV0Um9vdCI6IkM6XFxVc2Vyc1xcTWljaGFlbFxcQXBwRGF0YVxcTG9jYWxcXFByb2dyYW1zXFxQeXRob25cXFB5dGhvbjMxMiIsImF1dGhvcml6ZWRUYXJnZXRQYXRoIjoiQzpcXFVzZXJzXFxNaWNoYWVsXFxBcHBEYXRhXFxMb2NhbFxcUHJvZ3JhbXNcXFB5dGhvblxcUHl0aG9uMzEyXFxweXRob24uZXhlIiwiYmVmb3JlTWV0YWRhdGFVdGMiOiIyMDI2LTEwLTE4VDEzOjE2OjM0Ljc0NDU0OTkrMDA6MDAiLCJjbGFzc2lmaWNhdGlvbiI6Ik1FVEFEQVRBX1FVRVJZX0ZBSUxFRCIsImVycm9yIjp7ImV4Y2VwdGlvblR5cGUiOiJTeXN0ZW0uTWFuYWdlbWVudC5BdXRvbWF0aW9uLk1ldGhvZEludm9jYXRpb25FeGNlcHRpb24iLCJoUmVzdWx0IjotMjE0NjIzMzA4NywibWVzc2FnZSI6IkV4Y2VwdGlvbiBjYWxsaW5nIFwiR2V0QXR0cmlidXRlc1wiIHdpdGggXCIxXCIgYXJndW1lbnQocyk6IFwiQWNjZXNzIHRvIHRoZSBwYXRoIFx1MDAyN0M6XFxVc2Vyc1xcTWljaGFlbFxcQXBwRGF0YVxcTG9jYWxcXFByb2dyYW1zXFxQeXRob25cXFB5dGhvbjMxMlxccHl0aG9uLmV4ZVx1MDAyNyBpcyBkZW5pZWQuXCIiLCJtZXNzYWdlVXRmOEJhc2U2NCI6IlJYaGpaWEIwYVc5dUlHTmhiR3hwYm1jZ0lrZGxkRUYwZEhKcFluVjBaWE1pSUhkcGRHZ2dJakVpSUdGeVozVnRaVzUwS0hNcE9pQWlRV05qWlhOeklIUnZJSFJvWlNCd1lYUm9JQ2RET2x4VmMyVnljMXhOYVdOb1lXVnNYRUZ3Y0VSaGRHRmNURzlqWVd4Y1VISnZaM0poYlhOY1VIbDBhRzl1WEZCNWRHaHZiak14TWx4d2VYUm9iMjR1WlhobEp5QnBjeUJrWlc1cFpXUXVJZz09IiwiZXhjZXB0aW9uVGV4dFV0ZjhCYXNlNjQiOiJVM2x6ZEdWdExrMWhibUZuWlcxbGJuUXVRWFYwYjIxaGRHbHZiaTVOWlhSb2IyUkpiblp2WTJGMGFXOXVSWGhqWlhCMGFXOXVPaUJGZUdObGNIUnBiMjRnWTJGc2JHbHVaeUFpUjJWMFFYUjBjbWxpZFhSbGN5SWdkMmwwYUNBaU1TSWdZWEpuZFcxbGJuUW9jeWs2SUNKQlkyTmxjM01nZEc4Z2RHaGxJSEJoZEdnZ0owTTZYRlZ6WlhKelhFMXBZMmhoWld4Y1FYQndSR0YwWVZ4TWIyTmhiRnhRY205bmNtRnRjMXhRZVhSb2IyNWNVSGwwYUc5dU16RXlYSEI1ZEdodmJpNWxlR1VuSUdseklHUmxibWxsWkM0aUlDMHRMVDRnVTNsemRHVnRMbFZ1WVhWMGFHOXlhWHBsWkVGalkyVnpjMFY0WTJWd2RHbHZiam9nUVdOalpYTnpJSFJ2SUhSb1pTQndZWFJvSUNkRE9seFZjMlZ5YzF4TmFXTm9ZV1ZzWEVGd2NFUmhkR0ZjVEc5allXeGNVSEp2WjNKaGJYTmNVSGwwYUc5dVhGQjVkR2h2YmpNeE1seHdlWFJvYjI0dVpYaGxKeUJwY3lCa1pXNXBaV1F1RFFvZ0lDQmhkQ0JUZVhOMFpXMHVTVTh1WDE5RmNuSnZjaTVYYVc1SlQwVnljbTl5S0VsdWRETXlJR1Z5Y205eVEyOWtaU3dnVTNSeWFXNW5JRzFoZVdKbFJuVnNiRkJoZEdncERRb2dJQ0JoZENCVGVYTjBaVzB1U1U4dVJtbHNaUzVIWlhSQmRIUnlhV0oxZEdWektGTjBjbWx1WnlCd1lYUm9LUTBLSUNBZ1lYUWdRMkZzYkZOcGRHVXVWR0Z5WjJWMEtFTnNiM04xY21VZ0xDQkRZV3hzVTJsMFpTQXNJRlI1Y0dVZ0xDQlBZbXBsWTNRZ0tRMEtJQ0FnTFMwdElFVnVaQ0J2WmlCcGJtNWxjaUJsZUdObGNIUnBiMjRnYzNSaFkyc2dkSEpoWTJVZ0xTMHREUW9nSUNCaGRDQlRlWE4wWlcwdVRXRnVZV2RsYldWdWRDNUJkWFJ2YldGMGFXOXVMa1Y0WTJWd2RHbHZia2hoYm1Sc2FXNW5UM0J6TGtOb1pXTnJRV04wYVc5dVVISmxabVZ5Wlc1alpTaEdkVzVqZEdsdmJrTnZiblJsZUhRZ1puVnVZME52Ym5SbGVIUXNJRVY0WTJWd2RHbHZiaUJsZUdObGNIUnBiMjRwRFFvZ0lDQmhkQ0JUZVhOMFpXMHVUV0Z1WVdkbGJXVnVkQzVCZFhSdmJXRjBhVzl1TGtsdWRHVnljSEpsZEdWeUxrRmpkR2x2YmtOaGJHeEpibk4wY25WamRHbHZibUF5TGxKMWJpaEpiblJsY25CeVpYUmxaRVp5WVcxbElHWnlZVzFsS1EwS0lDQWdZWFFnVTNsemRHVnRMazFoYm1GblpXMWxiblF1UVhWMGIyMWhkR2x2Ymk1SmJuUmxjbkJ5WlhSbGNpNUZiblJsY2xSeWVVTmhkR05vUm1sdVlXeHNlVWx1YzNSeWRXTjBhVzl1TGxKMWJpaEpiblJsY25CeVpYUmxaRVp5WVcxbElHWnlZVzFsS1EwS0lDQWdZWFFnVTNsemRHVnRMazFoYm1GblpXMWxiblF1UVhWMGIyMWhkR2x2Ymk1SmJuUmxjbkJ5WlhSbGNpNUZiblJsY2xSeWVVTmhkR05vUm1sdVlXeHNlVWx1YzNSeWRXTjBhVzl1TGxKMWJpaEpiblJsY25CeVpYUmxaRVp5WVcxbElHWnlZVzFsS1E9PSIsImhhc0lubmVyRXhjZXB0aW9uIjp0cnVlLCJpbm5lckV4Y2VwdGlvblR5cGUiOiJTeXN0ZW0uVW5hdXRob3JpemVkQWNjZXNzRXhjZXB0aW9uIiwiaW5uZXJIUmVzdWx0IjotMjE0NzAyNDg5MSwiaW5uZXJNZXNzYWdlIjoiQWNjZXNzIHRvIHRoZSBwYXRoIFx1MDAyN0M6XFxVc2Vyc1xcTWljaGFlbFxcQXBwRGF0YVxcTG9jYWxcXFByb2dyYW1zXFxQeXRob25cXFB5dGhvbjMxMlxccHl0aG9uLmV4ZVx1MDAyNyBpcyBkZW5pZWQuIiwiaW5uZXJNZXNzYWdlVXRmOEJhc2U2NCI6IlFXTmpaWE56SUhSdklIUm9aU0J3WVhSb0lDZERPbHhWYzJWeWMxeE5hV05vWVdWc1hFRndjRVJoZEdGY1RHOWpZV3hjVUhKdlozSmhiWE5jVUhsMGFHOXVYRkI1ZEdodmJqTXhNbHh3ZVhSb2IyNHVaWGhsSnlCcGN5QmtaVzVwWldRdSIsImlubmVyRXhjZXB0aW9uVGV4dFV0ZjhCYXNlNjQiOiJVM2x6ZEdWdExsVnVZWFYwYUc5eWFYcGxaRUZqWTJWemMwVjRZMlZ3ZEdsdmJqb2dRV05qWlhOeklIUnZJSFJvWlNCd1lYUm9JQ2RET2x4VmMyVnljMXhOYVdOb1lXVnNYRUZ3Y0VSaGRHRmNURzlqWVd4Y1VISnZaM0poYlhOY1VIbDBhRzl1WEZCNWRHaHZiak14TWx4d2VYUm9iMjR1WlhobEp5QnBjeUJrWlc1cFpXUXVEUW9nSUNCaGRDQlRlWE4wWlcwdVNVOHVYMTlGY25KdmNpNVhhVzVKVDBWeWNtOXlLRWx1ZERNeUlHVnljbTl5UTI5a1pTd2dVM1J5YVc1bklHMWhlV0psUm5Wc2JGQmhkR2dwRFFvZ0lDQmhkQ0JUZVhOMFpXMHVTVTh1Um1sc1pTNUhaWFJCZEhSeWFXSjFkR1Z6S0ZOMGNtbHVaeUJ3WVhSb0tRMEtJQ0FnWVhRZ1EyRnNiRk5wZEdVdVZHRnlaMlYwS0VOc2IzTjFjbVVnTENCRFlXeHNVMmwwWlNBc0lGUjVjR1VnTENCUFltcGxZM1FnS1E9PSJ9LCJ0ZXJtaW5hbFV0YyI6IjIwMjYtMTAtMThUMTM6MTY6MzQuNzYzNjc5NiswMDowMCIsImF1dGhvcml0eURpc3Bvc2l0aW9uIjoiQ0FMTEVSX0dPVkVSTkVEX1RJRVJfMV9ESVNQT1NJVElPTl9SRVFVSVJFRCJ9
+  ```
+
+- Exact stderr was zero bytes at SHA-256
+  `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855`
+  and Base64 ``. No metadata was returned, the direct-regular-file predicate
+  was not established, no `File.ReadAllBytes` call occurred, and the target
+  was not executed.
+- The first and only outside-root metadata call consumed and closed the Tier 1
+  authority. The terminal lifecycle is `METADATA_QUERY_FAILED /
+  UNAUTHORIZED_ACCESS / NO_METADATA_RETURNED / NO_CONTENT_READ /
+  TIER_1_AUTHORITY_CONSUMED_AND_CLOSED / NO_RUNTIME_EXECUTION / NO_REPAIR /
+  NO_RETRY`. There is no retry, escalation, alternate API/path, execution,
+  repair, Candidate 79 action, or other Tier 1 authority.
+- Root-confined postflight at `2026-10-18T13:16:54.031Z` found authorization
+  HEAD/tree unchanged, tracked Git clean, the tool and authorization record
+  exact, and all nine frozen Candidate 78 files unchanged. No test, Doctor,
+  gate, candidate behavior, network/source, protected-data, `M:`, environment
+  or dependency change, elevation, host-security operation, or other external
+  action occurred.
+- The exact terminal outcome record is 15,532 bytes at SHA-256
+  `2AA730D54372ACE341CB1B28C8E396A61F13BA742BD6A164416AEFF3BF26BFB2`.
+  Exactly four outcome-recording paths change: `docs/CURRENT_PHASE.md`,
+  `docs/PROJECT_MEMORY.md`, new
+  `docs/manifests/ir_s1_base_runtime_read_diagnostic_same_entry_outcome.md`,
+  and this append-only timeline. After static verification and one
+  documentation commit, the action stops.
