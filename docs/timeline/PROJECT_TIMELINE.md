@@ -9626,3 +9626,125 @@ This file is append-only after its initial creation. Future entries may add veri
   no-outside-contact disposition must be captured. Fresh independent evidence
   review and project-local outcome recording must follow, then this action
   stops before any Tier 1 proposal or request.
+
+## October 17, 2026 — Same-entry Rule 2 rehearsal completed and approved
+
+- The complete preparation timeline prefix is preserved exactly at 786,631
+  bytes and SHA-256
+  `259DAC8A6D411722645295CA3DBCE08A4778FCA962966089B3131AF17ED712B8`.
+  Clean preparation commit
+  `4ef81f92e5a1670854fb984881137a555e392861`, sole parent
+  `10f3d615a5b1b21d894daab9e3f351ecc2a37a55`, and tree
+  `597b7f7455c185dd493198410b1a325aecd9abdc` changed exactly the
+  Rule 4-compliant four preparation paths and were clean before the fixture
+  was created.
+- The committed entry point
+  `scripts/invoke_base_runtime_read_diagnostic.ps1` is 10,054 bytes at
+  SHA-256
+  `6E167A780E307ABB9ED03F013EFEA8E369BA49B32AFB795B42886825649A9DFC`
+  and Git blob `b25b971646e18f352e8b1a4e734be3736e28ed40`. Committed and
+  worktree bytes matched before and after the rehearsal.
+- Windows PowerShell `5.1.26100.9711` Desktop, CLR
+  `4.0.30319.42000`, executed the exact committed `-File` entry point.
+  The working directory for every case was
+  `C:\Projects\Market Rotation Intelligence Engine`. The fixture root was
+  `C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic`.
+  Direct Node `lstat`/realpath and .NET `File.GetAttributes` preflight
+  proved that the project root, `reports`, `reports\rehearsals`, fixture
+  root, regular fixture, directory target, and sentinel were direct in-root
+  objects with no symbolic-link or reparse-point flag.
+- The regular fixture was exactly 56 bytes at SHA-256
+  `4CE0E4BFEBD73E1304EAD4BC5D508CF75D524DED3FEAB168C1BC1E395831D814`
+  and Base64
+  `TVJJRSBiYXNlLXJ1bnRpbWUgcmVhZCBkaWFnbm9zdGljIHJlaGVhcnNhbCBmaXh0dXJlIHYxLgo=`.
+  The directory sentinel was exactly 57 bytes at SHA-256
+  `F3DAB66B81E7B07751E3CAACAC2B9C4908BCBB897D5F498E43C5664DF3CE84F1`
+  and Base64
+  `TVJJRSBiYXNlLXJ1bnRpbWUgcmVhZCBkaWFnbm9zdGljIGRpcmVjdG9yeSBzZW50aW5lbCB2MS4K`.
+  The absent target was `ENOENT` before execution.
+- Regular case exact command:
+
+  ```text
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projects\Market Rotation Intelligence Engine\scripts\invoke_base_runtime_read_diagnostic.ps1" -Mode REHEARSAL -TargetPath "C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic\regular-fixture.txt" -InputRoot "C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic"
+  ```
+
+  It dispatched at `2026-10-18T00:06:13.001Z` and terminated at
+  `2026-10-18T00:06:13.581Z` after 580 ms with PID 33296, exit 0, no
+  signal, and no spawn error. Its exact 1082-byte stdout has SHA-256
+  `31979723B3EE381A0E46504B6B7114858F0E8C67313B75FFCA48FB535F7F3A64`; raw stdout Base64 is:
+
+  ```text
+  eyJzY2hlbWEiOiJtcmllLmJhc2VfcnVudGltZV9yZWFkX2RpYWdub3N0aWMudjEiLCJtb2RlIjoiUkVIRUFSU0FMIiwidGFyZ2V0UGF0aCI6IkM6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmVcXHJlcG9ydHNcXHJlaGVhcnNhbHNcXGJhc2UtcnVudGltZS1yZWFkLWRpYWdub3N0aWNcXHJlZ3VsYXItZml4dHVyZS50eHQiLCJpbnB1dFJvb3QiOiJDOlxcUHJvamVjdHNcXE1hcmtldCBSb3RhdGlvbiBJbnRlbGxpZ2VuY2UgRW5naW5lXFxyZXBvcnRzXFxyZWhlYXJzYWxzXFxiYXNlLXJ1bnRpbWUtcmVhZC1kaWFnbm9zdGljIiwiZ3VhcmRBY2NlcHRlZCI6dHJ1ZSwibWV0YWRhdGFRdWVyeUF0dGVtcHRlZCI6dHJ1ZSwiY29udGVudFJlYWRBdHRlbXB0ZWQiOnRydWUsImJlZm9yZUd1YXJkVXRjIjoiMjAyNi0xMC0xOFQwMDowNjoxMy4yNjcwNzcxKzAwOjAwIiwiZXhwZWN0ZWRSZWhlYXJzYWxSb290IjoiQzpcXFByb2plY3RzXFxNYXJrZXQgUm90YXRpb24gSW50ZWxsaWdlbmNlIEVuZ2luZVxccmVwb3J0c1xccmVoZWFyc2Fsc1xcYmFzZS1ydW50aW1lLXJlYWQtZGlhZ25vc3RpYyIsImJlZm9yZU1ldGFkYXRhVXRjIjoiMjAyNi0xMC0xOFQwMDowNjoxMy4zMTQ1MzEyKzAwOjAwIiwibWV0YWRhdGEiOnsiYXR0cmlidXRlc1ZhbHVlIjozMiwiYXR0cmlidXRlc1RleHQiOiJBcmNoaXZlIiwiaXNEaXJlY3RvcnkiOmZhbHNlLCJpc1JlcGFyc2VQb2ludCI6ZmFsc2UsImlzRGV2aWNlIjpmYWxzZX0sImJlZm9yZUNvbnRlbnRSZWFkVXRjIjoiMjAyNi0xMC0xOFQwMDowNjoxMy4zMzAyNDQxKzAwOjAwIiwiY2xhc3NpZmljYXRpb24iOiJUQVJHRVRfRElSRUNUX1JFR1VMQVJfRklMRV9SRUFEIiwiY29udGVudEJ5dGVzIjo1NiwiY29udGVudFNoYTI1NiI6IjRDRTBFNEJGRUJENzNFMTMwNEVBRDRCQzVENTA4Q0Y3NUQ1MjRERUQzRkVBQjE2OEMxQkMxRTM5NTgzMUQ4MTQiLCJ0ZXJtaW5hbFV0YyI6IjIwMjYtMTAtMThUMDA6MDY6MTMuMzQ2MjQ4NSswMDowMCIsImF1dGhvcml0eURpc3Bvc2l0aW9uIjoiTk9fVElFUl8xX0FVVEhPUklUWV9HUkFOVEVEX09SX0NPTlNVTUVEIn0=
+  ```
+
+  Stderr was exactly zero bytes / SHA-256
+  `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855` / Base64 ``.
+  Parsed JSON is schema `mrie.base_runtime_read_diagnostic.v1`, mode
+  `REHEARSAL`, guard accepted, metadata attempted, content attempted,
+  classification `TARGET_DIRECT_REGULAR_FILE_READ`, and exact returned
+  content 56 bytes / SHA-256
+  `4CE0E4BFEBD73E1304EAD4BC5D508CF75D524DED3FEAB168C1BC1E395831D814`.
+- Absent case exact command:
+
+  ```text
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projects\Market Rotation Intelligence Engine\scripts\invoke_base_runtime_read_diagnostic.ps1" -Mode REHEARSAL -TargetPath "C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic\absent-fixture.txt" -InputRoot "C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic"
+  ```
+
+  It dispatched at `2026-10-18T00:06:13.582Z` and terminated at
+  `2026-10-18T00:06:14.188Z` after 606 ms with PID 31328, exit 0, no
+  signal, and no spawn error. Its exact 4070-byte stdout has SHA-256
+  `0A3F8889B2239DB0A3C881E09D20D1C468C4C1CDFE587B9C578099D552508F0E`; raw stdout Base64 is:
+
+  ```text
+  eyJzY2hlbWEiOiJtcmllLmJhc2VfcnVudGltZV9yZWFkX2RpYWdub3N0aWMudjEiLCJtb2RlIjoiUkVIRUFSU0FMIiwidGFyZ2V0UGF0aCI6IkM6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmVcXHJlcG9ydHNcXHJlaGVhcnNhbHNcXGJhc2UtcnVudGltZS1yZWFkLWRpYWdub3N0aWNcXGFic2VudC1maXh0dXJlLnR4dCIsImlucHV0Um9vdCI6IkM6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmVcXHJlcG9ydHNcXHJlaGVhcnNhbHNcXGJhc2UtcnVudGltZS1yZWFkLWRpYWdub3N0aWMiLCJndWFyZEFjY2VwdGVkIjp0cnVlLCJtZXRhZGF0YVF1ZXJ5QXR0ZW1wdGVkIjp0cnVlLCJjb250ZW50UmVhZEF0dGVtcHRlZCI6ZmFsc2UsImJlZm9yZUd1YXJkVXRjIjoiMjAyNi0xMC0xOFQwMDowNjoxMy44Mzc5NTcxKzAwOjAwIiwiZXhwZWN0ZWRSZWhlYXJzYWxSb290IjoiQzpcXFByb2plY3RzXFxNYXJrZXQgUm90YXRpb24gSW50ZWxsaWdlbmNlIEVuZ2luZVxccmVwb3J0c1xccmVoZWFyc2Fsc1xcYmFzZS1ydW50aW1lLXJlYWQtZGlhZ25vc3RpYyIsImJlZm9yZU1ldGFkYXRhVXRjIjoiMjAyNi0xMC0xOFQwMDowNjoxMy44ODg2Mzk3KzAwOjAwIiwiY2xhc3NpZmljYXRpb24iOiJUQVJHRVRfQUJTRU5UIiwiZXJyb3IiOnsiZXhjZXB0aW9uVHlwZSI6IlN5c3RlbS5NYW5hZ2VtZW50LkF1dG9tYXRpb24uTWV0aG9kSW52b2NhdGlvbkV4Y2VwdGlvbiIsImhSZXN1bHQiOi0yMTQ2MjMzMDg3LCJtZXNzYWdlIjoiRXhjZXB0aW9uIGNhbGxpbmcgXCJHZXRBdHRyaWJ1dGVzXCIgd2l0aCBcIjFcIiBhcmd1bWVudChzKTogXCJDb3VsZCBub3QgZmluZCBmaWxlIFx1MDAyN0M6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmVcXHJlcG9ydHNcXHJlaGVhcnNhbHNcXGJhc2UtcnVudGltZS1yZWFkLWRpYWdub3N0aWNcXGFic2VudC1maXh0dXJlLnR4dFx1MDAyNy5cIiIsIm1lc3NhZ2VVdGY4QmFzZTY0IjoiUlhoalpYQjBhVzl1SUdOaGJHeHBibWNnSWtkbGRFRjBkSEpwWW5WMFpYTWlJSGRwZEdnZ0lqRWlJR0Z5WjNWdFpXNTBLSE1wT2lBaVEyOTFiR1FnYm05MElHWnBibVFnWm1sc1pTQW5RenBjVUhKdmFtVmpkSE5jVFdGeWEyVjBJRkp2ZEdGMGFXOXVJRWx1ZEdWc2JHbG5aVzVqWlNCRmJtZHBibVZjY21Wd2IzSjBjMXh5WldobFlYSnpZV3h6WEdKaGMyVXRjblZ1ZEdsdFpTMXlaV0ZrTFdScFlXZHViM04wYVdOY1lXSnpaVzUwTFdacGVIUjFjbVV1ZEhoMEp5NGkiLCJleGNlcHRpb25UZXh0VXRmOEJhc2U2NCI6IlUzbHpkR1Z0TGsxaGJtRm5aVzFsYm5RdVFYVjBiMjFoZEdsdmJpNU5aWFJvYjJSSmJuWnZZMkYwYVc5dVJYaGpaWEIwYVc5dU9pQkZlR05sY0hScGIyNGdZMkZzYkdsdVp5QWlSMlYwUVhSMGNtbGlkWFJsY3lJZ2QybDBhQ0FpTVNJZ1lYSm5kVzFsYm5Rb2N5azZJQ0pEYjNWc1pDQnViM1FnWm1sdVpDQm1hV3hsSUNkRE9seFFjbTlxWldOMGMxeE5ZWEpyWlhRZ1VtOTBZWFJwYjI0Z1NXNTBaV3hzYVdkbGJtTmxJRVZ1WjJsdVpWeHlaWEJ2Y25SelhISmxhR1ZoY25OaGJITmNZbUZ6WlMxeWRXNTBhVzFsTFhKbFlXUXRaR2xoWjI1dmMzUnBZMXhoWW5ObGJuUXRabWw0ZEhWeVpTNTBlSFFuTGlJZ0xTMHRQaUJUZVhOMFpXMHVTVTh1Um1sc1pVNXZkRVp2ZFc1a1JYaGpaWEIwYVc5dU9pQkRiM1ZzWkNCdWIzUWdabWx1WkNCbWFXeGxJQ2RET2x4UWNtOXFaV04wYzF4TllYSnJaWFFnVW05MFlYUnBiMjRnU1c1MFpXeHNhV2RsYm1ObElFVnVaMmx1WlZ4eVpYQnZjblJ6WEhKbGFHVmhjbk5oYkhOY1ltRnpaUzF5ZFc1MGFXMWxMWEpsWVdRdFpHbGhaMjV2YzNScFkxeGhZbk5sYm5RdFptbDRkSFZ5WlM1MGVIUW5MZzBLSUNBZ1lYUWdVM2x6ZEdWdExrbFBMbDlmUlhKeWIzSXVWMmx1U1U5RmNuSnZjaWhKYm5Rek1pQmxjbkp2Y2tOdlpHVXNJRk4wY21sdVp5QnRZWGxpWlVaMWJHeFFZWFJvS1EwS0lDQWdZWFFnVTNsemRHVnRMa2xQTGtacGJHVXVSMlYwUVhSMGNtbGlkWFJsY3loVGRISnBibWNnY0dGMGFDa05DaUFnSUdGMElFTmhiR3hUYVhSbExsUmhjbWRsZENoRGJHOXpkWEpsSUN3Z1EyRnNiRk5wZEdVZ0xDQlVlWEJsSUN3Z1QySnFaV04wSUNrTkNpQWdJQzB0TFNCRmJtUWdiMllnYVc1dVpYSWdaWGhqWlhCMGFXOXVJSE4wWVdOcklIUnlZV05sSUMwdExRMEtJQ0FnWVhRZ1UzbHpkR1Z0TGsxaGJtRm5aVzFsYm5RdVFYVjBiMjFoZEdsdmJpNUZlR05sY0hScGIyNUlZVzVrYkdsdVowOXdjeTVEYUdWamEwRmpkR2x2YmxCeVpXWmxjbVZ1WTJVb1JuVnVZM1JwYjI1RGIyNTBaWGgwSUdaMWJtTkRiMjUwWlhoMExDQkZlR05sY0hScGIyNGdaWGhqWlhCMGFXOXVLUTBLSUNBZ1lYUWdVM2x6ZEdWdExrMWhibUZuWlcxbGJuUXVRWFYwYjIxaGRHbHZiaTVKYm5SbGNuQnlaWFJsY2k1QlkzUnBiMjVEWVd4c1NXNXpkSEoxWTNScGIyNWdNaTVTZFc0b1NXNTBaWEp3Y21WMFpXUkdjbUZ0WlNCbWNtRnRaU2tOQ2lBZ0lHRjBJRk41YzNSbGJTNU5ZVzVoWjJWdFpXNTBMa0YxZEc5dFlYUnBiMjR1U1c1MFpYSndjbVYwWlhJdVJXNTBaWEpVY25sRFlYUmphRVpwYm1Gc2JIbEpibk4wY25WamRHbHZiaTVTZFc0b1NXNTBaWEp3Y21WMFpXUkdjbUZ0WlNCbWNtRnRaU2tOQ2lBZ0lHRjBJRk41YzNSbGJTNU5ZVzVoWjJWdFpXNTBMa0YxZEc5dFlYUnBiMjR1U1c1MFpYSndjbVYwWlhJdVJXNTBaWEpVY25sRFlYUmphRVpwYm1Gc2JIbEpibk4wY25WamRHbHZiaTVTZFc0b1NXNTBaWEp3Y21WMFpXUkdjbUZ0WlNCbWNtRnRaU2s9IiwiaGFzSW5uZXJFeGNlcHRpb24iOnRydWUsImlubmVyRXhjZXB0aW9uVHlwZSI6IlN5c3RlbS5JTy5GaWxlTm90Rm91bmRFeGNlcHRpb24iLCJpbm5lckhSZXN1bHQiOi0yMTQ3MDI0ODk0LCJpbm5lck1lc3NhZ2UiOiJDb3VsZCBub3QgZmluZCBmaWxlIFx1MDAyN0M6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmVcXHJlcG9ydHNcXHJlaGVhcnNhbHNcXGJhc2UtcnVudGltZS1yZWFkLWRpYWdub3N0aWNcXGFic2VudC1maXh0dXJlLnR4dFx1MDAyNy4iLCJpbm5lck1lc3NhZ2VVdGY4QmFzZTY0IjoiUTI5MWJHUWdibTkwSUdacGJtUWdabWxzWlNBblF6cGNVSEp2YW1WamRITmNUV0Z5YTJWMElGSnZkR0YwYVc5dUlFbHVkR1ZzYkdsblpXNWpaU0JGYm1kcGJtVmNjbVZ3YjNKMGMxeHlaV2hsWVhKellXeHpYR0poYzJVdGNuVnVkR2x0WlMxeVpXRmtMV1JwWVdkdWIzTjBhV05jWVdKelpXNTBMV1pwZUhSMWNtVXVkSGgwSnk0PSIsImlubmVyRXhjZXB0aW9uVGV4dFV0ZjhCYXNlNjQiOiJVM2x6ZEdWdExrbFBMa1pwYkdWT2IzUkdiM1Z1WkVWNFkyVndkR2x2YmpvZ1EyOTFiR1FnYm05MElHWnBibVFnWm1sc1pTQW5RenBjVUhKdmFtVmpkSE5jVFdGeWEyVjBJRkp2ZEdGMGFXOXVJRWx1ZEdWc2JHbG5aVzVqWlNCRmJtZHBibVZjY21Wd2IzSjBjMXh5WldobFlYSnpZV3h6WEdKaGMyVXRjblZ1ZEdsdFpTMXlaV0ZrTFdScFlXZHViM04wYVdOY1lXSnpaVzUwTFdacGVIUjFjbVV1ZEhoMEp5NE5Da1pwYkdVZ2JtRnRaVG9nSjBNNlhGQnliMnBsWTNSelhFMWhjbXRsZENCU2IzUmhkR2x2YmlCSmJuUmxiR3hwWjJWdVkyVWdSVzVuYVc1bFhISmxjRzl5ZEhOY2NtVm9aV0Z5YzJGc2MxeGlZWE5sTFhKMWJuUnBiV1V0Y21WaFpDMWthV0ZuYm05emRHbGpYR0ZpYzJWdWRDMW1hWGgwZFhKbExuUjRkQ2NOQ2lBZ0lHRjBJRk41YzNSbGJTNUpUeTVmWDBWeWNtOXlMbGRwYmtsUFJYSnliM0lvU1c1ME16SWdaWEp5YjNKRGIyUmxMQ0JUZEhKcGJtY2diV0Y1WW1WR2RXeHNVR0YwYUNrTkNpQWdJR0YwSUZONWMzUmxiUzVKVHk1R2FXeGxMa2RsZEVGMGRISnBZblYwWlhNb1UzUnlhVzVuSUhCaGRHZ3BEUW9nSUNCaGRDQkRZV3hzVTJsMFpTNVVZWEpuWlhRb1EyeHZjM1Z5WlNBc0lFTmhiR3hUYVhSbElDd2dWSGx3WlNBc0lFOWlhbVZqZENBcCJ9LCJ0ZXJtaW5hbFV0YyI6IjIwMjYtMTAtMThUMDA6MDY6MTMuOTM4MTM1MSswMDowMCIsImF1dGhvcml0eURpc3Bvc2l0aW9uIjoiTk9fVElFUl8xX0FVVEhPUklUWV9HUkFOVEVEX09SX0NPTlNVTUVEIn0=
+  ```
+
+  Stderr was exactly zero bytes / SHA-256
+  `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855` / Base64 ``.
+  Parsed JSON records guard accepted, metadata attempted, no content-read
+  attempt, classification `TARGET_ABSENT`, outer
+  `System.Management.Automation.MethodInvocationException`, inner
+  `System.IO.FileNotFoundException`, and complete message/exception Base64.
+- Directory case exact command:
+
+  ```text
+  powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projects\Market Rotation Intelligence Engine\scripts\invoke_base_runtime_read_diagnostic.ps1" -Mode REHEARSAL -TargetPath "C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic\directory-target" -InputRoot "C:\Projects\Market Rotation Intelligence Engine\reports\rehearsals\base-runtime-read-diagnostic"
+  ```
+
+  It dispatched at `2026-10-18T00:06:14.188Z` and terminated at
+  `2026-10-18T00:06:14.727Z` after 539 ms with PID 11188, exit 0, no
+  signal, and no spawn error. Its exact 920-byte stdout has SHA-256
+  `34540A2AE606E88CADEE0B542CCF69EB02D76D1CF849F3BBDB15D7FBDB0F07C4`; raw stdout Base64 is:
+
+  ```text
+  eyJzY2hlbWEiOiJtcmllLmJhc2VfcnVudGltZV9yZWFkX2RpYWdub3N0aWMudjEiLCJtb2RlIjoiUkVIRUFSU0FMIiwidGFyZ2V0UGF0aCI6IkM6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmVcXHJlcG9ydHNcXHJlaGVhcnNhbHNcXGJhc2UtcnVudGltZS1yZWFkLWRpYWdub3N0aWNcXGRpcmVjdG9yeS10YXJnZXQiLCJpbnB1dFJvb3QiOiJDOlxcUHJvamVjdHNcXE1hcmtldCBSb3RhdGlvbiBJbnRlbGxpZ2VuY2UgRW5naW5lXFxyZXBvcnRzXFxyZWhlYXJzYWxzXFxiYXNlLXJ1bnRpbWUtcmVhZC1kaWFnbm9zdGljIiwiZ3VhcmRBY2NlcHRlZCI6dHJ1ZSwibWV0YWRhdGFRdWVyeUF0dGVtcHRlZCI6dHJ1ZSwiY29udGVudFJlYWRBdHRlbXB0ZWQiOmZhbHNlLCJiZWZvcmVHdWFyZFV0YyI6IjIwMjYtMTAtMThUMDA6MDY6MTQuNDI1NDg4OCswMDowMCIsImV4cGVjdGVkUmVoZWFyc2FsUm9vdCI6IkM6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmVcXHJlcG9ydHNcXHJlaGVhcnNhbHNcXGJhc2UtcnVudGltZS1yZWFkLWRpYWdub3N0aWMiLCJiZWZvcmVNZXRhZGF0YVV0YyI6IjIwMjYtMTAtMThUMDA6MDY6MTQuNDczMjU0NSswMDowMCIsIm1ldGFkYXRhIjp7ImF0dHJpYnV0ZXNWYWx1ZSI6MTYsImF0dHJpYnV0ZXNUZXh0IjoiRGlyZWN0b3J5IiwiaXNEaXJlY3RvcnkiOnRydWUsImlzUmVwYXJzZVBvaW50IjpmYWxzZSwiaXNEZXZpY2UiOmZhbHNlfSwiY2xhc3NpZmljYXRpb24iOiJUQVJHRVRfTk9UX0RJUkVDVF9SRUdVTEFSX0ZJTEUiLCJ0ZXJtaW5hbFV0YyI6IjIwMjYtMTAtMThUMDA6MDY6MTQuNDg5MzQ2NiswMDowMCIsImF1dGhvcml0eURpc3Bvc2l0aW9uIjoiTk9fVElFUl8xX0FVVEhPUklUWV9HUkFOVEVEX09SX0NPTlNVTUVEIn0=
+  ```
+
+  Stderr was exactly zero bytes / SHA-256
+  `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855` / Base64 ``.
+  Parsed JSON records guard accepted, metadata attempted, no content-read
+  attempt, Directory metadata with no reparse/device flag, and classification
+  `TARGET_NOT_DIRECT_REGULAR_FILE`.
+- Postflight revalidated identical tool, regular-fixture, sentinel, and .NET
+  attribute evidence; the absent target remained `ENOENT`; tracked
+  Git remained clean on the same commit and tree. All recorded timestamps and
+  durations were chronologically consistent.
+- The complete ignored captured evidence is exactly 40,064 bytes at SHA-256
+  `4ED30120381BADFB72447DDFD208746474E0062EB9773CD9542517EBDFA9AFAA`.
+  Three fresh independent read-only exact-byte evidence reviews independently
+  decoded and hashed every raw stream, reconciled every parsed result and
+  fixture/preflight/postflight identity, and each returned
+  `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`.
+- Operating Model Rule 2 is satisfied for this exact immutable `-File` entry
+  point. Any tool-byte change invalidates the conclusion and requires a new
+  complete matrix. All three invocations used `REHEARSAL`;
+  `AUTHORIZED_QUERY` invocations were zero. Outside-root target contacts,
+  target executions, repairs, and Tier 1 authority grants or consumption were
+  all zero. This prerequisite does not grant live authority.
+- Operating Model Rule 4 prohibits a per-attempt Tier 2/3 manifest. The
+  outcome is recorded through Git and exactly three tracked documentation
+  paths: `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, and this
+  append-only timeline. This documentation commit closes the bounded action
+  after clean verification; stop before any Tier 1 proposal or request. Any
+  later Tier 1 proposal must be separately presented and requires a new user
+  decision.
