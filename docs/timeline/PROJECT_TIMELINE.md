@@ -9869,3 +9869,98 @@ This file is append-only after its initial creation. Future entries may add veri
   `docs/manifests/ir_s1_base_runtime_read_diagnostic_same_entry_outcome.md`,
   and this append-only timeline. After static verification and one
   documentation commit, the action stops.
+
+## 2026-10-18 — Candidate 79 dispatcher frozen after exact project-local rehearsal
+
+- The complete pre-append timeline prefix is preserved exactly at 813,834
+  bytes and SHA-256
+  `1931C383BBA3E95D9EFACBC4A499F960D8BFA0A5EEED6D45DCDB62C752EEE6A8`.
+  Clean baseline commit `9d03981d7c8c10eeb59685b7eff6351031044f10`,
+  sole parent `22f59eda2988cce5130fd8bc2288742b8b6da1a7`, and tree
+  `6c4dce3ef39e890130e8733ed68e9e829d255c31` were reverified before
+  rehearsal. The exact same-entry diagnostic outcome remained 15,532 bytes at
+  SHA-256
+  `2AA730D54372ACE341CB1B28C8E396A61F13BA742BD6A164416AEFF3BF26BFB2`.
+- After the assistant presented one exact bounded Tier 2/3 dispatcher-only
+  preparation, root-local fixture rehearsal, freeze, one evidence commit, and
+  fresh-review action, the user replied exactly `continue`. Rule 8 authorized
+  only that action. It did not authorize tests, Doctor, a project gate,
+  Candidate payload execution, Python, coordinator or broker behavior,
+  network/source access, protected data, `M:`, outside-root target contact,
+  dependency/environment change, elevation, host-security work, irreversible
+  action, acceptance, execution authorization, or Tier 1 activity.
+- The new dispatcher
+  `scripts/invoke_ir_s1_candidate_execution_dispatcher.ps1` is exactly 31,042
+  bytes at SHA-256
+  `0AB4D95B8CCBC70D319E72F4404061EE4AF2FD1070005FE17239511A26F94565`,
+  Git mode `100644`, and blob
+  `5306f079bf613caad7f56e33a1fe72c5b547b52e`. It is ASCII, LF-only,
+  final-LF terminated, and parsed successfully under the exact Windows
+  PowerShell runtime used for rehearsal.
+- The inherited Candidate 78 payload remains byte-identical across all nine
+  files. Its ordered compact manifest remains exactly 1,176 bytes at SHA-256
+  `C869CBF5636786FA15688A48E284A680DE21651021A60EA1C4607E4AF6BF26F6`.
+  Equality is intentional and is not relabeled as a new payload identity. The
+  compact dispatcher/payload composite is exactly 342 bytes at SHA-256
+  `E4BC7E991F8187B5DFF1C383D48FB558A9FD994B6DF61940F25B68AB0373DDAD`.
+- A final read-only pre-rehearsal review of those exact dispatcher bytes
+  returned `APPROVE FOR ROOT-LOCAL REHEARSAL / ZERO PRE-REHEARSAL BLOCKERS`.
+  The fixture and both evidence slots were checked before launch: the exact
+  fixture existed, while `rehearsal-result.json` and
+  `authorized-execution-result.json` were absent.
+- The sole exact outer command was:
+
+      powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Projects\Market Rotation Intelligence Engine\scripts\invoke_ir_s1_candidate_execution_dispatcher.ps1" -Mode REHEARSAL
+
+- The Node-backed wrapper started at `2026-10-18T16:48:51.266Z` with PID
+  `23040` and returned at `2026-10-18T16:48:52.421Z`. It exited 0 with no
+  signal. Outer stderr was empty at SHA-256
+  `E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855`.
+  Outer stdout was exactly 3,167 bytes at SHA-256
+  `459EAA99F74D06AC4498071D0B8DA083DA0F4DB48F8F0B4E5C0FF38826FD709D`
+  and was byte-identical to the create-once ignored rehearsal evidence.
+- The dispatcher recorded schema
+  `mrie.ir_s1_candidate_execution_dispatcher.v1`, classification
+  `REHEARSAL_CAPTURE_COMPLETE`, `guardAccepted=true`, and
+  `rehearsalExact=true`. Direct fixture child PID `28736` deliberately exited
+  23 after 264 milliseconds. Exact child stdout was 156 bytes at SHA-256
+  `CD0192D27586391E65486795692772F638FC03182D7D1EB1E73DD714D3C46B54`;
+  exact child stderr was 43 bytes at SHA-256
+  `2A7D1EF140A85FB6DDCA8308C1ECB0BCE6E42251EF0461B7BB0294B7AC0C0940`.
+  There was no timeout, output-cap event, kill, or capture error, and capture
+  completed. Candidate payload mutation/execution, outside-root candidate
+  target contact, network contact, elevation, and host-security mutation were
+  all false. Authority disposition was
+  `NO_TIER_1_AUTHORITY_GRANTED_OR_CONSUMED`.
+- The exact 390-byte fixture raw Base64 is:
+
+      JEVycm9yQWN0aW9uUHJlZmVyZW5jZSA9ICdTdG9wJwpTZXQtU3RyaWN0TW9kZSAtVmVyc2lvbiBMYXRlc3QKW0NvbnNvbGVdOjpPdXRwdXRFbmNvZGluZyA9IFtTeXN0ZW0uVGV4dC5VVEY4RW5jb2RpbmddOjpuZXcoJGZhbHNlKQpbQ29uc29sZV06Ok91dC5Xcml0ZSgneyJzY2hlbWEiOiJtcmllLmlyX3MxX2NhbmRpZGF0ZV83OV9kaXNwYXRjaGVyX2ZpeHR1cmUudjEiLCJjbGFzc2lmaWNhdGlvbiI6IkZJWFRVUkVfQ09NUExFVEVEIiwic3Rkb3V0TWFya2VyIjoiTVJJRV9DQU5ESURBVEVfNzlfRElTUEFUQ0hFUl9GSVhUVVJFX1NURE9VVCJ9JykKW0NvbnNvbGVdOjpFcnJvci5Xcml0ZSgnTVJJRV9DQU5ESURBVEVfNzlfRElTUEFUQ0hFUl9GSVhUVVJFX1NUREVSUicpCmV4aXQgMjMK
+
+- The exact 3,167-byte rehearsal-result raw Base64 is:
+
+      eyJzY2hlbWEiOiJtcmllLmlyX3MxX2NhbmRpZGF0ZV9leGVjdXRpb25fZGlzcGF0Y2hlci52MSIsImNhbmRpZGF0ZSI6NzksIm1vZGUiOiJSRUhFQVJTQUwiLCJwcm9qZWN0Um9vdCI6IkM6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmUiLCJndWFyZEFjY2VwdGVkIjp0cnVlLCJjaGlsZExhdW5jaEF0dGVtcHRlZCI6dHJ1ZSwiaG9zdFBvd2VyU2hlbGxMYXVuY2hBdHRlbXB0ZWQiOnRydWUsImNhbmRpZGF0ZVBheWxvYWRNdXRhdGlvbkF0dGVtcHRlZCI6ZmFsc2UsImNhbmRpZGF0ZUV4ZWN1dGlvbkF0dGVtcHRlZCI6ZmFsc2UsIm91dHNpZGVSb290Q2FuZGlkYXRlUnVudGltZVRhcmdldENvbnRhY3RBdHRlbXB0ZWQiOmZhbHNlLCJuZXR3b3JrQ29udGFjdEF0dGVtcHRlZCI6ZmFsc2UsImVsZXZhdGlvblBlcmZvcm1lZCI6ZmFsc2UsImhvc3RTZWN1cml0eU11dGF0aW9uUGVyZm9ybWVkIjpmYWxzZSwiYmVmb3JlR3VhcmRVdGMiOiIyMDI2LTEwLTE4VDE2OjQ4OjUxLjU0ODY5MjErMDA6MDAiLCJkaXNwYXRjaGVyUnVudGltZSI6eyJleGVjdXRhYmxlIjoiQzpcXHdpbmRvd3NcXFN5c3RlbTMyXFxXaW5kb3dzUG93ZXJTaGVsbFxcdjEuMFxccG93ZXJzaGVsbC5leGUiLCJleHBlY3RlZEV4ZWN1dGFibGUiOiJDOlxcV2luZG93c1xcU3lzdGVtMzJcXFdpbmRvd3NQb3dlclNoZWxsXFx2MS4wXFxwb3dlcnNoZWxsLmV4ZSIsInBzVmVyc2lvbiI6IjUuMS4yNjEwMC45NzExIiwicHNFZGl0aW9uIjoiRGVza3RvcCIsImV4ZWN1dGFibGVCaW5kaW5nIjoiQ1VSUkVOVF9QUk9DRVNTX0VYQUNUTFlfTUFUQ0hFU19QU0hPTUVfUE9XRVJTSEVMTF9FWEUifSwiY2hpbGRDb250YWlubWVudCI6IkRJUkVDVF9DSElMRF9PTkxZX05PX1BST0NFU1NfVFJFRV9DT05UQUlOTUVOVCIsInN0cmVhbUNhcHR1cmUiOiJDT05DVVJSRU5UX0JJTkFSWV9DQVBUVVJFX1dJVEhfRklYRURfUEVSX1NUUkVBTV9DQVAiLCJmaXh0dXJlIjp7InBhdGgiOiJDOlxcUHJvamVjdHNcXE1hcmtldCBSb3RhdGlvbiBJbnRlbGxpZ2VuY2UgRW5naW5lXFxyZXBvcnRzXFxyZWhlYXJzYWxzXFxpci1zMS1jYW5kaWRhdGUtNzktZGlzcGF0Y2hlclxcZml4dHVyZS5wczEiLCJieXRlcyI6MzkwLCJzaGEyNTYiOiIyRDE3NjkyQjE5MUUwQjc3OEU0NTY4RjBBMTQ5NzlFNEY4MjE0QUU0MzE3QzQ0NDJDNjIzODBBN0EzOTlCRjI0In0sInRhcmdldFNjcmlwdFBhdGgiOiJDOlxcUHJvamVjdHNcXE1hcmtldCBSb3RhdGlvbiBJbnRlbGxpZ2VuY2UgRW5naW5lXFxyZXBvcnRzXFxyZWhlYXJzYWxzXFxpci1zMS1jYW5kaWRhdGUtNzktZGlzcGF0Y2hlclxcZml4dHVyZS5wczEiLCJldmlkZW5jZVBhdGgiOiJDOlxcUHJvamVjdHNcXE1hcmtldCBSb3RhdGlvbiBJbnRlbGxpZ2VuY2UgRW5naW5lXFxyZXBvcnRzXFxyZWhlYXJzYWxzXFxpci1zMS1jYW5kaWRhdGUtNzktZGlzcGF0Y2hlclxccmVoZWFyc2FsLXJlc3VsdC5qc29uIiwidGltZW91dE1pbGxpc2Vjb25kcyI6MzAwMDAsIm1heGltdW1TdHJlYW1CeXRlcyI6MTA0ODU3NiwiY29tbWFuZCI6eyJleGVjdXRhYmxlIjoiQzpcXHdpbmRvd3NcXFN5c3RlbTMyXFxXaW5kb3dzUG93ZXJTaGVsbFxcdjEuMFxccG93ZXJzaGVsbC5leGUiLCJhcmd1bWVudHMiOlsiLU5vTG9nbyIsIi1Ob1Byb2ZpbGUiLCItTm9uSW50ZXJhY3RpdmUiLCItRXhlY3V0aW9uUG9saWN5IiwiQnlwYXNzIiwiLUZpbGUiLCJDOlxcUHJvamVjdHNcXE1hcmtldCBSb3RhdGlvbiBJbnRlbGxpZ2VuY2UgRW5naW5lXFxyZXBvcnRzXFxyZWhlYXJzYWxzXFxpci1zMS1jYW5kaWRhdGUtNzktZGlzcGF0Y2hlclxcZml4dHVyZS5wczEiXSwid29ya2luZ0RpcmVjdG9yeSI6IkM6XFxQcm9qZWN0c1xcTWFya2V0IFJvdGF0aW9uIEludGVsbGlnZW5jZSBFbmdpbmUifSwiY2hpbGQiOnsiYmVmb3JlU3RhcnRVdGMiOiIyMDI2LTEwLTE4VDE2OjQ4OjUyLjA3NzI2NjYrMDA6MDAiLCJhZnRlckV4aXRVdGMiOiIyMDI2LTEwLTE4VDE2OjQ4OjUyLjMzOTc3NTQrMDA6MDAiLCJwcm9jZXNzU3RhcnRlZCI6dHJ1ZSwicGlkIjoyODczNiwiZXhpdENvZGUiOjIzLCJlbGFwc2VkTWlsbGlzZWNvbmRzIjoyNjQsInRpbWVkT3V0IjpmYWxzZSwib3V0cHV0TGltaXRFeGNlZWRlZCI6ZmFsc2UsIm91dGVyUHJvY2Vzc0tpbGxDYWxsUmV0dXJuZWQiOmZhbHNlLCJwcm9jZXNzVHJlZUNvbnRhaW5tZW50IjoiTk9ORV9ESVJFQ1RfQ0hJTERfT05MWSIsImNhcHR1cmVDb21wbGV0ZSI6dHJ1ZSwic3Rkb3V0T2JzZXJ2ZWRCeXRlcyI6MTU2LCJzdGRvdXRDYXB0dXJlZEJ5dGVzIjoxNTYsInN0ZG91dFNoYTI1NiI6IkNEMDE5MkQyNzU4NjM5MUU2NTQ4Njc5NTY5Mjc3MkY2MzhGQzAzMTgyRDdEMUVCMUU3M0RENzE0RDNDNDZCNTQiLCJzdGRvdXRVdGY4QmFzZTY0IjoiZXlKelkyaGxiV0VpT2lKdGNtbGxMbWx5WDNNeFgyTmhibVJwWkdGMFpWODNPVjlrYVhOd1lYUmphR1Z5WDJacGVIUjFjbVV1ZGpFaUxDSmpiR0Z6YzJsbWFXTmhkR2x2YmlJNklrWkpXRlJWVWtWZlEwOU5VRXhGVkVWRUlpd2ljM1JrYjNWMFRXRnlhMlZ5SWpvaVRWSkpSVjlEUVU1RVNVUkJWRVZmTnpsZlJFbFRVRUZVUTBoRlVsOUdTVmhVVlZKRlgxTlVSRTlWVkNKOSIsInN0ZGVyck9ic2VydmVkQnl0ZXMiOjQzLCJzdGRlcnJDYXB0dXJlZEJ5dGVzIjo0Mywic3RkZXJyU2hhMjU2IjoiMkE3RDFFRjE0MEE4NUZCNkREQ0E4MzA4QzFFQ0IwQkNFNkU0MjI1MUVGMDQ2MUI3QkIwMjk0QjdBQzBDMDk0MCIsInN0ZGVyclV0ZjhCYXNlNjQiOiJUVkpKUlY5RFFVNUVTVVJCVkVWZk56bGZSRWxUVUVGVVEwaEZVbDlHU1ZoVVZWSkZYMU5VUkVWU1VnPT0iLCJjYXB0dXJlRXJyb3IiOm51bGx9LCJyZWhlYXJzYWxFeGFjdCI6dHJ1ZSwiY2xhc3NpZmljYXRpb24iOiJSRUhFQVJTQUxfQ0FQVFVSRV9DT01QTEVURSIsImF1dGhvcml0eURpc3Bvc2l0aW9uIjoiTk9fVElFUl8xX0FVVEhPUklUWV9HUkFOVEVEX09SX0NPTlNVTUVEIiwidGVybWluYWxVdGMiOiIyMDI2LTEwLTE4VDE2OjQ4OjUyLjM1NTcxODArMDA6MDAiLCJldmlkZW5jZUNyZWF0ZU1vZGUiOiJDUkVBVEVfTkVXX05PX09WRVJXUklURSIsImV2aWRlbmNlRHVyYWJpbGl0eUNsYWltIjoiQ0FMTEVSX01VU1RfVkVSSUZZX1BPU1RfUkVUVVJOIiwiZXZpZGVuY2VXcml0ZUF0dGVtcHRlZCI6dHJ1ZX0=
+
+- The dormant path
+  `reports/rehearsals/ir-s1-candidate-79-dispatcher/authorized-execution-result.json`
+  remained absent after rehearsal. Git status still showed only the new tracked
+  dispatcher before governance recording; ignored fixture/evidence were
+  omitted as designed. All nine payload identities remained exact.
+- This proves only dispatcher launch/capture/evidence behavior. It does not
+  prove Candidate payload behavior. Frozen `src/mrie/doctor.py` binds
+  Candidate 78's 262,170-byte normalized phase template at SHA-256
+  `F84E4E38B09FABB2171DA81AE027F70FE345ABF3547AB5BA21CD9F554E71C153`,
+  while the already-committed pre-freeze `docs/CURRENT_PHASE.md` was 269,768
+  bytes at SHA-256
+  `0DA9D04518DD6C775EA0009CCC29F3344DCC1C48A03EA53AF2340217CB64A181`.
+  The inherited payload would therefore deterministically fail
+  `phase.current` and remains not executable.
+- Candidate 79's lifecycle is `PENDING_FRESH_INDEPENDENT_REVIEW /
+  DISPATCHER_FROZEN / SAME_ENTRY_REHEARSAL_COMPLETE /
+  CANDIDATE_PAYLOAD_UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE /
+  STATIC_ONLY / NO_TIER_1_AUTHORITY`. The exact tracked scope is the new
+  dispatcher, `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, new
+  `docs/manifests/ir_s1_candidate_79_execution_dispatcher_static_freeze.md`,
+  and this append-only timeline. After root-confined verification and one
+  evidence commit, three fresh independent read-only exact-byte review tracks
+  plus root reconciliation are authorized. The action stops at the verdict;
+  no acceptance, payload repair, or execution is presented or performed.
