@@ -10019,3 +10019,42 @@ This file is append-only after its initial creation. Future entries may add veri
   independent read-only tracks plus root reconciliation must approve its exact
   committed bytes before an exact acceptance action may be presented to the
   user and final Phase 3 closure may be recorded.
+
+## 2026-10-18 — Phase 3 governance-only closure candidate rejected
+
+- The exact governance-only closure candidate was committed at
+  `0101e8acf4b6bd748655938e34c323680e998fd5`, parent
+  `14939ea286e6a20c3ca021a647b7991551c0ebc3`, and tree
+  `cedf279f5959adc9b6b8dcd0120d268f955a3135`. Its exact eight-path scope,
+  file identities, append-only timeline prefix, unchanged Candidate 78 payload,
+  accepted-evidence identities, and clean committed state reconciled.
+- Independent Track 1 returned `REJECT / ZERO_P1 / ONE_P2 / ZERO_P3`.
+  Independent Track 2 returned `REJECT / ONE_P1 / ONE_P2 / ZERO_P3`.
+  Track 3 stopped without a verdict after the root intentionally began the
+  Track 1 documentation correction; it made no edit and ran no test, Doctor, or
+  project script. Root reconciliation therefore records the deduplicated final
+  verdict `REJECT / ONE_P1 / ONE_P2 / ZERO_P3`.
+- The P1 is a premature Phase 3 closure claim. The canonical specification
+  records only Checkpoint 3D-minimal as completed within Research Slice 1 and
+  separately requires clean-environment reproduction from the accepted
+  dependency lock plus an actual reproduction yielding equivalent canonical
+  content, coverage, quality decisions, and hashes. The accepted Research
+  Slice 1 records say the retained silver, gold, and report artifacts were
+  built once and contain no completed clean-environment canonical rebuild.
+  Research Slice 1 acceptance closes that slice, not full Checkpoint 3D or
+  Phase 3.
+- The P2 is contradictory maintained-memory text that still described IR-S1
+  and Candidate 79 review as active despite the same commit's closure-review,
+  Candidate 79 rejection, and no-runtime state. The rejection-outcome commit
+  corrects that handoff text without rewriting historical entries.
+- The closure candidate is permanently `REJECTED / ONE_P1 / ONE_P2 /
+  ZERO_P3 / NOT_ACCEPTED / NO_RUNTIME_EXECUTION / RETIRED /
+  NO_TIER_1_AUTHORITY`. Phase 3 remains open. Checkpoint 3A remains accepted,
+  Checkpoint 3B remains closed with evidence admitted, Checkpoint 3C remains
+  deferrable with breadth `DATA_INSUFFICIENT`, and Research Slice 1 remains
+  accepted exactly as 3D-minimal plus Phase 4 and Phase 5 work.
+- The next mandatory action is full Checkpoint 3D clean-environment canonical
+  reproduction. No bootstrap, dependency change, test, Doctor, project script,
+  canonical rebuild, network request, or Tier 1 contact is authorized by this
+  rejection. An exact bounded action and a new user decision are required
+  before it begins.
