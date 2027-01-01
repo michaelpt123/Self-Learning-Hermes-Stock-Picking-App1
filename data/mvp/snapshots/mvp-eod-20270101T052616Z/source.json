@@ -1,0 +1,21 @@
+{
+  "completed_session_lag": 0,
+  "extended_hours": "NOT_AVAILABLE",
+  "in_progress_bar_excluded": false,
+  "last_completed_session": "2026-12-31",
+  "last_session": "2026-12-31",
+  "limitations": [
+    "Latest-revised adjusted-price history; not point-in-time vintage data.",
+    "Price and volume are demand/flow proxies, not actual ETF fund flows.",
+    "Regular-session daily OHLC cannot observe extended-hours activity or investor identity.",
+    "Research and decision support only; not a trade recommendation.",
+    "The public provider may revise, delay, or omit observations."
+  ],
+  "regular_session_ohlc": "AVAILABLE",
+  "requested_years": 3,
+  "retrieved_at_utc": "2027-01-01T05:26:16.646295+00:00",
+  "row_count": 14668,
+  "run_id": "mvp-eod-20270101T052616Z",
+  "source": "Yahoo Finance public end-of-day data via yfinance",
+  "symbol_count": 19
+}
