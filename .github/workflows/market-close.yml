@@ -1,0 +1,55 @@
+name: App1 market close
+
+on:
+  schedule:
+    # 16:37 EST / 17:37 EDT. Recheck two hours later if still missing.
+    - cron: '37 21,23 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/market-close.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app1-market-close
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@eac588ad8def6316056a12d4907a9d4d84ff7a3b # v7.3.0
+        with:
+          version: '0.13.9'
+          enable-cache: false
+      - name: Install locked dependencies
+        run: bash scripts/bootstrap_linux.sh
+      - name: Refresh and verify the latest completed NYSE session
+        shell: bash
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            args+=(--verify-now)
+          fi
+          .venv/bin/python -I -B -m mrie.mvp.schedule "${args[@]}"
+      - name: Publish dashboard, supporting snapshots and paper records
+        shell: bash
+        run: |
+          if [[ -z "$(git status --porcelain -- data/mvp/snapshots)" ]]; then
+            echo 'No new session to publish.'
+            exit 0
+          fi
+          git add -- data/mvp/{snapshots,prospective,paper,daily_hypotheses,weekly-rotation}
+          git add -- ':(glob)reports/mvp/mvp-eod-*/complete.json'
+          git add -f -- reports/mvp/market-rotation-dashboard.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh App1 dashboard and paper records for $(date -u +%F)"
+          git push origin HEAD:main
