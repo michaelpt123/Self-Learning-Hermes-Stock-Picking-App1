@@ -842,9 +842,7 @@ def test_offline_doctor_does_not_change_scanned_control_tree() -> None:
 
 
 @pytest.mark.parametrize("mismatch", ["name", "fetch", "push"])
-def test_doctor_rejects_other_cloud_origins(
-    monkeypatch: pytest.MonkeyPatch, mismatch: str
-) -> None:
+def test_doctor_rejects_other_cloud_origins(monkeypatch: pytest.MonkeyPatch, mismatch: str) -> None:
     def fake_git(_root: Path, *args: str, **_kwargs: object) -> tuple[bool, str]:
         if args == ("remote",):
             return True, "origin\nother" if mismatch == "name" else "origin"
@@ -882,7 +880,14 @@ def test_simulated_reparse_directory_is_reported_and_not_traversed(
 ) -> None:
     root = create_governed_root(tmp_path / "project")
     linked = root / "data/linked"
-    linked.mkdir(parents=True)
+    if sys.platform == "linux":
+        # Exercise the actual descriptor-relative stat with a real symlink.
+        destination = tmp_path / "external"
+        destination.mkdir()
+        linked.parent.mkdir(parents=True)
+        linked.symlink_to(destination, target_is_directory=True)
+    else:
+        linked.mkdir(parents=True)
     hidden_artifact = linked / "external.duckdb"
     hidden_artifact.write_bytes(b"must not be inspected")
     original_lstat = os.lstat
@@ -900,11 +905,12 @@ def test_simulated_reparse_directory_is_reported_and_not_traversed(
         return original_lstat(path)
 
     def guarded_listdir(path: os.PathLike[str] | str) -> list[str]:
-        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(linked)):
-            raise AssertionError("scanner traversed a simulated reparse directory")
+        if os.path.realpath(path) == os.path.realpath(linked):
+            raise AssertionError("scanner traversed a linked directory")
         return original_listdir(path)
 
-    monkeypatch.setattr(os, "lstat", fake_lstat)
+    if sys.platform != "linux":
+        monkeypatch.setattr(os, "lstat", fake_lstat)
     monkeypatch.setattr(os, "listdir", guarded_listdir)
     scan = scan_project_tree(root)
     assert scan.reparse_entries == (linked,)
@@ -919,7 +925,7 @@ def test_scan_error_fails_doctor_closed(tmp_path: Path, monkeypatch: pytest.Monk
     original_listdir = os.listdir
 
     def fail_blocked_listdir(path: os.PathLike[str] | str) -> list[str]:
-        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(blocked)):
+        if os.path.realpath(path) == os.path.realpath(blocked):
             raise PermissionError("synthetic scan denial")
         return original_listdir(path)
 
@@ -1294,7 +1300,7 @@ def test_python_environment_holds_venv_inventory_through_version_probe(
     monkeypatch.setattr(sys, "executable", str(interpreter))
     monkeypatch.setattr(sys, "path", [str(site_packages)])
     monkeypatch.setattr(doctor_module, "hold_governed_directory_inventory", tracking_inventory)
-    monkeypatch.setattr(doctor_module, "installed_yfinance_version", guarded_version_probe)
+    monkeypatch.setattr("mrie.sources.adapter.installed_yfinance_version", guarded_version_probe)
 
     inside, paths_safe, client_version = doctor_module._assess_python_environment(root)
 
@@ -1410,12 +1416,20 @@ def test_doctor_rejects_simulated_reparse_governed_inputs_before_open(
             )
         return original_lstat(path)
 
-    def guarded_open(path: os.PathLike[str] | str, flags: int, mode: int = 0o777) -> int:
+    def guarded_open(
+        path: os.PathLike[str] | str, flags: int, mode: int = 0o777, *, dir_fd: int | None = None
+    ) -> int:
         nonlocal governed_opened
-        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(governed)):
+        # Linux opens child directories relative to a held parent descriptor.
+        candidate = (
+            Path(path) if dir_fd is None else Path(os.readlink(f"/proc/self/fd/{dir_fd}")) / path
+        )
+        if os.path.normcase(os.path.abspath(candidate)) == os.path.normcase(
+            os.path.abspath(governed)
+        ):
             governed_opened = True
             raise AssertionError("unsafe governed input was opened")
-        return original_open(path, flags, mode)
+        return original_open(path, flags, mode, dir_fd=dir_fd)
 
     monkeypatch.setattr(os, "lstat", fake_lstat)
     monkeypatch.setattr(os, "open", guarded_open)
@@ -1518,11 +1532,19 @@ def test_doctor_rejects_incompatible_installed_yfinance(
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
 
-    def incompatible_client() -> str:
+    interpreter = root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    interpreter.parent.mkdir(parents=True)
+    interpreter.touch()
+    monkeypatch.setattr(sys, "executable", str(interpreter))
+    probes: list[Path] = []
+
+    def incompatible_client(project: Path) -> str:
+        probes.append(project)
         raise SourceConfigurationError("synthetic incompatible client")
 
-    monkeypatch.setattr("mrie.doctor.installed_yfinance_version", incompatible_client)
+    monkeypatch.setattr("mrie.sources.adapter.installed_yfinance_version", incompatible_client)
     report = build_report(collect_checks(root))
+    assert probes == [root]
     checks = {check.identifier: check for check in report.checks}
     assert checks["source.mapping"].status == CheckStatus.PASS
     assert checks["source.client_version"].status == CheckStatus.FAIL

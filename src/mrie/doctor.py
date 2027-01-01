@@ -27,6 +27,7 @@ from mrie.gold.manifests import GOLD_MANIFEST_NAME, load_gold_manifest
 from mrie.paths import (
     AUTHORIZED_ROOT,
     GOVERNED_MARKERS,
+    WINDOWS_ROOT,
     GovernedDirectoryEntry,
     hold_governed_directory_inventory,
     inspect_existing_components,
@@ -1811,11 +1812,20 @@ def _contains_obvious_secret(root: Path) -> bool:
 
 
 def _configuration_has_external_path(root: Path) -> bool:
-    path_pattern = re.compile(r"(?i)(?:[A-Z]:\\[^\r\n'\"#]+|\\\\[^\r\n'\"#]+)")
+    # Match POSIX paths assigned to YAML or environment keys. The source's
+    # allowed URL prefixes are list items, not local filesystem paths.
+    path_pattern = re.compile(
+        r"(?i)[:=][ \t]*['\"]?(/[^\r\n'\"#]*)|(?:\b[A-Z]:[\\/]|\\\\)[^\r\n'\"#]*"
+    )
     for relative in ("config/base.yaml", ".env.example"):
         text = safe_read_text(root / relative, root)
-        for match in path_pattern.findall(text):
-            value = match.strip()
+        for match in path_pattern.finditer(text):
+            value = (match[1] or match[0]).strip()
+            # load_settings translates the repository's original root on Linux.
+            if sys.platform == "linux" and root == AUTHORIZED_ROOT and value == str(WINDOWS_ROOT):
+                continue
+            if PureWindowsPath(value).drive and sys.platform == "linux":
+                return True
             if PureWindowsPath(value).anchor.startswith("\\\\"):
                 return True
             if not is_path_within(Path(value), root):
