@@ -20,6 +20,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from mrie.errors import PathContainmentError, SettingsError
 from mrie.paths import (
     AUTHORIZED_ROOT,
+    WINDOWS_ROOT,
     discover_project_root,
     resolve_project_path,
     resolve_project_path_lexically,
@@ -316,6 +317,14 @@ def load_settings(
     )
     base_path = project_root / "config/base.yaml"
     merged = _read_yaml(base_path, project_root)
+    # Translate only the committed Windows default, before explicit overrides.
+    project = merged.get("project")
+    if (
+        project_root == AUTHORIZED_ROOT
+        and isinstance(project, dict)
+        and project.get("authorized_root") == str(WINDOWS_ROOT)
+    ):
+        project["authorized_root"] = str(project_root)
 
     governed_env_file = project_root / ".env"
     selected_env_file = governed_env_file if env_file is None else env_file

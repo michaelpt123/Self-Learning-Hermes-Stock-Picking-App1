@@ -13,6 +13,7 @@ from pathlib import Path
 
 from mrie.errors import GovernedFileError
 from mrie.mvp.data import (
+    MarketDataAccessError,
     MarketDataDownloadError,
     MarketDataNormalizationError,
     MarketDataValidationError,
@@ -79,6 +80,18 @@ def _failure_guidance(exc: BaseException) -> dict[str, str]:
     """Classify one failure without weakening market-data completeness rules."""
 
     message = str(exc).lower()
+    if isinstance(exc, MarketDataAccessError):
+        return {
+            "code": "PUBLIC_DATA_ACCESS_DENIED",
+            "diagnosis": "The network proxy refused access to Yahoo Finance (HTTP 403).",
+            "likely_cause": "The active network policy may exclude the public data hosts.",
+            "recommended_fix": (
+                "Check HTTPS access to fc.yahoo.com, query1.finance.yahoo.com and "
+                "query2.finance.yahoo.com in the running environment before retrying."
+            ),
+            "retry_guidance": "MANUAL_REVIEW_REQUIRED",
+            "publication_state": "NONE_EXPECTED",
+        }
     if isinstance(exc, MarketDataDownloadError):
         return {
             "code": "PUBLIC_DATA_DOWNLOAD_FAILED",

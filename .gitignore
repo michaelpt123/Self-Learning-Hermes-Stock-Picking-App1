@@ -57,6 +57,10 @@ logs/**
 !logs/.gitkeep
 reports/**
 !reports/.gitkeep
+# Preserve the matching report completion marker alongside new snapshot commits.
+!reports/mvp/
+!reports/mvp/mvp-eod-*/
+!reports/mvp/mvp-eod-*/complete.json
 models/artifacts/**
 !models/artifacts/.gitkeep
 models/registry/**

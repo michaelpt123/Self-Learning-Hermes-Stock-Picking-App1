@@ -841,7 +841,22 @@ def test_offline_doctor_does_not_change_scanned_control_tree() -> None:
     assert before.errors == after.errors == ()
 
 
-def test_doctor_confirms_no_git_remote() -> None:
+@pytest.mark.parametrize("mismatch", ["name", "fetch", "push"])
+def test_doctor_rejects_other_cloud_origins(
+    monkeypatch: pytest.MonkeyPatch, mismatch: str
+) -> None:
+    def fake_git(_root: Path, *args: str, **_kwargs: object) -> tuple[bool, str]:
+        if args == ("remote",):
+            return True, "origin\nother" if mismatch == "name" else "origin"
+        if ("--push" in args) == (mismatch == "push"):
+            return True, "https://github.com/other/other.git"
+        return True, "https://github.com/michaelpt123/Self-Learning-Hermes-Stock-Picking-App1.git"
+
+    monkeypatch.setattr(doctor_module, "_git_output", fake_git)
+    assert doctor_module._check_remote(ROOT, "git.remote", None).status == CheckStatus.FAIL
+
+
+def test_doctor_checks_configured_git_remotes_twice() -> None:
     report = run_doctor(access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
     remote_checks = {
         check.identifier: check.status

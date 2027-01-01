@@ -414,7 +414,7 @@ def test_source_surface_is_limited_to_checkpoint_1c_modules() -> None:
     assert actual == expected
 
 
-def test_no_git_remote_is_configured() -> None:
+def test_only_app1_https_origin_is_permitted() -> None:
     result = subprocess.run(
         ["git", "remote"],
         cwd=ROOT,
@@ -423,7 +423,16 @@ def test_no_git_remote_is_configured() -> None:
         text=True,
         encoding="utf-8",
     )
-    assert result.stdout.strip() == ""
+    if result.stdout.strip():
+        assert result.stdout.strip() == "origin"
+        for flags in ([], ["--push"]):
+            url = subprocess.check_output(
+                ["git", "remote", "get-url", *flags, "--all", "origin"], cwd=ROOT, text=True
+            )
+            matches = url.strip().removesuffix(".git") == (
+                "https://github.com/michaelpt123/Self-Learning-Hermes-Stock-Picking-App1"
+            )
+            assert matches, "Unexpected Git origin"
 
 
 def test_dependency_contract_matches_the_authorized_phase3a_hash() -> None:

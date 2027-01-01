@@ -1,6 +1,7 @@
 """Checkpoint 1C engineering-foundation command-line interface."""
 
 import json
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -444,14 +445,26 @@ def mvp_refresh(
     from mrie.mvp.data import MarketDataError
     from mrie.mvp.pipeline import run_refresh
     from mrie.mvp.reporting import publish_refresh_failure_report
-    from mrie.paths import AUTHORIZED_ROOT
+    from mrie.paths import discover_project_root, ensure_governed_directory
 
     try:
-        result = run_refresh(AUTHORIZED_ROOT, years=years)
+        project_root = discover_project_root()
+    except MrieError as exc:
+        typer.echo(f"MRIE project root unavailable: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    try:
+        if sys.platform == "linux":
+            import yfinance as yf  # type: ignore[import-untyped]
+
+            cache = project_root / "data/cache/yfinance"
+            ensure_governed_directory(cache, project_root)
+            yf.set_tz_cache_location(str(cache))
+        result = run_refresh(project_root, years=years)
     except (MarketDataError, MrieError, OSError, TypeError, ValueError) as exc:
         typer.echo(f"MRIE MVP refresh failed: {exc}", err=True)
         try:
-            failure_report = publish_refresh_failure_report(AUTHORIZED_ROOT, exc)
+            failure_report = publish_refresh_failure_report(project_root, exc)
         except Exception as reporting_exc:
             typer.echo(
                 "MRIE could not publish the readable failure report: "

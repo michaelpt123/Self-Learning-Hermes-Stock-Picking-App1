@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ctypes
 import os
 import stat
 from collections.abc import Callable, Collection, Iterator
@@ -484,10 +483,11 @@ class _FakeRetainedHandle:
             closed_callback()
 
 
-class _NonWindowsOsProxy:
+class _OsProxy:
     """Override only paths.py's platform branch while delegating real file calls."""
 
-    name = "posix"
+    def __init__(self, name: str) -> None:
+        self.name = name
 
     def __getattr__(self, name: str) -> object:
         return getattr(os, name)
@@ -557,7 +557,7 @@ def test_non_windows_retained_handle_queries_and_read_guard_are_explicit_noops(
     root = create_governed_root(tmp_path / "project")
     governed = root / "AGENTS.md"
     expected = os.lstat(governed)
-    monkeypatch.setattr(path_module, "os", _NonWindowsOsProxy())
+    monkeypatch.setattr(path_module, "os", _OsProxy("posix"))
 
     assert path_module._opened_windows_handle_path(101) is None
     assert path_module._opened_descriptor_path(202) is None
@@ -1021,7 +1021,7 @@ def test_directory_chain_rejects_post_normalization_containment_mismatch(
 ) -> None:
     root = create_governed_root(tmp_path / "project")
     outside = tmp_path / "outside"
-    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(path_module, "os", _OsProxy("nt"))
     monkeypatch.setattr(path_module, "_governed_lexical_path", lambda *_args: outside)
 
     with (
@@ -1040,6 +1040,7 @@ def test_retained_read_guard_rejects_size_mismatch_before_body(
     governed = root / "governed.bin"
     governed.write_bytes(b"retained")
     expected = os.lstat(governed)
+    monkeypatch.setattr(path_module, "os", _OsProxy("nt"))
     owner = _FakeRetainedHandle()
     monkeypatch.setattr(
         path_module,
@@ -1068,6 +1069,7 @@ def test_retained_read_guard_rejects_size_mismatch_on_exit(
     governed = root / "governed.bin"
     governed.write_bytes(b"retained")
     expected = os.lstat(governed)
+    monkeypatch.setattr(path_module, "os", _OsProxy("nt"))
     owner = _FakeRetainedHandle()
     observations = iter(
         [
@@ -1102,6 +1104,7 @@ def test_retained_read_guard_preserves_body_failure_when_revalidation_oserror_oc
     governed = root / "governed.bin"
     governed.write_bytes(b"retained")
     expected = os.lstat(governed)
+    monkeypatch.setattr(path_module, "os", _OsProxy("nt"))
     owner = _FakeRetainedHandle()
     body_failure = RuntimeError("synthetic guarded body failure")
     revalidation_failure = OSError("synthetic retained-handle revalidation failure")
@@ -1171,13 +1174,8 @@ def test_retained_handle_hash_fails_closed_on_invalid_native_io(
         return failure_kind != "read_failure"
 
     kernel32 = SimpleNamespace(SetFilePointerEx=set_pointer, ReadFile=read_file)
-    monkeypatch.setattr(ctypes, "WinDLL", lambda *_args, **_kwargs: kernel32)
-    monkeypatch.setattr(ctypes, "get_last_error", lambda: 5)
-    monkeypatch.setattr(
-        ctypes,
-        "WinError",
-        lambda error: OSError(error, f"synthetic WinError {error}"),
-    )
+    monkeypatch.setattr(path_module, "_windows_kernel32", lambda: kernel32)
+    monkeypatch.setattr(path_module, "_windows_error", lambda: OSError(5, "synthetic WinError 5"))
 
     with pytest.raises(expected_error, match=message):
         path_module._hash_windows_file_handle(808)
@@ -1186,10 +1184,8 @@ def test_retained_handle_hash_fails_closed_on_invalid_native_io(
 def test_descriptor_delete_disposition_is_bound_to_native_handle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import msvcrt
-
     observed: list[tuple[int, bool]] = []
-    monkeypatch.setattr(msvcrt, "get_osfhandle", lambda descriptor: descriptor + 1_000)
+    monkeypatch.setattr(path_module, "_windows_descriptor_handle", lambda fd: fd + 1_000)
     monkeypatch.setattr(
         path_module,
         "_set_windows_handle_delete_on_close",
@@ -1222,7 +1218,7 @@ def test_safe_read_rejects_file_disappearance_before_retained_inspection(
             return None
         return real_inspect(path, observed_root, required=required)
 
-    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(path_module, "os", _OsProxy("nt"))
     monkeypatch.setattr(
         path_module, "_hold_governed_directory_chain", lambda *_a, **_k: nullcontext()
     )
@@ -1245,7 +1241,7 @@ def test_safe_read_uses_explicit_non_windows_fallback_without_handle_queries(
     governed = root / "governed.bin"
     payload = b"portable retained-read fallback"
     governed.write_bytes(payload)
-    monkeypatch.setattr(path_module, "os", _NonWindowsOsProxy())
+    monkeypatch.setattr(path_module, "os", _OsProxy("posix"))
 
     assert path_module.safe_read_bytes(governed, root) == payload
 
@@ -1455,7 +1451,7 @@ def test_safe_read_normalizes_post_inspection_containment_change(
         def __exit__(self, *_args: object) -> None:
             return None
 
-    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(path_module, "os", _OsProxy("nt"))
     monkeypatch.setattr(
         path_module,
         "_hold_governed_directory_chain",

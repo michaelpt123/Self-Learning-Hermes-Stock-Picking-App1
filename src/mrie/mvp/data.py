@@ -9,6 +9,7 @@ fund flows.
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import UTC, date, datetime, timedelta
 from typing import Final
@@ -72,6 +73,21 @@ class IncompleteMarketDataError(MarketDataValidationError):
 
 class MarketDataDownloadError(MarketDataError):
     """The provider request failed before a valid frame was available."""
+
+
+class MarketDataAccessError(MarketDataDownloadError):
+    """The network proxy refused a public data request."""
+
+
+class _ProxyDenial(logging.Filter):
+    """yfinance logs individual connection errors and returns an empty frame."""
+
+    denied = False
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if "CONNECT tunnel failed, response 403" in record.getMessage():
+            self.denied = True
+        return True
 
 
 def _normalized_label(value: object) -> str:
@@ -579,18 +595,31 @@ def download_public_eod(
             request_time = _utc_now().astimezone(UTC)
             local_date = request_time.astimezone(NEW_YORK).date()
             start_date = (pd.Timestamp(local_date) - pd.DateOffset(years=years, days=30)).date()
-            raw = yf.download(
-                tickers=list(ALL_SYMBOLS),
-                start=start_date.isoformat(),
-                end=(local_date + timedelta(days=1)).isoformat(),
-                interval="1d",
-                auto_adjust=False,
-                actions=False,
-                progress=False,
-                threads=True,
-                timeout=timeout,
-            )
-            frame = normalize_download(raw)
+            logger = logging.getLogger("yfinance")
+            proxy = _ProxyDenial()
+            logger.addFilter(proxy)
+            try:
+                raw = yf.download(
+                    tickers=list(ALL_SYMBOLS),
+                    start=start_date.isoformat(),
+                    end=(local_date + timedelta(days=1)).isoformat(),
+                    interval="1d",
+                    auto_adjust=False,
+                    actions=False,
+                    progress=False,
+                    threads=True,
+                    timeout=timeout,
+                )
+                frame = normalize_download(raw)
+            except Exception as exc:
+                if proxy.denied or "CONNECT tunnel failed, response 403" in str(exc):
+                    raise MarketDataAccessError(
+                        "The network proxy denied Yahoo Finance access (HTTP 403). "
+                        "Allow fc.yahoo.com, query1.finance.yahoo.com and query2.finance.yahoo.com."
+                    ) from exc
+                raise
+            finally:
+                logger.removeFilter(proxy)
             retrieved_at = _utc_now().astimezone(UTC)
             frame, last_completed, excluded_in_progress = _exclude_in_progress_bars(
                 frame, retrieved_at
@@ -604,6 +633,8 @@ def download_public_eod(
                     f"{completed_session_lag} completed XNYS sessions; maximum is "
                     f"{MAX_COMPLETED_SESSION_LAG}."
                 )
+        except MarketDataAccessError:
+            raise
         except IncompleteMarketDataError as exc:
             last_transient = exc
         except Exception as exc:

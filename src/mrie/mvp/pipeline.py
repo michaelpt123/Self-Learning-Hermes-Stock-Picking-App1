@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import uuid
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -18,8 +19,8 @@ from typing import cast
 import numpy as np
 import pandas as pd  # type: ignore[import-untyped]
 
-from mrie.errors import GovernedFileError
 from mrie.mvp.analysis import analyze_market
+from mrie.mvp.archived_sources import ARCHIVED_SOURCES
 from mrie.mvp.config import (
     BENCHMARK,
     CLAIM_LABEL,
@@ -48,6 +49,7 @@ from mrie.mvp.data import (
     download_public_eod,
     validate_market_frame,
 )
+from mrie.mvp.locking import exclusive_lock
 from mrie.mvp.paper_setup import (
     PAPER_FIRST_TARGET_SESSION,
     build_paper_issuance,
@@ -109,6 +111,7 @@ from mrie.paths import (
     ensure_governed_directory,
     inspect_existing_components,
     inspect_regular_file,
+    linux_directory_fd,
     safe_read_bytes,
     safe_read_text,
     safe_write_new_bytes,
@@ -178,24 +181,10 @@ RUN_ID_META_PATTERN = re.compile(r'<meta name="mrie-run-id" content="(mvp-eod-\d
 
 @contextmanager
 def _latest_publication_lock(path: Path, root: Path) -> Iterator[None]:
-    """Serialize latest-dashboard compare-and-replace across Windows processes."""
+    """Serialize latest-dashboard compare-and-replace across processes."""
     lock_path = path.with_name(f".{path.name}.lock")
-    if inspect_regular_file(lock_path, root, required=False) is None:
-        try:
-            safe_write_new_bytes(lock_path, b"\0", root)
-        except GovernedFileError:
-            inspect_regular_file(lock_path, root)
-
-    import msvcrt
-
-    with lock_path.open("r+b", buffering=0) as handle:
-        handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
-        try:
-            yield
-        finally:
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    with exclusive_lock(lock_path, root, blocking=True):
+        yield
 
 
 def _write_latest_atomic(path: Path, text: str, root: Path, run_id: str) -> None:
@@ -209,12 +198,21 @@ def _write_latest_atomic(path: Path, text: str, root: Path, run_id: str) -> None
 
         inspect_regular_file(path, root, required=False)
         temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-        try:
-            _write_text_new(temporary, text, root)
-            os.replace(temporary, path)
-        finally:
-            if temporary.exists():
-                temporary.unlink()
+        _write_text_new(temporary, text, root)
+        if sys.platform == "linux":
+            with linux_directory_fd(path.parent, root) as parent:
+                try:
+                    os.replace(temporary.name, path.name, src_dir_fd=parent, dst_dir_fd=parent)
+                except OSError:
+                    os.unlink(temporary.name, dir_fd=parent)
+                    raise
+                os.fsync(parent)
+        else:
+            try:
+                os.replace(temporary, path)
+            except OSError:
+                temporary.unlink(missing_ok=True)
+                raise
 
 
 def _canonical_market_frame(frame: pd.DataFrame) -> pd.DataFrame:
@@ -1030,19 +1028,30 @@ def _validate_prospective_source_binding(
     snapshot_complete_path = snapshot_directory / "complete.json"
     report_complete_path = report_directory / "complete.json"
     snapshot_complete_raw = safe_read_bytes(snapshot_complete_path, root, required=True)
-    report_complete_raw = safe_read_bytes(report_complete_path, root, required=True)
-    if snapshot_complete_raw != report_complete_raw:
+    source_path = snapshot_directory / "source.json"
+    source_raw = safe_read_bytes(source_path, root)
+    market_raw = safe_read_bytes(snapshot_directory / "market.csv", root)
+    market_hash = sha256(market_raw)
+    archived_digest = ARCHIVED_SOURCES.get(source_id)
+    if archived_digest is not None:
+        # The original Git import omitted reports. Verify the entire pinned
+        # source bundle without fabricating a report or writing to the ledger.
+        analysis_raw = safe_read_bytes(snapshot_directory / "analysis.json", root)
+        digest = sha256(
+            sha256(snapshot_complete_raw).digest()
+            + sha256(source_raw).digest()
+            + market_hash.digest()
+            + sha256(analysis_raw).digest()
+        )
+        if digest.hexdigest() != archived_digest:
+            raise ValueError("archived source bundle differs from the imported snapshot")
+    require_report = archived_digest is None or os.path.lexists(report_directory)
+    if require_report and safe_read_bytes(report_complete_path, root) != snapshot_complete_raw:
         raise ValueError(f"prospective {artifact_label} source completion markers differ")
     snapshot_complete = _json_mapping_from_bytes(
         snapshot_complete_raw,
         path=snapshot_complete_path,
     )
-    report_complete = _json_mapping_from_bytes(
-        report_complete_raw,
-        path=report_complete_path,
-    )
-    if snapshot_complete != report_complete:
-        raise ValueError(f"prospective {artifact_label} source completion markers differ")
     if (
         snapshot_complete.get("run_id") != source_id
         or snapshot_complete.get("status") != "COMPLETE"
@@ -1053,11 +1062,9 @@ def _validate_prospective_source_binding(
     ):
         raise ValueError(f"prospective {artifact_label} source completion marker is invalid")
 
-    market_raw = safe_read_bytes(snapshot_directory / "market.csv", root, required=True)
-    if sha256(market_raw).hexdigest().upper() != source_value["snapshot_sha256"]:
+    if market_hash.hexdigest().upper() != source_value["snapshot_sha256"]:
         raise ValueError(f"prospective {artifact_label} source market hash does not match")
-    source_path = snapshot_directory / "source.json"
-    source_document = _read_json_mapping(source_path, root)
+    source_document = _json_mapping_from_bytes(source_raw, path=source_path)
     expected_source_fields = {
         "run_id": source_id,
         "last_completed_session": source_value["last_completed_session"],

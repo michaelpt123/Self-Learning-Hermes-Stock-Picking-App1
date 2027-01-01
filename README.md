@@ -21,7 +21,44 @@ forward outcomes. It also names the exact next XNYS session and records one
 pre-open paper hypothesis or explicit abstention in a create-once prospective
 ledger. It produces one portable local HTML dashboard.
 
-Run the full refresh from the project root:
+### Linux and Codex Cloud
+
+Run these commands from the App1 checkout with Bash and `uv`. The installer
+uses the pinned Python version and checks every dependency against
+`requirements.lock`. The editable installation locates the project from
+`src/mrie`. Linux publication requires `/proc/self/fd`, file locking, and
+a filesystem supporting `O_TMPFILE` and hard links.
+
+```bash
+bash scripts/bootstrap_linux.sh
+.venv/bin/mrie doctor --offline-no-protected-data
+.venv/bin/python -m pytest -q tests/test_mvp_*.py tests/test_linux_publication.py
+```
+
+For a live end-of-day refresh, allow HTTPS access to `fc.yahoo.com`,
+`query1.finance.yahoo.com` and `query2.finance.yahoo.com` in the running
+environment. No account or API key is needed.
+
+```bash
+.venv/bin/mrie mvp refresh --json
+```
+
+Check the returned `as_of` date and open the file named by `latest_dashboard`.
+The command updates the paper ledger when appropriate. A proxy denial exits
+with status 2 and writes a diagnostic under `reports/mvp/failures/`. It leaves
+the previous dashboard in place. For an overlap-safe scheduled invocation,
+use `.venv/bin/python -I -B scripts/mvp_scheduled_refresh.py`.
+
+The original Git import omitted generated report directories. Historical
+ledger replay checks the exact 14 referenced snapshot bundles against the
+digests in `src/mrie/mvp/archived_sources.py`. It writes no replacement
+completion markers. When transferring new runs, include the matching
+`reports/mvp/<run_id>/complete.json` with the snapshot and ledger files.
+New runs require both completion markers.
+
+### Windows
+
+Run the full refresh from the project root.
 
 ```powershell
 .\.venv\Scripts\mrie.exe mvp refresh

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -793,17 +794,18 @@ def test_governed_directory_chain_rejects_missing_component_without_creation(
     assert not missing.exists()
 
 
-def test_governed_directory_chain_rejects_non_windows_platform(
+def test_governed_directory_chain_rejects_unsupported_platform(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = create_governed_root(tmp_path / "project")
     monkeypatch.setattr(os, "name", "posix")
+    monkeypatch.setattr(sys, "platform", "darwin")
     with (
-        pytest.raises(GovernedFileError, match="authorized Windows platform"),
+        pytest.raises(GovernedFileError, match="requires Linux or Windows"),
         path_module._hold_governed_directory_chain(root, root, create=False),
     ):
-        pytest.fail("a non-Windows platform reached the guarded body")
+        pytest.fail("an unsupported platform reached the guarded body")
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows-only directory-write sharing test")

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import stat
 import subprocess
 import sys
 import time
@@ -21,7 +20,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
-EXPECTED_ROOT: Final[Path] = Path(r"C:\Projects\Market Rotation Intelligence Engine")
+from mrie.errors import PathContainmentError
+from mrie.mvp.locking import LockBusy, exclusive_lock, operational_fd
+from mrie.paths import AUTHORIZED_ROOT as EXPECTED_ROOT
+from mrie.paths import ensure_governed_directory, inspect_existing_components, is_reparse_stat
+
 LOG_RELATIVE_PATH: Final[Path] = Path("logs/mvp-scheduled-refresh.jsonl")
 LOCK_RELATIVE_PATH: Final[Path] = Path("logs/mvp-scheduled-refresh.lock")
 CACHE_RELATIVE_PATH: Final[Path] = Path("data/cache/mvp-scheduled-refresh")
@@ -33,7 +36,6 @@ EXIT_USAGE: Final[int] = 64
 EXIT_LOG_FAILURE: Final[int] = 74
 EXIT_OVERLAP: Final[int] = 75
 EXIT_TIMEOUT: Final[int] = 124
-_REPARSE_ATTRIBUTE: Final[int] = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 
 
 class ScheduledRefreshError(RuntimeError):
@@ -63,46 +65,18 @@ def _is_within(path: Path, root: Path) -> bool:
         return False
 
 
-def _is_reparse(path: Path) -> bool:
-    metadata = path.lstat()
-    return bool(getattr(metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE)
-
-
 def _safe_directory(root: Path, relative: Path) -> Path:
-    """Create a fixed descendant one component at a time without traversing reparse points."""
+    """Create a fixed descendant without traversing links or reparse points."""
     if relative.is_absolute() or ".." in relative.parts:
         raise ScheduledRefreshError("a launcher directory is not a fixed project descendant")
-    current = root
-    for part in relative.parts:
-        current = current / part
-        if current.exists():
-            if _is_reparse(current) or not current.is_dir():
-                raise ScheduledRefreshError("a launcher directory is unsafe")
-        else:
-            current.mkdir()
-    resolved = current.resolve(strict=True)
-    if not _is_within(resolved, root.resolve(strict=True)):
-        raise ScheduledRefreshError("a launcher directory resolves outside the project")
-    return current
-
-
-def _safe_operational_file(path: Path, root: Path) -> None:
-    """Reject an existing non-regular or reparse operational file."""
-    if not _is_within(path, root):
-        raise ScheduledRefreshError("an operational file is outside the project")
     try:
-        metadata = path.lstat()
-    except FileNotFoundError:
-        return
-    if bool(getattr(metadata, "st_file_attributes", 0) & _REPARSE_ATTRIBUTE):
-        raise ScheduledRefreshError("an operational file is a reparse point")
-    if not stat.S_ISREG(metadata.st_mode):
-        raise ScheduledRefreshError("an operational file is not a regular file")
+        return ensure_governed_directory(relative, root)
+    except PathContainmentError as exc:
+        raise ScheduledRefreshError("a launcher directory is unsafe") from exc
 
 
 def _append_record(path: Path, record: Mapping[str, object], root: Path) -> None:
     """Append one compact, bounded JSON record without ever rewriting prior records."""
-    _safe_operational_file(path, root)
     payload = (
         json.dumps(
             dict(record),
@@ -116,44 +90,28 @@ def _append_record(path: Path, record: Mapping[str, object], root: Path) -> None
     if len(payload) > MAX_LOG_RECORD_BYTES:
         raise ScheduledRefreshError("an audit record exceeds the fixed byte limit")
     try:
-        with path.open("ab", buffering=0) as handle:
-            handle.write(payload)
-            os.fsync(handle.fileno())
-    except OSError as exc:
+        with operational_fd(path, root, append=True) as fd:
+            if os.write(fd, payload) != len(payload):
+                raise ScheduledRefreshError("incomplete audit record")
+            os.fsync(fd)
+    except (OSError, PathContainmentError) as exc:
         raise ScheduledRefreshError("the append-only audit record could not be written") from exc
 
 
 @contextmanager
 def _exclusive_lock(path: Path, root: Path) -> Iterator[None]:
-    """Acquire one nonblocking Windows byte-range lock for the full child lifetime."""
-    _safe_operational_file(path, root)
+    """Acquire one nonblocking project lock for the full child lifetime."""
     try:
-        handle = path.open("a+b", buffering=0)
-    except OSError as exc:
-        raise ScheduledRefreshError("the refresh lock could not be opened") from exc
-    try:
-        handle.seek(0, os.SEEK_END)
-        if handle.tell() == 0:
-            handle.write(b"\0")
-            os.fsync(handle.fileno())
-        handle.seek(0)
-        import msvcrt
-
-        try:
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError as exc:
-            raise RefreshAlreadyRunning("another MVP refresh owns the lock") from exc
-        try:
+        with exclusive_lock(path, root, blocking=False):
             yield
-        finally:
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-    finally:
-        handle.close()
+    except LockBusy as exc:
+        raise RefreshAlreadyRunning("another MVP refresh owns the lock") from exc
+    except (OSError, PathContainmentError) as exc:
+        raise ScheduledRefreshError("the refresh lock is unavailable") from exc
 
 
 def _child_environment(root: Path) -> dict[str, str]:
-    """Return a minimal, credential-free environment with project-local caches."""
+    """Allow only system and network settings, with project-local caches."""
     cache_root = _safe_directory(root, CACHE_RELATIVE_PATH)
     temporary = _safe_directory(root, CACHE_RELATIVE_PATH / "tmp")
     local_app_data = _safe_directory(root, CACHE_RELATIVE_PATH / "localappdata")
@@ -168,6 +126,23 @@ def _child_environment(root: Path) -> dict[str, str]:
             "MRIE_SCHEDULED_CACHE": str(cache_root),
         }
     )
+    if sys.platform == "linux":
+        # Preserve the managed proxy and CA configuration for public downloads.
+        network_keys = (
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "NO_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "no_proxy",
+            "SSL_CERT_FILE",
+            "REQUESTS_CA_BUNDLE",
+            "CURL_CA_BUNDLE",
+        )
+        environment.update({key: os.environ[key] for key in network_keys if os.environ.get(key)})
+        environment.update(
+            HOME=str(cache_root), XDG_CACHE_HOME=str(cache_root), TMPDIR=str(temporary)
+        )
     return environment
 
 
@@ -198,16 +173,27 @@ def run_scheduled_refresh(
 ) -> int:
     """Run one serialized refresh and return a scheduler-friendly process code."""
     resolved_root = root.resolve(strict=True)
-    if not resolved_root.is_dir() or _is_reparse(root):
+    if not resolved_root.is_dir() or is_reparse_stat(root.lstat()):
         raise ScheduledRefreshError("the project root is unavailable or unsafe")
-    resolved_python = python_executable.resolve(strict=True)
-    if not resolved_python.is_file() or not _is_within(resolved_python, resolved_root):
+    # Validate the real interpreter, but launch via the venv path so Python finds
+    # pyvenv.cfg even when bin/python links to a project-local base interpreter.
+    python_path = python_executable.absolute()
+    try:
+        inspect_existing_components(python_path.parent, resolved_root)
+    except PathContainmentError as exc:
+        raise ScheduledRefreshError("the Python executable is not project-local") from exc
+    resolved_python = python_path.resolve(strict=True)
+    if (
+        not resolved_python.is_file()
+        or not _is_within(python_path, resolved_root)
+        or not _is_within(resolved_python, resolved_root)
+    ):
         raise ScheduledRefreshError("the Python executable is not project-local")
 
     logs = _safe_directory(resolved_root, LOG_RELATIVE_PATH.parent)
     log_path = logs / LOG_RELATIVE_PATH.name
     lock_path = logs / LOCK_RELATIVE_PATH.name
-    command = _command(resolved_python, years)
+    command = _command(python_path, years)
     environment = _child_environment(resolved_root)
 
     try:
@@ -315,7 +301,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
         root = script_path.parent.parent
         if _canonical(root) != _canonical(EXPECTED_ROOT):
             raise ScheduledRefreshError("the launcher is not inside the authorized MRIE root")
-        python_executable = root / ".venv/Scripts/python.exe"
+        python_executable = root / (
+            ".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"
+        )
         return run_scheduled_refresh(
             root=root,
             python_executable=python_executable,

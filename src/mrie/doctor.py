@@ -1097,6 +1097,8 @@ DOCTOR_EXACT_READ_ONLY_GIT_ARGUMENTS: Final[frozenset[tuple[str, ...]]] = frozen
         ("branch", "--show-current"),
         ("ls-files", "--stage"),
         ("remote",),
+        ("remote", "get-url", "--all", "origin"),
+        ("remote", "get-url", "--push", "--all", "origin"),
         ("rev-parse", "--show-toplevel"),
         ("status", "--porcelain=v1"),
         ("worktree", "list", "--porcelain"),
@@ -1335,6 +1337,24 @@ def _git_output(
 ) -> tuple[bool, str]:
     completed = _git(root, *arguments, git_executable=git_executable)
     return completed.returncode == 0, completed.stdout.strip()
+
+
+def _check_remote(root: Path, identifier: str, git_executable: Path | None) -> DoctorCheck:
+    """Allow an offline checkout or the single HTTPS origin selected for App1."""
+    ok, names = _git_output(root, "remote", git_executable=git_executable)
+    if ok and not names:
+        return DoctorCheck(identifier, CheckStatus.PASS, "No Git remote exists.")
+    if ok and names == "origin":
+        expected = "https://github.com/michaelpt123/Self-Learning-Hermes-Stock-Picking-App1"
+        for flags in ((), ("--push",)):
+            valid, url = _git_output(
+                root, "remote", "get-url", *flags, "--all", "origin", git_executable=git_executable
+            )
+            if not valid or url.removesuffix(".git") != expected:
+                break
+        else:
+            return DoctorCheck(identifier, CheckStatus.PASS, "Only the App1 HTTPS origin exists.")
+    return DoctorCheck(identifier, CheckStatus.FAIL, "Git remotes differ from the App1 checkout.")
 
 
 def _is_root_reparse(root: Path) -> bool:
@@ -1910,7 +1930,7 @@ def collect_checks(
         _result(
             "git.root",
             git_root_ok
-            and os.path.normcase(git_root.replace("/", "\\")) == os.path.normcase(str(root)),
+            and os.path.normcase(os.path.normpath(git_root)) == os.path.normcase(str(root)),
             "Git root is exactly the MRIE root.",
             "Git root does not match the MRIE root.",
         )
@@ -1924,12 +1944,7 @@ def collect_checks(
             f"Branch is {branch!r}.",
         )
     )
-    remote_ok, remotes = _git_output(root, "remote", git_executable=git_executable)
-    checks.append(
-        _result(
-            "git.remote", remote_ok and not remotes, "No Git remote exists.", "A Git remote exists."
-        )
-    )
+    checks.append(_check_remote(root, "git.remote", git_executable))
 
     stage_ok, staged = _git_output(root, "ls-files", "--stage", git_executable=git_executable)
     no_gitlink = stage_ok and not any(line.startswith("160000 ") for line in staged.splitlines())
@@ -1950,7 +1965,7 @@ def collect_checks(
     one_worktree = (
         worktree_ok
         and len(worktree_paths) == 1
-        and os.path.normcase(worktree_paths[0].replace("/", "\\")) == os.path.normcase(str(root))
+        and os.path.normcase(os.path.normpath(worktree_paths[0])) == os.path.normcase(str(root))
     )
     checks.append(
         _result(
@@ -2334,15 +2349,7 @@ def collect_checks(
             phase_failure,
         )
     )
-    remote_recheck_ok, remote_recheck = _git_output(root, "remote", git_executable=git_executable)
-    checks.append(
-        _result(
-            "git.remote_confirmed",
-            remote_recheck_ok and not remote_recheck,
-            "No MRIE Git remote exists.",
-            "An MRIE Git remote exists.",
-        )
-    )
+    checks.append(_check_remote(root, "git.remote_confirmed", git_executable))
     try:
         runtime_paths_safe = not _configuration_has_external_path(root)
         runtime_paths_failure = "Approved configuration contains a prohibited runtime path."

@@ -6,8 +6,9 @@ import ctypes
 import hashlib
 import os
 import stat
+import sys
 from collections.abc import Callable, Collection, Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
+from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PureWindowsPath
 from typing import Final, Literal, cast, overload
@@ -20,7 +21,11 @@ from mrie.errors import (
     ReparsePointError,
 )
 
-AUTHORIZED_ROOT: Final[Path] = Path(r"C:\Projects\Market Rotation Intelligence Engine")
+WINDOWS_ROOT: Final[Path] = Path(r"C:\Projects\Market Rotation Intelligence Engine")
+# Linux uses the checkout containing this editable installation, never an arbitrary cwd.
+AUTHORIZED_ROOT: Final[Path] = (
+    Path(__file__).resolve().parents[2] if sys.platform == "linux" else WINDOWS_ROOT
+)
 GOVERNED_MARKERS: Final[tuple[str, ...]] = (
     "AGENTS.md",
     "pyproject.toml",
@@ -44,6 +49,7 @@ class _GovernedDirectoryInventory:
     names: tuple[str, ...]
     entries: tuple[GovernedDirectoryEntry, ...]
     excluded_child_names: frozenset[str]
+    directory_fd: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,6 +274,8 @@ def _governed_lexical_path(path: str | Path, root: Path) -> Path:
     windows_path = PureWindowsPath(raw)
     if windows_path.anchor.startswith("\\\\"):
         raise GovernedFileError("UNC governed-file paths are not permitted.")
+    if windows_path.drive and os.name != "nt":
+        raise GovernedFileError("Drive-qualified governed-file path escapes the project root.")
     if ".." in PurePath(raw.replace("\\", "/")).parts:
         raise GovernedFileError("Parent traversal is not permitted in a governed-file path.")
 
@@ -305,15 +313,45 @@ def _normalize_windows_handle_path(value: str) -> Path:
     return Path(value)
 
 
+def _windows_kernel32() -> ctypes.CDLL:
+    """Keep platform-only bindings lazy and preserve per-call last-error handling."""
+    if sys.platform == "win32":
+        return ctypes.WinDLL("kernel32", use_last_error=True)
+    else:
+        raise GovernedFileError("Native Windows handles require Windows.")
+
+
+def _windows_last_error() -> int:
+    if sys.platform == "win32":
+        return ctypes.get_last_error()
+    else:
+        raise GovernedFileError("Native Windows errors require Windows.")
+
+
+def _windows_error(code: int | None = None) -> OSError:
+    if sys.platform == "win32":
+        return ctypes.WinError(_windows_last_error() if code is None else code)
+    else:
+        raise GovernedFileError("Native Windows errors require Windows.")
+
+
+def _windows_descriptor_handle(descriptor: int) -> int:
+    if sys.platform == "win32":
+        import msvcrt
+
+        return msvcrt.get_osfhandle(descriptor)
+    else:
+        raise GovernedFileError("Native Windows file descriptors require Windows.")
+
+
 def _opened_windows_handle_path(handle: int) -> Path | None:
     """Return the path bound to an open Windows handle without reopening it."""
     if os.name != "nt":
         return None
 
-    import ctypes
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     get_final_path_name = kernel32.GetFinalPathNameByHandleW
     get_final_path_name.argtypes = (
         wintypes.HANDLE,
@@ -326,7 +364,7 @@ def _opened_windows_handle_path(handle: int) -> Path | None:
     buffer = ctypes.create_unicode_buffer(capacity)
     length = get_final_path_name(wintypes.HANDLE(handle), buffer, capacity, 0)
     if length == 0 or length >= capacity:
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise _windows_error()
     return _normalize_windows_handle_path(buffer.value)
 
 
@@ -335,9 +373,7 @@ def _opened_descriptor_path(descriptor: int) -> Path | None:
     if os.name != "nt":
         return None
 
-    import msvcrt
-
-    return _opened_windows_handle_path(msvcrt.get_osfhandle(descriptor))
+    return _opened_windows_handle_path(_windows_descriptor_handle(descriptor))
 
 
 def _validate_open_location(descriptor: int, path: Path, root: Path) -> None:
@@ -351,10 +387,9 @@ def _validate_open_location(descriptor: int, path: Path, root: Path) -> None:
 
 def _open_windows_directory_handle(path: Path) -> _OwnedWindowsHandle:
     """Open a readable directory and deny write/delete sharing while held."""
-    import ctypes
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     create_file = kernel32.CreateFileW
     create_file.argtypes = (
         wintypes.LPCWSTR,
@@ -380,7 +415,7 @@ def _open_windows_directory_handle(path: Path) -> _OwnedWindowsHandle:
     )
     if handle.value is None or handle.value == ctypes.c_void_p(-1).value:
         handle.discard()
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise _windows_error()
     return handle
 
 
@@ -388,7 +423,7 @@ def _open_windows_file_guard(path: Path) -> _OwnedWindowsHandle:
     """Open one regular file for reading while denying write/delete sharing."""
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     create_file = kernel32.CreateFileW
     create_file.argtypes = (
         wintypes.LPCWSTR,
@@ -413,9 +448,9 @@ def _open_windows_file_guard(path: Path) -> _OwnedWindowsHandle:
         ),
     )
     if handle.value is None or handle.value == ctypes.c_void_p(-1).value:
-        error = ctypes.get_last_error()
+        error = _windows_last_error()
         handle.discard()
-        raise ctypes.WinError(error)
+        raise _windows_error(error)
     return handle
 
 
@@ -459,16 +494,15 @@ def _close_windows_handle(
     closed_callback: Callable[[], None] | None = None,
 ) -> None:
     """Close one raw handle and acknowledge success before SIGINT can propagate."""
-    import ctypes
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     close_handle = kernel32.CloseHandle
     close_handle.argtypes = (wintypes.HANDLE,)
     close_handle.restype = wintypes.BOOL
     with _defer_sigint_during_handle_close():
         if not close_handle(wintypes.HANDLE(handle)):
-            raise ctypes.WinError(ctypes.get_last_error())
+            raise _windows_error()
         if closed_callback is not None:
             closed_callback()
 
@@ -518,7 +552,6 @@ def _release_windows_handles(
 
 def _windows_handle_information(handle: int) -> _WindowsHandleInformation:
     """Return identity, size, link count, and attributes from a bound handle."""
-    import ctypes
     from ctypes import wintypes
 
     class ByHandleFileInformation(ctypes.Structure):
@@ -535,13 +568,13 @@ def _windows_handle_information(handle: int) -> _WindowsHandleInformation:
             ("nFileIndexLow", wintypes.DWORD),
         )
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     get_information = kernel32.GetFileInformationByHandle
     get_information.argtypes = (wintypes.HANDLE, ctypes.POINTER(ByHandleFileInformation))
     get_information.restype = wintypes.BOOL
     information = ByHandleFileInformation()
     if not get_information(wintypes.HANDLE(handle), ctypes.byref(information)):
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise _windows_error()
     return _WindowsHandleInformation(
         attributes=int(information.dwFileAttributes),
         volume_serial_number=int(information.dwVolumeSerialNumber),
@@ -565,7 +598,7 @@ def _hash_windows_file_handle(handle: int) -> tuple[str, int]:
     """Hash one retained Windows file from its live handle, starting at byte zero."""
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     set_pointer = kernel32.SetFilePointerEx
     set_pointer.argtypes = (
         wintypes.HANDLE,
@@ -581,7 +614,7 @@ def _hash_windows_file_handle(handle: int) -> tuple[str, int]:
         ctypes.byref(position),
         0,  # FILE_BEGIN
     ):
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise _windows_error()
     if position.value != 0:
         raise GovernedFileError("Windows returned an invalid governed-file position.")
 
@@ -606,7 +639,7 @@ def _hash_windows_file_handle(handle: int) -> tuple[str, int]:
             ctypes.byref(observed),
             None,
         ):
-            raise ctypes.WinError(ctypes.get_last_error())
+            raise _windows_error()
         if observed.value == 0:
             break
         if observed.value > len(buffer):
@@ -637,7 +670,7 @@ def _set_windows_handle_delete_on_close_fallback(handle: int) -> None:
     class FileDispositionInformationEx(ctypes.Structure):
         _fields_ = (("Flags", wintypes.DWORD),)
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     set_information = kernel32.SetFileInformationByHandle
     set_information.argtypes = (
         wintypes.HANDLE,
@@ -653,7 +686,7 @@ def _set_windows_handle_delete_on_close_fallback(handle: int) -> None:
         ctypes.byref(information),
         ctypes.sizeof(information),
     ):
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise _windows_error()
 
 
 def _arm_windows_handle_cleanup(handle: int) -> BaseException | None:
@@ -686,7 +719,7 @@ def _open_windows_file_for_delete(path: Path) -> _OwnedWindowsHandle | None:
     """Open an existing file exclusively for handle-bound identity and deletion."""
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     create_file = kernel32.CreateFileW
     create_file.argtypes = (
         wintypes.LPCWSTR,
@@ -711,11 +744,11 @@ def _open_windows_file_for_delete(path: Path) -> _OwnedWindowsHandle | None:
         ),
     )
     if owned_handle.value is None or owned_handle.value == ctypes.c_void_p(-1).value:
-        error = ctypes.get_last_error()
+        error = _windows_last_error()
         owned_handle.discard()
         if error in {2, 3}:  # ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND
             return None
-        raise ctypes.WinError(error)
+        raise _windows_error(error)
     return owned_handle
 
 
@@ -891,7 +924,7 @@ def _create_new_windows_file_handle(path: Path) -> _OwnedCreatedFileHandle:
     """Create one exclusively owned file without a raw-handle ownership transfer."""
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     create_file = kernel32.CreateFileW
     create_file.argtypes = (
         wintypes.LPCWSTR,
@@ -919,11 +952,11 @@ def _create_new_windows_file_handle(path: Path) -> _OwnedCreatedFileHandle:
         ),
     )
     if owned_handle.value is None or owned_handle.value == ctypes.c_void_p(-1).value:
-        error = ctypes.get_last_error()
+        error = _windows_last_error()
         owned_handle.discard()
         if error in {80, 183}:  # ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS
             raise FileExistsError(error, "Governed output already exists", str(path))
-        raise ctypes.WinError(error)
+        raise _windows_error(error)
     return owned_handle
 
 
@@ -931,7 +964,7 @@ def _write_windows_handle(handle: int, payload: bytes) -> None:
     """Write every payload byte synchronously to a raw Windows handle."""
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     write_file = kernel32.WriteFile
     write_file.argtypes = (
         wintypes.HANDLE,
@@ -953,7 +986,7 @@ def _write_windows_handle(handle: int, payload: bytes) -> None:
             ctypes.byref(written),
             None,
         ):
-            raise ctypes.WinError(ctypes.get_last_error())
+            raise _windows_error()
         if written.value == 0 or written.value > len(chunk):
             raise GovernedFileError("Windows returned an invalid governed-output write length.")
         offset += int(written.value)
@@ -963,23 +996,22 @@ def _flush_windows_handle(handle: int) -> None:
     """Flush one raw Windows file handle to stable storage."""
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     flush_file_buffers = kernel32.FlushFileBuffers
     flush_file_buffers.argtypes = (wintypes.HANDLE,)
     flush_file_buffers.restype = wintypes.BOOL
     if not flush_file_buffers(wintypes.HANDLE(handle)):
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise _windows_error()
 
 
 def _set_windows_handle_delete_on_close(handle: int, *, enabled: bool) -> None:
     """Set or clear delete-on-close on an opened raw Windows handle."""
-    import ctypes
     from ctypes import wintypes
 
     class FileDispositionInformation(ctypes.Structure):
         _fields_ = (("DeleteFile", wintypes.BOOL),)
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32 = _windows_kernel32()
     set_information = kernel32.SetFileInformationByHandle
     set_information.argtypes = (
         wintypes.HANDLE,
@@ -995,14 +1027,12 @@ def _set_windows_handle_delete_on_close(handle: int, *, enabled: bool) -> None:
         ctypes.byref(information),
         ctypes.sizeof(information),
     ):
-        raise ctypes.WinError(ctypes.get_last_error())
+        raise _windows_error()
 
 
 def _set_windows_delete_on_close(descriptor: int, *, enabled: bool) -> None:
     """Set or clear delete-on-close on an opened Windows descriptor."""
-    import msvcrt
-
-    _set_windows_handle_delete_on_close(msvcrt.get_osfhandle(descriptor), enabled=enabled)
+    _set_windows_handle_delete_on_close(_windows_descriptor_handle(descriptor), enabled=enabled)
 
 
 @contextmanager
@@ -1011,12 +1041,17 @@ def _hold_governed_directory_chain(
     root: Path,
     *,
     create: bool,
-) -> Iterator[None]:
-    """Hold every directory component against replacement for a governed operation."""
+    windows_only: bool = False,
+) -> Iterator[int | None]:
+    """Bind and verify the directory chain, retaining Windows-only handle guarantees on request."""
+    if os.name == "posix" and sys.platform == "linux" and not windows_only:
+        with linux_directory_fd(path, root, create=create) as fd:
+            yield fd
+        return
     if os.name != "nt":
-        raise GovernedFileError(
-            "Governed immutable publication requires the authorized Windows platform."
-        )
+        if windows_only:
+            raise GovernedFileError("This operation requires the authorized Windows platform.")
+        raise GovernedFileError("Governed publication requires Linux or Windows.")
 
     lexical_path = _governed_lexical_path(path, root)
     lexical_root = Path(os.path.abspath(root))
@@ -1064,6 +1099,56 @@ def _hold_governed_directory_chain(
         )
 
 
+def _check_linux_location(descriptor: int, expected: Path) -> None:
+    """Detect a directory rename even if another inode now occupies its old name."""
+    if os.readlink(f"/proc/self/fd/{descriptor}") != str(expected):
+        raise GovernedFileError(f"Governed directory changed location: {expected}")
+
+
+def _linux_directory_flags() -> int:
+    directory_flag: int | None = getattr(os, "O_DIRECTORY", None)
+    nofollow_flag: int | None = getattr(os, "O_NOFOLLOW", None)
+    if directory_flag is None or nofollow_flag is None:
+        raise GovernedFileError("Safe directory traversal requires O_DIRECTORY and O_NOFOLLOW.")
+    return os.O_RDONLY | directory_flag | nofollow_flag
+
+
+@contextmanager
+def linux_directory_fd(path: str | Path, root: Path, *, create: bool = False) -> Iterator[int]:
+    """Walk beneath root without following links. Use the fd for all child operations.
+
+    Linux directory descriptors bind the inode, but do not prevent renames.
+    Check location before and after use as well as anchoring each lookup to its
+    open parent. Never create the project root itself.
+    """
+    directory = _governed_lexical_path(path, root)
+    current = Path(os.path.abspath(root))
+    flags = _linux_directory_flags()
+    with ExitStack() as stack:
+        try:
+            fd = os.open(current, flags)
+            stack.callback(os.close, fd)
+            _check_linux_location(fd, current)
+            for name in directory.relative_to(current).parts:
+                current /= name
+                try:
+                    child = os.open(name, flags, dir_fd=fd)
+                except FileNotFoundError:
+                    if not create:
+                        raise
+                    with suppress(FileExistsError):
+                        os.mkdir(name, 0o700, dir_fd=fd)
+                        os.fsync(fd)
+                    child = os.open(name, flags, dir_fd=fd)
+                stack.callback(os.close, child)
+                fd = child
+                _check_linux_location(fd, current)
+        except OSError as exc:
+            raise GovernedFileError(f"Cannot open governed directory safely: {current}") from exc
+        yield fd
+        _check_linux_location(fd, directory)
+
+
 def ensure_governed_directory(path: str | Path, root: Path) -> Path:
     """Create a governed directory chain without following replaceable ancestors."""
     lexical_path = _governed_lexical_path(path, root)
@@ -1074,7 +1159,7 @@ def ensure_governed_directory(path: str | Path, root: Path) -> Path:
 
 @contextmanager
 def hold_governed_directory(path: str | Path, root: Path) -> Iterator[None]:
-    """Hold an existing governed directory chain against mutation while it is inspected."""
+    """Hold the existing directory chain and verify its location during inspection."""
     with _hold_governed_directory_chain(path, root, create=False):
         yield
 
@@ -1104,15 +1189,33 @@ def _read_directory_inventory(
     )
 
 
+def _bound_inventory(
+    path: Path, excluded_child_names: frozenset[str], directory_fd: int | None
+) -> _GovernedDirectoryInventory:
+    """Read names and metadata through the retained directory on Linux."""
+    if directory_fd is None:
+        return _read_directory_inventory(path, excluded_child_names=excluded_child_names)
+
+    _check_linux_location(directory_fd, path)
+    names = tuple(sorted(os.listdir(f"/proc/self/fd/{directory_fd}")))
+    entries = tuple(
+        GovernedDirectoryEntry(
+            name=name,
+            path=path / name,
+            stat_result=os.stat(name, dir_fd=directory_fd, follow_symlinks=False),
+        )
+        for name in names
+        if name.casefold() not in excluded_child_names
+    )
+    return _GovernedDirectoryInventory(names, entries, excluded_child_names, directory_fd)
+
+
 def _revalidate_directory_inventories(
     inventories: dict[Path, _GovernedDirectoryInventory],
 ) -> None:
     """Require every retained directory inventory to remain identity-stable."""
     for directory, expected in inventories.items():
-        observed = _read_directory_inventory(
-            directory,
-            excluded_child_names=expected.excluded_child_names,
-        )
+        observed = _bound_inventory(directory, expected.excluded_child_names, expected.directory_fd)
         if observed.names != expected.names:
             raise GovernedFileError(
                 f"Governed directory inventory changed during inspection: {directory}"
@@ -1146,8 +1249,8 @@ def hold_governed_directory_inventory(
 
     The parent chain and every inventoried real directory remain handle-bound until
     the outer context exits. A recursive inventory retains the complete tree at once,
-    so a previously scanned subtree cannot be replaced; default exit revalidation
-    also detects namespace membership changes, including later additions.
+    preventing replacement on Windows and detecting it on Linux. Default exit
+    revalidation also detects namespace membership changes, including later additions.
     Explicit relative-directory exclusions remain visible only in their parent's
     name-set. They are never statted, materialized as entries, opened, or descended
     into, while parent-name revalidation still detects their insertion, removal, or
@@ -1155,7 +1258,7 @@ def hold_governed_directory_inventory(
     Explicit relative-file exclusions remain inventoried and namespace-revalidated,
     but are not retained as unique-file handles. They are reserved for callers that
     separately authenticate a narrowly enumerated legacy alias exception.
-    When ``hold_regular_files`` is true, every regular file is additionally retained
+    The Windows-only ``hold_regular_files`` mode additionally retains regular files
     with write/delete sharing denied. Exact files and inventories are revalidated
     before release unless a caller explicitly selects retention-only mode after an
     independent validation guard has already linearized the inspected namespace.
@@ -1191,11 +1294,16 @@ def hold_governed_directory_inventory(
     body_started = False
     primary_error: BaseException | None = None
 
-    with _hold_governed_directory_chain(lexical_path, lexical_root, create=False):
+    with (
+        _hold_governed_directory_chain(
+            lexical_path, lexical_root, create=False, windows_only=hold_regular_files
+        ) as root_fd,
+        ExitStack() as child_fds,
+    ):
         try:
-            pending = [lexical_path]
+            pending = [(lexical_path, root_fd)]
             while pending:
-                current = pending.pop()
+                current, current_fd = pending.pop()
                 current_relative_parts = tuple(
                     part.casefold() for part in current.relative_to(lexical_path).parts
                 )
@@ -1205,10 +1313,7 @@ def hold_governed_directory_inventory(
                     if len(prefix) == len(current_relative_parts) + 1
                     and prefix[:-1] == current_relative_parts
                 )
-                current_inventory = _read_directory_inventory(
-                    current,
-                    excluded_child_names=excluded_child_names,
-                )
+                current_inventory = _bound_inventory(current, excluded_child_names, current_fd)
                 inventories[current] = current_inventory
                 current_entries = current_inventory.entries
                 entries.extend(current_entries)
@@ -1236,12 +1341,19 @@ def hold_governed_directory_inventory(
                         entry.stat_result.st_mode
                     ):
                         continue
-                    handle = _open_windows_directory_handle(entry.path)
-                    directory_handles.append(handle)
-                    _validate_windows_directory_handle(
-                        _windows_handle_value(handle), entry.path, lexical_root
-                    )
-                    observed = os.lstat(entry.path)
+                    child_fd = None
+                    if current_fd is None:
+                        handle = _open_windows_directory_handle(entry.path)
+                        directory_handles.append(handle)
+                        _validate_windows_directory_handle(
+                            _windows_handle_value(handle), entry.path, lexical_root
+                        )
+                        observed = os.lstat(entry.path)
+                    else:
+                        child_fd = os.open(entry.name, _linux_directory_flags(), dir_fd=current_fd)
+                        child_fds.callback(os.close, child_fd)
+                        _check_linux_location(child_fd, entry.path)
+                        observed = os.fstat(child_fd)
                     if _directory_entry_identity(entry.stat_result) != _directory_entry_identity(
                         observed
                     ):
@@ -1251,7 +1363,7 @@ def hold_governed_directory_inventory(
                     if recursive and (
                         current != lexical_path or entry.name not in skipped_root_names
                     ):
-                        pending.append(entry.path)
+                        pending.append((entry.path, child_fd))
 
             body_started = True
             body_error: BaseException | None = None
@@ -1405,7 +1517,7 @@ def safe_read_bytes(path: str | Path, root: Path, *, required: bool = True) -> b
         if inspection is None:
             return None
         _, inspected_stat = inspection
-        directory_guard: AbstractContextManager[None] = (
+        directory_guard: AbstractContextManager[int | None] = (
             _hold_governed_directory_chain(lexical_path.parent, root, create=False)
             if os.name == "nt"
             else nullcontext()
@@ -1588,7 +1700,7 @@ class _GovernedCreatedFileTransaction:
     byte_count: int
     windows_identity: tuple[int, int] | None
     _owned_handle: _OwnedCreatedFileHandle | None
-    _directory_guard: AbstractContextManager[None] | None
+    _directory_guard: AbstractContextManager[int | None] | None
     _committed: bool = False
     _finished: bool = False
 
@@ -1798,6 +1910,7 @@ def _stage_new_bytes(
         lexical_path.parent,
         root,
         create=False,
+        windows_only=True,
     )
     directory_guard.__enter__()
     transaction: _GovernedCreatedFileTransaction | None = None
@@ -1850,9 +1963,44 @@ def _stage_new_bytes(
         ) from None
 
 
+def _write_new_linux_file(path: Path, payload: bytes, root: Path) -> Path:
+    """Verify a private, unnamed file before atomically creating its sole name.
+
+    O_TMPFILE avoids staging names that could be swapped or left behind on
+    interruption. Linking the fd fails atomically if another writer won.
+    """
+    if type(payload) is not bytes:
+        raise GovernedFileError("Governed output payload must be exact bytes.")
+    if not hasattr(os, "O_TMPFILE"):
+        raise GovernedFileError("Unnamed output files require Linux.")
+    try:
+        with linux_directory_fd(path.parent, root) as parent:
+            fd = os.open(".", os.O_TMPFILE | os.O_RDWR, 0o600, dir_fd=parent)
+            with os.fdopen(fd, "w+b") as staged:
+                staged.write(payload)
+                staged.flush()
+                os.fsync(fd)
+                staged.seek(0)
+                if staged.read(len(payload) + 1) != payload or os.fstat(fd).st_nlink != 0:
+                    raise GovernedFileError(f"Governed output verification failed: {path}")
+                _check_linux_location(parent, path.parent)
+                os.link(f"/proc/self/fd/{fd}", path.name, dst_dir_fd=parent, follow_symlinks=True)
+                os.fsync(parent)
+                published = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+                _validate_open_file(path, os.fstat(fd), published)
+    except FileExistsError as exc:
+        raise FileExistsError(exc.errno, "Governed output already exists", str(path)) from exc
+    except (OSError, ValueError) as exc:
+        raise GovernedFileError(f"Cannot create governed output file: {path}") from exc
+    return path
+
+
 def safe_write_new_bytes(path: str | Path, payload: bytes, root: Path) -> Path:
     """Create and atomically commit one verified, create-once governed file."""
-    return _stage_new_bytes(path, payload, root).commit()
+    if sys.platform == "linux":
+        return _write_new_linux_file(_governed_lexical_path(path, root), payload, root)
+    else:
+        return _stage_new_bytes(path, payload, root).commit()
 
 
 def _validate_markers(root: Path, markers: Sequence[str]) -> None:
@@ -1874,6 +2022,8 @@ def resolve_project_path_lexically(value: str | Path, root: Path) -> Path:
     windows_path = PureWindowsPath(raw)
     if windows_path.anchor.startswith("\\\\"):
         raise PathContainmentError(f"UNC paths are not permitted: {value}")
+    if windows_path.drive and os.name != "nt":
+        raise PathContainmentError(f"Drive-qualified path escapes the project root: {value}")
     if ".." in PurePath(raw.replace("\\", "/")).parts:
         raise PathContainmentError(f"Parent-directory traversal is not permitted: {value}")
 

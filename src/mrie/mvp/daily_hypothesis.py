@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Final, cast
+from typing import Any, Final, TypedDict, cast
 
 import pandas as pd  # type: ignore[import-untyped]
 
@@ -204,11 +204,22 @@ def _evidence_values(row: Mapping[str, Any], *, symbol: str) -> dict[str, float]
     return evidence
 
 
-def _candidate_table(next_day_result: Mapping[str, object]) -> list[dict[str, object]]:
+class _Candidate(TypedDict):
+    symbol: str
+    sector: str
+    scenario: object
+    source_status: object
+    signal_votes: int
+    rank: int
+    score_change_5: float
+    relative_strength_5: float
+
+
+def _candidate_table(next_day_result: Mapping[str, object]) -> list[_Candidate]:
     raw = next_day_result.get("live_hypotheses")
     if not isinstance(raw, list):
         raise DailyHypothesisError("live_hypotheses must be a list")
-    by_symbol: dict[str, dict[str, object]] = {}
+    by_symbol: dict[str, _Candidate] = {}
     for row_value in raw:
         row = _mapping(row_value, field="live hypothesis")
         symbol = _text(row.get("symbol"), field="live hypothesis.symbol").upper()
@@ -236,33 +247,29 @@ def _candidate_table(next_day_result: Mapping[str, object]) -> list[dict[str, ob
     return [by_symbol[symbol] for symbol in SECTORS]
 
 
-def _select_pair(
-    candidates: Sequence[Mapping[str, object]],
-) -> tuple[Mapping[str, object], Mapping[str, object]]:
+def _select_pair(candidates: Sequence[_Candidate]) -> tuple[_Candidate, _Candidate]:
     if len(candidates) != len(SECTORS):
         raise DailyHypothesisError("daily pair selection requires 11 sectors")
 
-    def into_key(item: Mapping[str, object]) -> tuple[float, float, float, float, int]:
-        symbol = str(item["symbol"])
+    def into_key(item: _Candidate) -> tuple[float, float, float, float, int]:
         return (
             -float(item["signal_votes"]),
             float(item["rank"]),
             -float(item["score_change_5"]),
             -float(item["relative_strength_5"]),
-            _SECTOR_ORDER[symbol],
+            _SECTOR_ORDER[item["symbol"]],
         )
 
     into = min(candidates, key=into_key)
     remaining = [item for item in candidates if item["symbol"] != into["symbol"]]
 
-    def from_key(item: Mapping[str, object]) -> tuple[float, float, float, float, int]:
-        symbol = str(item["symbol"])
+    def from_key(item: _Candidate) -> tuple[float, float, float, float, int]:
         return (
             float(item["signal_votes"]),
             -float(item["rank"]),
             float(item["score_change_5"]),
             float(item["relative_strength_5"]),
-            _SECTOR_ORDER[symbol],
+            _SECTOR_ORDER[item["symbol"]],
         )
 
     from_sector = min(remaining, key=from_key)
@@ -323,7 +330,7 @@ def build_daily_hypothesis_issuance(
         and isinstance(headline_symbol, str)
         and headline_symbol == into_sector["symbol"]
     )
-    vote_spread = int(into_sector["signal_votes"]) - int(from_sector["signal_votes"])
+    vote_spread = into_sector["signal_votes"] - from_sector["signal_votes"]
     confidence = "MODERATE_EVIDENCE" if vote_spread >= 6 else "LOW_BEST_AVAILABLE"
     if gate_matches_into:
         confidence = "ACTION_GATE_ALIGNED"
@@ -477,7 +484,7 @@ def validate_daily_hypothesis_issuance(record: Mapping[str, object]) -> None:
             raise DailyHypothesisError("candidate rank is invalid")
         _finite(item.get("score_change_5"), field=f"{symbol}.score_change_5")
         _finite(item.get("relative_strength_5"), field=f"{symbol}.relative_strength_5")
-    expected_from, expected_into = _select_pair(candidates)
+    expected_from, expected_into = _select_pair(cast(list[_Candidate], candidates))
     decision = _mapping(value["decision"], field="decision")
     if (
         decision.get("status") != "PAIR_ISSUED"
@@ -1198,12 +1205,12 @@ def build_daily_hypothesis_view(
             raise DailyHypothesisError("daily view contains a duplicate issuance")
         by_id[issuance_id] = issuance
     resolution_by_id: dict[str, Mapping[str, object]] = {}
-    for resolution in resolutions:
-        issuance_id = str(resolution.get("daily_issuance_id") or "")
+    for retained_resolution in resolutions:
+        issuance_id = str(retained_resolution.get("daily_issuance_id") or "")
         if issuance_id not in by_id or issuance_id in resolution_by_id:
             raise DailyHypothesisError("daily view contains an unbound or duplicate resolution")
-        validate_daily_hypothesis_resolution(resolution, issuance=by_id[issuance_id])
-        resolution_by_id[issuance_id] = resolution
+        validate_daily_hypothesis_resolution(retained_resolution, issuance=by_id[issuance_id])
+        resolution_by_id[issuance_id] = retained_resolution
     rows: list[dict[str, object]] = []
     for issuance in ordered:
         issuance_id = str(issuance["issuance_id"])

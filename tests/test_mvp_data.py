@@ -341,3 +341,25 @@ def test_download_public_eod_exhausts_bounded_incomplete_response_retries(
     ):
         with pytest.raises(ValueError):
             download_public_eod(**kwargs)
+
+
+def test_proxy_denial_surfaces_instead_of_retrying_empty_bars(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import logging
+
+    logger = logging.getLogger("yfinance")
+    calls = 0
+
+    def denied(**_kwargs: object) -> pd.DataFrame:
+        nonlocal calls
+        calls += 1
+        logger.error("Failed to get ticker 'SPY': CONNECT tunnel failed, response 403")
+        return pd.DataFrame()
+
+    monkeypatch.setattr(yf, "download", denied)
+    previous = list(logger.filters)
+    with pytest.raises(data_module.MarketDataAccessError, match=r"query2\.finance\.yahoo\.com"):
+        download_public_eod(attempts=3)
+    assert calls == 1
+    assert logger.filters == previous
