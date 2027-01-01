@@ -1,0 +1,508 @@
+{
+  "boundary_labels": [
+    "ENTRY_CONTENT_BRANCH_EXHAUSTED",
+    "MULTIPLE_NONCONTENT_DIFFERENCES",
+    "CRITICAL_RELATIONS_UNPROVED",
+    "RULE189_NOT_A_TRUSTED_CONTROL",
+    "FIXED_HOST_AND_PREFIX_PRESERVED"
+  ],
+  "comparator_family": "RULE189_FUNCTIONS_EXEC_SHELL_COMMAND_READER_ROUTE",
+  "comparator_observation": {
+    "diagnostic_cause_code": "UNCLASSIFIED_BOUNDED_DIAGNOSTIC",
+    "diagnostic_matched_label_count": 0,
+    "diagnostic_qualification": "NONCAUSAL_CLUE_ONLY",
+    "rehearsal_cause_code": "STDIN_WRITE_PIPE_ENDED",
+    "rehearsal_credit": "NOT_STAGE_A_REHEARSAL_CREDIT__NOT_RULE2_CREDIT",
+    "rehearsal_matched_labels": [
+      "CANNOT_WRITE",
+      "IO_EXCEPTION",
+      "PIPE_ENDED",
+      "STDIN_WRITE"
+    ],
+    "route_proof_scope": "READER_ROUTE_AND_CLOSED_REDACTOR_ONLY",
+    "trusted_control": false
+  },
+  "continuation_boundary": "MATERIAL_ARCHITECTURE_ENVIRONMENT_RUNNER_OR_SECURITY_POLICY_CHOICE_REQUIRED",
+  "decision": "NO_UNIQUE_SUPPORTED_CORRECTION",
+  "decision_rule": {
+    "evaluation": {
+      "comparator_has_trusted_relevant_clean_success": false,
+      "differing_value_exactly_frozen": true,
+      "exactly_one_launch_affecting_dimension_is_different": false,
+      "fixed_host_or_prefix_change_required": false,
+      "no_causal_diagnostic_content_inference_required": true,
+      "no_critical_dimension_is_unproved": false,
+      "substitution_is_architecture_compatible": "UNPROVED",
+      "all_other_launch_affecting_contracts_and_observations_are_same": false
+    },
+    "required_conditions": [
+      "EXACTLY_ONE_LAUNCH_AFFECTING_DIMENSION_DIFFERENT",
+      "EVERY_OTHER_LAUNCH_AFFECTING_CONTRACT_AND_OBSERVATION_SAME",
+      "NO_CRITICAL_DIMENSION_UNPROVED",
+      "COMPARATOR_HAS_TRUSTED_RELEVANT_CLEAN_SUCCESS",
+      "DIFFERING_VALUE_EXACTLY_FROZEN",
+      "SUBSTITUTION_COMPATIBLE_WITH_EXISTING_ARCHITECTURE",
+      "FIXED_HOST_AND_PREFIX_UNCHANGED",
+      "NO_CAUSAL_INFERENCE_FROM_DIAGNOSTIC_CONTENT"
+    ],
+    "result_if_any_condition_fails": "NO_UNIQUE_SUPPORTED_CORRECTION"
+  },
+  "effects": {
+    "action_id_created": false,
+    "action_namespace_created": false,
+    "external_contact": false,
+    "filesystem_effects": [
+      "CREATE_THIS_STATIC_MANIFEST_ONLY"
+    ],
+    "host_created": false,
+    "network_contact": false,
+    "provider_contact": false,
+    "raw_diagnostic_contact": false
+  },
+  "execution_authority": "NONE",
+  "exclusions": [
+    "NO_HOST_LAUNCH",
+    "NO_EXACT_EXIT_CODE_RECAPTURE",
+    "NO_STDERR_CONTENT_CONTACT",
+    "NO_RAW_RULE178_DIAGNOSTIC_CONTACT",
+    "NO_ENVIRONMENT_VARIATION",
+    "NO_PATH_VARIATION",
+    "NO_WORKING_DIRECTORY_VARIATION",
+    "NO_ARGUMENT_VARIATION",
+    "NO_POLICY_VARIATION",
+    "NO_HOST_VARIATION",
+    "NO_ARCHITECTURE_VARIATION",
+    "NO_SHELL_OR_RUNNER_VARIATION",
+    "NO_OUTSIDE_ROOT_DATA_CONTACT",
+    "NO_PROTECTED_DATA_CONTACT",
+    "NO_VENV_CONTACT",
+    "NO_NETWORK_CONTACT",
+    "NO_PROVIDER_CONTACT",
+    "NO_EXCLUDED_SHORTCUT_CONTACT",
+    "NO_PHASE4_AUTHORITY"
+  ],
+  "fixed_host_change": "PROHIBITED",
+  "fixed_prefix_change": "PROHIBITED",
+  "history": [
+    {
+      "disposition": "FAILED_PRE_ACTION_CLOSED",
+      "operational_observation_eligible": false,
+      "rule": 191,
+      "source_ids": ["R191_ENTRY", "R191_TRANSPORT", "R191_TEST", "R191_PLAN"]
+    },
+    {
+      "disposition": "REJECTED_STATIC_UNEXECUTED",
+      "operational_observation_eligible": false,
+      "rule": 192,
+      "source_ids": ["R192_ENTRY", "R192_TRANSPORT", "R192_TEST", "R192_PLAN"]
+    },
+    {
+      "disposition": "FAILED_PRE_NAMESPACE_RUNTIME_GATE_CLOSED",
+      "operational_observation_eligible": false,
+      "rule": 193,
+      "source_ids": ["R193_ENTRY", "R193_TRANSPORT", "R193_TEST", "R193_PLAN"]
+    },
+    {
+      "disposition": "REJECTED_STATIC_UNEXECUTED",
+      "operational_observation_eligible": false,
+      "rule": 194,
+      "source_ids": ["R194_ENTRY", "R194_TRANSPORT", "R194_TEST", "R194_PLAN"]
+    },
+    {
+      "disposition": "REJECTED_STATIC_UNEXECUTED",
+      "operational_observation_eligible": false,
+      "rule": 195,
+      "source_ids": ["R195_ENTRY", "R195_TRANSPORT", "R195_TEST", "R195_PLAN"]
+    },
+    {
+      "disposition": "EXECUTED_FAILED_CLOSED",
+      "operational_observation_eligible": true,
+      "rule": 196,
+      "source_ids": ["R196_ENTRY", "R196_TRANSPORT", "R196_TEST", "R196_PLAN", "R196_TERMINAL", "R196_CALLER_COMPONENT", "R196_OUTER_COMPONENT"]
+    },
+    {
+      "disposition": "EXECUTED_FAILED_CLOSED",
+      "operational_observation_eligible": true,
+      "rule": 197,
+      "source_ids": ["R197_ENTRY", "R197_TRANSPORT", "R197_TEST", "R197_PLAN", "R197_TERMINAL", "R197_CALLER_COMPONENT", "R197_OUTER_COMPONENT"]
+    },
+    {
+      "disposition": "EXECUTED_FAILED_CLOSED",
+      "operational_observation_eligible": true,
+      "rule": 198,
+      "source_ids": ["R198_ENTRY", "R198_TRANSPORT", "R198_TEST", "R198_PLAN", "R198_TERMINAL", "R198_CALLER_COMPONENT", "R198_OUTER_COMPONENT"]
+    },
+    {
+      "disposition": "EXECUTED_FAILED_CLOSED",
+      "operational_observation_eligible": true,
+      "rule": 199,
+      "source_ids": ["R199_ENTRY", "R199_TRANSPORT", "R199_TEST", "R199_PLAN", "R199_TERMINAL", "R199_CALLER_COMPONENT", "R199_OUTER_COMPONENT"]
+    },
+    {
+      "disposition": "EXECUTED_FAILED_CLOSED",
+      "operational_observation_eligible": true,
+      "rule": 200,
+      "source_ids": ["R200_ENTRY", "R200_TRANSPORT", "R200_TEST", "R200_PLAN", "R200_TERMINAL", "R200_CALLER_COMPONENT", "R200_OUTER_COMPONENT"]
+    }
+  ],
+  "history_disposition_assurance": "ROOT_CONTROLLED_ACCEPTED_PRIOR_TASK_RECORD__LISTED_STATIC_SOURCE_IDENTITIES_DO_NOT_INDEPENDENTLY_PROVE_DISPOSITION",
+  "mode": "STATIC_ACCEPTED_EVIDENCE_ONLY",
+  "operational_launch": "PROHIBITED",
+  "phase3_status": "NOT_COMPLETE",
+  "phase4_authority": "NONE",
+  "raw_diagnostic_contact": "PROHIBITED",
+  "reference_family": "RULE196_THROUGH_RULE200_DIRECT_NODE_SPAWN",
+  "reference_family_observation": {
+    "entry_byte_counts_in_order": [82121, 276, 7, 1, 0],
+    "entry_content_branch": "EXHAUSTED",
+    "observed_common_signature": {
+      "host_close_observed": true,
+      "host_exit_disposition": "OTHER_CODE",
+      "host_exit_observed": true,
+      "host_spawn_observed": true,
+      "no_controlled_success": true,
+      "rule2_credit": "NONE",
+      "stage_a_status": "NOT_EXECUTED",
+      "stderr_presence": "PRESENT",
+      "stdout_status": "EMPTY_OR_ABSENT"
+    },
+    "operational_rules": [196, 197, 198, 199, 200]
+  },
+  "relation_domain": ["SAME", "DIFFERENT", "UNPROVED"],
+  "result_qualification": "STATIC_NONCAUSAL_DIFFERENTIAL_ONLY__NOT_OPERATIONAL_EVIDENCE__NOT_RULE2_CREDIT__NOT_PHASE3_CREDIT",
+  "rows": [
+    {
+      "assurance_caveat": "EXECUTABLE_STRING_EQUAL__HOST_IDENTITY_UNMEASURED",
+      "bounded_fact_left": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "bounded_fact_right": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "SAME",
+      "dimension_id": "EXACT_POWERSHELL_EXECUTABLE",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_PLAN", "R198_PLAN", "R199_PLAN", "R200_PLAN"]
+    },
+    {
+      "assurance_caveat": "PREFIX_STRING_EQUAL__EFFECTIVE_HOST_PARSING_UNPROVED",
+      "bounded_fact_left": ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"],
+      "bounded_fact_right": ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"],
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "SAME",
+      "dimension_id": "ORDERED_SIX_ELEMENT_PREFIX",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_PLAN", "R198_PLAN", "R199_PLAN", "R200_PLAN"]
+    },
+    {
+      "assurance_caveat": "CONFIGURED_CWD_EQUAL__EFFECTIVE_CHILD_CWD_NOT_INDEPENDENTLY_ATTESTED",
+      "bounded_fact_left": "C:\\Projects\\Market Rotation Intelligence Engine",
+      "bounded_fact_right": "C:\\Projects\\Market Rotation Intelligence Engine",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "SAME",
+      "dimension_id": "AUTHORIZED_ROOT_WORKING_DIRECTORY",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_PLAN", "R198_PLAN", "R199_PLAN", "R200_PLAN"]
+    },
+    {
+      "assurance_caveat": "BOTH_ORCHESTRATORS_UNAUTHENTICATED",
+      "bounded_fact_left": "FUNCTIONS_EXEC_TO_NODE_REPL_RESET_THEN_JS_EVALUATION",
+      "bounded_fact_right": "FUNCTIONS_EXEC_EXACTLY_ONE_FUNCTIONS_SHELL_COMMAND",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "PARENT_ORCHESTRATION_ROUTE",
+      "observed_relation": "DIFFERENT",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_OUTER_COMPONENT", "R197_OUTER_COMPONENT", "R198_OUTER_COMPONENT", "R199_OUTER_COMPONENT", "R200_OUTER_COMPONENT", "R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "ROUTE_DIFFERENCE_OBSERVED_ONLY_UNDER_REDUCED_ASSURANCE",
+      "bounded_fact_left": "NODE_CHILD_PROCESS_SPAWN_SHELL_FALSE",
+      "bounded_fact_right": "FUNCTIONS_SHELL_COMMAND_DIRECT_HOST_CREATION",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "DIRECT_NODE_SPAWN_VERSUS_SHELL_COMMAND_TRANSPORT",
+      "observed_relation": "DIFFERENT",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_TRANSPORT", "R198_TRANSPORT", "R199_TRANSPORT", "R200_TRANSPORT", "R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "RULE189_CLEAN_ENVIRONMENT_PROOF_FALSE",
+      "bounded_fact_left": "EXACT_REBUILT_22_NAME_CHILD_ENVIRONMENT",
+      "bounded_fact_right": "PSMODULEAUTOLOADINGPREFERENCE_NONE__NO_ENVIRONMENT_READ__NO_MODULE_IMPORT__NO_PROVIDER_ACCESS",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "ENVIRONMENT_CONTRACT",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "R189_REHEARSAL_TERMINAL"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_PLAN", "R198_PLAN", "R199_PLAN", "R200_PLAN"]
+    },
+    {
+      "assurance_caveat": "EFFECTIVE_ENVIRONMENT_NOT_INDEPENDENTLY_MEASURED_ON_EITHER_ROUTE",
+      "bounded_fact_left": "UNPROVED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "EFFECTIVE_ENVIRONMENT",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "IDENTITIES_DIFFER__HOST_OPEN_AND_INTERPRETATION_NOT_INDEPENDENTLY_PROVED",
+      "bounded_fact_left": ["R196_ENTRY", "R197_ENTRY", "R198_ENTRY", "R199_ENTRY", "R200_ENTRY"],
+      "bounded_fact_right": "R189_READER",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "ENTRY_SCRIPT_IDENTITY_AND_CONTENT",
+      "observed_relation": "DIFFERENT",
+      "rule189_source_ids": ["R189_READER", "R189_REHEARSAL_PLAN", "R189_REHEARSAL_TERMINAL"],
+      "rule196_200_source_ids": ["R196_ENTRY", "R197_ENTRY", "R198_ENTRY", "R199_ENTRY", "R200_ENTRY", "R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "ARGUMENT_TAIL_DIFFERENCE_DOES_NOT_SELECT_A_CORRECTION",
+      "bounded_fact_left": "NO_ARGUMENT_AFTER_ENTRY_PATH",
+      "bounded_fact_right": "PLAN_PATH_AND_EXTERNALLY_FROZEN_PLAN_AND_READER_IDENTITIES",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "ENTRY_ARGUMENTS_AFTER_SCRIPT_PATH",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_TRANSPORT", "R198_TRANSPORT", "R199_TRANSPORT", "R200_TRANSPORT"]
+    },
+    {
+      "assurance_caveat": "RULE189_STDIN_TOPOLOGY_NOT_FROZEN_AS_A_COMPARABLE_CHILD_STREAM_CONTRACT",
+      "bounded_fact_left": "STDIN_IGNORED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "STDIN_TOPOLOGY",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_TRANSPORT", "R198_TRANSPORT", "R199_TRANSPORT", "R200_TRANSPORT"]
+    },
+    {
+      "assurance_caveat": "RULE189_READER_STDOUT_IS_THE_RESULT_CHANNEL_NOT_A_COMPARABLE_CHILD_OBSERVER",
+      "bounded_fact_left": "SEPARATE_ZERO_RETENTION_STDOUT_AND_STDERR_PIPES",
+      "bounded_fact_right": "READER_CANONICAL_STDOUT_RESULT_THROUGH_SHELL_COMMAND",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "STDOUT_STDERR_TOPOLOGY",
+      "observed_relation": "DIFFERENT",
+      "rule189_source_ids": ["R189_READER", "R189_REHEARSAL_PLAN", "R189_REHEARSAL_TERMINAL"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_TRANSPORT", "R198_TRANSPORT", "R199_TRANSPORT", "R200_TRANSPORT", "R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "RULE189_TOOL_STREAM_SEPARATION_NOT_INDEPENDENTLY_PROVED",
+      "bounded_fact_left": "STDOUT_AND_STDERR_SEPARATELY_PIPED",
+      "bounded_fact_right": "SHELL_COMMAND_TRANSPORT",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "CHILD_STREAM_SEPARATION",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_TRANSPORT", "R198_TRANSPORT", "R199_TRANSPORT", "R200_TRANSPORT"]
+    },
+    {
+      "assurance_caveat": "DEADLINE_DIFFERENCE_DOES_NOT_IDENTIFY_CAUSE",
+      "bounded_fact_left": "PREFLIGHT_30__CANCEL_240__TERMINATE_270__OUTER_300_SECONDS",
+      "bounded_fact_right": "SHELL_COMMAND_30_SECONDS__FUNCTIONS_EXEC_YIELD_45_SECONDS__ONE_CONTAINMENT_WAIT_IF_NEEDED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "DEADLINE_STRUCTURE",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_PLAN", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_PLAN", "R197_PLAN", "R198_PLAN", "R199_PLAN", "R200_PLAN"]
+    },
+    {
+      "assurance_caveat": "PUBLICATION_DIFFERENCE_IS_EVIDENCE_TOPOLOGY_NOT_CAUSAL_PROOF",
+      "bounded_fact_left": "NODE_TRANSPORT_CREATES_ACTION_NAMESPACE_AND_PUBLISHES_TERMINAL_AFTER_HOST_OBSERVATION",
+      "bounded_fact_right": "READER_CREATES_TERMINAL_AND_EMITS_CANONICAL_STDOUT_RESULT",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "DIFFERENT",
+      "dimension_id": "NAMESPACE_AND_TERMINAL_PUBLICATION",
+      "observed_relation": "DIFFERENT",
+      "rule189_source_ids": ["R189_READER", "R189_REHEARSAL_PLAN", "R189_REHEARSAL_TERMINAL"],
+      "rule196_200_source_ids": ["R196_TRANSPORT", "R197_TRANSPORT", "R198_TRANSPORT", "R199_TRANSPORT", "R200_TRANSPORT", "R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "NO_PROCESS_TREE_CONTAINMENT_ON_COMPARATOR__REFERENCE_CHILD_ABSENCE_NOT_INDEPENDENTLY_PROVED",
+      "bounded_fact_left": "UNPROVED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "PROCESS_TREE_CONTAINMENT",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "FILESYSTEM_CONTAINMENT_NOT_PROVIDED_OR_INDEPENDENTLY_ATTESTED",
+      "bounded_fact_left": "UNPROVED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "FILESYSTEM_CONTAINMENT",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "NO_NETWORK_CONTACT_OBSERVED_BUT NETWORK_EGRESS_PROTECTION_FALSE_OR_UNPROVED",
+      "bounded_fact_left": "UNPROVED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "NETWORK_ISOLATION",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "BOTH_ROUTE_FAMILIES_NONHERMETIC_OR_NOT_PROVED_HERMETIC",
+      "bounded_fact_left": "UNPROVED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "HERMETICITY",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "REFERENCE_CODES_COARSENED_TO_OTHER_CODE__COMPARATOR_EXIT_NOT_RETAINED_AS_EQUIVALENT_FACT",
+      "bounded_fact_left": "OTHER_CODE",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "EXACT_PROCESS_EXIT_RESULT",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL"],
+      "rule196_200_source_ids": ["R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "REFERENCE_STDERR_IS_PRESENCE_ONLY__COMPARATOR_RESULT_IS_NOT_EQUIVALENT_CHILD_STDERR_OBSERVATION",
+      "bounded_fact_left": "PRESENT",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "STDERR_PRESENCE_RESULT",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL"],
+      "rule196_200_source_ids": ["R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "REFERENCE_TERMINALS_EXPLICITLY_DECLINE_FILE_OPEN_PROOF__COMPARATOR_PROVES_READER_ROUTE_ONLY",
+      "bounded_fact_left": "UNPROVED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "HOST_FILE_OPEN",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "REFERENCE_SCRIPT_BODY_REACHABILITY_UNPROVED__COMPARATOR_EXECUTES_A_DIFFERENT_READER",
+      "bounded_fact_left": "UNPROVED",
+      "bounded_fact_right": "UNPROVED",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "HOST_INTERPRETATION_AND_EXECUTION",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "GOV_RULE188_COMPONENT"],
+      "rule196_200_source_ids": ["R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    },
+    {
+      "assurance_caveat": "RULE189_REHEARSAL_IS_READER_ROUTE_PROOF_NOT_RELEVANT_STAGE_A_CLEAN_SUCCESS",
+      "bounded_fact_left": "NO_CONTROLLED_SUCCESS",
+      "bounded_fact_right": "NO_RELEVANT_TRUSTED_CLEAN_SUCCESS",
+      "causal_inference": "PROHIBITED",
+      "contract_relation": "UNPROVED",
+      "dimension_id": "RELEVANT_CLEAN_CONTROL_OUTCOME",
+      "observed_relation": "UNPROVED",
+      "rule189_source_ids": ["R189_REHEARSAL_TERMINAL", "R189_DIAGNOSTIC_TERMINAL", "GOV_RULE190_COMPONENT"],
+      "rule196_200_source_ids": ["R196_TERMINAL", "R197_TERMINAL", "R198_TERMINAL", "R199_TERMINAL", "R200_TERMINAL"]
+    }
+  ],
+  "relation_semantics": {
+    "contract_relation": "COMPARISON_OF_EXACT_FROZEN_ACCEPTED_CONTRACTS_AND_STATIC_SOURCE_FACTS_ONLY",
+    "different": "DISTINCT_VALUES_AT_THE_APPLICABLE_DECLARED_EVIDENCE_LAYER",
+    "observed_relation": "COMPARISON_OF_ACCEPTED_DURABLE_RESULT_RECORDS_WITHIN_THEIR_STATED_REDUCED_ASSURANCE_ONLY",
+    "same": "IDENTICAL_VALUES_AT_THE_APPLICABLE_DECLARED_EVIDENCE_LAYER",
+    "unproved": "VALUE_UNAVAILABLE__NONEQUIVALENT__NOT_RETAINED__OR_NOT_ESTABLISHED_AT_THE_APPLICABLE_EVIDENCE_LAYER"
+  },
+  "schema": "mrie.phase3d.rule201.static_launch_envelope_differential_matrix.v1",
+  "source_inventory": {
+    "GOV_RULE188_COMPONENT": {"byte_count":11354,"kind":"IN_FILE_COMPONENT","path":"docs/OPERATING_MODEL.md","selector":"RULE188_AMENDMENT_START_THROUGH_END_WITH_TRAILING_LF","sha256":"7AAD893D58A7E2E7ACF07EA3925C3642C7EA1207CB4079EE2A88FE36D2252F78"},
+    "GOV_RULE190_COMPONENT": {"byte_count":12076,"kind":"IN_FILE_COMPONENT","path":"docs/OPERATING_MODEL.md","selector":"RULE190_AMENDMENT_START_THROUGH_END_WITH_TRAILING_LF","sha256":"23C54DA3CF6D3DE69F7DD43A913E9F83003362E801489AD452D0B6866908B6AB"},
+    "R189_DIAGNOSTIC_TERMINAL": {"byte_count":2080,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/actions/rule189-engine-only-diagnostic-redacted-review/d3a94f7b1c684e20a65f09b27e318c4d/attempt-000001/terminal.json","sha256":"551AC9D4AA3C44787C4682029B1C2719E79CA7B7F5AF517D22729754EC7456B0"},
+    "R189_READER": {"byte_count":41972,"kind":"FILE","path":"scripts/phase3d_rule189_engine_only_diagnostic_reader.ps1","sha256":"B8617F72D398503C83CDF7F899304197D8DB26B864AF62F2CA1B2540C54F3E62"},
+    "R189_REHEARSAL_PLAN": {"byte_count":10031,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/plans/rule189-engine-only-diagnostic-reader-rehearsal/8f6c2d14a9034be7b51d68c2f0749a3e/attempt-000001/action-plan.json","sha256":"342E7CF9609371846FA13BFEDE452F8FEAD76F76C18C0239A00204538347F4F3"},
+    "R189_REHEARSAL_TERMINAL": {"byte_count":2116,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/actions/rule189-engine-only-diagnostic-reader-rehearsal/8f6c2d14a9034be7b51d68c2f0749a3e/attempt-000001/terminal.json","sha256":"438D9BA901508CB287412677951FB07AEB150CB17F8005EE4FD07A11535DFB63"},
+    "R189_TEST": {"byte_count":19469,"kind":"FILE","path":"tests/test_phase3d_rule189_engine_only_diagnostic_reader_static.py","sha256":"BC8177CB050A89B8F7FF78AE3802D51B2518F6144340B04BFF65672037493BFF"},
+    "R191_ENTRY": {"byte_count":82121,"kind":"FILE","path":"scripts/phase3d_rule191_public_official_document_text_marker_entry.ps1","sha256":"A697F0A8635B26697ED714C370778E4DCC6C7AEB8E19F74B63964AF1E6AA5067"},
+    "R191_PLAN": {"byte_count":7846,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/plans/inert-official-document-text-rehearsal/71c6e2a94b3d508f8a1e47c2d9650b3f/attempt-000001/action-plan.json","sha256":"ADB4D5329A288EF76514BECD0FCD6E205B3AFFFE272E5A84EEE07F92240187E4"},
+    "R191_TEST": {"byte_count":45388,"kind":"FILE","path":"tests/test_phase3d_rule191_public_official_document_text_marker.py","sha256":"A21A4FFB22474003C21C46EDF4AC2E4DDB36795D484819B7FDB5792A573B99A7"},
+    "R191_TRANSPORT": {"byte_count":64479,"kind":"FILE","path":"scripts/phase3d_rule191_public_official_document_text_marker_transport.mjs","sha256":"BD8315E52FB8DD613D522205852F1A2353D0576DC2CBC39344FD5492C37A02D9"},
+    "R192_ENTRY": {"byte_count":82121,"kind":"FILE","path":"scripts/phase3d_rule192_public_official_document_text_marker_entry.ps1","sha256":"A7571856BE7377AC2A6D03D0962744BD00EA6736CD77E7795A0FC02E1B795FBC"},
+    "R192_PLAN": {"byte_count":7846,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/plans/inert-official-document-text-rehearsal/c8a47d6e91f2450bb3e762a04d8f159c/attempt-000001/action-plan.json","sha256":"959CE56AB8306AECAC63B4B49D792813255AF552AF66469738D711A6F45E288D"},
+    "R192_TEST": {"byte_count":72884,"kind":"FILE","path":"tests/test_phase3d_rule192_public_official_document_text_marker.py","sha256":"CEC24C8BD9816DF1670BF5C5FCAA8007964D3A3670D22AB11593CDC854E93752"},
+    "R192_TRANSPORT": {"byte_count":69687,"kind":"FILE","path":"scripts/phase3d_rule192_public_official_document_text_marker_transport.mjs","sha256":"7A8063B3BCDA90103ED00AD1907D3A1B8B4AF31C3B507F5A4F4A7C1B3B860B12"},
+    "R193_ENTRY": {"byte_count":82121,"kind":"FILE","path":"scripts/phase3d_rule193_public_official_document_text_marker_entry.ps1","sha256":"50825FD2779603CE4B7BF548428BB8EEBD01D0D1A9243901B35DFA40E1D39BBD"},
+    "R193_PLAN": {"byte_count":7846,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/plans/inert-official-document-text-rehearsal/1a941364b29647639684aa634667567c/attempt-000001/action-plan.json","sha256":"0D62359DB7C532E7E6E73A5A19DD1E19281135AA65AA5320F2D808CFED3A1FE6"},
+    "R193_TEST": {"byte_count":75305,"kind":"FILE","path":"tests/test_phase3d_rule193_public_official_document_text_marker.py","sha256":"3B2AF11C0D39CC9B1F83B33C22C46565156FC98B413BC3480FF6B501F5C6BD35"},
+    "R193_TRANSPORT": {"byte_count":69687,"kind":"FILE","path":"scripts/phase3d_rule193_public_official_document_text_marker_transport.mjs","sha256":"F2E45AD9CA86A9537AC8534931D31B1318A1286AA4747A5FC5FD24F24CCFAF3A"},
+    "R194_ENTRY": {"byte_count":82121,"kind":"FILE","path":"scripts/phase3d_rule194_public_official_document_text_marker_entry.ps1","sha256":"66819CF465EC3DACF8CD4A9023376C995FC4CD1FCAA2222A411B4B76FCB2C963"},
+    "R194_PLAN": {"byte_count":7846,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/plans/inert-official-document-text-rehearsal/e3c8bdb3268449c9bc41740f8873edb4/attempt-000001/action-plan.json","sha256":"DB7725FF2AD5032546828EA78803B0DC76A873E0AE122183CE63FC86C964376E"},
+    "R194_TEST": {"byte_count":78103,"kind":"FILE","path":"tests/test_phase3d_rule194_public_official_document_text_marker.py","sha256":"37CA9C47C765D7466A8ACEEC189F5C8F04E94D3D1B8F46D9845CCC6BD3D85A76"},
+    "R194_TRANSPORT": {"byte_count":69628,"kind":"FILE","path":"scripts/phase3d_rule194_public_official_document_text_marker_transport.mjs","sha256":"93CAA80987F8074431BCFBF217D74BFC4B862E9CA62512C0B3EF3DD1A143C89C"},
+    "R195_ENTRY": {"byte_count":82121,"kind":"FILE","path":"scripts/phase3d_rule195_public_official_document_text_marker_entry.ps1","sha256":"A574482FF22922AEBCB99DFB4E1BCD32038FCEDD8374FFC41E68E228E24FA6D0"},
+    "R195_PLAN": {"byte_count":7846,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/plans/inert-official-document-text-rehearsal/f53f4454e1e643d2b3d66128a8ce098e/attempt-000001/action-plan.json","sha256":"7C22C2BC254E29809E6E937E020D5C3950D0127A042B1779C915799DBD915E8B"},
+    "R195_TEST": {"byte_count":77632,"kind":"FILE","path":"tests/test_phase3d_rule195_public_official_document_text_marker.py","sha256":"2BBDFF95C519CA843DA04B35744A8CFEDA379250B247F60B318B5DC6AB66E297"},
+    "R195_TRANSPORT": {"byte_count":69628,"kind":"FILE","path":"scripts/phase3d_rule195_public_official_document_text_marker_transport.mjs","sha256":"33BF6124B0B9FC5BD369091A547A4E15C1AF79747056E726F659CFCA8D520237"},
+    "R196_CALLER_COMPONENT": {"byte_count":11750,"container_source_id":"R196_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE196_CALLER_SOURCE_ASCII_BYTES","sha256":"6BB877AE1B7E2EBA5AC0AA840F1071B6F16CBD95355B1E97E17D47A43A7E7FF3"},
+    "R196_ENTRY": {"byte_count":82121,"kind":"FILE","path":"scripts/phase3d_rule196_public_official_document_text_marker_entry.ps1","sha256":"27C46A9A27AD2564DFEFB798EA06DD8C0A17201798FB8B86582E671B5927E604"},
+    "R196_OUTER_COMPONENT": {"byte_count":23067,"container_source_id":"R196_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE196_OUTER_SOURCE_ASCII_BYTES","sha256":"20C051212AAC018D80360877AF0B7AD0E7D892B05A4EC8C705D941ADBFE28377"},
+    "R196_PLAN": {"byte_count":7846,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/plans/inert-official-document-text-rehearsal/f9392ebdc6524290935e3a82ea2db834/attempt-000001/action-plan.json","sha256":"E335027BB2AD3FB3358B0BAFCBCFDAEABF127492260AEF6DDBDF46F284B65322"},
+    "R196_TERMINAL": {"byte_count":757,"kind":"FILE","path":"reports/phase3d-rule99-public-official-document-text/actions/inert-official-document-text-rehearsal/f9392ebdc6524290935e3a82ea2db834/attempt-000001/evidence/terminal.json","sha256":"50312C70AA9751876FC1DEE7D19CE7AE30234384C3EA47B0454EF290F7A1A178"},
+    "R196_TEST": {"byte_count":77623,"kind":"FILE","path":"tests/test_phase3d_rule196_public_official_document_text_marker.py","sha256":"93BA321A83D1789E319DA02AF32A83F0727AD9F9F403722934038A1F11FEC90B"},
+    "R196_TRANSPORT": {"byte_count":69628,"kind":"FILE","path":"scripts/phase3d_rule196_public_official_document_text_marker_transport.mjs","sha256":"4DF72E71839B9848AD01F08153C61F86D50ADD7DD8E4720C734A449E361F31B9"},
+    "R197_CALLER_COMPONENT": {"byte_count":12972,"container_source_id":"R197_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE197_CALLER_SOURCE_ASCII_BYTES","sha256":"11643CB654CA2D41DB921C4F88DD363F14A0B1FA805A873D80922A6648CF6253"},
+    "R197_ENTRY": {"byte_count":276,"kind":"FILE","path":"scripts/phase3d_rule197_host_startup_marker_probe_entry.ps1","sha256":"5C2B7C367BEF058AD7BCA15CEE36B232D9C617A5D1A133FD8C6B134D27AF8062"},
+    "R197_OUTER_COMPONENT": {"byte_count":26242,"container_source_id":"R197_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE197_OUTER_SOURCE_ASCII_BYTES","sha256":"9515D30E851FED026C737C1EF415F86A8DB00C73F5C5C40EC30DB598DCB673D2"},
+    "R197_PLAN": {"byte_count":3295,"kind":"FILE","path":"reports/phase3d-rule197-host-startup-marker-probe/plans/host-startup-first-script-body-frontier/79d0f1c08a2b4d249b457bdb7fc0a216/attempt-000001/action-plan.json","sha256":"F2A9BDF94B629DD957C0A78CD99BEFF5699A712C2CBE74936142D7478C77DF8C"},
+    "R197_TERMINAL": {"byte_count":1281,"kind":"FILE","path":"reports/phase3d-rule197-host-startup-marker-probe/actions/host-startup-first-script-body-frontier/79d0f1c08a2b4d249b457bdb7fc0a216/attempt-000001/terminal.json","sha256":"8B61826AAC9C5BEC31808ADD8F6048A8EDF77D426B54BD90E81F0868EF77F3A0"},
+    "R197_TEST": {"byte_count":57427,"kind":"FILE","path":"tests/test_phase3d_rule197_host_startup_marker_probe.py","sha256":"AF87C6401F4C605D2422E2AC718C6873126679F588921DFB1840506B2D81F731"},
+    "R197_TRANSPORT": {"byte_count":40413,"kind":"FILE","path":"scripts/phase3d_rule197_host_startup_marker_probe_transport.mjs","sha256":"314C50D4D576F7CDF18C7921083E238E0E847979064CDE32B319A9DA4CF6318F"},
+    "R198_CALLER_COMPONENT": {"byte_count":11974,"container_source_id":"R198_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE198_CALLER_SOURCE_ASCII_BYTES","sha256":"A8BD05F689979ED32A0F960CCA55F85010EB16DA1D5B7FE6D5CCBC74E0DC2906"},
+    "R198_ENTRY": {"byte_count":7,"kind":"FILE","path":"scripts/phase3d_rule198_minimal_invocation_probe_entry.ps1","sha256":"28D3B9E880A77975493DC7E359144C0295A4F694CFE0AF4F928C22307BC5C320"},
+    "R198_OUTER_COMPONENT": {"byte_count":24246,"container_source_id":"R198_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE198_OUTER_SOURCE_ASCII_BYTES","sha256":"6FBE98310970C467DD13A5AABC111FA1F6FF8E9E61FF807DD177170F38100651"},
+    "R198_PLAN": {"byte_count":3262,"kind":"FILE","path":"reports/phase3d-rule198-minimal-invocation-probe/plans/minimal-invocation-clean-completion-frontier/c93bf6e21d4a498c816e3a527f9f0b42/attempt-000001/action-plan.json","sha256":"D82846FCFB5D54C2A11913F0850C3DE1CD2199395E358933A87033EC718866C9"},
+    "R198_TERMINAL": {"byte_count":1354,"kind":"FILE","path":"reports/phase3d-rule198-minimal-invocation-probe/actions/minimal-invocation-clean-completion-frontier/c93bf6e21d4a498c816e3a527f9f0b42/attempt-000001/terminal.json","sha256":"5DE8A1E89D9FE8573285723A53046A77F480D1B8538A76029A99A2A61B9E51DD"},
+    "R198_TEST": {"byte_count":55264,"kind":"FILE","path":"tests/test_phase3d_rule198_minimal_invocation_probe.py","sha256":"FE5C5556F0E5736EACD3EE865CDBFCA057EA156C96249E834F3FC35465FEC032"},
+    "R198_TRANSPORT": {"byte_count":39967,"kind":"FILE","path":"scripts/phase3d_rule198_minimal_invocation_probe_transport.mjs","sha256":"29AB17348998BB8BB78C9BDE411EE5A189E0B67DF7A9C189A8BACBC0D596629B"},
+    "R199_CALLER_COMPONENT": {"byte_count":12748,"container_source_id":"R199_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE199_CALLER_SOURCE_ASCII_BYTES","sha256":"15FA8A6D80A39C5B8C48747D476A84DEAE23BBAE604659AF3EA489BA6728B3B2"},
+    "R199_ENTRY": {"byte_count":1,"kind":"FILE","path":"scripts/phase3d_rule199_blank_file_probe_entry.ps1","sha256":"01BA4719C80B6FE911B091A7C05124B64EEECE964E09C058EF8F9805DACA546B"},
+    "R199_OUTER_COMPONENT": {"byte_count":25810,"container_source_id":"R199_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE199_OUTER_SOURCE_ASCII_BYTES","sha256":"627A68E7C08C9E8674F7E66A2C878C261E7D5B152C326D0391E872746A4E072B"},
+    "R199_PLAN": {"byte_count":3291,"kind":"FILE","path":"reports/phase3d-rule199-blank-file-probe/plans/blank-file-clean-completion-frontier/4b7e28a01c134b2f970c5a6d47df9e83/attempt-000001/action-plan.json","sha256":"34CAE9C14F95AECFA05B00F0CDAF4D2E677AAD172EDFF66506CB4FC8DE67495A"},
+    "R199_TERMINAL": {"byte_count":1597,"kind":"FILE","path":"reports/phase3d-rule199-blank-file-probe/actions/blank-file-clean-completion-frontier/4b7e28a01c134b2f970c5a6d47df9e83/attempt-000001/terminal.json","sha256":"4E967F625D4E6405DAEFAB822D6D087221BD646217DC2015591A3C845FB9BBD7"},
+    "R199_TEST": {"byte_count":58500,"kind":"FILE","path":"tests/test_phase3d_rule199_blank_file_probe.py","sha256":"429D5E5B0755358ABBAA3A32DE09C3039F00CD87FFE71490C56365CF6EF9C731"},
+    "R199_TRANSPORT": {"byte_count":40708,"kind":"FILE","path":"scripts/phase3d_rule199_blank_file_probe_transport.mjs","sha256":"00450751A4DCD99D483D80FEB1577782221E0EBCDD5006237B93D620FE88C635"},
+    "R200_CALLER_COMPONENT": {"byte_count":12792,"container_source_id":"R200_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE200_CALLER_SOURCE_ASCII_BYTES","sha256":"BAC687A0ED6A3696E5552D23F927154004045D4CDD33B6C9D1572638A1CFF43D"},
+    "R200_ENTRY": {"byte_count":0,"kind":"FILE","path":"scripts/phase3d_rule200_zero_byte_probe_entry.ps1","sha256":"E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"},
+    "R200_OUTER_COMPONENT": {"byte_count":25900,"container_source_id":"R200_TEST","kind":"EMBEDDED_COMPONENT","selector":"RULE200_OUTER_SOURCE_ASCII_BYTES","sha256":"87FF92EADDEA823EBDA71945FE0BFECE05AC7F61C74256BFE58893C19DB4AB80"},
+    "R200_PLAN": {"byte_count":3292,"kind":"FILE","path":"reports/phase3d-rule200-zero-byte-probe/plans/zero-byte-final-trivia-removal-frontier/f5ef6fff73024bfc9c66c4ac41a706e1/attempt-000001/action-plan.json","sha256":"1B66CAE9F385BA3C3C2457B3380A1C991720D9BCE8C257668E05D331524C49B6"},
+    "R200_TERMINAL": {"byte_count":1589,"kind":"FILE","path":"reports/phase3d-rule200-zero-byte-probe/actions/zero-byte-final-trivia-removal-frontier/f5ef6fff73024bfc9c66c4ac41a706e1/attempt-000001/terminal.json","sha256":"6AA23632DCF4FDB3ADA8B12217251DB9E199ED375D87D94299D81C61308AB5E3"},
+    "R200_TEST": {"byte_count":59507,"kind":"FILE","path":"tests/test_phase3d_rule200_zero_byte_probe.py","sha256":"937D1CCA95283A0202A92F4FA34FC1C77AFB1EDD4DDD939B9D379C82DE8F8540"},
+    "R200_TRANSPORT": {"byte_count":42235,"kind":"FILE","path":"scripts/phase3d_rule200_zero_byte_probe_transport.mjs","sha256":"F2BF0DDB28335C35DEC0EBBDB90D4CC8964E08F32EAB8FC6158EBA9F9A52A29E"}
+  },
+  "static_validation_assertions": {
+    "all_relation_values_are_in_declared_domain": true,
+    "deadline_structure_observed_relation": "UNPROVED",
+    "entry_arguments_after_script_path_observed_relation": "UNPROVED",
+    "relation_semantics_are_explicit": true
+  },
+  "static_validation_source_ids": ["R189_TEST"],
+  "supported_correction": null
+}

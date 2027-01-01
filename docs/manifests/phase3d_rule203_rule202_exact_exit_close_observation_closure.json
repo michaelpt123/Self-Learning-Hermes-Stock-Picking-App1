@@ -1,0 +1,265 @@
+{
+  "acceptance_contract": {
+    "acceptance_label_after_required_reviews_and_readback": "ACCEPTED_UNDER_USER_DELEGATED_RULE184_PHASE3_THROUGH_CLOSURE_AUTHORITY",
+    "candidate_acceptance_status": "PENDING_THREE_FRESH_ZERO_FINDING_EVIDENCE_REVIEWS_AND_ROOT_FINAL_READBACK",
+    "chat_reply_required": false,
+    "governing_continuity_rule": 190,
+    "standing_delegation_rule": 184
+  },
+  "boundary_labels": [
+    "EXACT_NODE_EXIT_CLOSE_ARGUMENT_OBSERVED",
+    "RAW_INTEGER_SEMANTICS_UNCLASSIFIED",
+    "OS_EXIT_STATUS_NOT_AUTHENTICATED",
+    "NO_CAUSAL_INFERENCE",
+    "RULE201_DECISION_UNCHANGED",
+    "NO_UNIQUE_SUPPORTED_CORRECTION",
+    "OPERATIONAL_DIAGNOSTIC_BRANCH_CLOSED",
+    "MATERIAL_ARCHITECTURE_ENVIRONMENT_RUNNER_OR_SECURITY_POLICY_CHOICE_REQUIRED"
+  ],
+  "continuation_boundary": "MATERIAL_ARCHITECTURE_ENVIRONMENT_RUNNER_OR_SECURITY_POLICY_CHOICE_REQUIRED",
+  "decision": "NO_UNIQUE_SUPPORTED_CORRECTION",
+  "decision_basis": {
+    "facts_newly_established": [
+      "NODE_EXIT_EVENT_CALLBACK_OBSERVED",
+      "NODE_CLOSE_EVENT_CALLBACK_OBSERVED",
+      "NODE_EXIT_EVENT_ARGUMENT_SAFE_INTEGER_4294901760",
+      "NODE_CLOSE_EVENT_ARGUMENT_SAFE_INTEGER_4294901760",
+      "NODE_EXIT_CLOSE_EVENT_ARGUMENT_RELATION_EXACT_MATCH",
+      "NO_NODE_EXIT_OR_CLOSE_SIGNAL_REPORTED",
+      "RULE202_COARSE_OTHER_CODE_WAS_ACCOMPANIED_BY_EXACT_MATCHING_EXIT_AND_CLOSE_ARGUMENTS_IN_RULE202_ONLY"
+    ],
+    "facts_not_established": [
+      "SEMANTIC_MEANING_OF_RAW_INTEGER_4294901760",
+      "WINDOWS_OR_OS_EXIT_STATUS_IDENTITY",
+      "POWERSHELL_HOST_CAUSE",
+      "ENTRY_FILE_OPEN",
+      "ENTRY_INTERPRETATION",
+      "SCRIPT_BODY_REACHABILITY",
+      "EFFECTIVE_ENVIRONMENT_CAUSE",
+      "RUNNER_OR_ORCHESTRATION_CAUSE",
+      "STREAM_TOPOLOGY_CAUSE",
+      "SECURITY_POLICY_CAUSE",
+      "RULE189_EQUIVALENT_PROCESS_RESULT",
+      "TRUSTED_RELEVANT_CLEAN_CONTROL_OUTCOME"
+    ],
+    "rule201_delta": {
+      "child_launch_contract_relation_to_rule200": "SAME",
+      "direct_node_family_process_result_after_rule202": "RAW_NODE_EXIT_AND_CLOSE_CALLBACK_INTEGER_4294901760_EXACT_MATCH_FOR_RULE202_ONLY",
+      "direct_node_family_process_result_before_rule202": "OTHER_CODE",
+      "rule189_comparator_process_result_relation": "UNPROVED",
+      "rule201_decision": "UNCHANGED_NO_UNIQUE_SUPPORTED_CORRECTION",
+      "rule201_manifest_mutated": false
+    },
+    "unique_correction_evaluation": {
+      "accepted_in_root_causal_mapping_for_raw_integer_exists": false,
+      "all_critical_relations_proved": false,
+      "comparator_has_trusted_relevant_clean_success": false,
+      "exactly_one_launch_affecting_dimension_selects_a_correction": false,
+      "fixed_host_or_prefix_change_permitted": false,
+      "raw_stderr_contact_permitted": false,
+      "semantic_or_os_interpretation_permitted": false,
+      "unique_architecture_compatible_correction_supported": false
+    }
+  },
+  "effects": {
+    "action_id_created": false,
+    "action_namespace_created": false,
+    "external_contact": false,
+    "filesystem_effects": [
+      "CREATE_THIS_STATIC_MANIFEST_ONLY"
+    ],
+    "host_created": false,
+    "network_contact": false,
+    "provider_contact": false,
+    "raw_diagnostic_contact": false,
+    "stderr_content_contact": false
+  },
+  "evidence_order": [
+    "RULE202_CANDIDATE_FROZEN",
+    "RULE202_THREE_FRESH_ZERO_FINDING_CANDIDATE_REVIEWS_COMPLETE",
+    "RULE202_ROOT_FINAL_CANDIDATE_READBACK_COMPLETE",
+    "RULE202_FIRST_EXACT_FUNCTIONS_EXEC_DISPATCH_CONSUMED_ONE_SHOT_AUTHORITY",
+    "RULE202_TERMINAL_PUBLISHED_AND_READ_BACK",
+    "RULE203_STATIC_EVIDENCE_DISPOSITION_CANDIDATE_FROZEN",
+    "RULE203_THREE_FRESH_EVIDENCE_REVIEWS_REQUIRED",
+    "RULE203_ROOT_FINAL_READBACK_REQUIRED",
+    "RULE203_DELEGATED_ACCEPTANCE_ELIGIBLE_ONLY_AFTER_ALL_PRIOR_ITEMS"
+  ],
+  "exclusions": [
+    "NO_RULE202_RETRY_REUSE_REPAIR_RECOVERY_OR_REEXECUTION",
+    "NO_RAW_STDERR_OPEN_READ_DECODE_HASH_PERSIST_COPY_CLASSIFY_OR_DISCLOSURE",
+    "NO_RAW_RULE178_DIAGNOSTIC_CONTACT",
+    "NO_INTEGER_SIGNED_HEXADECIMAL_WINDOWS_OS_NTSTATUS_OR_CAUSAL_TRANSLATION",
+    "NO_HOST_PREFIX_ENVIRONMENT_RUNNER_STREAM_OR_SECURITY_POLICY_SUBSTITUTION",
+    "NO_RULE174_ACCEPTANCE_OR_EXECUTION",
+    "NO_PROVIDER_NETWORK_EXTERNAL_SOURCE_LIVE_MARKET_OR_LIVE_DATA_CONTACT",
+    "NO_PROTECTED_DATA_VENV_OR_CANONICAL_REPRODUCTION_CONTACT",
+    "NO_GIT_STAGE_COMMIT_BRANCH_PUSH_OR_WORKTREE",
+    "NO_PHASE4_ACTION",
+    "NO_CONTACT_WITH_OLD_STOCK_APP_BUILDS_BREAKOUT_LIVE_LNK"
+  ],
+  "history": [
+    {
+      "disposition": "STATIC_ACCEPTED_NO_UNIQUE_SUPPORTED_CORRECTION",
+      "rule": 201,
+      "source_ids": [
+        "R201_MATRIX"
+      ]
+    },
+    {
+      "disposition": "EXECUTED_FAILED_CLOSED_ONE_SHOT_CONSUMED",
+      "rule": 202,
+      "source_ids": [
+        "R202_ENTRY",
+        "R202_TRANSPORT",
+        "R202_TEST",
+        "R202_PLAN",
+        "R202_TERMINAL",
+        "R202_CALLER_COMPONENT",
+        "R202_OUTER_COMPONENT"
+      ]
+    }
+  ],
+  "mode": "STATIC_RULE202_EVIDENCE_DISPOSITION_AND_OPERATIONAL_BRANCH_CLOSURE",
+  "operational_branch": {
+    "further_internal_launch_supported": false,
+    "rule202_attempt": "attempt-000001",
+    "rule202_authority_consumed": true,
+    "rule202_reuse_allowed": false,
+    "status": "CLOSED",
+    "successor_action_id": null
+  },
+  "phase3_status": "NOT_COMPLETE",
+  "phase4_authority": "NONE",
+  "repository_boundary": {
+    "branch": "main",
+    "dirty_leaf_count_after_candidate_creation": 86,
+    "dirty_tracked_leaf_count": 17,
+    "dirty_untracked_leaf_count_after_candidate_creation": 69,
+    "git_diff_check": "CLEAN_REQUIRED",
+    "head": "f67f24d4e8f5feb11f6972d428e8ed30fbf9d349",
+    "head_tree": "8168820e6295a2561d8ad18110b685b365b891c0",
+    "index": "EMPTY_REQUIRED",
+    "protected_shortcut": "PRESERVED_UNOPENED_UNRESOLVED_UNQUERIED_EXCLUDED"
+  },
+  "result_qualification": "STATIC_NONCAUSAL_FAILURE_EVIDENCE_DISPOSITION_ONLY__NOT_OPERATIONAL_SUCCESS__NOT_STAGE_A__NOT_RULE2_CREDIT__NOT_PHASE3_CREDIT",
+  "rule202_observation": {
+    "action_id": "db8f724dce034b0cba709031d9d0e25a",
+    "assurance": "REDUCED_ASSURANCE_SELF_REPORTED_NOT_INDEPENDENT_ATTESTATION",
+    "attempt": "attempt-000001",
+    "causal_inference": "PROHIBITED",
+    "code_observation_scope": "NODE_REPORTED_EXIT_AND_CLOSE_EVENT_ARGUMENTS_ONLY",
+    "disposition": "ZERO_BYTE_BOUND_ARGUMENT_INVOCATION_REFUSED",
+    "entry_execution": "NOT_INDEPENDENTLY_PROVED",
+    "entry_file_open": "NOT_INDEPENDENTLY_PROVED",
+    "entry_interpretation": "NOT_INDEPENDENTLY_PROVED",
+    "external_authority_consumed": false,
+    "highest_completed_stage": "TERMINAL_READBACK_ACCEPTED",
+    "host_close_observed": true,
+    "host_exit_disposition": "OTHER_CODE",
+    "host_signal_observed": false,
+    "host_spawn_error_observed": false,
+    "host_spawn_observed": true,
+    "inference_scope": "NONCAUSAL_PROCESS_OBSERVATION_ONLY",
+    "mode": "EXACT_EXIT_CLOSE_CODE_OBSERVATION_PROBE",
+    "namespace_state": "ACTION_ROOT_CREATED",
+    "node_close_event_code_integer": 4294901760,
+    "node_close_event_code_kind": "INTEGER",
+    "node_close_event_observed": true,
+    "node_close_event_signal_observed": false,
+    "node_exit_close_code_relation": "EXACT_MATCH",
+    "node_exit_event_code_integer": 4294901760,
+    "node_exit_event_code_kind": "INTEGER",
+    "node_exit_event_observed": true,
+    "node_exit_event_signal_observed": false,
+    "os_exit_status_authenticated": false,
+    "outer_deadline_expired": false,
+    "pending_terminal_name_absent_after_readback": true,
+    "post_run_identity_accepted": true,
+    "refusal_code": "STDERR_PRESENCE_OR_STRUCTURE_REFUSED",
+    "rule2_credit": "NONE",
+    "rule202_execution_authority_consumed": true,
+    "script_body_reachability": "UNPROVED",
+    "stage_a_status": "NOT_EXECUTED",
+    "static_payload_class": "STATICALLY_BOUND_ZERO_BYTE_REGULAR_FILE",
+    "stderr_presence": "PRESENT",
+    "stdout_status": "EMPTY",
+    "success_claim": "NONE",
+    "temp_root_empty": true,
+    "terminal_byte_count": 2163,
+    "terminal_sha256": "A5B4CD751E35808B22052CB7D999DB1CF6B421D4E3E5961CB45F1020C5193FD7",
+    "termination_requested": false
+  },
+  "schema": "mrie.phase3d.rule203.rule202_exact_exit_close_observation_closure.v1",
+  "source_inventory": {
+    "GOV_RULE190_COMPONENT": {
+      "byte_count": 12076,
+      "kind": "IN_FILE_COMPONENT",
+      "path": "docs/OPERATING_MODEL.md",
+      "selector": "RULE190_AMENDMENT_START_THROUGH_END_WITH_TRAILING_LF",
+      "sha256": "23C54DA3CF6D3DE69F7DD43A913E9F83003362E801489AD452D0B6866908B6AB"
+    },
+    "R201_MATRIX": {
+      "byte_count": 36789,
+      "kind": "FILE",
+      "path": "docs/manifests/phase3d_rule201_static_launch_envelope_differential_matrix.json",
+      "sha256": "2F46446110CB3E1A19001DC0C5D2FF19BDE492C16196A5986E63DFDE2723F68D"
+    },
+    "R202_CALLER_COMPONENT": {
+      "byte_count": 15729,
+      "container_source_id": "R202_TEST",
+      "kind": "EMBEDDED_COMPONENT",
+      "selector": "RULE202_CALLER_SOURCE_ASCII_BYTES",
+      "sha256": "E89B9D1A8B9DE5DC672FB8B52609BA101AD3A11CF18334F81976E3ECB4423F3F"
+    },
+    "R202_ENTRY": {
+      "byte_count": 0,
+      "kind": "FILE",
+      "path": "scripts/phase3d_rule202_exact_exit_close_code_probe_entry.ps1",
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    "R202_OUTER_COMPONENT": {
+      "byte_count": 32062,
+      "container_source_id": "R202_TEST",
+      "kind": "EMBEDDED_COMPONENT",
+      "selector": "RULE202_OUTER_SOURCE_ASCII_BYTES",
+      "sha256": "C23DDF448D71080FBA0BA2AA0F7609663ADBE8FDB761DC4B78759D8F2DB314BC"
+    },
+    "R202_PLAN": {
+      "byte_count": 3980,
+      "kind": "FILE",
+      "path": "reports/phase3d-rule202-exact-exit-close-code-probe/plans/exact-exit-close-code-observation-frontier/db8f724dce034b0cba709031d9d0e25a/attempt-000001/action-plan.json",
+      "sha256": "63F8376DB69139EB268039FF1CBF0C6FCF75D4680932DE5D8CCB8BA52FF08223"
+    },
+    "R202_TERMINAL": {
+      "byte_count": 2163,
+      "kind": "FILE",
+      "path": "reports/phase3d-rule202-exact-exit-close-code-probe/actions/exact-exit-close-code-observation-frontier/db8f724dce034b0cba709031d9d0e25a/attempt-000001/terminal.json",
+      "sha256": "A5B4CD751E35808B22052CB7D999DB1CF6B421D4E3E5961CB45F1020C5193FD7"
+    },
+    "R202_TEST": {
+      "byte_count": 74562,
+      "kind": "FILE",
+      "path": "tests/test_phase3d_rule202_exact_exit_close_code_probe.py",
+      "sha256": "FF752113B8E4E06C6D243CD0846E065387DEF185559D9F3C4BA4394EE9AF424F"
+    },
+    "R202_TRANSPORT": {
+      "byte_count": 47738,
+      "kind": "FILE",
+      "path": "scripts/phase3d_rule202_exact_exit_close_code_probe_transport.mjs",
+      "sha256": "3FBA3D468696809274EAF0ECB359789B617A845E74CC31B4251D3504F0ADE9D5"
+    }
+  },
+  "successor_constraints": {
+    "further_operational_successor_requires": [
+      "NEW_ACCEPTED_OBJECTIVE_FRONTIER",
+      "ONE_SPECIFIC_REVIEWED_CORRECTION",
+      "UNCHANGED_EVIDENCE_ORDER",
+      "FRESH_ONE_SHOT_IDENTITIES_AND_AUTHORITY",
+      "NO_EXCLUDED_BOUNDARY"
+    ],
+    "material_choice_required_before_further_progress": true,
+    "permitted_immediate_successor": "STATIC_EVIDENCE_REVIEW_AND_ACCEPTANCE_ONLY",
+    "prohibited_immediate_successor": "ANY_OPERATIONAL_LAUNCH_OR_DIAGNOSTIC"
+  }
+}

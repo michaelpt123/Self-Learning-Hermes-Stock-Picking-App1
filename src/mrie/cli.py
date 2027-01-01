@@ -16,7 +16,7 @@ from mrie.warehouse import WarehouseStatus, migrate_database, read_database_stat
 
 app = typer.Typer(
     add_completion=False,
-    help="Market Rotation Intelligence Engine engineering-foundation CLI.",
+    help="Market Rotation Intelligence Engine research and dashboard CLI.",
     no_args_is_help=True,
 )
 warehouse_app = typer.Typer(
@@ -47,8 +47,13 @@ report_app = typer.Typer(
     help="Phase 5 Markdown transition report produced on demand from one gold run.",
     no_args_is_help=True,
 )
+mvp_app = typer.Typer(
+    help="Usable market-rotation MVP: refresh public EOD data and build the dashboard.",
+    no_args_is_help=True,
+)
 app.add_typer(gold_app, name="gold")
 app.add_typer(report_app, name="report")
+app.add_typer(mvp_app, name="mvp")
 
 
 @app.callback()
@@ -416,6 +421,76 @@ def report_rotation(
         f"run={result.run_id}; gold_run={result.gold_run_id}; as_of={result.as_of_session}; "
         f"report={result.report_path}; report_sha256={result.report_sha256}; "
         f"manifest_sha256={result.manifest_sha256}."
+    )
+
+
+@mvp_app.command("refresh")
+def mvp_refresh(
+    years: Annotated[
+        int,
+        typer.Option(
+            "--years",
+            min=2,
+            max=10,
+            help="Years of public daily history to retrieve; three is the MVP default.",
+        ),
+    ] = 3,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Emit machine-readable result paths."),
+    ] = False,
+) -> None:
+    """Fetch current public EOD data and publish the complete local MVP dashboard."""
+    from mrie.mvp.data import MarketDataError
+    from mrie.mvp.pipeline import run_refresh
+    from mrie.mvp.reporting import publish_refresh_failure_report
+    from mrie.paths import AUTHORIZED_ROOT
+
+    try:
+        result = run_refresh(AUTHORIZED_ROOT, years=years)
+    except (MarketDataError, MrieError, OSError, TypeError, ValueError) as exc:
+        typer.echo(f"MRIE MVP refresh failed: {exc}", err=True)
+        try:
+            failure_report = publish_refresh_failure_report(AUTHORIZED_ROOT, exc)
+        except Exception as reporting_exc:
+            typer.echo(
+                "MRIE could not publish the readable failure report: "
+                f"{reporting_exc.__class__.__name__}.",
+                err=True,
+            )
+        else:
+            typer.echo(f"Failure report: {failure_report.html_path}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    payload = {
+        "run_id": result.run_id,
+        "as_of": result.as_of.isoformat(),
+        "dashboard": str(result.dashboard_path),
+        "latest_dashboard": str(result.latest_dashboard_path),
+        "summary": str(result.summary_path),
+        "analysis": str(result.analysis_path),
+        "market_data": str(result.market_path),
+        "prospective_issuance": (
+            None if result.prospective_path is None else str(result.prospective_path)
+        ),
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+    typer.echo(
+        "MRIE Market Rotation MVP refresh complete.\n"
+        f"As of market session: {result.as_of.isoformat()}\n"
+        f"Dashboard: {result.dashboard_path}\n"
+        f"Convenient latest dashboard: {result.latest_dashboard_path}\n"
+        f"Readable summary: {result.summary_path}\n"
+        f"Machine-readable analysis: {result.analysis_path}\n"
+        f"Normalized market data: {result.market_path}\n"
+        "Prospective paper issuance: "
+        + (
+            str(result.prospective_path)
+            if result.prospective_path is not None
+            else "Not issued for this refresh."
+        )
     )
 
 

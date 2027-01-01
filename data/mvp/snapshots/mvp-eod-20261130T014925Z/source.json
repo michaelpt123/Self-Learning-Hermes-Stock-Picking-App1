@@ -1,0 +1,26 @@
+{
+  "completed_session_lag": 0,
+  "derived_from_run_id": "mvp-eod-20261129T025600Z",
+  "display_published_at_utc": "2026-11-30T01:49:25.809913+00:00",
+  "extended_hours": "NOT_AVAILABLE",
+  "in_progress_bar_excluded": false,
+  "last_completed_session": "2026-11-27",
+  "last_session": "2026-11-27",
+  "limitations": [
+    "Latest-revised adjusted-price history; not point-in-time vintage data.",
+    "Price and volume are demand/flow proxies, not actual ETF fund flows.",
+    "Regular-session daily OHLC cannot observe extended-hours activity or investor identity.",
+    "Research and decision support only; not a trade recommendation.",
+    "The public provider may revise, delay, or omit observations."
+  ],
+  "regular_session_ohlc": "AVAILABLE",
+  "requested_years": 3,
+  "retained_market_sha256": "A16EB2A93C21927639F62DBA9C008EE80E155F048BE2A42B0AD8C39142ED579D",
+  "retained_snapshot_purpose": "WEEKLY_ROTATION_GAME_PUBLICATION",
+  "retrieved_at_utc": "2026-11-29T01:12:46.741558+00:00",
+  "row_count": 14687,
+  "run_id": "mvp-eod-20261130T014925Z",
+  "source": "Yahoo Finance public end-of-day data via yfinance",
+  "symbol_count": 19,
+  "weekly_rotation_issuance_id": "weekly-rotation-2026-11-30-c56161ce9d99679d6b53"
+}

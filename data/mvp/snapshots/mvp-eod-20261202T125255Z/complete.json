@@ -1,0 +1,27 @@
+{
+  "as_of": "2026-12-01",
+  "paper_decisions": [
+    "data/mvp/paper/issuances/2026-12-01.json",
+    "data/mvp/paper/issuances/2026-12-02.json"
+  ],
+  "paper_issuance": "data/mvp/paper/issuances/2026-12-02.json",
+  "paper_resolutions": [],
+  "prospective_issuance": "data/mvp/prospective/issuances/2026-12-02.json",
+  "prospective_resolution": null,
+  "report_artifacts": [
+    "dashboard.html",
+    "summary.md"
+  ],
+  "run_id": "mvp-eod-20261202T125255Z",
+  "snapshot_artifacts": [
+    "market.csv",
+    "source.json",
+    "analysis.json"
+  ],
+  "status": "COMPLETE",
+  "weekly_rotation_decisions": [],
+  "weekly_rotation_planned_decision_count": 0,
+  "weekly_rotation_planned_resolution_count": 0,
+  "weekly_rotation_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "weekly_rotation_resolutions": []
+}

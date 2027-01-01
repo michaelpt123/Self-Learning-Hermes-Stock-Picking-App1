@@ -1,0 +1,61 @@
+{
+  "as_of": "2026-12-02",
+  "paper_decision_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "paper_decisions": [],
+  "paper_issuance": null,
+  "paper_issuance_ledger_bindings": [
+    "data/mvp/paper/issuances/2026-11-30.json",
+    "data/mvp/paper/issuances/2026-12-01.json",
+    "data/mvp/paper/issuances/2026-12-02.json"
+  ],
+  "paper_planned_decision_count": 1,
+  "paper_planned_resolution_count": 0,
+  "paper_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "paper_resolution_ledger_bindings": [],
+  "paper_resolution_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "paper_resolutions": [],
+  "prospective_issuance": null,
+  "prospective_issuance_ledger_bindings": [
+    "data/mvp/prospective/issuances/2026-11-27.json",
+    "data/mvp/prospective/issuances/2026-11-30.json",
+    "data/mvp/prospective/issuances/2026-12-02.json"
+  ],
+  "prospective_issuance_planned_count": 1,
+  "prospective_issuance_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "prospective_legacy_single_path_semantics": "ALWAYS_NULL__LEDGER_BINDINGS_ARE_AUTHORITATIVE",
+  "prospective_resolution": null,
+  "prospective_resolution_ledger_bindings": [
+    "data/mvp/prospective/resolutions/2026-11-27.json"
+  ],
+  "prospective_resolution_planned_count": 1,
+  "prospective_resolution_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "prospective_status_ledger_bindings": [
+    "data/mvp/prospective/statuses/2026-11-30.json",
+    "data/mvp/prospective/statuses/2026-12-01.json"
+  ],
+  "prospective_status_planned_count": 0,
+  "prospective_status_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "prospective_statuses": [],
+  "report_artifacts": [
+    "dashboard.html",
+    "summary.md"
+  ],
+  "run_id": "mvp-eod-20261203T023704Z",
+  "snapshot_artifacts": [
+    "market.csv",
+    "source.json",
+    "analysis.json"
+  ],
+  "status": "COMPLETE",
+  "weekly_rotation_decision_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "weekly_rotation_decisions": [],
+  "weekly_rotation_issuance_ledger_bindings": [
+    "data/mvp/weekly-rotation/issuances/2026-11-30.json"
+  ],
+  "weekly_rotation_planned_decision_count": 0,
+  "weekly_rotation_planned_resolution_count": 0,
+  "weekly_rotation_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "weekly_rotation_resolution_ledger_bindings": [],
+  "weekly_rotation_resolution_publication_phase": "POST_COMPLETION_CREATE_ONCE",
+  "weekly_rotation_resolutions": []
+}

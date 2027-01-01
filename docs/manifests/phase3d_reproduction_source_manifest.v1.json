@@ -1,0 +1,281 @@
+{
+  "schema": "mrie.phase3d.reproduction_source_manifest.v1",
+  "baseline_commit": "f67f24d4e8f5feb11f6972d428e8ed30fbf9d349",
+  "baseline_tree": "8168820e6295a2561d8ad18110b685b365b891c0",
+  "created_at_utc": "2026-11-25T01:19:01.650Z",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1652600,
+      "sha256": "032AE763C2444933D30899CD28C4315949587B5DA7FE9D05107486F067799929"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 1749,
+      "sha256": "2268BD4E3FB248DA41F98AC0158AE52BA201C66DFB9F2EA0EEC1A25AFCC72295"
+    },
+    {
+      "path": "src/mrie/__init__.py",
+      "bytes": 141,
+      "sha256": "399786F7ED9F88B11D9E800EBDD903C1F570FB9DB42D1178816DE9221D689475"
+    },
+    {
+      "path": "src/mrie/__main__.py",
+      "bytes": 75,
+      "sha256": "37B30680A439BF4D8D97779BEF5F68C5214595BF41AC03D56216E74CDA8FE08A"
+    },
+    {
+      "path": "src/mrie/cli.py",
+      "bytes": 16646,
+      "sha256": "6994132802ECD71BE7BE9E6158625CF493927800E81691D55E7163CCF3909049"
+    },
+    {
+      "path": "src/mrie/doctor.py",
+      "bytes": 137080,
+      "sha256": "389461F7A41B21AB02D4AF7C9DA5FB068D78DFD19DEEB7E6DEBB63773DE5066B"
+    },
+    {
+      "path": "src/mrie/errors.py",
+      "bytes": 3106,
+      "sha256": "A2985BECC915CC38F5273C46C41E4B0701374CD0CE299AD9B3F8F494DF9C7493"
+    },
+    {
+      "path": "src/mrie/gold/__init__.py",
+      "bytes": 98,
+      "sha256": "358024108A56CE5EB82D6AD16AEDAEAA1DDC1931D18260F3B65F83BB580FDBF4"
+    },
+    {
+      "path": "src/mrie/gold/compute.py",
+      "bytes": 18678,
+      "sha256": "3EAC0DC08F6B2D5B28D47A4A459B652D8858530A566B23C7CC1352283050D9BA"
+    },
+    {
+      "path": "src/mrie/gold/inputs.py",
+      "bytes": 6461,
+      "sha256": "CF2DC0E2AE9B9AB078D029326436A5417AAD4110C873680423EA4FF84AB437CD"
+    },
+    {
+      "path": "src/mrie/gold/manifests.py",
+      "bytes": 6277,
+      "sha256": "3B8A7B5B2B6C84A540D9D327330F78C2CB7A0A86C67FEA871F42887DEB95F46A"
+    },
+    {
+      "path": "src/mrie/gold/measures.py",
+      "bytes": 4688,
+      "sha256": "E6E0D880DCCFE141F65AD4DC95A5BC27F14A68242C61E01F41BF1ED0FA9E1376"
+    },
+    {
+      "path": "src/mrie/gold/policy.py",
+      "bytes": 8865,
+      "sha256": "F2162FE15B0EA948308E149FA43272EF62E00A59D04E1FE05D844BB3859C1A9D"
+    },
+    {
+      "path": "src/mrie/gold/publish.py",
+      "bytes": 14631,
+      "sha256": "80B99D16522705B749ACC7E495C9D8E0836A3CF47FE18AB453334CA9E96FD204"
+    },
+    {
+      "path": "src/mrie/gold/states.py",
+      "bytes": 16286,
+      "sha256": "D5CD6FCC0BC67E662FEE32DF534FB900FBF3192D5498915D53CA43A3A28188BE"
+    },
+    {
+      "path": "src/mrie/logging_config.py",
+      "bytes": 4287,
+      "sha256": "7137D9C451CA41B2ADC456752CEBB38B23557A7F2E3BE6DFC83F47E178DE77D5"
+    },
+    {
+      "path": "src/mrie/paths.py",
+      "bytes": 77508,
+      "sha256": "7220E2E62D25247EB7E430352BCD412E443EDE04AF3A39860343483C73A61FB6"
+    },
+    {
+      "path": "src/mrie/report/__init__.py",
+      "bytes": 80,
+      "sha256": "7EC2643A5568786021769C48EA98CB1FDB696D449F991D79B7E275262DB976C4"
+    },
+    {
+      "path": "src/mrie/report/rotation.py",
+      "bytes": 27518,
+      "sha256": "87EBD3C658A4C588597D40CB07D174A784ECF1EB18B93BE4137101B6F27C851A"
+    },
+    {
+      "path": "src/mrie/revision/__init__.py",
+      "bytes": 5163,
+      "sha256": "4838DAEEEB6B53316E92565EB6483FFD8B5F3764167E155F4568DFFB2D7E2E2F"
+    },
+    {
+      "path": "src/mrie/revision/authority.py",
+      "bytes": 27039,
+      "sha256": "45FB661F87238B50E10E222F73F3E89C9A52FF8901CC7EAB291A337BB998C75A"
+    },
+    {
+      "path": "src/mrie/revision/compare.py",
+      "bytes": 10305,
+      "sha256": "FD5C69C85787CD9997963CB27F532D0972012F6B222B17718B8C52B37301F100"
+    },
+    {
+      "path": "src/mrie/revision/contract.py",
+      "bytes": 55711,
+      "sha256": "BDDA6501F10B9AC0D827DC169A73E02CEC897943398473D037444BC9E343A27F"
+    },
+    {
+      "path": "src/mrie/revision/models.py",
+      "bytes": 68242,
+      "sha256": "FBFF65DDD7FC9F37AE49454791E9F5155EA2921C52BCF3867A0A242ACE190200"
+    },
+    {
+      "path": "src/mrie/revision/paired.py",
+      "bytes": 43318,
+      "sha256": "BE70213CD44BF5A122EB8C5A38925FCDE7944C82ED1E9EAD166B8C0FDB6128AA"
+    },
+    {
+      "path": "src/mrie/revision/run.py",
+      "bytes": 9117,
+      "sha256": "6A889723A94D939CFED18CD330C89C320B1FC8A4A4DEAE93C2584ED2A597DF7E"
+    },
+    {
+      "path": "src/mrie/revision/scope.py",
+      "bytes": 348,
+      "sha256": "D0AB058E16C2D448F133323AEF1A20E53816D0A9C75DBD06E157F75B21927498"
+    },
+    {
+      "path": "src/mrie/revision/values.py",
+      "bytes": 46679,
+      "sha256": "65DE4AEE8B7EFFC2531D18C9396DEF8A91DDD86B610E74F2DBD791D1B4DAEB78"
+    },
+    {
+      "path": "src/mrie/settings.py",
+      "bytes": 15431,
+      "sha256": "C5E1453F0014DF6F6E799DDEAF37C8010CF3FFD987E8A78C82D8D6BAD17B54D0"
+    },
+    {
+      "path": "src/mrie/silver/__init__.py",
+      "bytes": 79,
+      "sha256": "45D20B3456F8CACF3D22A531023C4DDA40DCC1F950C6D681053C9D812363EA59"
+    },
+    {
+      "path": "src/mrie/silver/manifests.py",
+      "bytes": 7650,
+      "sha256": "2FA1F66E559991077966ABB125D96CF86876B71E9C2DA397F537010C0B9825AF"
+    },
+    {
+      "path": "src/mrie/silver/normalize.py",
+      "bytes": 10729,
+      "sha256": "DBD02463BBF597A7FB7DC209A25354EF7ADBA94206BE88BFBEA93F8C143EF5E2"
+    },
+    {
+      "path": "src/mrie/silver/publish.py",
+      "bytes": 10941,
+      "sha256": "87AC0CD1F435B586919A15206EC896EB0926278D9ADE278E2A0EB73647FB637B"
+    },
+    {
+      "path": "src/mrie/silver/quality.py",
+      "bytes": 6510,
+      "sha256": "B69264010573AF6EC9486CDA43B5B4324977C27BA8B6030A17FF0D2813F2B406"
+    },
+    {
+      "path": "src/mrie/silver/reader.py",
+      "bytes": 19290,
+      "sha256": "5657A2DFD03BF72A6FE99F110309A21D5F97F1810C0F3CDF44D9C3184BCEE15D"
+    },
+    {
+      "path": "src/mrie/sources/__init__.py",
+      "bytes": 741,
+      "sha256": "E744D09A4C46CA4FF969F7B16984991561E1F85E2A15069052D741CE47D1B88E"
+    },
+    {
+      "path": "src/mrie/sources/acquisition.py",
+      "bytes": 55889,
+      "sha256": "0D83BA8231B5990266402B98CC1A65EE571FA05B81491F1C79E041F5C84442E4"
+    },
+    {
+      "path": "src/mrie/sources/adapter.py",
+      "bytes": 19477,
+      "sha256": "A54C38695D62C165A89A9336F45572FAE997CB1BCA384A1C8AB18BF5A93488C0"
+    },
+    {
+      "path": "src/mrie/sources/attempt_ledger.py",
+      "bytes": 61597,
+      "sha256": "7996A204A6D718DE570742ED7B84E4C84D15AF651E2A24CA04A0DF6A274CB619"
+    },
+    {
+      "path": "src/mrie/sources/calendar.py",
+      "bytes": 8140,
+      "sha256": "121A60BFFF343FF6A7F212F5DEF7F98D0A626662D184A9D2848855F86E71171E"
+    },
+    {
+      "path": "src/mrie/sources/incremental_acquisition.py",
+      "bytes": 21272,
+      "sha256": "C2C20E2E222017B4A7D9C68E44E37A065BB7813B9E6A72249E26A4756E19C889"
+    },
+    {
+      "path": "src/mrie/sources/incremental_rehearsal.py",
+      "bytes": 87713,
+      "sha256": "1FBE1588330D17B3E1460FE3E0CF31B85A18004A5D9DC0F33F120F1FD41BE9B6"
+    },
+    {
+      "path": "src/mrie/sources/incremental_run.py",
+      "bytes": 219343,
+      "sha256": "D031F77B1C2F59A84A242860FC632BFFC08487AA7F6DD6A8E9C94C48BCDD33F2"
+    },
+    {
+      "path": "src/mrie/sources/manifests.py",
+      "bytes": 126307,
+      "sha256": "3196CB0D526C60605CE90BD1E1A4BEDE0E326849F17E2B2CE83091B1DF1558A9"
+    },
+    {
+      "path": "src/mrie/sources/mapping.py",
+      "bytes": 5696,
+      "sha256": "0AD0DA1A911D4F11D27932EE28115A154B5854DB5F112B3B0A9242F78DE1854B"
+    },
+    {
+      "path": "src/mrie/sources/models.py",
+      "bytes": 11400,
+      "sha256": "CAF618620AD25F3BBBA60E0DE85F4AF93B7E615D6D436075C193E123FDDFC879"
+    },
+    {
+      "path": "src/mrie/sources/retry.py",
+      "bytes": 7636,
+      "sha256": "341A12B64D93CA1D38C0B04B85D7802F7870AD073F88F1C206FB7EA70F5BB191"
+    },
+    {
+      "path": "src/mrie/sources/security.py",
+      "bytes": 3213,
+      "sha256": "C351ED936EFDDF496B1AA1F3B923AB67E0D2324CA8D572C52A092E78D7A07AC3"
+    },
+    {
+      "path": "src/mrie/sources/storage.py",
+      "bytes": 17070,
+      "sha256": "099BEFED99432C811821314B4678738C53F3FDB0E1ED0120118DA67B91FC6D35"
+    },
+    {
+      "path": "src/mrie/sources/universe.py",
+      "bytes": 1890,
+      "sha256": "2860620F8D403E6E296A7FA4B228CA40653B0A9CC94D87D2CEC234C46F103BCB"
+    },
+    {
+      "path": "src/mrie/sources/verification.py",
+      "bytes": 65184,
+      "sha256": "2CA2C99094465C3FB9340C9A72BB81427BF0A168F04D82FBCA4375CB39BD7E0F"
+    },
+    {
+      "path": "src/mrie/sources/yahoo_chart.py",
+      "bytes": 28047,
+      "sha256": "37B2804A049CA9D81766473914A8C6313506731FB2F4A797DDB6239F24C4AC85"
+    },
+    {
+      "path": "src/mrie/sources/yfinance_live.py",
+      "bytes": 60530,
+      "sha256": "24EEF55DD5188B4187D1BCBF3CB1ED3D3AE658DF8D099AEBE5875290F6C17DCF"
+    },
+    {
+      "path": "src/mrie/warehouse.py",
+      "bytes": 18797,
+      "sha256": "C0CBFDFCE3C3F0D2EAA3727E3BBF31ACAD624EA43DB446139B0E9BB13AEA3914"
+    }
+  ],
+  "file_count": 54,
+  "total_bytes": 3153268,
+  "files_sha256": "2293FEE66ABAAFCA1648A4DEA53C8EF9E4983094BE0BC7BDAD69E583C04F0AE4"
+}

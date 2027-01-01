@@ -8,3 +8,8 @@
 *.duckdb binary
 *.parquet binary
 *.arrow binary
+
+# Rule 103: exact-byte helper source envelope and published managed assembly.
+# Canonical UTF-8/LF validation is performed by the security gate, not Git.
+/docs/manifests/phase3d_cpython_native_metadata_helper_project_source.v1.json -text -eol -filter -diff -merge -ident -working-tree-encoding
+/scripts/phase3d_cpython_native_metadata_helper.dll -text -eol -filter -diff -merge -ident -working-tree-encoding

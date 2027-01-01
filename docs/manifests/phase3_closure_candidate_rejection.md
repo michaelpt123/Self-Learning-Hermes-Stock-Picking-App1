@@ -39,16 +39,19 @@ Checkpoint 3D. The immutable canonical evidence does not support that claim:
 - lines 89 and 93 separately require clean-environment reproduction from the
   accepted dependency lock and an actual clean reproduction yielding equivalent
   canonical content, coverage, quality decisions, and hashes;
-- `docs/manifests/research_slice_1_completion.md` records the retained silver,
-  gold, and report artifacts as built once and says a rebuild would reproduce
-  them, but it records no completed clean-environment canonical rebuild; and
+- `docs/manifests/research_slice_1_completion.md` records the retained silver
+  artifact as built once and says a rebuild would reproduce it, but it records
+  no completed clean-environment canonical silver rebuild; its separately
+  accepted gold and report artifacts belong to Phase 4 and Phase 5 and are not
+  full-Checkpoint-3D reproduction requirements; and
 - `docs/manifests/research_slice_1_acceptance.md` accepts and closes Research
   Slice 1, not full Checkpoint 3D or Phase 3.
 
 Phase 3 therefore cannot be accepted or closed from the reviewed candidate.
 The remaining mandatory technical requirement is an authorized, completed,
-independently reviewed clean-environment canonical reproduction under the
-accepted lock, with exact equivalence evidence.
+independently reviewed clean-environment canonical silver reproduction under
+the accepted lock, with exact equivalence evidence. Gold and report
+reproduction are expressly excluded from that remaining Phase 3 requirement.
 
 ## P2 finding — maintained handoff state was contradictory
 
@@ -85,8 +88,10 @@ NO_RUNTIME_EXECUTION / RETIRED / NO_TIER_1_AUTHORITY`
 It must not be accepted or relabeled as complete. Phase 3 remains open. No
 implementation checkpoint or reproduction run is authorized by this rejection
 record. The next action must be presented separately and must explicitly bound
-clean-environment preparation, dependency-lock bootstrap, canonical silver and
-gold reproduction into new project-local destinations, equivalence checks,
-evidence recording, cleanup/recovery behavior, and independent review. Any
-network-backed dependency bootstrap is Tier 1 and requires exact per-action
-user authority before contact.
+clean-environment preparation, dependency-lock bootstrap, canonical silver
+reproduction into the new project-local `data/silver/reproductions/`
+namespace, equivalence checks, evidence recording, cleanup/recovery behavior,
+and independent review. Every accepted raw, silver, gold, and report directory
+must remain immutable. Gold and report regeneration are not part of the
+remaining Phase 3D action. Any network-backed dependency bootstrap is Tier 1
+and requires exact per-action user authority before contact.

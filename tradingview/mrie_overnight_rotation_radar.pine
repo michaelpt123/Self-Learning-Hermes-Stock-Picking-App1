@@ -1,0 +1,911 @@
+//@version=6
+indicator("MRIE Overnight Rotation Radar v1", shorttitle = "MRIE O/N", overlay = true)
+
+// MRIE human visual companion only. This indicator does not place orders and its
+// alerts must not be connected to the MRIE data pipeline. Price and volume are
+// demand/flow proxies; they do not identify institutional activity or actual fund flow.
+
+string GROUP_CONTEXT = "Chart and benchmark"
+string GROUP_THRESHOLD = "Research thresholds (changes create a new variant)"
+string GROUP_DISPLAY = "Display"
+
+string benchmarkInput = input.symbol("AMEX:SPY", "Benchmark", group = GROUP_CONTEXT)
+int atrLength = input.int(20, "Prior ATR sessions", minval = 5, maxval = 100,
+     group = GROUP_THRESHOLD)
+float minimumDislocationPct = input.float(0.50, "Minimum off-hours move (%)",
+     minval = 0.10, step = 0.05, group = GROUP_THRESHOLD)
+float atrDislocationFraction = input.float(0.35, "ATR fraction for off-hours move",
+     minval = 0.05, step = 0.05, group = GROUP_THRESHOLD)
+float minimumOffHoursRsPct = input.float(0.10, "Minimum off-hours strength vs benchmark (%)",
+     minval = 0.00, step = 0.05, group = GROUP_THRESHOLD)
+float minimumGapRetention = input.float(0.50, "Minimum retained off-hours move",
+     minval = 0.00, maxval = 2.00, step = 0.05, group = GROUP_THRESHOLD)
+float minimumDirectionalMovePct = input.float(0.10, "Minimum RTH continuation (%)",
+     minval = 0.00, step = 0.05, group = GROUP_THRESHOLD)
+float atrMoveFraction = input.float(0.10, "ATR fraction for RTH continuation",
+     minval = 0.00, step = 0.05, group = GROUP_THRESHOLD)
+float minimumRthRsPct = input.float(0.10, "Minimum RTH strength vs benchmark (%)",
+     minval = 0.00, step = 0.05, group = GROUP_THRESHOLD)
+float abnormalVolumeRatio = input.float(1.50, "Abnormal same-window volume ratio",
+     minval = 1.00, step = 0.05, group = GROUP_THRESHOLD)
+int volumeHistorySessions = input.int(20, "Volume baseline sessions", minval = 10,
+     maxval = 60, group = GROUP_THRESHOLD)
+int minimumVolumeSamples = input.int(10, "Minimum valid volume samples", minval = 5,
+     maxval = 30, group = GROUP_THRESHOLD)
+int maximumOffHoursStalenessMinutes = input.int(30, "Maximum last off-hours age (minutes)",
+     minval = 5, maxval = 120, group = GROUP_THRESHOLD)
+bool showLevels = input.bool(true, "Show research levels", group = GROUP_DISPLAY)
+bool shadeLiveState = input.bool(true, "Shade live RTH state", group = GROUP_DISPLAY)
+string panelLocationInput = input.string("Top right", "Panel location",
+     options = ["Top right", "Top left", "Bottom right", "Bottom left"],
+     group = GROUP_DISPLAY)
+
+int LIVE_DATA_INCOMPLETE = -1
+int LIVE_WAITING = 0
+int LIVE_EXTENDING = 1
+int LIVE_HOLDING = 2
+int LIVE_FADING = 3
+int LIVE_PRIOR_CLOSE_CROSSED = 4
+int LIVE_NO_DISLOCATION = 5
+
+int OUTCOME_PENDING = 0
+int OUTCOME_DATA_INCOMPLETE = 1
+int OUTCOME_CORPORATE_ACTION = 2
+int OUTCOME_NO_DISLOCATION = 3
+int OUTCOME_UP_CONFIRMED = 4
+int OUTCOME_DOWN_CONFIRMED = 5
+int OUTCOME_UP_REVERSED = 6
+int OUTCOME_DOWN_REVERSED = 7
+int OUTCOME_MIXED_UNRESOLVED = 8
+
+f_is_core_sector(string ticker) =>
+    ticker == "XLK" or ticker == "XLF" or ticker == "XLI" or ticker == "XLE" or
+     ticker == "XLV" or ticker == "XLY" or ticker == "XLP" or ticker == "XLU" or
+     ticker == "XLB" or ticker == "XLRE" or ticker == "XLC"
+
+f_sector_name(string ticker) =>
+    switch ticker
+        "XLK" => "Technology"
+        "XLF" => "Financials"
+        "XLI" => "Industrials"
+        "XLE" => "Energy"
+        "XLV" => "Health Care"
+        "XLY" => "Consumer Discretionary"
+        "XLP" => "Consumer Staples"
+        "XLU" => "Utilities"
+        "XLB" => "Materials"
+        "XLRE" => "Real Estate"
+        "XLC" => "Communication Services"
+        => "Outside MRIE core universe"
+
+f_panel_position(string location) =>
+    switch location
+        "Top left" => position.top_left
+        "Bottom right" => position.bottom_right
+        "Bottom left" => position.bottom_left
+        => position.top_right
+
+f_pct(float value) =>
+    na(value) ? "N/A" : str.tostring(value, "#.##") + "%"
+
+f_ratio(float value) =>
+    na(value) ? "WARMING" : str.tostring(value, "#.##") + "x"
+
+f_price(float value) =>
+    na(value) ? "N/A" : str.tostring(value, format.mintick)
+
+f_yes_no(bool value) =>
+    value ? "YES" : "NO"
+
+f_max_available(float firstValue, float secondValue) =>
+    na(firstValue) ? secondValue : na(secondValue) ? firstValue : math.max(firstValue, secondValue)
+
+f_live_state(int direction, bool dataReady, float retention, float directionalMove,
+     float moveFloor) =>
+    int result = LIVE_DATA_INCOMPLETE
+    if dataReady
+        if direction == 0
+            result := LIVE_NO_DISLOCATION
+        else if retention <= 0.0
+            result := LIVE_PRIOR_CLOSE_CROSSED
+        else if retention >= 1.0 and directionalMove >= moveFloor
+            result := LIVE_EXTENDING
+        else if retention >= minimumGapRetention
+            result := LIVE_HOLDING
+        else
+            result := LIVE_FADING
+    result
+
+f_live_text(int state, int direction) =>
+    switch state
+        LIVE_DATA_INCOMPLETE => "DATA INCOMPLETE"
+        LIVE_WAITING => "WAITING FOR 15M"
+        LIVE_EXTENDING => direction > 0 ? "UP EXTENDING" : "DOWN EXTENDING"
+        LIVE_HOLDING => direction > 0 ? "UP HOLDING" : "DOWN HOLDING"
+        LIVE_FADING => direction > 0 ? "UP FADING" : "DOWN FADING"
+        LIVE_PRIOR_CLOSE_CROSSED => "PRIOR CLOSE CROSSED"
+        LIVE_NO_DISLOCATION => "NO SETUP"
+        => "DATA INCOMPLETE"
+
+f_live_color(int state) =>
+    switch state
+        LIVE_EXTENDING => color.new(color.teal, 82)
+        LIVE_HOLDING => color.new(color.blue, 86)
+        LIVE_FADING => color.new(color.orange, 84)
+        LIVE_PRIOR_CLOSE_CROSSED => color.new(color.red, 82)
+        => color.new(color.gray, 92)
+
+f_outcome_text(int outcome) =>
+    switch outcome
+        OUTCOME_PENDING => "PENDING 60M TEST"
+        OUTCOME_DATA_INCOMPLETE => "DATA INCOMPLETE"
+        OUTCOME_CORPORATE_ACTION => "FLAGGED: REPORTED CORPORATE ACTION"
+        OUTCOME_NO_DISLOCATION => "NO SETUP"
+        OUTCOME_UP_CONFIRMED => "UP CONTINUATION OBSERVED"
+        OUTCOME_DOWN_CONFIRMED => "DOWN CONTINUATION OBSERVED"
+        OUTCOME_UP_REVERSED => "UP MOVE REVERSED"
+        OUTCOME_DOWN_REVERSED => "DOWN MOVE REVERSED"
+        OUTCOME_MIXED_UNRESOLVED => "MIXED / UNRESOLVED"
+        => "DATA INCOMPLETE"
+
+f_outcome_color(int outcome) =>
+    switch outcome
+        OUTCOME_UP_CONFIRMED => color.new(color.teal, 20)
+        OUTCOME_DOWN_CONFIRMED => color.new(color.purple, 20)
+        OUTCOME_UP_REVERSED => color.new(color.red, 15)
+        OUTCOME_DOWN_REVERSED => color.new(color.orange, 15)
+        OUTCOME_MIXED_UNRESOLVED => color.new(color.yellow, 30)
+        OUTCOME_NO_DISLOCATION => color.new(color.gray, 45)
+        OUTCOME_CORPORATE_ACTION => color.new(color.orange, 30)
+        => color.new(color.red, 45)
+
+f_terminal_outcome(bool baseDataReady, bool corporateAction, int direction,
+     bool evaluationDataReady, float retention, float directionalMove, float directionalRs,
+     float volumeRatio, float moveFloor) =>
+    int result = OUTCOME_DATA_INCOMPLETE
+    if baseDataReady
+        if corporateAction
+            result := OUTCOME_CORPORATE_ACTION
+        else if direction == 0
+            result := OUTCOME_NO_DISLOCATION
+        else if evaluationDataReady and not na(volumeRatio)
+            bool gapFlag = retention >= minimumGapRetention
+            bool moveFlag = directionalMove >= moveFloor
+            bool rsFlag = directionalRs >= minimumRthRsPct
+            bool volumeFlag = volumeRatio >= abnormalVolumeRatio
+            bool reversed = retention <= 0.0 and directionalMove <= -moveFloor and
+             directionalRs <= -minimumRthRsPct
+            if gapFlag and moveFlag and rsFlag and volumeFlag
+                result := direction > 0 ? OUTCOME_UP_CONFIRMED : OUTCOME_DOWN_CONFIRMED
+            else if reversed
+                result := direction > 0 ? OUTCOME_UP_REVERSED : OUTCOME_DOWN_REVERSED
+            else
+                result := OUTCOME_MIXED_UNRESOLVED
+    result
+
+string standardChartTicker = ticker.standard(syminfo.tickerid)
+string activeTicker = ticker.modify(standardChartTicker, session = syminfo.session,
+     adjustment = adjustment.none)
+string regularTicker = ticker.modify(standardChartTicker, session = session.regular,
+     adjustment = adjustment.none)
+string benchmarkActiveTicker = ticker.inherit(activeTicker, benchmarkInput)
+string benchmarkRegularTicker = ticker.modify(ticker.standard(benchmarkInput),
+     session = session.regular, adjustment = adjustment.none)
+
+[activeOpen, activeHigh, activeLow, activeClose, activeVolume, activeBarTime,
+ activeBarCloseTime, activeReturnedSession] = request.security(activeTicker, timeframe.period,
+     [open, high, low, close, volume, time, time_close, syminfo.session],
+     gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off)
+[priorRegularCloseDaily, priorAtrDaily] = request.security(regularTicker, "1D",
+     [close[1], ta.atr(atrLength)[1]], gaps = barmerge.gaps_off,
+     lookahead = barmerge.lookahead_on)
+[regularCloseAsOfNow, regularAtrAsOfNow] = request.security(regularTicker, "1D",
+     [close, ta.atr(atrLength)], gaps = barmerge.gaps_off,
+     lookahead = barmerge.lookahead_off)
+[benchmarkOpen, benchmarkClose, benchmarkVolume, benchmarkBarTime,
+ benchmarkBarCloseTime, benchmarkReturnedSession] = request.security(benchmarkActiveTicker,
+     timeframe.period, [open, close, volume, time, time_close, syminfo.session],
+     gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off,
+     ignore_invalid_symbol = true)
+float benchmarkPriorCloseDaily = request.security(benchmarkRegularTicker, "1D", close[1],
+     gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on,
+     ignore_invalid_symbol = true)
+
+float symbolDividend = request.dividends(standardChartTicker, dividends.gross,
+     gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off,
+     ignore_invalid_symbol = true)
+float symbolSplit = request.splits(standardChartTicker, splits.denominator,
+     gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off,
+     ignore_invalid_symbol = true)
+float benchmarkDividend = request.dividends(ticker.standard(benchmarkInput), dividends.gross,
+     gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off,
+     ignore_invalid_symbol = true)
+float benchmarkSplit = request.splits(ticker.standard(benchmarkInput), splits.denominator,
+     gaps = barmerge.gaps_on, lookahead = barmerge.lookahead_off,
+     ignore_invalid_symbol = true)
+
+bool isRegular = session.ismarket
+bool isPremarket = session.ispremarket
+bool isPostmarket = session.ispostmarket
+bool is24HourSession = syminfo.session == "24h"
+bool isExtendedSession = syminfo.session == session.extended
+bool isOvernight = is24HourSession and not (isRegular or isPremarket or isPostmarket)
+bool isOffHours = isPremarket or isPostmarket or isOvernight
+string phase = isRegular ? "REGULAR" : isPremarket ? "PREMARKET" :
+     isPostmarket ? "POSTMARKET" : isOvernight ? "OVERNIGHT" : "UNCLASSIFIED"
+
+bool ownAlignedNow = activeReturnedSession == syminfo.session and activeBarTime == time and
+     activeBarCloseTime == time_close and not na(activeClose)
+bool benchmarkAlignedNow = benchmarkReturnedSession == syminfo.session and
+     benchmarkBarTime == time and benchmarkBarCloseTime == time_close and
+     not na(benchmarkClose)
+float chartMinutes = timeframe.in_seconds() / 60.0
+bool timeframeSupported = timeframe.isintraday and not na(chartMinutes) and
+     (chartMinutes == 1.0 or chartMinutes == 3.0 or chartMinutes == 5.0 or
+     chartMinutes == 15.0)
+bool sessionSupported = isExtendedSession or is24HourSession
+bool coreSector = f_is_core_sector(syminfo.ticker)
+bool primarySectorListing = standardChartTicker == "AMEX:" + syminfo.ticker
+bool cboeIndicativeListing = standardChartTicker == "BATS:" + syminfo.ticker
+bool supportedSectorListing = primarySectorListing or cboeIndicativeListing
+int requiredVolumeSamples = math.min(minimumVolumeSamples, volumeHistorySessions)
+
+var array<float> extendedVolumeHistory = array.new_float()
+var array<float> rthVolume15History = array.new_float()
+var array<float> rthVolume30History = array.new_float()
+var array<float> rthVolume60History = array.new_float()
+
+var bool cycleActive = false
+var bool cycleOwnComplete = false
+var bool cycleVolumeComplete = false
+var bool cycleSawPostmarket = false
+var bool cycleSawOvernight = false
+var bool cycleSawPremarket = false
+var bool cyclePhaseCoverageComplete = false
+var bool cycleCorporateAction = false
+var bool cycleBenchmarkCorporateAction = false
+var int cycleStartTime = na
+var int cycleLastCloseTime = na
+var int cyclePairedCloseTime = na
+var int cycleBarCount = 0
+var int cycleBenchmarkAlignedBars = 0
+var int cyclePostmarketBars = 0
+var int cycleOvernightBars = 0
+var int cyclePremarketBars = 0
+var int cycleLastPostmarketCloseTime = na
+var int cycleLastOvernightCloseTime = na
+var int cycleLastPremarketCloseTime = na
+var float cycleReferenceClose = na
+var float cycleBenchmarkReferenceClose = na
+var float cyclePreliminaryAtrPct = na
+var float cycleLast = na
+var float cycleHigh = na
+var float cycleLow = na
+var float cycleVolume = 0.0
+var float cyclePostmarketLast = na
+var float cycleOvernightLast = na
+var float cyclePremarketLast = na
+var float cyclePairedLast = na
+var float cycleBenchmarkPairedLast = na
+
+var bool lockedOpenDataReady = false
+var bool lockedCorporateAction = false
+var bool lockedMultiDayCycle = false
+var float lockedPriorClose = na
+var float lockedAtrPct = na
+var float lockedThresholdPct = na
+var float lockedOffHoursLast = na
+var float lockedOffHoursHigh = na
+var float lockedOffHoursLow = na
+var float lockedOffHoursReturnPct = na
+var float lockedOffHoursRsPct = na
+var float lockedAfterHoursReturnPct = na
+var float lockedOvernightPhaseReturnPct = na
+var float lockedPremarketReturnPct = na
+var float lockedExtendedVolumeRatio = na
+var float lockedOpeningGapPct = na
+var float lockedOpeningGapRsPct = na
+var float lockedOpenRetention = na
+var float rthOpen = na
+var float benchmarkRthOpen = na
+var int dislocationDirection = 0
+
+var bool rthActive = false
+var int rthStartTime = na
+var int rthBarCount = 0
+var int rthBenchmarkAlignedBars = 0
+var bool rthOwnComplete = false
+var bool rthVolumeComplete = false
+var float rthCumulativeVolume = 0.0
+var float currentRthReturnPct = na
+var float currentRthRsPct = na
+var float currentGapRetention = na
+var float currentDirectionalMovePct = na
+var float currentDirectionalRsPct = na
+var float currentMoveFloorPct = na
+var float latestRthVolumeRatio = na
+var int currentLiveState = LIVE_DATA_INCOMPLETE
+
+var bool captured15 = false
+var bool captured30 = false
+var bool captured60 = false
+var int state15 = LIVE_DATA_INCOMPLETE
+var int state30 = LIVE_DATA_INCOMPLETE
+var int state60 = LIVE_DATA_INCOMPLETE
+var float volumeRatio15 = na
+var float volumeRatio30 = na
+var float volumeRatio60 = na
+var bool terminalGapFlag = false
+var bool terminalMoveFlag = false
+var bool terminalRsFlag = false
+var bool terminalVolumeFlag = false
+var bool terminalEvidenceReady = false
+var int evaluationVolumeHistoryCount = 0
+var int nextVolumeHistoryCount = 0
+var bool evaluationVolumeModelReady = false
+var int terminalOutcome = OUTCOME_PENDING
+
+bool overnightDislocationLockedEvent = false
+bool rthOutcomeReadyEvent = false
+
+bool beginsOffHoursCycle = isOffHours and isRegular[1]
+
+if barstate.isconfirmed
+    if beginsOffHoursCycle
+        cycleActive := true
+        cycleOwnComplete := ownAlignedNow and ownAlignedNow[1]
+        cycleVolumeComplete := true
+        cycleSawPostmarket := false
+        cycleSawOvernight := false
+        cycleSawPremarket := false
+        cyclePhaseCoverageComplete := true
+        cycleCorporateAction := false
+        cycleBenchmarkCorporateAction := false
+        cycleStartTime := activeBarTime
+        cycleLastCloseTime := na
+        cyclePairedCloseTime := na
+        cycleBarCount := 0
+        cycleBenchmarkAlignedBars := 0
+        cyclePostmarketBars := 0
+        cycleOvernightBars := 0
+        cyclePremarketBars := 0
+        cycleLastPostmarketCloseTime := na
+        cycleLastOvernightCloseTime := na
+        cycleLastPremarketCloseTime := na
+        cycleReferenceClose := activeClose[1]
+        cycleBenchmarkReferenceClose := benchmarkClose[1]
+        float preliminaryReferenceTolerance = not na(cycleReferenceClose) ?
+             math.max(syminfo.mintick * 2.0, math.abs(cycleReferenceClose) * 0.0001) : na
+        bool currentDailyContextMatches = not na(regularCloseAsOfNow) and
+             not na(cycleReferenceClose) and
+             math.abs(regularCloseAsOfNow - cycleReferenceClose) <=
+             preliminaryReferenceTolerance
+        cyclePreliminaryAtrPct := currentDailyContextMatches and
+             not na(regularAtrAsOfNow) and cycleReferenceClose > 0.0 ?
+             100.0 * regularAtrAsOfNow / cycleReferenceClose : na
+        cycleLast := na
+        cycleHigh := na
+        cycleLow := na
+        cycleVolume := 0.0
+        cyclePostmarketLast := na
+        cycleOvernightLast := na
+        cyclePremarketLast := na
+        cyclePairedLast := na
+        cycleBenchmarkPairedLast := na
+        rthActive := false
+
+    if cycleActive and isOffHours
+        cycleBarCount += 1
+        if ownAlignedNow
+            cycleLast := activeClose
+            cycleHigh := na(cycleHigh) ? activeHigh : math.max(cycleHigh, activeHigh)
+            cycleLow := na(cycleLow) ? activeLow : math.min(cycleLow, activeLow)
+            cycleLastCloseTime := activeBarCloseTime
+            if na(activeVolume)
+                cycleVolumeComplete := false
+            else
+                cycleVolume += activeVolume
+            if isPostmarket
+                float postmarketGapMinutes = not na(cycleLastPostmarketCloseTime) ?
+                     float(activeBarTime - cycleLastPostmarketCloseTime) / 60000.0 : 0.0
+                if postmarketGapMinutes > math.max(30.0, chartMinutes * 3.0)
+                    cyclePhaseCoverageComplete := false
+                cycleSawPostmarket := true
+                cyclePostmarketBars += 1
+                cycleLastPostmarketCloseTime := activeBarCloseTime
+                cyclePostmarketLast := activeClose
+            else if isOvernight
+                float overnightGapMinutes = not na(cycleLastOvernightCloseTime) ?
+                     float(activeBarTime - cycleLastOvernightCloseTime) / 60000.0 : 0.0
+                if overnightGapMinutes > math.max(30.0, chartMinutes * 3.0)
+                    cyclePhaseCoverageComplete := false
+                cycleSawOvernight := true
+                cycleOvernightBars += 1
+                cycleLastOvernightCloseTime := activeBarCloseTime
+                cycleOvernightLast := activeClose
+            else if isPremarket
+                float premarketGapMinutes = not na(cycleLastPremarketCloseTime) ?
+                     float(activeBarTime - cycleLastPremarketCloseTime) / 60000.0 : 0.0
+                if premarketGapMinutes > math.max(30.0, chartMinutes * 3.0)
+                    cyclePhaseCoverageComplete := false
+                cycleSawPremarket := true
+                cyclePremarketBars += 1
+                cycleLastPremarketCloseTime := activeBarCloseTime
+                cyclePremarketLast := activeClose
+        else
+            cycleOwnComplete := false
+
+        if ownAlignedNow and benchmarkAlignedNow
+            cycleBenchmarkAlignedBars += 1
+            cyclePairedLast := activeClose
+            cycleBenchmarkPairedLast := benchmarkClose
+            cyclePairedCloseTime := activeBarCloseTime
+
+        cycleCorporateAction := cycleCorporateAction or not na(symbolDividend) or
+             not na(symbolSplit)
+        cycleBenchmarkCorporateAction := cycleBenchmarkCorporateAction or
+             not na(benchmarkDividend) or not na(benchmarkSplit)
+
+    if session.isfirstbar_regular
+        int minimumPhaseBars = timeframeSupported ?
+             int(math.ceil(30.0 / chartMinutes)) : 1000000
+        bool requiredPhasesObserved = is24HourSession ?
+             cycleSawPostmarket and cycleSawOvernight and cycleSawPremarket :
+             cycleSawPostmarket and cycleSawPremarket
+        bool minimumPhaseCoverage = cyclePostmarketBars >= minimumPhaseBars and
+             cyclePremarketBars >= minimumPhaseBars and
+             (not is24HourSession or cycleOvernightBars >= minimumPhaseBars)
+        float cycleBenchmarkCoverage = cycleBarCount > 0 ?
+             float(cycleBenchmarkAlignedBars) / float(cycleBarCount) : na
+        float pairedOffHoursAgeMinutes = not na(cyclePairedCloseTime) ?
+             float(activeBarTime - cyclePairedCloseTime) / 60000.0 : na
+        float cycleHours = not na(cycleStartTime) ?
+             float(activeBarTime - cycleStartTime) / 3600000.0 : na
+        float referenceTolerance = not na(priorRegularCloseDaily) ?
+             math.max(syminfo.mintick * 2.0, math.abs(priorRegularCloseDaily) * 0.0001) : na
+        bool referenceMatches = not na(cycleReferenceClose) and
+             not na(priorRegularCloseDaily) and
+             math.abs(cycleReferenceClose - priorRegularCloseDaily) <= referenceTolerance
+        bool benchmarkReferenceMatches = not na(cycleBenchmarkReferenceClose) and
+             not na(benchmarkPriorCloseDaily) and
+             math.abs(cycleBenchmarkReferenceClose - benchmarkPriorCloseDaily) <=
+             math.abs(benchmarkPriorCloseDaily) * 0.0001
+        bool pairedOffHoursFresh = not na(pairedOffHoursAgeMinutes) and
+             pairedOffHoursAgeMinutes <= maximumOffHoursStalenessMinutes
+        bool cyclePriceReady = cycleActive and cycleOwnComplete and
+             cyclePhaseCoverageComplete and requiredPhasesObserved and minimumPhaseCoverage and
+             cycleBarCount > 0 and not na(cyclePairedLast) and not na(cycleHigh) and
+             not na(cycleLow) and referenceMatches and benchmarkReferenceMatches and
+             cycleBenchmarkCoverage >= 0.80 and not na(cycleBenchmarkPairedLast) and
+             pairedOffHoursFresh
+
+        lockedPriorClose := priorRegularCloseDaily
+        lockedAtrPct := not na(priorRegularCloseDaily) and priorRegularCloseDaily > 0.0 and
+             not na(priorAtrDaily) ? 100.0 * priorAtrDaily / priorRegularCloseDaily : na
+        lockedThresholdPct := not na(lockedAtrPct) ?
+             math.max(minimumDislocationPct, atrDislocationFraction * lockedAtrPct) : na
+        lockedOffHoursLast := cyclePairedLast
+        lockedOffHoursHigh := cycleHigh
+        lockedOffHoursLow := cycleLow
+        lockedOffHoursReturnPct := cyclePriceReady ?
+             100.0 * (cyclePairedLast / cycleReferenceClose - 1.0) : na
+        lockedOffHoursRsPct := cyclePriceReady ?
+             100.0 * ((cyclePairedLast / cycleReferenceClose) /
+             (cycleBenchmarkPairedLast / cycleBenchmarkReferenceClose) - 1.0) : na
+        lockedAfterHoursReturnPct := cyclePriceReady and not na(cyclePostmarketLast) ?
+             100.0 * (cyclePostmarketLast / cycleReferenceClose - 1.0) : na
+        float overnightBase = not na(cyclePostmarketLast) ?
+             cyclePostmarketLast : cycleReferenceClose
+        lockedOvernightPhaseReturnPct := cyclePriceReady and not na(cycleOvernightLast) ?
+             100.0 * (cycleOvernightLast / overnightBase - 1.0) : na
+        float premarketBase = not na(cycleOvernightLast) ? cycleOvernightLast :
+             not na(cyclePostmarketLast) ? cyclePostmarketLast : cycleReferenceClose
+        lockedPremarketReturnPct := cyclePriceReady and not na(cyclePremarketLast) ?
+             100.0 * (cyclePremarketLast / premarketBase - 1.0) : na
+        lockedMultiDayCycle := not na(cycleHours) and cycleHours > 36.0
+        lockedCorporateAction := cycleCorporateAction or cycleBenchmarkCorporateAction or
+             not na(symbolDividend) or not na(symbolSplit) or
+             not na(benchmarkDividend) or not na(benchmarkSplit)
+        bool extendedVolumeSampleValid = cyclePriceReady and cycleVolumeComplete and
+             cycleVolume > 0.0 and not lockedMultiDayCycle and not lockedCorporateAction
+        lockedExtendedVolumeRatio := extendedVolumeSampleValid and
+             array.size(extendedVolumeHistory) >= requiredVolumeSamples ?
+             cycleVolume / array.median(extendedVolumeHistory) : na
+        if extendedVolumeSampleValid
+            array.push(extendedVolumeHistory, cycleVolume)
+            if array.size(extendedVolumeHistory) > volumeHistorySessions
+                array.shift(extendedVolumeHistory)
+
+        rthOpen := ownAlignedNow ? activeOpen : na
+        benchmarkRthOpen := benchmarkAlignedNow ? benchmarkOpen : na
+        lockedOpeningGapPct := cyclePriceReady and ownAlignedNow ?
+             100.0 * (rthOpen / lockedPriorClose - 1.0) : na
+        lockedOpeningGapRsPct := cyclePriceReady and ownAlignedNow and benchmarkAlignedNow ?
+             100.0 * ((rthOpen / lockedPriorClose) /
+             (benchmarkRthOpen / benchmarkPriorCloseDaily) - 1.0) : na
+        lockedOpenRetention := cyclePriceReady and not na(lockedOffHoursReturnPct) and
+             math.abs(lockedOffHoursReturnPct) > 0.0 ?
+             math.sign(lockedOffHoursReturnPct) * lockedOpeningGapPct /
+             math.abs(lockedOffHoursReturnPct) : na
+        lockedOpenDataReady := chart.is_standard and timeframeSupported and sessionSupported and
+             coreSector and supportedSectorListing and cyclePriceReady and cycleVolumeComplete and
+             ownAlignedNow and benchmarkAlignedNow and not na(lockedAtrPct) and
+             not na(lockedThresholdPct) and not na(lockedOpeningGapPct) and
+             not na(lockedOpeningGapRsPct)
+
+        dislocationDirection := 0
+        if lockedOpenDataReady and not lockedCorporateAction
+            if lockedOffHoursReturnPct >= lockedThresholdPct and
+                 lockedOffHoursRsPct >= minimumOffHoursRsPct
+                dislocationDirection := 1
+            else if lockedOffHoursReturnPct <= -lockedThresholdPct and
+                 lockedOffHoursRsPct <= -minimumOffHoursRsPct
+                dislocationDirection := -1
+
+        rthActive := true
+        rthStartTime := activeBarTime
+        rthBarCount := 0
+        rthBenchmarkAlignedBars := 0
+        rthOwnComplete := true
+        rthVolumeComplete := true
+        rthCumulativeVolume := 0.0
+        currentRthReturnPct := na
+        currentRthRsPct := na
+        currentGapRetention := na
+        currentDirectionalMovePct := na
+        currentDirectionalRsPct := na
+        currentMoveFloorPct := math.max(minimumDirectionalMovePct,
+             atrMoveFraction * lockedAtrPct)
+        latestRthVolumeRatio := na
+        currentLiveState := dislocationDirection == 0 ? LIVE_NO_DISLOCATION : LIVE_WAITING
+        captured15 := false
+        captured30 := false
+        captured60 := false
+        state15 := LIVE_DATA_INCOMPLETE
+        state30 := LIVE_DATA_INCOMPLETE
+        state60 := LIVE_DATA_INCOMPLETE
+        volumeRatio15 := na
+        volumeRatio30 := na
+        volumeRatio60 := na
+        terminalGapFlag := false
+        terminalMoveFlag := false
+        terminalRsFlag := false
+        terminalVolumeFlag := false
+        terminalEvidenceReady := false
+        evaluationVolumeHistoryCount := array.size(rthVolume60History)
+        nextVolumeHistoryCount := evaluationVolumeHistoryCount
+        evaluationVolumeModelReady := evaluationVolumeHistoryCount >= requiredVolumeSamples
+        terminalOutcome := OUTCOME_PENDING
+        overnightDislocationLockedEvent := lockedOpenDataReady and
+             not lockedCorporateAction and dislocationDirection != 0
+        cycleActive := false
+
+    if rthActive and isRegular
+        rthBarCount += 1
+        if not ownAlignedNow
+            rthOwnComplete := false
+        if na(activeVolume)
+            rthVolumeComplete := false
+        else
+            rthCumulativeVolume += activeVolume
+        if benchmarkAlignedNow
+            rthBenchmarkAlignedBars += 1
+
+        float elapsedMinutes = ownAlignedNow and not na(rthStartTime) ?
+             float(activeBarCloseTime - rthStartTime) / 60000.0 : na
+        float benchmarkCoverage = rthBarCount > 0 ?
+             float(rthBenchmarkAlignedBars) / float(rthBarCount) : na
+        bool livePriceReady = lockedOpenDataReady and ownAlignedNow and benchmarkAlignedNow and
+             rthOwnComplete and benchmarkCoverage >= 0.80
+        currentRthReturnPct := livePriceReady ?
+             100.0 * (activeClose / rthOpen - 1.0) : na
+        currentRthRsPct := livePriceReady ?
+             100.0 * ((activeClose / rthOpen) /
+             (benchmarkClose / benchmarkRthOpen) - 1.0) : na
+        currentGapRetention := livePriceReady and dislocationDirection != 0 and
+             math.abs(lockedOffHoursReturnPct) > 0.0 ?
+             dislocationDirection * 100.0 * (activeClose / lockedPriorClose - 1.0) /
+             math.abs(lockedOffHoursReturnPct) : na
+        currentDirectionalMovePct := livePriceReady and dislocationDirection != 0 ?
+             dislocationDirection * currentRthReturnPct : na
+        currentDirectionalRsPct := livePriceReady and dislocationDirection != 0 ?
+             dislocationDirection * currentRthRsPct : na
+        if not na(elapsedMinutes) and elapsedMinutes < 15.0 and dislocationDirection != 0
+            currentLiveState := LIVE_WAITING
+        else
+            currentLiveState := f_live_state(dislocationDirection, livePriceReady,
+                 currentGapRetention, currentDirectionalMovePct, currentMoveFloorPct)
+
+        if not captured15 and not na(elapsedMinutes) and elapsedMinutes >= 15.0
+            int expectedBars15 = int(math.ceil(15.0 / chartMinutes))
+            float ownCoverage15 = expectedBars15 > 0 ?
+                 float(rthBarCount) / float(expectedBars15) : na
+            bool sample15Valid = not lockedCorporateAction and rthOwnComplete and
+                 rthVolumeComplete and
+                 ownCoverage15 >= 0.80 and rthCumulativeVolume > 0.0
+            volumeRatio15 := sample15Valid and
+                 array.size(rthVolume15History) >= requiredVolumeSamples ?
+                 rthCumulativeVolume / array.median(rthVolume15History) : na
+            state15 := f_live_state(dislocationDirection, livePriceReady,
+                 currentGapRetention, currentDirectionalMovePct, currentMoveFloorPct)
+            if sample15Valid
+                array.push(rthVolume15History, rthCumulativeVolume)
+                if array.size(rthVolume15History) > volumeHistorySessions
+                    array.shift(rthVolume15History)
+            captured15 := true
+            latestRthVolumeRatio := volumeRatio15
+
+        if not captured30 and not na(elapsedMinutes) and elapsedMinutes >= 30.0
+            int expectedBars30 = int(math.ceil(30.0 / chartMinutes))
+            float ownCoverage30 = expectedBars30 > 0 ?
+                 float(rthBarCount) / float(expectedBars30) : na
+            bool sample30Valid = not lockedCorporateAction and rthOwnComplete and
+                 rthVolumeComplete and
+                 ownCoverage30 >= 0.80 and rthCumulativeVolume > 0.0
+            volumeRatio30 := sample30Valid and
+                 array.size(rthVolume30History) >= requiredVolumeSamples ?
+                 rthCumulativeVolume / array.median(rthVolume30History) : na
+            state30 := f_live_state(dislocationDirection, livePriceReady,
+                 currentGapRetention, currentDirectionalMovePct, currentMoveFloorPct)
+            if sample30Valid
+                array.push(rthVolume30History, rthCumulativeVolume)
+                if array.size(rthVolume30History) > volumeHistorySessions
+                    array.shift(rthVolume30History)
+            captured30 := true
+            latestRthVolumeRatio := volumeRatio30
+
+        if not captured60 and not na(elapsedMinutes) and elapsedMinutes >= 60.0
+            int expectedBars60 = int(math.ceil(60.0 / chartMinutes))
+            float ownCoverage60 = expectedBars60 > 0 ?
+                 float(rthBarCount) / float(expectedBars60) : na
+            bool sample60Valid = not lockedCorporateAction and rthOwnComplete and
+                 rthVolumeComplete and
+                 ownCoverage60 >= 0.80 and rthCumulativeVolume > 0.0
+            volumeRatio60 := sample60Valid and
+                 evaluationVolumeModelReady ?
+                 rthCumulativeVolume / array.median(rthVolume60History) : na
+            bool evaluationDataReady = livePriceReady and sample60Valid and
+                 evaluationVolumeModelReady
+            state60 := f_live_state(dislocationDirection, livePriceReady,
+                 currentGapRetention, currentDirectionalMovePct, currentMoveFloorPct)
+            terminalOutcome := f_terminal_outcome(lockedOpenDataReady,
+                 lockedCorporateAction, dislocationDirection, evaluationDataReady,
+                 currentGapRetention, currentDirectionalMovePct, currentDirectionalRsPct,
+                 volumeRatio60, currentMoveFloorPct)
+            terminalGapFlag := dislocationDirection != 0 and
+                 currentGapRetention >= minimumGapRetention
+            terminalMoveFlag := dislocationDirection != 0 and
+                 currentDirectionalMovePct >= currentMoveFloorPct
+            terminalRsFlag := dislocationDirection != 0 and
+                 currentDirectionalRsPct >= minimumRthRsPct
+            terminalVolumeFlag := not na(volumeRatio60) and
+                 volumeRatio60 >= abnormalVolumeRatio
+            terminalEvidenceReady := evaluationDataReady and dislocationDirection != 0
+            if sample60Valid
+                array.push(rthVolume60History, rthCumulativeVolume)
+                if array.size(rthVolume60History) > volumeHistorySessions
+                    array.shift(rthVolume60History)
+            nextVolumeHistoryCount := array.size(rthVolume60History)
+            captured60 := true
+            latestRthVolumeRatio := volumeRatio60
+            rthOutcomeReadyEvent := dislocationDirection != 0 and
+                 terminalOutcome != OUTCOME_DATA_INCOMPLETE
+
+float displayedReferenceClose = cycleActive ? cycleReferenceClose : lockedPriorClose
+float displayedOffHoursHigh = cycleActive ? cycleHigh : lockedOffHoursHigh
+float displayedOffHoursLow = cycleActive ? cycleLow : lockedOffHoursLow
+float displayedOffHoursReturn = cycleActive ?
+     not na(cyclePairedLast) and not na(cycleReferenceClose) ?
+     100.0 * (cyclePairedLast / cycleReferenceClose - 1.0) : na :
+     lockedOffHoursReturnPct
+float displayedOffHoursRs = cycleActive and not na(cyclePairedLast) and
+     not na(cycleBenchmarkPairedLast) and not na(cycleReferenceClose) and
+     not na(cycleBenchmarkReferenceClose) ?
+     100.0 * ((cyclePairedLast / cycleReferenceClose) /
+     (cycleBenchmarkPairedLast / cycleBenchmarkReferenceClose) - 1.0) :
+     cycleActive ? na : lockedOffHoursRsPct
+float displayedAfterHoursReturn = cycleActive and not na(cyclePostmarketLast) and
+     not na(cycleReferenceClose) ?
+     100.0 * (cyclePostmarketLast / cycleReferenceClose - 1.0) :
+     cycleActive ? na : lockedAfterHoursReturnPct
+float displayedOvernightBase = not na(cyclePostmarketLast) ?
+     cyclePostmarketLast : cycleReferenceClose
+float displayedOvernightReturn = cycleActive and not na(cycleOvernightLast) and
+     not na(displayedOvernightBase) ?
+     100.0 * (cycleOvernightLast / displayedOvernightBase - 1.0) :
+     cycleActive ? na : lockedOvernightPhaseReturnPct
+float displayedPremarketBase = not na(cycleOvernightLast) ? cycleOvernightLast :
+     not na(cyclePostmarketLast) ? cyclePostmarketLast : cycleReferenceClose
+float displayedPremarketReturn = cycleActive and not na(cyclePremarketLast) and
+     not na(displayedPremarketBase) ?
+     100.0 * (cyclePremarketLast / displayedPremarketBase - 1.0) :
+     cycleActive ? na : lockedPremarketReturnPct
+float displayedAtrPct = cycleActive ? cyclePreliminaryAtrPct : lockedAtrPct
+float displayedThreshold = cycleActive ?
+     not na(cyclePreliminaryAtrPct) ?
+     math.max(minimumDislocationPct, atrDislocationFraction * cyclePreliminaryAtrPct) : na :
+     lockedThresholdPct
+float displayedUpperThreshold = not na(displayedReferenceClose) and
+     not na(displayedThreshold) ? displayedReferenceClose *
+     (1.0 + displayedThreshold / 100.0) : na
+float displayedLowerThreshold = not na(displayedReferenceClose) and
+     not na(displayedThreshold) ? displayedReferenceClose *
+     (1.0 - displayedThreshold / 100.0) : na
+
+string coverageLabel = is24HourSession ? "24H" :
+     isExtendedSession ? "EXTENDED ONLY" : "REGULAR ONLY"
+string studyDataStatus = not coreSector ? "USE ONE OF THE 11 SECTOR ETFs" :
+     not supportedSectorListing ? "USE THE AMEX LISTING OR CBOE SUBSTITUTE" :
+     not chart.is_standard ? "STANDARD CANDLES REQUIRED" :
+     not timeframeSupported ? "USE A 1, 3, 5, OR 15 MINUTE CHART" :
+     not sessionSupported ? "ENABLE EXTENDED OR 24H SESSION" :
+     cycleActive ? "CURRENT OFF-HOURS - PRELIMINARY" :
+     not lockedOpenDataReady ? "WAITING FOR COMPLETE DATA" :
+     lockedCorporateAction ? "REPORTED CORPORATE ACTION FLAG" :
+     captured60 and terminalOutcome == OUTCOME_DATA_INCOMPLETE ?
+     "60M DATA INCOMPLETE - OBSERVATION ONLY" :
+     not evaluationVolumeModelReady ?
+     "VOLUME WARMUP - OBSERVATION ONLY" : "READY"
+string dataStatus = cboeIndicativeListing ?
+     studyDataStatus + " | CBOE INDICATIVE" : studyDataStatus
+string directionLabel = cycleActive ? "NOT LOCKED" :
+     dislocationDirection > 0 ? "UP" :
+     dislocationDirection < 0 ? "DOWN" : "NONE"
+string historyLabel = str.tostring(evaluationVolumeHistoryCount) + "/" +
+     str.tostring(requiredVolumeSamples) + " prior sessions" +
+     (nextVolumeHistoryCount > evaluationVolumeHistoryCount ?
+     " | next: " + str.tostring(nextVolumeHistoryCount) : "")
+string liveConclusion = cycleActive ?
+     "CURRENT BUILDING; PRIOR: " + f_outcome_text(terminalOutcome) :
+     not lockedOpenDataReady ? "NO SIGNAL - DATA INCOMPLETE" :
+     lockedCorporateAction ? "NO SIGNAL - REPORTED CORPORATE ACTION" :
+     dislocationDirection == 0 ? "NO SETUP" :
+     not captured60 ? f_live_text(currentLiveState, dislocationDirection) :
+     f_outcome_text(terminalOutcome)
+string priorSectionPrefix = cycleActive ? "Prior " : ""
+string evidenceLabel = terminalEvidenceReady ?
+     f_yes_no(terminalGapFlag) + " / " + f_yes_no(terminalMoveFlag) + " / " +
+     f_yes_no(terminalRsFlag) + " / " + f_yes_no(terminalVolumeFlag) :
+     "N/A / N/A / N/A / N/A"
+
+color liveBackground = shadeLiveState and rthActive and isRegular ?
+     f_live_color(currentLiveState) : na
+bgcolor(liveBackground, title = "MRIE live RTH research state")
+
+plot(showLevels ? displayedReferenceClose : na, "Prior regular close",
+     color = color.new(color.gray, 15), linewidth = 2, style = plot.style_stepline)
+plot(showLevels ? displayedOffHoursHigh : na, "Off-hours high",
+     color = color.new(color.aqua, 25), style = plot.style_stepline)
+plot(showLevels ? displayedOffHoursLow : na, "Off-hours low",
+     color = color.new(color.fuchsia, 25), style = plot.style_stepline)
+plot(showLevels and rthActive and isRegular ? rthOpen : na, "Regular-session open",
+     color = color.new(color.yellow, 10), linewidth = 2, style = plot.style_stepline)
+plot(showLevels ? displayedUpperThreshold : na, "Positive dislocation threshold",
+     color = color.new(color.teal, 55), style = plot.style_stepline)
+plot(showLevels ? displayedLowerThreshold : na, "Negative dislocation threshold",
+     color = color.new(color.purple, 55), style = plot.style_stepline)
+
+plot(displayedOffHoursReturn, "MRIE displayed off-hours return %", display = display.data_window)
+plot(displayedOffHoursRs, "MRIE displayed off-hours RS vs benchmark %",
+     display = display.data_window)
+plot(cycleActive ? na : lockedOpeningGapPct, "MRIE opening gap %",
+     display = display.data_window)
+plot(cycleActive ? na : currentGapRetention, "MRIE retained off-hours move",
+     display = display.data_window)
+plot(cycleActive ? na : currentDirectionalMovePct, "MRIE directional RTH move %",
+     display = display.data_window)
+plot(cycleActive ? na : currentDirectionalRsPct, "MRIE directional RTH RS vs benchmark %",
+     display = display.data_window)
+plot(cycleActive ? na : volumeRatio60, "MRIE 60m volume ratio", display = display.data_window)
+plot(cycleActive ? na : terminalOutcome, "MRIE frozen outcome code",
+     display = display.data_window)
+float watchlistEarlyRotationTrigger = overnightDislocationLockedEvent ? 1.0 : 0.0
+plot(watchlistEarlyRotationTrigger, "MRIE watchlist dislocation pulse",
+     display = display.data_window, editable = false)
+
+plotshape(overnightDislocationLockedEvent, title = "Off-hours dislocation locked",
+     text = "MRIE\nLOCK", style = shape.labeldown, location = location.abovebar,
+     color = color.new(color.blue, 5), textcolor = color.white, size = size.tiny)
+plotshape(rthOutcomeReadyEvent, title = "60-minute outcome frozen", text = "MRIE\n60M",
+     style = shape.labeldown, location = location.abovebar,
+     color = f_outcome_color(terminalOutcome), textcolor = color.black, size = size.tiny)
+
+alertcondition(overnightDislocationLockedEvent, "MRIE off-hours dislocation locked",
+     "MRIE {{ticker}}: an off-hours sector dislocation is locked. Open the chart to review " +
+     "the evidence. Research only; no trade instruction.")
+alertcondition(rthOutcomeReadyEvent, "MRIE 60-minute outcome ready",
+     "MRIE {{ticker}}: the frozen 60-minute continuation/reversal observation is ready. " +
+     "Open the chart to review the evidence. Research only; no trade instruction.")
+
+var table panel = table.new(f_panel_position(panelLocationInput), 2, 22,
+     border_width = 1, frame_color = color.new(color.gray, 45),
+     border_color = color.new(color.gray, 70))
+
+if barstate.islast
+    color heading = color.rgb(24, 35, 54)
+    color labelColor = color.new(color.rgb(44, 56, 74), 5)
+    color valueColor = color.new(color.rgb(18, 27, 41), 3)
+    color white = color.white
+    table.cell(panel, 0, 0, "MRIE OVERNIGHT RADAR", bgcolor = heading,
+         text_color = white, text_size = size.small)
+    table.cell(panel, 1, 0, cboeIndicativeListing ?
+         "CBOE INDICATIVE - NOT A FORECAST" : "UNVALIDATED - NOT A FORECAST", bgcolor = heading,
+         text_color = color.aqua, text_size = size.small)
+    table.cell(panel, 0, 1, "Sector", bgcolor = labelColor, text_color = white)
+    table.cell(panel, 1, 1, standardChartTicker + " - " + f_sector_name(syminfo.ticker),
+         bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 2, "Session / phase", bgcolor = labelColor, text_color = white)
+    table.cell(panel, 1, 2, coverageLabel + " / " + phase,
+         bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 3, "Data status", bgcolor = labelColor, text_color = white)
+    table.cell(panel, 1, 3, dataStatus, bgcolor = valueColor,
+         text_color = dataStatus == "READY" ? color.aqua : color.orange)
+    table.cell(panel, 0, 4, "Reference close / ATR", bgcolor = labelColor, text_color = white)
+    table.cell(panel, 1, 4, f_price(displayedReferenceClose) + " / " + f_pct(displayedAtrPct),
+         bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 5, "Off-hours move / floor", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 5, f_pct(displayedOffHoursReturn) + " / " +
+         f_pct(displayedThreshold), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 6, "After-hours / overnight", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 6, f_pct(displayedAfterHoursReturn) + " / " +
+         f_pct(displayedOvernightReturn), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 7, "Premarket move", bgcolor = labelColor, text_color = white)
+    table.cell(panel, 1, 7, f_pct(displayedPremarketReturn),
+         bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 8, "Off-hours RS vs benchmark", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 8, f_pct(displayedOffHoursRs),
+         bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 9, "Direction", bgcolor = labelColor, text_color = white)
+    table.cell(panel, 1, 9, directionLabel, bgcolor = valueColor,
+         text_color = cycleActive ? color.silver : dislocationDirection > 0 ? color.aqua :
+         dislocationDirection < 0 ? color.fuchsia : color.silver)
+    table.cell(panel, 0, 10, priorSectionPrefix + "open gap / RS", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 10, f_pct(lockedOpeningGapPct) + " / " +
+         f_pct(lockedOpeningGapRsPct), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 11, priorSectionPrefix + "open retention", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 11, na(lockedOpenRetention) ? "N/A" :
+         str.tostring(lockedOpenRetention, "#.##") + "x",
+         bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 12, priorSectionPrefix + "extended volume", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 12, f_ratio(lockedExtendedVolumeRatio) +
+         (lockedMultiDayCycle ? " (multi-day)" : ""),
+         bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 13, priorSectionPrefix + "RTH move / RS", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 13, f_pct(currentRthReturnPct) + " / " +
+         f_pct(currentRthRsPct), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 14, priorSectionPrefix + "retained / RTH volume", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 14, na(currentGapRetention) ? "N/A" :
+         str.tostring(currentGapRetention, "#.##") + "x / " +
+         f_ratio(latestRthVolumeRatio), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 15, priorSectionPrefix + "15m state / volume", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 15, f_live_text(state15, dislocationDirection) + " / " +
+         f_ratio(volumeRatio15), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 16, priorSectionPrefix + "30m state / volume", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 16, f_live_text(state30, dislocationDirection) + " / " +
+         f_ratio(volumeRatio30), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 17, priorSectionPrefix + "60m state / volume", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 17, f_live_text(state60, dislocationDirection) + " / " +
+         f_ratio(volumeRatio60), bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 18, priorSectionPrefix + "60m evidence G/M/R/V", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 18, evidenceLabel, bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 19, priorSectionPrefix + "volume baseline", bgcolor = labelColor,
+         text_color = white)
+    table.cell(panel, 1, 19, historyLabel, bgcolor = valueColor, text_color = white)
+    table.cell(panel, 0, 20, "Conclusion", bgcolor = heading, text_color = white)
+    table.cell(panel, 1, 20, liveConclusion, bgcolor = f_outcome_color(terminalOutcome),
+         text_color = color.black)
+    table.cell(panel, 0, 21, "Boundary", bgcolor = heading, text_color = white)
+    table.cell(panel, 1, 21, "UNADJUSTED | PROXY, NOT FUND FLOW", bgcolor = heading,
+         text_color = color.silver, text_size = size.tiny)

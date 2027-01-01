@@ -1,0 +1,19 @@
+{
+  "as_of": "2026-11-27",
+  "paper_decisions": [],
+  "paper_issuance": null,
+  "paper_resolutions": [],
+  "prospective_issuance": null,
+  "prospective_resolution": null,
+  "report_artifacts": [
+    "dashboard.html",
+    "summary.md"
+  ],
+  "run_id": "mvp-eod-20261129T023401Z",
+  "snapshot_artifacts": [
+    "market.csv",
+    "source.json",
+    "analysis.json"
+  ],
+  "status": "COMPLETE"
+}

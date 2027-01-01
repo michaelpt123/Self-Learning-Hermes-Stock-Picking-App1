@@ -1,0 +1,15 @@
+{
+  "as_of": "2026-11-25",
+  "prospective_issuance": "data/mvp/prospective/issuances/2026-11-27.json",
+  "report_artifacts": [
+    "dashboard.html",
+    "summary.md"
+  ],
+  "run_id": "mvp-eod-20261126T153559Z",
+  "snapshot_artifacts": [
+    "market.csv",
+    "source.json",
+    "analysis.json"
+  ],
+  "status": "COMPLETE"
+}

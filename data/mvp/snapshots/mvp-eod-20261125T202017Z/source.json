@@ -1,0 +1,17 @@
+{
+  "completed_session_lag": 0,
+  "in_progress_bar_excluded": true,
+  "last_completed_session": "2026-11-24",
+  "last_session": "2026-11-24",
+  "limitations": [
+    "Latest-revised adjusted-price history; not point-in-time vintage data.",
+    "Price and volume are demand/flow proxies, not actual ETF fund flows.",
+    "The public provider may revise, delay, or omit observations."
+  ],
+  "requested_years": 3,
+  "retrieved_at_utc": "2026-11-25T20:20:19.178778+00:00",
+  "row_count": 14687,
+  "run_id": "mvp-eod-20261125T202017Z",
+  "source": "Yahoo Finance public end-of-day data via yfinance",
+  "symbol_count": 19
+}

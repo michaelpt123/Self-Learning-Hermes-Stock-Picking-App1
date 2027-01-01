@@ -14,8 +14,11 @@ from typer.testing import CliRunner
 
 from mrie.cli import app
 from mrie.doctor import (
-    CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
-    CURRENT_CANDIDATE_STATUS,
+    CURRENT_CHECKPOINT,
+    CURRENT_PHASE3D_STATE,
+    CURRENT_PHASE_STATUS,
+    OFFLINE_PROTECTED_DIRECTORY_PATHS,
+    TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS,
     CheckStatus,
     DoctorCheck,
     build_report,
@@ -24,6 +27,13 @@ from mrie.errors import DoctorError, SourceAccessNotAuthorizedError, WarehouseEr
 from tests.support import create_governed_root
 
 RUNNER = CliRunner()
+EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS = (
+    "data",
+    "private",
+    "logs",
+    "models",
+    "reports",
+)
 
 
 def test_typer_help() -> None:
@@ -219,42 +229,48 @@ def test_console_script(arguments: list[str], expected: str) -> None:
 
 
 def test_cli_doctor_human_output() -> None:
-    assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 78 — OFFLINE / GOVERNED_LIFECYCLE / "
-        "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
+    assert OFFLINE_PROTECTED_DIRECTORY_PATHS == EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS
+    assert CURRENT_PHASE_STATUS == (
+        "MARKET_ROTATION_MVP_ACTIVE / LEGACY_PHASE3_REPRODUCTION_PARKED / "
+        "PUBLIC_UNAUTHENTICATED_EOD / LOCAL_DASHBOARD / NO_BROKERAGE_OR_TRADING"
     )
     result = RUNNER.invoke(app, ["doctor", "--offline-no-protected-data"])
     assert result.exit_code == 0, result.output
     assert "Overall: PASS" in result.stdout
-    assert "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof" in result.stdout
-    assert CURRENT_CANDIDATE_STATUS in result.stdout
-    lifecycle_reports = [
-        f"lifecycle state: {state}" in result.stdout
-        for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
-    ]
-    assert lifecycle_reports.count(True) == 1
+    assert CURRENT_CHECKPOINT in result.stdout
+    assert "Access mode: OFFLINE_NO_PROTECTED_DATA" in result.stdout
+    assert "Git executable binding: AMBIENT_PATH_UNBOUND" in result.stdout
+    assert "Runtime evidence eligibility: NOT_APPLICABLE__MARKET_ROTATION_MVP" in result.stdout
+    assert CURRENT_PHASE_STATUS in result.stdout
+    assert f"lifecycle state: {CURRENT_PHASE3D_STATE}" in result.stdout
+    assert "Active product: public-EOD market rotation dashboard." in result.stdout
+    assert "Legacy Phase 3 reproduction: parked and not an MVP prerequisite." in result.stdout
+    assert "Trusted-synthetic static assurance:" not in result.stdout
     assert "Raw inventory was deliberately not opened" in result.stdout
 
 
 def test_cli_doctor_json_output() -> None:
+    assert OFFLINE_PROTECTED_DIRECTORY_PATHS == EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS
     result = RUNNER.invoke(app, ["doctor", "--json", "--offline-no-protected-data"])
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)
     assert payload["counts"]["FAIL"] == 0
     assert payload["tool_version"] == "0.1.0a0"
-    assert payload["current_checkpoint"] == (
-        "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+    assert payload["current_checkpoint"] == CURRENT_CHECKPOINT
+    assert payload["access_mode"] == "OFFLINE_NO_PROTECTED_DATA"
+    assert payload["git_executable_binding"] == "AMBIENT_PATH_UNBOUND"
+    assert payload["runtime_evidence_eligibility"] == "NOT_APPLICABLE__MARKET_ROTATION_MVP"
+    assert payload["trusted_synthetic_static_contract"] == dict(
+        TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS
     )
     checks = {check["identifier"]: check for check in payload["checks"]}
     assert checks["phase.current"]["status"] == "PASS"
-    assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
-    lifecycle_reports = [
-        f"lifecycle state: {state}" in checks["phase.current"]["explanation"]
-        for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
-    ]
-    assert lifecycle_reports.count(True) == 1
+    assert CURRENT_PHASE_STATUS in checks["phase.current"]["explanation"]
+    assert f"lifecycle state: {CURRENT_PHASE3D_STATE}" in (checks["phase.current"]["explanation"])
     assert checks["raw.inventory"]["status"] == "INFO"
     assert checks["data.scope"]["status"] == "INFO"
+    assert checks["source.mapping"]["status"] == "INFO"
+    assert checks["source.client_version"]["status"] == "INFO"
 
 
 def test_cli_doctor_propagates_governed_failure(monkeypatch: pytest.MonkeyPatch) -> None:

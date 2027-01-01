@@ -14,60 +14,37 @@ from unittest import mock
 
 from mrie import __version__
 from mrie.doctor import (
-    CURRENT_CANDIDATE_41_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR,
-    CURRENT_CANDIDATE_42_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_43_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_44_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_45_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_46_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_47_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_48_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_49_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_54_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_55_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_56_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_57_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_58_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_59_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_60_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_61_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_62_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_63_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_64_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_65_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_66_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_67_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_68_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_69_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_70_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_71_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_72_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_73_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_74_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_75_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_76_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR,
-    CURRENT_CANDIDATE_77_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-    CURRENT_CANDIDATE_ACTIVE_TOKEN,
-    CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
-    CURRENT_CANDIDATE_CONTROL_ANCHOR,
-    CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS,
-    CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
-    CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
-    CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
-    CURRENT_CANDIDATE_STATUS,
+    CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR,
+    CURRENT_CANDIDATE_79_LIFECYCLE_ANCHOR,
     CURRENT_CHECKPOINT,
+    CURRENT_PHASE3D_ASSURANCE_ANCHOR,
+    CURRENT_PHASE3D_AUTHORIZATION_ANCHOR,
+    CURRENT_PHASE3D_DESTINATION_BOUNDARY_ANCHOR,
+    CURRENT_PHASE3D_LIFECYCLE_ANCHOR,
+    CURRENT_PHASE3D_STATE,
+    CURRENT_PHASE_DOCUMENT_BYTES,
+    CURRENT_PHASE_DOCUMENT_SHA256,
+    CURRENT_PHASE_FORBIDDEN_DYNAMIC_LABELS,
+    CURRENT_PHASE_HISTORICAL_CANDIDATE_ANCHORS,
+    CURRENT_PHASE_STATUS,
     CURRENT_PHASE_SUBSTRING,
-    CURRENT_PHASE_TEMPLATE_BYTES,
-    CURRENT_PHASE_TEMPLATE_SHA256,
-    _current_candidate_lifecycle_state,
-    _current_candidate_semantics_are_consistent,
+    RULE81_ACCEPTED_LIFECYCLE_ANCHOR,
+    RULE81_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+    RULE81_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+    TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_BYTES,
+    TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_PATH,
+    TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_SHA256,
+    TRUSTED_SYNTHETIC_ALLOWED_MODE,
+    TRUSTED_SYNTHETIC_ASSURANCE_PROFILE,
+    TRUSTED_SYNTHETIC_DATA_BEARING_PROFILE,
+    TRUSTED_SYNTHETIC_PROCESS_TREE_DISCLOSURES,
+    TRUSTED_SYNTHETIC_REQUIRED_DISCLOSURES,
+    TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS,
+    TRUSTED_SYNTHETIC_STATIC_BLOCKERS,
+    TRUSTED_SYNTHETIC_STATIC_RESULT,
+    TRUSTED_SYNTHETIC_SUCCESS_RESULT,
+    _current_phase_semantics_are_consistent,
+    _current_phase_state,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,9 +83,7 @@ CANDIDATE_77_DURABLE_HANDOFF = (
     "Candidate 77 evidence commit is a remaining action. Even unanimous approval creates no "
     "acceptance or execution authority."
 )
-CANDIDATE_78_FREEZE = (
-    ROOT / "docs/manifests/ir_s1_replacement_full_candidate_78_static_freeze.md"
-)
+CANDIDATE_78_FREEZE = ROOT / "docs/manifests/ir_s1_replacement_full_candidate_78_static_freeze.md"
 CANDIDATE_78_DURABLE_HANDOFF = (
     "Candidate 78 is frozen in the evidence commit carrying this handoff and is pending three "
     "fresh independent read-only exact-byte review tracks plus root reconciliation. No additional "
@@ -853,7 +828,7 @@ foreach ($trap in $traps) {
 [Console]::Out.Write($state)
 """
 
-EXPECTED_CHECKPOINT = "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+EXPECTED_CHECKPOINT = "PHASE_3D_PROJECT_LOCAL_RUNTIME_SUPPLY_DESIGN"
 EXPECTED_TOOL_VERSION = "0.1.0a0"
 FROZEN_CORE_IDENTITIES = {
     "scripts/invoke_ir_r1_offline_verification.ps1": (
@@ -9142,6 +9117,365 @@ def test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive() -> None:
     assert 'throw "IR-I1 and IR-S1 offline verification modes are mutually exclusive."' in script
     assert '$doctorBoundaryArgs = @("--offline-no-protected-data")' in script
     assert '$pytestBoundaryArgs = @("-m", "not live_raw")' in script
+    assert '[CmdletBinding(DefaultParameterSetName = "LegacyVerification")]' in script
+    assert script.count('[Parameter(ParameterSetName = "LegacyVerification")]') == 2
+    assert (
+        "[Parameter(Mandatory = $true, ParameterSetName = "
+        '"Phase3dTrustedSyntheticRuntimeGate")]\n'
+        "    [switch]$Phase3dTrustedSyntheticRuntimeGate"
+    ) in script
+    assert '$PSCmdlet.ParameterSetName -ceq "Phase3dTrustedSyntheticRuntimeGate"' in script
+    assert (
+        "$phase3dTrustedSyntheticRuntimeGateSelected -ne\n"
+        "    $Phase3dTrustedSyntheticRuntimeGate.IsPresent"
+    ) in script
+    assert '"ELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"' in script
+    assert '"INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"' in script
+
+    gate_match = re.search(
+        r"^function Invoke-Phase3dTrustedSyntheticRuntimeGate \{\n"
+        r"(?P<body>.*?)^\}\n",
+        script,
+        flags=re.DOTALL | re.MULTILINE,
+    )
+    child_match = re.search(
+        r"^function Invoke-Phase3dTrustedSyntheticChild \{\n"
+        r"(?P<body>.*?)^\}\n",
+        script,
+        flags=re.DOTALL | re.MULTILINE,
+    )
+    result_match = re.search(
+        r"^function Write-Phase3dTrustedSyntheticGateResult \{\n"
+        r"(?P<body>.*?)^\}\n",
+        script,
+        flags=re.DOTALL | re.MULTILINE,
+    )
+    assert gate_match is not None
+    assert child_match is not None
+    assert result_match is not None
+    gate_body = gate_match.group("body")
+    child_body = child_match.group("body")
+    result_body = result_match.group("body")
+
+    assert "mrie.phase3d_trusted_synthetic_gate_plan.v3" in gate_body
+    assert "mrie.phase3d_trusted_synthetic_gate_claim.v2" in gate_body
+    assert "mrie.phase3d_trusted_synthetic_gate_result.v3" in result_body
+    assert "GATE_PLAN_ISSUED_NONTERMINAL" in gate_body
+    assert "GATE_CLAIM_ISSUED_NONTERMINAL" in gate_body
+    assert "GATE_VERIFIED_NONTERMINAL" in gate_body
+    assert "GATE_FAILED_NONTERMINAL" in gate_body
+    assert "PASS_SYNTHETIC_NONSECURITY" not in gate_body
+    assert "GATE_VERIFIED_NONTERMINAL" not in child_body
+    assert "GATE_FAILED_NONTERMINAL" not in child_body
+    assert (
+        'network_status = "PROHIBITED_AND_UNOBSERVED"\n'
+        '        protected_reference_status = "REFUSED_BEFORE_PROCESS_CREATE"'
+    ) in result_body
+    result_keys = re.findall(r"(?m)^        ([a-z_]+) = ", result_body)
+    assert result_keys == [
+        "schema_version",
+        "status",
+        "stage",
+        "plan_sha256",
+        "claim_sha256",
+        "command_sha256",
+        "doctor_status",
+        "test_status",
+        "runtime_identity_sha256",
+        "dependency_identity_sha256",
+        "source_identity_sha256",
+        "git_identity_sha256",
+        "stage_probe_status",
+        "stage_probe_binding_sha256",
+        "stage_runtime_tree_sha256",
+        "stage_probe_result_sha256",
+        "claim_consumption",
+        "network_status",
+        "protected_reference_status",
+        "assurance_profile",
+        "identity_assurance",
+        "same_account_concurrent_mutation_assumption",
+        "same_account_concurrent_mutation_protection",
+        "filesystem_containment",
+        "filesystem_access_evidence",
+        "atomic_filesystem_capacity_enforcement",
+        "outside_root_filesystem_effects",
+        "network_egress_protection",
+        "native_egress",
+        "clean_environment_proof",
+        "hermeticity",
+        "accepted_data_access",
+        "process_tree_containment",
+    ]
+    assert result_body.count("Assert-Phase3dTrustedSyntheticGateAssurance") == 1
+    assert gate_body.count("Assert-Phase3dTrustedSyntheticGateAssurance") == 2
+    assert "[Console]::Out.Write($resultJson + [char]10)" in result_body
+    assert "WriteLine" not in result_body
+    assert "Write-Host" not in result_body
+
+    assert '"MRIE_PHASE3D_GATE_PLAN"' in script
+    assert '"MRIE_PHASE3D_GATE_PLAN_SHA256"' in script
+    assert '"MRIE_PHASE3D_GATE_CLAIM"' in script
+    assert '"MRIE_PHASE3D_GATE_CLAIM_SHA256"' in script
+    assert '"MRIE_PHASE3D_GATE_LAUNCH_SECRET"' in script
+    assert "[System.Security.Cryptography.HMACSHA256]::new($launchSecretBytes)" in gate_body
+    assert "[System.Security.Cryptography.CryptographicOperations]::FixedTimeEquals" in gate_body
+    assert "-cnotmatch '^[0-9A-F]{64}$'" in gate_body
+    assert "[Convert]::FromHexString(" in gate_body
+    assert "FromBase64String" not in gate_body
+    assert "[Array]::Clear($launchSecretBytes, 0, $launchSecretBytes.Length)" in gate_body
+    assert "Get-Phase3dBaseEnvironmentContract" in gate_body
+    assert "Assert-Phase3dNoProtectedReference" in gate_body
+    assert "function Test-Phase3dJsonInteger" in script
+    assert "-not (Test-Phase3dJsonInteger -Value $plan.ordinal)" in gate_body
+    assert "-not (Test-Phase3dJsonInteger -Value $claim.parent_pid)" in gate_body
+    assert (
+        "-not (Test-Phase3dJsonInteger -Value $plan.capture_contract.stdout_hard_limit_bytes)"
+    ) in gate_body
+    assert (
+        '"DECLARED_PATHS_ARGUMENTS_ENVIRONMENT_HANDLES_AND_PLAN_REJECTED_BEFORE_PROCESS_CREATE"'
+    ) in gate_body
+    assert (
+        '$phase3dGateProtectedRoots = @("data", "private", "logs", "models", "reports")' in script
+    )
+    assert '"PROC_THREAD_ATTRIBUTE_JOB_LIST_AT_CREATE"' in gate_body
+    assert '"PROC_THREAD_ATTRIBUTE_HANDLE_LIST_ONLY"' in gate_body
+    assert '"PROHIBITED_AND_UNOBSERVED"' in gate_body
+    assert '"REFUSED_BEFORE_PROCESS_CREATE"' in gate_body
+
+    selector_one = (
+        "tests/test_ir_s1_synthetic_gate.py::"
+        "test_ir_s1_gate_is_explicit_offline_and_mutually_exclusive"
+    )
+    selector_two = (
+        "tests/test_ir_s1_synthetic_gate.py::"
+        "test_ir_s1_gate_contains_no_real_boundary_or_network_command"
+    )
+    assert f'    "{selector_one}",' in script
+    assert f'    "{selector_two}"' in script
+    assert "[long]$plan.selector_inventory.count -ne 2L" in gate_body
+    assert '"PHASE_3D_TRUSTED_SYNTHETIC_NO_PROTECTED_DATA_GATE_STATIC_INTEGRATION"' in gate_body
+    assert '"E40292366DE7BC27357387FD7170D7F10C5D285C71E5F621C6A4051809347528"' in gate_body
+    assert '"7C6EF9B1B1CDA124AE2FB5877F17CA8AEC9FAEBFFA54D0B837C06C3E2B486F03"' in gate_body
+    assert '"F58C30E602980FBF57B011BB3A9641E8FF746A9A7730A3B2A65FD1F90F0B8E6A"' in gate_body
+    assert (
+        '$stageProbeBootstrap = [string]::Join("`n", $stageProbeBootstrapLines) + "`n"' in gate_body
+    )
+    assert '$doctorBootstrap = [string]::Join("`n", $doctorBootstrapLines) + "`n"' in gate_body
+    assert '$pytestBootstrap = [string]::Join("`n", $pytestBootstrapLines) + "`n"' in gate_body
+    assert '$expectedDependencyPath = Join-Path $AuthorizedRoot ".venv"' in gate_body
+    assert 'dependency_site = dependency_root / "Lib" / "site-packages"' in gate_body
+    assert "sys.path[:0] = [str(source), str(dependency_site)]" in gate_body
+    assert "site.addsitedir" not in gate_body
+    assert gate_body.count('"-I", "-S", "-B", "-P", "-X", "utf8", "-X"') == 3
+    assert gate_body.count('("pycache_prefix=" + $selectedGatePaths.Cache)') == 3
+    assert "-m mrie doctor" not in gate_body
+    assert "-m pytest" not in gate_body
+    assert "pytest.main(pytest_arguments, plugins=[])" in gate_body
+    assert '"--assert=plain",' in gate_body
+    assert "git_executable=git_executable" in gate_body
+    assert '"FRESH_EMPTY_ISOLATED_AND_REMAINS_EMPTY"' in gate_body
+    assert '"CREATE_NEW_BEFORE_ANY_PYTHON_CHILD"' in gate_body
+    assert '"FLUSH_TO_DISK_BEFORE_ANY_PYTHON_CHILD"' in gate_body
+    assert '"REFUSE_BEFORE_ANY_PYTHON_CHILD"' in gate_body
+    assert "[System.IO.FileMode]::CreateNew" in script
+    assert "$stream.Flush($true)" in script
+    assert "sys.dont_write_bytecode" in gate_body
+    assert "sys.pycache_prefix != str(cache)" in gate_body
+    assert 'canonical_root_fallback = "PROHIBITED"' in script
+    assert "within(origin_path, canonical_source)" in gate_body
+    assert "21B7D997AD5ED13BEE006F6DB6416D6EFF4B498560EEDBA021F20672CE8834C5" in script
+    assert 'Target = Join-Path $scratchEnvironmentDirectory "source\\src"' in gate_body
+    assert 'Target = Join-Path $scratchEnvironmentDirectory "worker-site"' in gate_body
+    assert '"deadline_utc", "work_seconds", "cleanup_grace_seconds",' in gate_body
+    assert '"evidence_grace_seconds", "outer_timeout_seconds"' in gate_body
+    assert "[long]$plan.deadline_contract.work_seconds -ne 900L" in gate_body
+    assert "[long]$plan.deadline_contract.cleanup_grace_seconds -ne 30L" in gate_body
+    assert "[long]$plan.deadline_contract.evidence_grace_seconds -ne 10L" in gate_body
+    assert "[long]$plan.deadline_contract.outer_timeout_seconds -ne 940L" in gate_body
+    assert "stage_timeout_seconds" not in gate_body
+    assert '-Label "Gate plan" -RequireOrder' in gate_body
+    assert '-Label "Gate claim" -RequireOrder' in gate_body
+    assert (
+        '"build\\phase3d-trusted-synthetic-evidence\\" +\n'
+        '            "phase3d-silver-reproduction-entry-candidate-1"'
+    ) in gate_body
+    assert ('"rehearsal-" + $reproductionId + "\\scratch-environment\\runtime-gate"') in gate_body
+    assert "'^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$'" in gate_body
+    assert (
+        '$baseEnvironment.Values["PSModulePath"] -cne $baseEnvironment.Values["TEMP"]'
+    ) in gate_body
+    assert gate_body.index(
+        "foreach ($environmentValue in $baseEnvironment.Values.Values)"
+    ) < gate_body.index('-Label "Gate PowerShell module path"')
+    assert "(Get-Process -Id $PID -ErrorAction Stop).Parent" in gate_body
+    assert "yyyy-MM-ddTHH:mm:ss.ffffffZ" in gate_body
+    assert "wall-clock and monotonic deadlines diverged" in gate_body
+    assert 'IndexOf("\\??\\", [System.StringComparison]::Ordinal)' in script
+    assert "'(?:^|[\\\\:])\\.\\.?\\\\'" in script
+    assert "$currentDriveProtectedRoot = $absoluteProtectedRoot.Substring(2)" in script
+    assert "'(', ')', '[', ']', '{', '}'" in script
+    assert gate_body.count("Invoke-Phase3dTrustedSyntheticChild `") == 3
+    first_child = gate_body.index("Invoke-Phase3dTrustedSyntheticChild `")
+    second_child = gate_body.index("Invoke-Phase3dTrustedSyntheticChild `", first_child + 1)
+    third_child = gate_body.index("Invoke-Phase3dTrustedSyntheticChild `", second_child + 1)
+    stage_probe_child_call = gate_body[first_child:second_child]
+    doctor_child_call = gate_body[second_child:third_child]
+    pytest_child_call = gate_body[third_child:]
+    assert (
+        gate_body.index("$stageProbeArgumentVector = @(") < first_child < second_child < third_child
+    )
+    assert gate_body.index(
+        'Assert-Phase3dDirectDirectory -Path $AuthorizedRoot -Label "Authorized root"'
+    ) < gate_body.index("[System.IO.File]::ReadAllBytes($selectedGatePaths.Plan)")
+    assert (
+        gate_body.index("$postRemovalEnvironment = Get-Phase3dBaseEnvironmentContract")
+        < first_child
+    )
+    assert gate_body.index("Assert-Phase3dFileIdentity $plan.git_identity") < first_child
+    assert gate_body.index("Assert-Phase3dNoProtectedReference") < first_child
+    assert gate_body.index("New-Phase3dGateClaimConsumption `") < first_child
+    assert gate_body.index('$resultStageProbeStatus = "FAILED_NONTERMINAL"') < first_child
+    assert gate_body.index('$resultStageProbeStatus = "VERIFIED_NONTERMINAL"') < second_child
+    assert gate_body.index('$resultDoctorStatus = "FAILED_NONTERMINAL"') < second_child
+    assert gate_body.index('$resultDoctorStatus = "VERIFIED_NONTERMINAL"') < third_child
+    assert gate_body.index('$resultTestStatus = "FAILED_NONTERMINAL"') < third_child
+    assert third_child < gate_body.index('$resultTestStatus = "VERIFIED_NONTERMINAL"')
+    assert "-WorkingDirectory $selectedGatePaths.Target" in stage_probe_child_call
+    assert "-PytestIsolation" not in stage_probe_child_call
+    assert "-PytestIsolation" not in doctor_child_call
+    assert pytest_child_call.count("-PytestIsolation") == 1
+    assert ".Start()" in child_body
+    assert ".ReadAsync(" in child_body
+    assert "[System.Threading.Tasks.Task]::WaitAny(" in child_body
+    assert "$readDeadline = $boundedDeadline" in child_body
+    assert "$readDeadline = (Get-Phase3dMonotonicSeconds)" not in child_body
+    assert "$finalWaitMilliseconds = [Math]::Floor(" in child_body
+    assert "-not $process.WaitForExit(" in child_body
+    assert "ReadToEndAsync" not in child_body
+    assert child_body.index("$standardOutputBytes -gt 16777216L") < child_body.index(
+        "$standardOutputBuilder.Append("
+    )
+    assert child_body.index("$standardErrorBytes -gt 16777216L") < child_body.index(
+        "$standardErrorBuilder.Append("
+    )
+    assert ".Kill($true)" in child_body
+    assert child_body.count("$boundedDeadline + 30.0") == 3
+    assert child_body.count("$cleanupDeadline - (Get-Phase3dMonotonicSeconds)") == 3
+    assert ".WaitForExit(30000)" not in child_body
+    assert "16777216" in child_body
+    assert "if ($PytestIsolation.IsPresent) {" in child_body
+    assert '$startInfo.Environment["PYTEST_ADDOPTS"] = ""' in child_body
+    assert '$startInfo.Environment["PYTEST_PLUGINS"] = ""' in child_body
+    assert '$startInfo.Environment["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"' in child_body
+    assert gate_body.count("$doctorResult.StandardErrorBytes -ne 0") == 1
+    assert gate_body.count("$pytestResult.StandardErrorBytes -ne 0") == 1
+    assert "2 passed in [0-9]+(?:\\.[0-9]+)?s" in gate_body
+
+    claim_create_once = (
+        "            [System.IO.FileMode]::CreateNew,\n"
+        "            [System.IO.FileAccess]::Write,\n"
+        "            [System.IO.FileShare]::Read,\n"
+        "            4096,\n"
+        "            [System.IO.FileOptions]::WriteThrough"
+    )
+    rule81_anchors = (
+        '"schema_version", "status", "stage", "ordinal", "authorized_root",',
+        '"schema_version", "status", "stage", "ordinal", "claim_nonce", "parent_pid",',
+        '"mrie.phase3d_trusted_synthetic_gate_plan.v3"',
+        '"mrie.phase3d_trusted_synthetic_gate_result.v3"',
+        claim_create_once,
+        "$stream.Flush($true)",
+        '"FRESH_EMPTY_ISOLATED_AND_REMAINS_EMPTY"',
+        'Target = Join-Path $scratchEnvironmentDirectory "source\\src"',
+        'Target = Join-Path $scratchEnvironmentDirectory "worker-site"',
+        'canonical_root_fallback = "PROHIBITED"',
+        "within(origin_path, canonical_source)",
+        '"21B7D997AD5ED13BEE006F6DB6416D6EFF4B498560EEDBA021F20672CE8834C5"',
+        "[long]$plan.deadline_contract.work_seconds -ne 900L",
+        "[long]$plan.deadline_contract.cleanup_grace_seconds -ne 30L",
+        "[long]$plan.deadline_contract.evidence_grace_seconds -ne 10L",
+        "[long]$plan.deadline_contract.outer_timeout_seconds -ne 940L",
+    )
+
+    def rule81_surface_holds(candidate: str) -> bool:
+        return all(anchor in candidate for anchor in rule81_anchors)
+
+    assert rule81_surface_holds(script)
+    rule81_counterfactuals = {
+        "claim replay permitted": script.replace(
+            claim_create_once,
+            claim_create_once.replace("CreateNew", "Create", 1),
+            1,
+        ),
+        "plan keys reordered": script.replace(
+            '"schema_version", "status", "stage", "ordinal", "authorized_root",',
+            '"status", "schema_version", "stage", "ordinal", "authorized_root",',
+            1,
+        ),
+        "claim keys reordered": script.replace(
+            '"schema_version", "status", "stage", "ordinal", "claim_nonce", "parent_pid",',
+            '"status", "schema_version", "stage", "ordinal", "claim_nonce", "parent_pid",',
+            1,
+        ),
+        "cached bytecode admitted": script.replace(
+            '"FRESH_EMPTY_ISOLATED_AND_REMAINS_EMPTY"',
+            '"BYTECODE_CACHE_MAY_BE_REUSED"',
+        ),
+        "source target swapped": script.replace(
+            'Target = Join-Path $scratchEnvironmentDirectory "source\\src"',
+            'Target = Join-Path $scratchEnvironmentDirectory "worker-site"',
+            1,
+        ),
+        "canonical source fallback allowed": script.replace(
+            'canonical_root_fallback = "PROHIBITED"',
+            'canonical_root_fallback = "ALLOWED"',
+            1,
+        ),
+        "origin policy escaped": script.replace(
+            '"21B7D997AD5ED13BEE006F6DB6416D6EFF4B498560EEDBA021F20672CE8834C5"',
+            '"00B7D997AD5ED13BEE006F6DB6416D6EFF4B498560EEDBA021F20672CE8834C5"',
+        ),
+        "work deadline expanded": script.replace(
+            "[long]$plan.deadline_contract.work_seconds -ne 900L",
+            "[long]$plan.deadline_contract.work_seconds -ne 901L",
+            1,
+        ),
+        "outer deadline contracted": script.replace(
+            "[long]$plan.deadline_contract.outer_timeout_seconds -ne 940L",
+            "[long]$plan.deadline_contract.outer_timeout_seconds -ne 939L",
+            1,
+        ),
+    }
+    assert len(rule81_counterfactuals) == 9
+    for mutated_script in rule81_counterfactuals.values():
+        assert mutated_script != script
+        assert not rule81_surface_holds(mutated_script)
+
+    gate_branch = (
+        "if ($phase3dTrustedSyntheticRuntimeGateSelected) {\n"
+        "    try {\n"
+        "        Invoke-Phase3dTrustedSyntheticRuntimeGate -AuthorizedRoot $projectRoot"
+    )
+    assert gate_branch in script
+    assert (
+        "if (-not $phase3dTrustedSyntheticRuntimeGateSelected) {\n"
+        "    Write-TrustedSyntheticStaticContract\n"
+        "}"
+    ) in script
+    branch_start = script.index(gate_branch)
+    branch_return = script.index("\n    return\n}\n", branch_start)
+    broad_anchors = (
+        "MRIE Ruff executable not found",
+        "MRIE console executable not found",
+        "Push-Location -LiteralPath $projectRoot",
+        "& $venvPython -I -m pip check",
+        "--cov=mrie",
+        "& $venvRuff check .",
+        "& $venvPython -m mypy src tests",
+        "& $securityScript",
+    )
+    assert all(branch_return < script.index(anchor) for anchor in broad_anchors)
 
 
 def test_ir_s1_gate_executes_mutual_exclusion_before_verification() -> None:
@@ -9166,6 +9500,47 @@ def test_ir_s1_gate_executes_mutual_exclusion_before_verification() -> None:
 
     assert completed.returncode != 0
     assert b"mutually exclusive" in completed.stderr
+
+    gate_environment = dict(WINDOWS_POWERSHELL_ENV)
+    for launch_name in (
+        "MRIE_PHASE3D_GATE_PLAN",
+        "MRIE_PHASE3D_GATE_PLAN_SHA256",
+        "MRIE_PHASE3D_GATE_CLAIM",
+        "MRIE_PHASE3D_GATE_CLAIM_SHA256",
+        "MRIE_PHASE3D_GATE_LAUNCH_SECRET",
+    ):
+        gate_environment.pop(launch_name, None)
+    gate_completed = subprocess.run(
+        [
+            str(POWERSHELL),
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            str(CHECK_SCRIPT),
+            "-Phase3dTrustedSyntheticRuntimeGate",
+        ],
+        cwd=ROOT,
+        env=gate_environment,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+        timeout=10,
+    )
+
+    assert gate_completed.returncode != 0
+    gate_stdout = gate_completed.stdout.decode("utf-8-sig")
+    assert gate_stdout.startswith("{")
+    assert gate_stdout.endswith("\n")
+    assert "\r" not in gate_stdout
+    assert gate_stdout.count("\n") == 1
+    gate_result = json.loads(gate_stdout)
+    assert gate_result["status"] == "GATE_FAILED_NONTERMINAL"
+    assert gate_result["doctor_status"] == "NOT_RUN"
+    assert gate_result["test_status"] == "NOT_RUN"
+    assert gate_result["network_status"] == "PROHIBITED_AND_UNOBSERVED"
+    assert gate_result["protected_reference_status"] == "REFUSED_BEFORE_PROCESS_CREATE"
+    assert "passed in" not in gate_stdout
 
 
 def test_ir_s1_powershell_inventory_transports_space_path_via_stdin() -> None:
@@ -9262,13 +9637,9 @@ def test_ir_s1_security_transports_quoted_multiline_python_via_stdin(tmp_path: P
         program: str,
     ) -> subprocess.CompletedProcess[str]:
         harness_path = tmp_path / filename
-        harness_path.write_bytes(
-            b"\xef\xbb\xbf" + program.replace("\n", "\r\n").encode("utf-8")
-        )
+        harness_path.write_bytes(b"\xef\xbb\xbf" + program.replace("\n", "\r\n").encode("utf-8"))
         command = _windows_powershell_file_command(harness_path)
-        assert (
-            _windows_process_command_line_length(command) <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
-        )
+        assert _windows_process_command_line_length(command) <= WINDOWS_PROCESS_COMMAND_LINE_LIMIT
         return _run_windows_powershell_file(harness_path)
 
     def invocation_base64(python_source: str) -> str:
@@ -9419,9 +9790,7 @@ if ([string]::IsNullOrWhiteSpace($transportMessage)) {{
     assert transport_failure["stdout_drain"] == "COMPLETE"
     assert transport_failure["stderr_drain"] == "COMPLETE"
     assert transport_failure["exception_type"] == "System.IO.IOException"
-    child_stderr = base64.b64decode(
-        transport_failure["standard_error_text_utf8_base64"]
-    )
+    child_stderr = base64.b64decode(transport_failure["standard_error_text_utf8_base64"])
     assert child_stderr
 
     def run_doctor_result_block(
@@ -15129,23 +15498,22 @@ def test_candidate_74_governance_corrections_are_durable() -> None:
 
     assert CANDIDATE_74_DURABLE_HANDOFF not in phase
     assert memory.count(CANDIDATE_74_DURABLE_HANDOFF) == 1
-    assert CANDIDATE_74_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_74_DURABLE_HANDOFF not in CURRENT_PHASE3D_LIFECYCLE_ANCHOR
     assert CANDIDATE_74_DURABLE_HANDOFF in candidate_74_freeze
     assert CANDIDATE_75_DURABLE_HANDOFF not in phase
     assert memory.count(CANDIDATE_75_DURABLE_HANDOFF) == 1
-    assert CANDIDATE_75_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_75_DURABLE_HANDOFF not in CURRENT_PHASE3D_LIFECYCLE_ANCHOR
     assert CANDIDATE_75_DURABLE_HANDOFF in candidate_75_freeze
     assert CANDIDATE_76_DURABLE_HANDOFF not in phase
     assert memory.count(CANDIDATE_76_DURABLE_HANDOFF) == 1
-    assert CANDIDATE_76_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_76_DURABLE_HANDOFF not in CURRENT_PHASE3D_LIFECYCLE_ANCHOR
     assert CANDIDATE_76_DURABLE_HANDOFF in candidate_76_freeze
     assert CANDIDATE_77_DURABLE_HANDOFF not in phase
     assert memory.count(CANDIDATE_77_DURABLE_HANDOFF) == 1
-    assert CANDIDATE_77_DURABLE_HANDOFF not in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
+    assert CANDIDATE_77_DURABLE_HANDOFF not in CURRENT_PHASE3D_LIFECYCLE_ANCHOR
     assert CANDIDATE_77_DURABLE_HANDOFF in candidate_77_freeze
-    assert CANDIDATE_78_DURABLE_HANDOFF in phase
+    assert CANDIDATE_78_DURABLE_HANDOFF not in phase
     assert memory.count(CANDIDATE_78_DURABLE_HANDOFF) == 1
-    assert CANDIDATE_78_DURABLE_HANDOFF in CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR
     assert CANDIDATE_78_DURABLE_HANDOFF in candidate_78_freeze
     assert "locked four-file Ruff formatting, corrected chronology," not in memory
     assert "No repository-wide formatted-file count is frozen." in candidate_74_freeze
@@ -15164,184 +15532,81 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     security = SECURITY_SCRIPT.read_text(encoding="utf-8")
     doctor_source = (ROOT / "src/mrie/doctor.py").read_text(encoding="utf-8")
     phase = CURRENT_PHASE.read_bytes().decode("utf-8")
+    accepted_design = (ROOT / TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_PATH).read_bytes()
+    memory = PROJECT_MEMORY.read_text(encoding="utf-8")
+    next_task = memory.split("## What the next task should do", maxsplit=1)[1]
+    next_task = next_task.split("\n## ", maxsplit=1)[0]
 
     assert CURRENT_CHECKPOINT == EXPECTED_CHECKPOINT
+    assert "Rule 81's exact 13-path" in next_task
+    assert "externally accepted" in next_task
+    assert "Rule 82 `PHASE_3D_PROJECT_LOCAL_RUNTIME_SUPPLY_DESIGN`" in next_task
+    assert "exact nine-path documentation-and-status-only candidate" in next_task
+    assert "PENDING_FRESH_INDEPENDENT_REVIEW" in next_task
+    assert "PowerShell 7, CPython 3.12.10 AMD64, and Git" in next_task
+    assert "The active checkpoint is Rule 81" not in next_task
+    assert "The active checkpoint is Rule 79" not in next_task
+    assert "The active checkpoint is Rule 80" not in next_task
+    assert "Rule 78 adds only its one design document" not in next_task
+    assert TRUSTED_SYNTHETIC_ALLOWED_MODE == "REHEARSAL"
+    assert TRUSTED_SYNTHETIC_ASSURANCE_PROFILE == "TRUSTED_SYNTHETIC_DRIFT_DETECTION_V1"
+    assert TRUSTED_SYNTHETIC_DATA_BEARING_PROFILE == "EXACT_DATA_BEARING_CONTAINMENT_V1"
+    assert TRUSTED_SYNTHETIC_SUCCESS_RESULT == "PASS_SYNTHETIC_NONSECURITY"
+    assert TRUSTED_SYNTHETIC_PROCESS_TREE_DISCLOSURES == (
+        "process_tree_containment=WINDOWS_JOB_OBJECT_ENFORCED",
+        "process_tree_containment=UNPROVABLE",
+    )
+    assert len(accepted_design) == TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_BYTES
+    assert hashlib.sha256(accepted_design).hexdigest().upper() == (
+        TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_SHA256
+    )
+    assert all(
+        f"`{disclosure}`" in CURRENT_PHASE3D_ASSURANCE_ANCHOR
+        for disclosure in TRUSTED_SYNTHETIC_REQUIRED_DISCLOSURES
+    )
+    assert all(blocker in CURRENT_PHASE_STATUS for blocker in TRUSTED_SYNTHETIC_STATIC_BLOCKERS)
     assert CURRENT_PHASE_SUBSTRING in phase
-    lifecycle_states = {state for state, _anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS}
-    assert lifecycle_states == {
-        "PENDING_FRESH_INDEPENDENT_REVIEW",
-        "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
-        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
-        "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
-        "EXECUTION_FAILED_RETIRED",
-        "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
-        "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
-    }
-    lifecycle_state = _current_candidate_lifecycle_state(phase)
-    assert lifecycle_state is not None
-    assert lifecycle_state in lifecycle_states
-    lifecycle_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
-    normalized_phase = phase.replace(
-        lifecycle_anchor,
-        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
-        1,
-    ).encode("utf-8")
-    assert len(normalized_phase) == CURRENT_PHASE_TEMPLATE_BYTES
-    assert hashlib.sha256(normalized_phase).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
-    assert _current_candidate_semantics_are_consistent(phase, lifecycle_anchor)
-    assert all(label not in phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS)
-    for target_state, target_anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS:
-        transitioned_phase = phase.replace(lifecycle_anchor, target_anchor, 1)
-        assert _current_candidate_lifecycle_state(transitioned_phase) == target_state
-        assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
-        assert transitioned_phase.splitlines().count(
-            CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR
-        ) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_70_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_69_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_66_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_65_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_64_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_63_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_62_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_43_OUTCOME_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_42_REJECTION_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR) == 1
-        assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
-        assert "**Status date:**" not in transitioned_phase
-        revived_status_date = transitioned_phase.replace(
-            CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR,
-            "**Status date:** September 30, 2026",
-            1,
-        )
-        assert _current_candidate_lifecycle_state(revived_status_date) is None
-        assert all(
-            label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
-        )
-    accepted_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
-        "INDEPENDENTLY_APPROVED_AND_ACCEPTED"
-    ]
-    authorized_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
-        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION"
-    ]
-    assert "EXECUTION_NOT_AUTHORIZED" in accepted_anchor
-    assert "SEPARATELY_AUTHORIZED" not in accepted_anchor
-    assert "SEPARATELY_AUTHORIZED" in authorized_anchor
-    assert "EXECUTABLE_ONCE" in authorized_anchor
-    succeeded_pending_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
-        "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW"
-    ]
-    failed_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["EXECUTION_FAILED_RETIRED"]
-    review_rejected_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
-        "EXECUTION_SUCCEEDED_REVIEW_REJECTED"
-    ]
-    review_accepted_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[
-        "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED"
-    ]
-    assert "RUNTIME_PROOF_PENDING_FRESH_INDEPENDENT_REVIEW" in succeeded_pending_anchor
-    assert "EXECUTION_FAILED" in failed_anchor
-    assert "MUST_NOT_BE_RERUN" in failed_anchor
-    assert "RUNTIME_PROOF_REJECTED" in review_rejected_anchor
-    assert "MUST_NOT_BE_RERUN" in review_rejected_anchor
-    assert "RUNTIME_PROOF_INDEPENDENTLY_APPROVED" in review_accepted_anchor
-    assert "OFFLINE_PROOF_COMPLETE" in review_accepted_anchor
+    assert CURRENT_PHASE_STATUS == (
+        "PROJECT_LOCAL_RUNTIME_SUPPLY_DESIGN_CANDIDATE / "
+        "PENDING_FRESH_INDEPENDENT_REVIEW / DOCUMENTATION_ONLY / STATIC_ONLY / "
+        "RULE81_GATE_STATIC_INTEGRATION_ACCEPTED / RULE81_INDEPENDENT_REVIEW_APPROVED / "
+        "GATE_REPIN_REQUIRED / GATE_UNEXECUTED / "
+        "RUNTIME_INPUT_UNSET / POWERSHELL7_UNAVAILABLE / EXTERNAL_GIT_CLOSURE_UNSET / "
+        "RUNTIME_SUPPLY_INTAKE_UNAUTHORIZED / PROVISIONING_UNAUTHORIZED / "
+        "RULE71_ENTRYPOINT_NOT_EXECUTABLE / RUNTIME_EVIDENCE_NOT_PRODUCED / "
+        "EXECUTION_UNAUTHORIZED / "
+        "AUTHORIZED_REPRODUCTION_DORMANT / NO_TIER_1_AUTHORITY"
+    )
+    phase_bytes = phase.encode("utf-8")
+    assert len(phase_bytes) == CURRENT_PHASE_DOCUMENT_BYTES
+    assert hashlib.sha256(phase_bytes).hexdigest().upper() == CURRENT_PHASE_DOCUMENT_SHA256
+    assert _current_phase_state(phase) == CURRENT_PHASE3D_STATE
+    assert _current_phase_semantics_are_consistent(phase)
+    lines = phase.splitlines()
+    for anchor in (
+        CURRENT_PHASE_SUBSTRING,
+        CURRENT_PHASE3D_LIFECYCLE_ANCHOR,
+        RULE81_ACCEPTED_LIFECYCLE_ANCHOR,
+        CURRENT_PHASE3D_ASSURANCE_ANCHOR,
+        RULE81_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+        RULE81_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+        CURRENT_PHASE3D_AUTHORIZATION_ANCHOR,
+        CURRENT_PHASE3D_DESTINATION_BOUNDARY_ANCHOR,
+        CURRENT_CANDIDATE_79_LIFECYCLE_ANCHOR,
+        CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR,
+        *CURRENT_PHASE_HISTORICAL_CANDIDATE_ANCHORS,
+    ):
+        assert lines.count(anchor) == 1
+    assert all(label not in phase for label in CURRENT_PHASE_FORBIDDEN_DYNAMIC_LABELS)
+    assert sum(line.startswith("**Active checkpoint:**") for line in lines) == 1
+    assert "CANDIDATE_78_GOVERNED_LIFECYCLE" not in phase
+    assert "EXECUTION_FAILED" in CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR
+    assert "MUST_NOT_BE_RERUN" in CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR
+    assert "NO_TIER_1_AUTHORITY" in CURRENT_PHASE3D_LIFECYCLE_ANCHOR
+    assert "AUTHORIZED_REPRODUCTION_DORMANT" in CURRENT_PHASE3D_LIFECYCLE_ANCHOR
+    assert "phase_current = current_phase_state is not None" in doctor_source
+    assert "_current_candidate_lifecycle_state" not in doctor_source
     assert "CURRENT_CANDIDATE_PHASE_ANCHORS" not in doctor_source
-    assert "phase_current = candidate_lifecycle_state is not None" in doctor_source
-    assert (
-        '"normalized template with fixed Candidate 77 and Candidate 76 execution-outcome anchors, "\n'
-        '            "Candidate 75 rejection, "\n'
-        '            "Candidate 74 execution-outcome, Candidate 73, "\n'
-        '            "Candidate 72, and Candidate 71 rejections, Candidate "\n'
-        '            "70, Candidate 69, "\n'
-        '            "Candidate 68, Candidate "\n'
-        '            "67, Candidate 66, Candidate 65, and Candidate 64 execution-outcome anchors, '
-        'Candidate "\n'
-        '            "63 rejection, "\n'
-        '            "Candidate 62 "\n'
-        '            "execution-outcome, Candidate 61 rejection, Candidate 60 and Candidate 59 '
-        'execution-"\n'
-        '            "outcomes, Candidate 58 rejection, Candidate 57, Candidate 56, and Candidate '
-        '55 "' in doctor_source
-    )
-    assert (
-        '"execution-outcome anchors, Candidate 54 rejection, Candidate 53 execution-outcome, "'
-        in (doctor_source)
-    )
-    assert '"fixed Candidate 52, Candidate 51, and Candidate 50 rejections, Candidate 49 and "' in (
-        doctor_source
-    )
-    assert phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_73_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_72_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_71_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_70_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_69_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_68_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_67_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_66_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_65_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_64_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_63_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_62_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_43_OUTCOME_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_42_REJECTION_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR) == 1
-    assert phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
-    assert "**Status date:**" not in phase
-    assert sum("**Active checkpoint:**" in line for line in phase.splitlines()) == 1
-    assert phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
-    assert CURRENT_CANDIDATE_STATUS == (
-        "IR-S1 Replacement Full Candidate 78 — OFFLINE / GOVERNED_LIFECYCLE / "
-        "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
-    )
     assert __version__ == EXPECTED_TOOL_VERSION
     assert "security_check.ps1" in script
     assert "-IrS1OfflineVerification" in script
@@ -15815,8 +16080,120 @@ def test_ir_s1_gate_preserves_security_and_current_checkpoint_checks() -> None:
     assert security.find("$preservedStateNames = $candidate76StateNames") < security.find(
         "$orderedStateNames = [string[]]$preservedStateNames.ToArray()"
     )
-    assert '$expectedCheckpoint = "IR-S1 " + [char]0x2014 +' in script
-    assert '" Safe Rehearsal Boundary Offline Design and Synthetic Proof"' in script
+    assert (
+        "$expectedCheckpoint = "
+        '"PHASE_3D_TRUSTED_SYNTHETIC_NO_PROTECTED_DATA_GATE_STATIC_INTEGRATION"' in script
+    )
+    assert "function Assert-TrustedSyntheticDoctorStaticContract" in script
+    assert "function Write-TrustedSyntheticStaticContract" in script
+    exact_string_predicate = script[
+        script.index("function Test-Phase3dExactString") : script.index(
+            "function Assert-Phase3dExactStringPredicateContract"
+        )
+    ]
+    assert "$Value -is [string] -and" in exact_string_predicate
+    assert "[string]::Equals(" in exact_string_predicate
+    assert "[System.StringComparison]::Ordinal" in exact_string_predicate
+    predicate_counterfactuals = script[
+        script.index("function Assert-Phase3dExactStringPredicateContract") : script.index(
+            "# Every legacy verification outcome"
+        )
+    ]
+    for mutation_literal in (
+        "[object]([object[]]@($expected))",
+        "[pscustomobject]@{ value = $expected }",
+        "[int64]92",
+        ".Add($null)",
+    ):
+        assert mutation_literal in predicate_counterfactuals
+    assert "[string][char]0x00E9" in predicate_counterfactuals
+    assert '[string]::Concat("e", [char]0x0301)' in predicate_counterfactuals
+    assert script.count("Assert-Phase3dExactStringPredicateContract") == 2
+
+    doctor_assurance_validator = script[
+        script.index("function Assert-TrustedSyntheticDoctorStaticContract") : script.index(
+            "function Assert-Phase3dTrustedSyntheticGateAssurance"
+        )
+    ]
+    gate_assurance_validator = script[
+        script.index("function Assert-Phase3dTrustedSyntheticGateAssurance") : script.index(
+            "$phase3dGateLaunchEnvironmentNames"
+        )
+    ]
+    assert doctor_assurance_validator.count("Test-Phase3dExactString") >= 6
+    assert gate_assurance_validator.count("Test-Phase3dExactString") == 3
+    assert "$null -eq $assuranceProperty" in doctor_assurance_validator
+    assert "$null -eq $property" in gate_assurance_validator
+    assert "[string]$actualAssuranceValue -cne" not in doctor_assurance_validator
+    assert "[string]$property.Value -cne" not in gate_assurance_validator
+    assert "$expectedAssuranceValue -isnot [string]" in doctor_assurance_validator
+    assert "$expectedValue -isnot [string]" in gate_assurance_validator
+    assert (
+        "$actualAssuranceProperties[$assuranceIndex].Name -cne "
+        "$expectedAssuranceNames[$assuranceIndex]"
+    ) not in script
+    assert "-ExpectedAccessMode $expectedDoctorAccessMode" in script
+    assert "-ExpectedRuntimeEvidenceEligibility $expectedDoctorRuntimeEvidenceEligibility" in script
+    assert '$expectedDoctorAccessMode = "FULL"' in script
+    assert '$expectedDoctorAccessMode = "OFFLINE_NO_PROTECTED_DATA"' in script
+    assert "-Value $Doctor.access_mode" in doctor_assurance_validator
+    assert "-Expected $ExpectedAccessMode" in doctor_assurance_validator
+    assert "-Value $Doctor.runtime_evidence_eligibility" in doctor_assurance_validator
+    assert "-Expected $ExpectedRuntimeEvidenceEligibility" in doctor_assurance_validator
+    assert 'Write-Host "Trusted-synthetic static contract (not a runtime result):"' in script
+    assert 'Write-Host ("{0}={1}" -f $assuranceFieldName, $assuranceText)' in script
+    gate_eligibility_assignment = (
+        "$trustedSyntheticRuntimeEvidenceEligibility = if (\n"
+        "    $phase3dTrustedSyntheticRuntimeGateSelected -and\n"
+        "    $Phase3dTrustedSyntheticRuntimeGate.IsPresent\n"
+        ") {\n"
+        '    "ELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"\n'
+        "}\n"
+        "else {\n"
+        '    "INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"\n'
+        "}"
+    )
+    assert script.count(gate_eligibility_assignment) == 1
+    gate_eligibility_references = re.findall(
+        r"\$trustedSyntheticRuntimeEvidenceEligibility\b",
+        script,
+    )
+    assert len(gate_eligibility_references) == 2
+    assert (
+        "$expectedDoctorRuntimeEvidenceEligibility =\n"
+        '        "ELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"' not in script
+    )
+    assert script.count('"INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"') >= 2
+    assert (
+        script.index('$PSCmdlet.ParameterSetName -ceq "Phase3dTrustedSyntheticRuntimeGate"')
+        < script.index(gate_eligibility_assignment)
+        < script.index("function Write-TrustedSyntheticStaticContract")
+    )
+    assert (
+        'Write-Host ("runtime_evidence_eligibility={0}" -f `\n'
+        "            $trustedSyntheticRuntimeEvidenceEligibility)"
+    ) in script
+    early_assurance_guard = script.index(
+        "if (-not $phase3dTrustedSyntheticRuntimeGateSelected) {\n"
+        "    Write-TrustedSyntheticStaticContract\n"
+        "}"
+    )
+    early_assurance_call = script.index(
+        "    Write-TrustedSyntheticStaticContract\n",
+        early_assurance_guard,
+    )
+    first_project_operation = script.index(
+        '$projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path'
+    )
+    first_gate_guard = script.index("if ($projectRoot -cne $expectedRoot) {")
+    assert (
+        early_assurance_guard <= early_assurance_call < first_project_operation < first_gate_guard
+    )
+    assert TRUSTED_SYNTHETIC_STATIC_RESULT == "RUNTIME_EVIDENCE_NOT_PRODUCED"
+    for field_name, field_value in TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS:
+        assert field_name in script
+        expected_value = "$false" if field_value is False else f'"{field_value}"'
+        assert expected_value in script
     assert "$moduleDoctor.current_checkpoint -cne $expectedCheckpoint" in script
     assert "$consoleDoctor.current_checkpoint -cne $expectedCheckpoint" in script
     assert '$moduleDoctor.tool_version -cne "0.1.0a0"' in script

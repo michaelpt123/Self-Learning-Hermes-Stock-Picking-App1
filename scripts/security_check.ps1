@@ -18,6 +18,26 @@ $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $venvSitePackages = Join-Path $projectRoot ".venv\Lib\site-packages"
 $sourceRoot = Join-Path $projectRoot "src"
 $reproductionBackup = Join-Path $projectRoot ".venv.phase1d-previous"
+$helperEnvelopeRelativePath = "docs/manifests/phase3d_cpython_native_metadata_helper_project_source.v1.json"
+$helperSourceRelativePath = "scripts/phase3d_cpython_native_metadata_helper.cs"
+$helperDllRelativePath = "scripts/phase3d_cpython_native_metadata_helper.dll"
+$helperProvenanceRelativePath = "docs/manifests/phase3d_cpython_native_metadata_helper_build_provenance.json"
+$helperGatePins = [ordered]@{
+    schema = "mrie.phase3d.native_metadata_helper_gate_pins.v1"
+    state = "UNSET"
+    envelope_sha256 = "UNSET"
+    source_sha256 = "UNSET"
+    dll_sha256 = "UNSET"
+    provenance_sha256 = "UNSET"
+    verification_result_sha256 = "UNSET"
+    entry_terminal_sha256 = "UNSET"
+    transport_terminal_sha256 = "UNSET"
+    helper_input_acceptance_sha256 = "UNSET"
+    publication_manifest_sha256 = "UNSET"
+    published_source_sha256 = "UNSET"
+    published_provenance_sha256 = "UNSET"
+    published_dll_sha256 = "UNSET"
+}
 $guardHandles = @()
 $doctorBoundaryArgs = @("doctor", "--json")
 if ($IrI1OfflineVerification -and $IrS1OfflineVerification) {
@@ -11695,6 +11715,80 @@ public static class MriePathGuard
         throw "Git submodules are prohibited."
     }
 
+    $attributesPath = Join-Path $projectRoot ".gitattributes"
+    $attributesText = [System.IO.File]::ReadAllText($attributesPath, $utf8)
+    if (
+        $attributesText.Length -eq 0 -or
+        $attributesText[0] -eq [char]0xFEFF -or
+        $attributesText.Contains("`r") -or
+        -not $attributesText.EndsWith("`n", [StringComparison]::Ordinal)
+    ) {
+        throw "Git attributes must be strict UTF-8 with LF endings and no BOM."
+    }
+    $helperEnvelopeAttributeRule = (
+        "/$helperEnvelopeRelativePath " +
+        "-text -eol -filter -diff -merge -ident -working-tree-encoding"
+    )
+    $helperDllAttributeRule = (
+        "/$helperDllRelativePath " +
+        "-text -eol -filter -diff -merge -ident -working-tree-encoding"
+    )
+    $attributeLines = @($attributesText.Split("`n"))
+    if (@($attributeLines | Where-Object { $_ -ceq $helperEnvelopeAttributeRule }).Count -ne 1) {
+        throw "The exact helper-envelope Git-attribute rule is missing or duplicated."
+    }
+    if (@($attributeLines | Where-Object { $_ -ceq $helperDllAttributeRule }).Count -ne 1) {
+        throw "The exact helper-DLL Git-attribute rule is missing or duplicated."
+    }
+    $genericDllAttributeRules = @(
+        $attributeLines | Where-Object {
+            $line = $_.Trim()
+            $line.Length -ne 0 -and
+            -not $line.StartsWith("#", [StringComparison]::Ordinal) -and
+            $line -cmatch '(^|/)\*\.dll(?:\s|$)'
+        }
+    )
+    if ($genericDllAttributeRules.Count -ne 0) {
+        throw "Extension-wide DLL Git attributes are prohibited."
+    }
+
+    $helperAttributeNames = @(
+        "text",
+        "eol",
+        "filter",
+        "diff",
+        "merge",
+        "ident",
+        "working-tree-encoding"
+    )
+    $effectiveHelperAttributes = @(
+        & git check-attr @helperAttributeNames -- `
+            $helperEnvelopeRelativePath `
+            $helperDllRelativePath
+    )
+    if ($LASTEXITCODE -ne 0) {
+        throw "Effective helper Git attributes could not be resolved."
+    }
+    $expectedEffectiveHelperAttributes = @(
+        foreach ($helperAttributePath in @($helperEnvelopeRelativePath, $helperDllRelativePath)) {
+            foreach ($helperAttributeName in $helperAttributeNames) {
+                "${helperAttributePath}: ${helperAttributeName}: unset"
+            }
+        }
+    )
+    if ($effectiveHelperAttributes.Count -ne $expectedEffectiveHelperAttributes.Count) {
+        throw "Effective helper Git attributes are incomplete."
+    }
+    for ($attributeIndex = 0; $attributeIndex -lt $expectedEffectiveHelperAttributes.Count; $attributeIndex += 1) {
+        if (-not [string]::Equals(
+                [string]$effectiveHelperAttributes[$attributeIndex],
+                [string]$expectedEffectiveHelperAttributes[$attributeIndex],
+                [StringComparison]::Ordinal
+            )) {
+            throw "A later Git-attribute rule overrides the exact helper path contract."
+        }
+    }
+
     $worktreeOutput = @(& git worktree list --porcelain)
     if ($LASTEXITCODE -ne 0) { throw "Git worktree topology could not be read." }
     $worktreeCount = @($worktreeOutput | Where-Object { $_ -like "worktree *" }).Count
@@ -11724,6 +11818,37 @@ public static class MriePathGuard
     )
     if ($forbiddenTracked.Count -ne 0) {
         throw "Forbidden tracked artifact(s): $($forbiddenTracked -join ', ')."
+    }
+
+    $normalizedTrackedFiles = @(
+        $trackedFiles | ForEach-Object { $_.Replace("\", "/") }
+    )
+    $trackedDllFiles = @(
+        $normalizedTrackedFiles | Where-Object {
+            [regex]::IsMatch([string]$_, '(?i)\.dll\z')
+        }
+    )
+    if ($trackedDllFiles.Count -gt 1 -or
+        ($trackedDllFiles.Count -eq 1 -and $trackedDllFiles[0] -cne $helperDllRelativePath)) {
+        throw "A tracked DLL outside the exact helper path is prohibited."
+    }
+    if ($helperGatePins.state -ceq "ACCEPTED" -and $trackedDllFiles.Count -ne 1) {
+        throw "The accepted helper DLL tracked inventory is incomplete."
+    }
+    $helperControlledPaths = @(
+        $helperEnvelopeRelativePath,
+        $helperSourceRelativePath,
+        $helperDllRelativePath,
+        $helperProvenanceRelativePath
+    )
+    foreach ($helperControlledPath in $helperControlledPaths) {
+        $helperControlledFullPath = Join-Path $projectRoot ($helperControlledPath.Replace("/", "\"))
+        $helperControlledTracked = @(
+            $normalizedTrackedFiles | Where-Object { $_ -ceq $helperControlledPath }
+        ).Count -eq 1
+        if ((Test-Path -LiteralPath $helperControlledFullPath) -and -not $helperControlledTracked) {
+            throw "Untracked helper-controlled path is prohibited: '$helperControlledPath'."
+        }
     }
 
     $trackedRuntimeSources = @(
@@ -12112,7 +12237,10 @@ sys.meta_path.insert(0, _exact_site_packages_finder)
 sys.meta_path.insert(0, _exact_mrie_finder)
 '@
     $trackedContentScannerBody = @'
+import base64
+import binascii
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -12121,45 +12249,301 @@ from mrie.errors import GovernedFileError
 from mrie.paths import safe_read_bytes
 
 expected_lock_hash = sys.argv[2]
+helper_envelope_path = sys.argv[3]
+helper_dll_path = sys.argv[4]
+helper_source_path = sys.argv[5]
+helper_provenance_path = sys.argv[6]
 try:
+    helper_gate_pins = json.loads(sys.argv[7])
     tracked_paths = _import_inventory["tracked_files"]
-except (KeyError, TypeError) as exc:
-    raise SystemExit("Tracked-file inventory could not be decoded.") from exc
+except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+    raise SystemExit("Tracked-file inventory or helper gate pins could not be decoded.") from exc
+
 if (
     not isinstance(tracked_paths, list)
     or not tracked_paths
     or not all(isinstance(path, str) and path for path in tracked_paths)
-    or len(set(tracked_paths)) != len(tracked_paths)
+    or len(set(path.replace("\\", "/") for path in tracked_paths)) != len(tracked_paths)
 ):
     raise SystemExit("Tracked-file inventory is invalid.")
-signatures = (
-    ("private key", "-----BEGIN " + r"(RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
-    ("AWS access key", r"\b" + r"AKIA[0-9A-Z]{16}\b"),
-    ("GitHub token", r"\b" + r"gh[pousr]_[A-Za-z0-9]{30,}\b"),
-    ("provider API key", r"\b" + r"sk-[A-Za-z0-9_-]{20,}\b"),
-    ("Slack token", r"\b" + r"xox[baprs]-[A-Za-z0-9-]{20,}\b"),
+
+controlled_paths = (
+    helper_envelope_path,
+    helper_source_path,
+    helper_dll_path,
+    helper_provenance_path,
 )
+if (
+    any(not isinstance(path, str) or not path or "\\" in path for path in controlled_paths)
+    or len(set(controlled_paths)) != len(controlled_paths)
+):
+    raise SystemExit("Helper-controlled path binding is invalid.")
+
+pin_hash_fields = (
+    "envelope_sha256",
+    "source_sha256",
+    "dll_sha256",
+    "provenance_sha256",
+    "verification_result_sha256",
+    "entry_terminal_sha256",
+    "transport_terminal_sha256",
+    "helper_input_acceptance_sha256",
+    "publication_manifest_sha256",
+    "published_source_sha256",
+    "published_provenance_sha256",
+    "published_dll_sha256",
+)
+expected_pin_keys = {"schema", "state", *pin_hash_fields}
+if (
+    not isinstance(helper_gate_pins, dict)
+    or set(helper_gate_pins) != expected_pin_keys
+    or helper_gate_pins.get("schema")
+    != "mrie.phase3d.native_metadata_helper_gate_pins.v1"
+    or helper_gate_pins.get("state") not in {"UNSET", "ACCEPTED"}
+):
+    raise SystemExit("Helper gate pin contract is invalid.")
+if helper_gate_pins["state"] == "UNSET":
+    if any(helper_gate_pins[field] != "UNSET" for field in pin_hash_fields):
+        raise SystemExit("Unset helper gate pins contain an accepted identity.")
+else:
+    if any(
+        not isinstance(helper_gate_pins[field], str)
+        or re.fullmatch(r"[0-9A-F]{64}", helper_gate_pins[field]) is None
+        for field in pin_hash_fields
+    ):
+        raise SystemExit("Accepted helper gate pins are incomplete or malformed.")
+
+text_signatures = (
+    ("private key", re.compile("-----BEGIN " + r"(RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+    ("AWS access key", re.compile(r"\b" + r"AKIA[0-9A-Z]{16}\b")),
+    ("GitHub token", re.compile(r"\b" + r"gh[pousr]_[A-Za-z0-9]{30,}\b")),
+    ("provider API key", re.compile(r"\b" + r"sk-[A-Za-z0-9_-]{20,}\b")),
+    ("Slack token", re.compile(r"\b" + r"xox[baprs]-[A-Za-z0-9-]{20,}\b")),
+)
+binary_signatures = (
+    ("private key", re.compile(br"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+    ("AWS access key", re.compile(br"\bAKIA[0-9A-Z]{16}\b")),
+    ("GitHub token", re.compile(br"\bgh[pousr]_[A-Za-z0-9]{30,}\b")),
+    ("provider API key", re.compile(br"\bsk-[A-Za-z0-9_-]{20,}\b")),
+    ("Slack token", re.compile(br"\bxox[baprs]-[A-Za-z0-9-]{20,}\b")),
+)
+
+
+def scan_text(label, content):
+    result = False
+    for name, pattern in text_signatures:
+        if pattern.search(content):
+            print(f"Potential {name} signature in {label}.", file=sys.stderr)
+            result = True
+    return result
+
+
+def scan_binary(label, payload):
+    result = False
+    for name, pattern in binary_signatures:
+        if pattern.search(payload):
+            print(f"Potential {name} signature in {label}.", file=sys.stderr)
+            result = True
+    return result
+
+
+def reject_duplicate_members(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON member")
+        result[key] = value
+    return result
+
+
+def reject_non_integer_number(_value):
+    raise ValueError("non-integer JSON number")
+
+
+def parse_helper_envelope(payload):
+    if len(payload) == 0 or len(payload) > 1_048_576:
+        raise ValueError("source envelope size is outside the accepted bound")
+    if payload.startswith(b"\xef\xbb\xbf") or b"\r" in payload:
+        raise ValueError("source envelope encoding is noncanonical")
+    if not payload.endswith(b"\n") or payload.count(b"\n") != 1:
+        raise ValueError("source envelope must be exactly one line plus LF")
+    text = payload[:-1].decode("utf-8", errors="strict")
+    parsed = json.loads(
+        text,
+        object_pairs_hook=reject_duplicate_members,
+        parse_float=reject_non_integer_number,
+        parse_constant=reject_non_integer_number,
+    )
+    if list(parsed) != ["schema", "records"]:
+        raise ValueError("source envelope top-level members are noncanonical")
+    if parsed["schema"] != "mrie.phase3d.native_metadata_helper_project_source.v1":
+        raise ValueError("source envelope schema is not accepted")
+    records = parsed["records"]
+    expected_names = (
+        "phase3d_cpython_native_metadata_helper.cs",
+        "phase3d_cpython_native_metadata_helper.dll",
+        "phase3d_cpython_native_metadata_helper_build_provenance.json",
+    )
+    if not isinstance(records, list) or len(records) != len(expected_names):
+        raise ValueError("source envelope record inventory is invalid")
+    decoded = {}
+    aggregate_count = 0
+    limits = (131_072, 262_144, 131_072)
+    for index, (record, expected_name, limit) in enumerate(
+        zip(records, expected_names, limits, strict=True)
+    ):
+        if not isinstance(record, dict) or list(record) != [
+            "name",
+            "byte_count",
+            "sha256",
+            "base64",
+        ]:
+            raise ValueError(f"source envelope record {index} is noncanonical")
+        if record["name"] != expected_name:
+            raise ValueError(f"source envelope record {index} label is invalid")
+        byte_count = record["byte_count"]
+        if (
+            isinstance(byte_count, bool)
+            or not isinstance(byte_count, int)
+            or byte_count <= 0
+            or byte_count > limit
+        ):
+            raise ValueError(f"source envelope record {index} count is invalid")
+        sha256 = record["sha256"]
+        if not isinstance(sha256, str) or re.fullmatch(r"[0-9A-F]{64}", sha256) is None:
+            raise ValueError(f"source envelope record {index} hash is invalid")
+        encoded = record["base64"]
+        if not isinstance(encoded, str) or not encoded:
+            raise ValueError(f"source envelope record {index} Base64 is invalid")
+        try:
+            encoded_bytes = encoded.encode("ascii", errors="strict")
+            decoded_bytes = base64.b64decode(encoded_bytes, validate=True)
+        except (UnicodeError, binascii.Error, ValueError) as exc:
+            raise ValueError(f"source envelope record {index} Base64 is invalid") from exc
+        if base64.b64encode(decoded_bytes) != encoded_bytes:
+            raise ValueError(f"source envelope record {index} Base64 is noncanonical")
+        if len(decoded_bytes) != byte_count:
+            raise ValueError(f"source envelope record {index} count mismatches")
+        if hashlib.sha256(decoded_bytes).hexdigest().upper() != sha256:
+            raise ValueError(f"source envelope record {index} hash mismatches")
+        aggregate_count += len(decoded_bytes)
+        if aggregate_count > 524_288:
+            raise ValueError("source envelope aggregate payload exceeds the accepted bound")
+        decoded[expected_name] = decoded_bytes
+    canonical = (
+        json.dumps(parsed, ensure_ascii=True, separators=(",", ":"), sort_keys=False).encode(
+            "ascii"
+        )
+        + b"\n"
+    )
+    if canonical != payload:
+        raise ValueError("source envelope serialization is noncanonical")
+    return decoded
+
+
 failed = False
+controlled_payloads = {}
+normalized_tracked_paths = []
 for raw_path in tracked_paths:
+    normalized_path = raw_path.replace("\\", "/")
+    normalized_tracked_paths.append(normalized_path)
     try:
         payload = safe_read_bytes(raw_path, root)
-        content = payload.decode("utf-8")
-    except (GovernedFileError, UnicodeError) as exc:
+    except GovernedFileError as exc:
         print(
             f"Tracked-file safe read failed for {raw_path} ({type(exc).__name__}).",
             file=sys.stderr,
         )
         failed = True
         continue
-    if raw_path.replace("\\", "/") == "requirements.lock":
+    if normalized_path in controlled_paths:
+        controlled_payloads[normalized_path] = payload
+    if normalized_path == helper_dll_path:
+        failed = scan_binary(f"tracked helper DLL '{raw_path}'", payload) or failed
+        continue
+    try:
+        content = payload.decode("utf-8", errors="strict")
+    except UnicodeError as exc:
+        print(
+            f"Tracked-file UTF-8 decode failed for {raw_path} ({type(exc).__name__}).",
+            file=sys.stderr,
+        )
+        failed = True
+        continue
+    if normalized_path == "requirements.lock":
         lock_hash = hashlib.sha256(payload).hexdigest().upper()
         if lock_hash != expected_lock_hash:
             print("Dependency lock hash does not match the accepted contract.", file=sys.stderr)
             failed = True
-    for name, pattern in signatures:
-        if re.search(pattern, content):
-            print(f"Potential {name} signature in tracked file '{raw_path}'.", file=sys.stderr)
+    failed = scan_text(f"tracked file '{raw_path}'", content) or failed
+
+controlled_present = set(controlled_payloads)
+if helper_gate_pins["state"] == "UNSET":
+    unexpected = sorted(controlled_present)
+    if unexpected:
+        print(
+            "Helper-controlled material is present before exact gate pins exist: "
+            + ", ".join(unexpected),
+            file=sys.stderr,
+        )
+        failed = True
+else:
+    if controlled_present != set(controlled_paths):
+        print("Accepted helper-controlled tracked inventory is incomplete.", file=sys.stderr)
+        failed = True
+    elif not failed:
+        envelope_payload = controlled_payloads[helper_envelope_path]
+        try:
+            decoded_records = parse_helper_envelope(envelope_payload)
+            source_payload = decoded_records[
+                "phase3d_cpython_native_metadata_helper.cs"
+            ]
+            dll_payload = decoded_records[
+                "phase3d_cpython_native_metadata_helper.dll"
+            ]
+            provenance_payload = decoded_records[
+                "phase3d_cpython_native_metadata_helper_build_provenance.json"
+            ]
+            source_text = source_payload.decode("utf-8", errors="strict")
+            provenance_text = provenance_payload.decode("utf-8", errors="strict")
+        except (KeyError, TypeError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+            print(
+                f"Helper source envelope validation failed ({type(exc).__name__}).",
+                file=sys.stderr,
+            )
             failed = True
+        else:
+            failed = scan_text("decoded helper C# review aid", source_text) or failed
+            failed = scan_text("decoded helper provenance", provenance_text) or failed
+            failed = scan_binary("decoded helper DLL", dll_payload) or failed
+            expected_hashes = {
+                "envelope_sha256": hashlib.sha256(envelope_payload).hexdigest().upper(),
+                "source_sha256": hashlib.sha256(source_payload).hexdigest().upper(),
+                "dll_sha256": hashlib.sha256(dll_payload).hexdigest().upper(),
+                "provenance_sha256": hashlib.sha256(provenance_payload).hexdigest().upper(),
+                "published_source_sha256": hashlib.sha256(
+                    controlled_payloads[helper_source_path]
+                ).hexdigest().upper(),
+                "published_provenance_sha256": hashlib.sha256(
+                    controlled_payloads[helper_provenance_path]
+                ).hexdigest().upper(),
+                "published_dll_sha256": hashlib.sha256(
+                    controlled_payloads[helper_dll_path]
+                ).hexdigest().upper(),
+            }
+            for field, actual_hash in expected_hashes.items():
+                if helper_gate_pins[field] != actual_hash:
+                    print(f"Helper gate pin mismatch: {field}.", file=sys.stderr)
+                    failed = True
+            if controlled_payloads[helper_source_path] != source_payload:
+                print("Published helper C# is not byte-identical to the envelope.", file=sys.stderr)
+                failed = True
+            if controlled_payloads[helper_provenance_path] != provenance_payload:
+                print("Published helper provenance is not byte-identical to the envelope.", file=sys.stderr)
+                failed = True
+            if controlled_payloads[helper_dll_path] != dll_payload:
+                print("Published helper DLL is not byte-identical to the envelope.", file=sys.stderr)
+                failed = True
 
 raise SystemExit(1 if failed else 0)
 '@
@@ -12227,10 +12611,19 @@ exec(compile(program, "<mrie-security-check>", "exec"), {"__name__": "__main__"}
     $trackedScannerBase64 = [Convert]::ToBase64String(
         [Text.Encoding]::UTF8.GetBytes($trackedContentScanner)
     )
+    $helperGatePinsJson = $helperGatePins | ConvertTo-Json -Compress -Depth 4
     $trackedInvocationBase64 = New-PythonInvocationEnvelopeBase64 `
         -ProgramBase64 $trackedScannerBase64 `
         -StandardInput $importInventoryJson `
-        -InvocationArguments @($projectRoot, $expectedLockHash)
+        -InvocationArguments @(
+            $projectRoot,
+            $expectedLockHash,
+            $helperEnvelopeRelativePath,
+            $helperDllRelativePath,
+            $helperSourceRelativePath,
+            $helperProvenanceRelativePath,
+            $helperGatePinsJson
+        )
     $trackedInvocation = Invoke-PythonInvocationEnvelope `
         -PythonPath $venvPython `
         -Bootstrap $pythonEnvelopeBootstrap `
@@ -12252,11 +12645,139 @@ exec(compile(program, "<mrie-security-check>", "exec"), {"__name__": "__main__"}
         @{ Name = "provider API key"; Pattern = "\b" + "sk-[A-Za-z0-9_-]{20,}\b" },
         @{ Name = "Slack token"; Pattern = "\b" + "xox[baprs]-[A-Za-z0-9-]{20,}\b" }
     )
-    $historyText = (& git log --all --format=fuller --patch --no-ext-diff --text | Out-String)
+    $historyText = @(
+        & git log --all --format=fuller --patch --no-ext-diff --text -- `
+            . `
+            ":(exclude)$helperDllRelativePath"
+    ) | Out-String
     if ($LASTEXITCODE -ne 0) { throw "Git history could not be scanned." }
     foreach ($signature in $signatureDefinitions) {
         if ([regex]::IsMatch($historyText, [string]$signature.Pattern)) {
             throw "Potential $($signature.Name) signature exists in Git history."
+        }
+    }
+
+    # The exact helper DLL is deliberately marked -diff, so ordinary patch
+    # history cannot expose its bytes to the text scanner.  Enumerate only the
+    # exact path's historical blobs, read each blob through a raw byte stream,
+    # and apply the byte-pattern scanner without decoding DLL content as text.
+    $helperHistoryBinaryScannerBody = @'
+import base64
+import binascii
+import re
+import sys
+
+
+if len(sys.argv) != 2 or re.fullmatch(r"[0-9a-f]{40,64}", sys.argv[1]) is None:
+    raise SystemExit("Historical helper blob identity is invalid.")
+encoded = sys.stdin.read()
+if not encoded or re.fullmatch(r"[A-Za-z0-9+/]*={0,2}", encoded) is None:
+    raise SystemExit("Historical helper blob transport is invalid.")
+try:
+    payload = base64.b64decode(encoded.encode("ascii"), validate=True)
+except (UnicodeError, binascii.Error, ValueError) as exc:
+    raise SystemExit("Historical helper blob transport is invalid.") from exc
+if base64.b64encode(payload).decode("ascii") != encoded:
+    raise SystemExit("Historical helper blob transport is noncanonical.")
+if len(payload) == 0 or len(payload) > 262_144:
+    raise SystemExit("Historical helper blob size is outside the accepted bound.")
+patterns = (
+    ("private key", re.compile(br"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+    ("AWS access key", re.compile(br"\bAKIA[0-9A-Z]{16}\b")),
+    ("GitHub token", re.compile(br"\bgh[pousr]_[A-Za-z0-9]{30,}\b")),
+    ("provider API key", re.compile(br"\bsk-[A-Za-z0-9_-]{20,}\b")),
+    ("Slack token", re.compile(br"\bxox[baprs]-[A-Za-z0-9-]{20,}\b")),
+)
+for label, pattern in patterns:
+    if pattern.search(payload):
+        raise SystemExit(f"Potential {label} signature exists in historical helper DLL blob {sys.argv[1]}.")
+'@
+    $helperHistoryBinaryScannerBase64 = [Convert]::ToBase64String(
+        [Text.Encoding]::UTF8.GetBytes($helperHistoryBinaryScannerBody)
+    )
+    $helperHistoryObjectLines = @(
+        & git rev-list --objects --all -- $helperDllRelativePath
+    )
+    if ($LASTEXITCODE -ne 0) {
+        throw "Exact helper DLL history could not be enumerated."
+    }
+    $helperHistoryObjectIds = [System.Collections.Generic.HashSet[string]]::new(
+        [StringComparer]::Ordinal
+    )
+    foreach ($helperHistoryObjectLine in $helperHistoryObjectLines) {
+        $helperHistoryObjectMatch = [regex]::Match(
+            [string]$helperHistoryObjectLine,
+            '\A([0-9a-f]{40,64}) (.+)\z',
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+        )
+        if (-not $helperHistoryObjectMatch.Success) {
+            continue
+        }
+        if ([string]::Equals(
+                $helperHistoryObjectMatch.Groups[2].Value.Replace("\", "/"),
+                $helperDllRelativePath,
+                [StringComparison]::Ordinal
+            )) {
+            [void]$helperHistoryObjectIds.Add($helperHistoryObjectMatch.Groups[1].Value)
+        }
+    }
+    $gitApplication = Get-Command git -CommandType Application -ErrorAction Stop
+    foreach ($helperHistoryObjectId in @($helperHistoryObjectIds | Sort-Object -CaseSensitive)) {
+        $blobProcess = [System.Diagnostics.Process]::new()
+        $blobBytes = [System.IO.MemoryStream]::new()
+        try {
+            $blobProcess.StartInfo = [System.Diagnostics.ProcessStartInfo]::new()
+            $blobProcess.StartInfo.FileName = $gitApplication.Source
+            $blobProcess.StartInfo.Arguments = "cat-file blob $helperHistoryObjectId"
+            $blobProcess.StartInfo.WorkingDirectory = $projectRoot
+            $blobProcess.StartInfo.UseShellExecute = $false
+            $blobProcess.StartInfo.CreateNoWindow = $true
+            $blobProcess.StartInfo.RedirectStandardInput = $false
+            $blobProcess.StartInfo.RedirectStandardOutput = $true
+            $blobProcess.StartInfo.RedirectStandardError = $true
+            if (-not $blobProcess.Start()) {
+                throw "Historical helper DLL blob reader could not start."
+            }
+            $blobErrorTask = $blobProcess.StandardError.ReadToEndAsync()
+            $blobBuffer = [byte[]]::new(65536)
+            while (($blobRead = $blobProcess.StandardOutput.BaseStream.Read(
+                        $blobBuffer,
+                        0,
+                        $blobBuffer.Length
+                    )) -gt 0) {
+                if ($blobBytes.Length + $blobRead -gt 262144L) {
+                    try { $blobProcess.Kill() } catch { }
+                    throw "Historical helper DLL blob exceeds the accepted bound."
+                }
+                $blobBytes.Write($blobBuffer, 0, $blobRead)
+            }
+            $blobProcess.WaitForExit()
+            $blobError = $blobErrorTask.GetAwaiter().GetResult()
+            if ($blobProcess.ExitCode -ne 0 -or -not [string]::IsNullOrEmpty($blobError)) {
+                throw "Historical helper DLL blob could not be read exactly."
+            }
+            $blobPayload = $blobBytes.ToArray()
+            $blobInvocationBase64 = New-PythonInvocationEnvelopeBase64 `
+                -ProgramBase64 $helperHistoryBinaryScannerBase64 `
+                -StandardInput ([Convert]::ToBase64String($blobPayload)) `
+                -InvocationArguments @($helperHistoryObjectId)
+            $blobScan = Invoke-PythonInvocationEnvelope `
+                -PythonPath $venvPython `
+                -Bootstrap $pythonEnvelopeBootstrap `
+                -InvocationBase64 $blobInvocationBase64
+            if ($blobScan.StandardOutput) {
+                [Console]::Out.Write($blobScan.StandardOutput)
+            }
+            if ($blobScan.StandardError) {
+                Write-Utf8StandardError -Text $blobScan.StandardError
+            }
+            if ($blobScan.ExitCode -ne 0) {
+                throw "Historical helper DLL raw-byte security scan failed."
+            }
+        }
+        finally {
+            $blobBytes.Dispose()
+            $blobProcess.Dispose()
         }
     }
 

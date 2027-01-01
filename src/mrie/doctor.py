@@ -33,7 +33,6 @@ from mrie.paths import (
     is_path_within,
     is_reparse_stat,
     resolve_project_path,
-    resolve_project_path_lexically,
     safe_read_bytes,
     safe_read_text,
     validate_project_root,
@@ -44,53 +43,320 @@ from mrie.silver.manifests import (
     SNAPSHOT_MANIFEST_NAME,
     load_silver_snapshot_manifest,
 )
-from mrie.sources.adapter import installed_yfinance_version
 from mrie.sources.mapping import YFinanceMapping, load_yfinance_mapping
 from mrie.sources.verification import verify_current_raw_inventory
 from mrie.warehouse import WarehouseStatus, read_database_status
 
-CURRENT_CHECKPOINT: Final[str] = (
-    "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+RULE76_PREDECESSOR_PHASE_STATUS: Final[str] = (
+    "NO_ALTERNATE_COORDINATOR_INTEGRATION_ACCEPTED / SUCCESSOR_ENTRY_CONTRACT_ACCEPTED / "
+    "INDEPENDENT_REVIEW_APPROVED / STATIC_ONLY / RULE75_ACCEPTANCE_RECORD_ACCEPTED / "
+    "RULE74_PLAN_ACCEPTED / DIRECT_CANONICAL_GIT_ARCHIVE_DEFINED / OBJECT_ALTERNATES_PROHIBITED / "
+    "FILESYSTEM_CONTAINMENT_PROVIDER_UNSELECTED / EXACT_PROVIDER_BYTES_UNSET / "
+    "NATIVE_BOOTSTRAP_BYTES_UNSET / EXTERNAL_GIT_CLOSURE_UNSET / RUNTIME_INPUT_UNSET / "
+    "POWERSHELL7_UNAVAILABLE / RULE71_ENTRYPOINT_NOT_EXECUTABLE / "
+    "RUNTIME_EVIDENCE_NOT_PRODUCED / PROVISIONING_UNAUTHORIZED / IMPLEMENTATION_BLOCKED / "
+    "EXECUTION_UNAUTHORIZED / AUTHORIZED_REPRODUCTION_DORMANT / NO_TIER_1_AUTHORITY"
 )
-CURRENT_PHASE_SUBSTRING: Final[str] = (
-    "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`"
+RULE81_ACCEPTED_PHASE_STATUS: Final[str] = (
+    "TRUSTED_SYNTHETIC_NO_PROTECTED_DATA_GATE_STATIC_INTEGRATION_ACCEPTED / "
+    "INDEPENDENT_REVIEW_APPROVED / STATIC_ONLY / "
+    "RULE80_STATIC_INTEGRATION_ACCEPTED / RULE80_INDEPENDENT_REVIEW_APPROVED / "
+    "ELIGIBLE_GATE_STRUCTURALLY_BOUND / GATE_UNEXECUTED / "
+    "RUNTIME_INPUT_UNSET / POWERSHELL7_UNAVAILABLE / EXTERNAL_GIT_CLOSURE_UNSET / "
+    "RULE71_ENTRYPOINT_NOT_EXECUTABLE / RUNTIME_EVIDENCE_NOT_PRODUCED / "
+    "EXECUTION_UNAUTHORIZED / AUTHORIZED_REPRODUCTION_DORMANT / NO_TIER_1_AUTHORITY"
 )
-CURRENT_CANDIDATE_STATUS: Final[str] = (
-    "IR-S1 Replacement Full Candidate 78 — OFFLINE / GOVERNED_LIFECYCLE / "
-    "CURRENT_PHASE_CONTROLLED / NO_TIER_1_AUTHORITY"
+CURRENT_PHASE_STATUS: Final[str] = (
+    "MARKET_ROTATION_MVP_ACTIVE / LEGACY_PHASE3_REPRODUCTION_PARKED / "
+    "PUBLIC_UNAUTHENTICATED_EOD / LOCAL_DASHBOARD / NO_BROKERAGE_OR_TRADING"
 )
-
-CURRENT_CANDIDATE_CONTROL_ANCHOR: Final[str] = (
-    "**Current correction candidate:** Candidate 78 is governed exclusively by the sole "
-    "lifecycle marker below. Candidate 75, Candidate 73, Candidate 72, Candidate 71, Candidate 63, "
-    "Candidate 61, Candidate 58, Candidate 54, Candidate 52, Candidate 51, and Candidate 50 are "
-    "rejected and must never be executed. Candidate 77, Candidate 76, Candidate 74, Candidate 70, "
-    "Candidate 69, Candidate 68, Candidate 67, Candidate 66, Candidate 65, Candidate 64, Candidate "
-    "62, Candidate 60, Candidate 59, Candidate 57, Candidate 56, Candidate 55, and Candidate 53 "
-    "are retired from execution and must not be rerun. No Tier 1 authority exists."
-)
-
-CURRENT_CANDIDATE_ACTIVE_TOKEN: Final[str] = "CANDIDATE_78_GOVERNED_LIFECYCLE"
-
-CURRENT_CANDIDATE_ACTIVE_ANCHOR: Final[str] = (
-    "**Active checkpoint:** `IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic "
-    "Proof` — `ACTIVE / CANDIDATE_78_GOVERNED_LIFECYCLE`. Historical candidate dispositions "
-    "are preserved in the checkpoint record below. Candidate 78's current review, acceptance, "
-    "authorization, execution, and post-execution-review state is carried only by the sole "
-    "lifecycle line below. This checkpoint creates no live-egress, real-firewall, elevation, "
-    "host-security, or Tier 1 authority."
+CURRENT_CHECKPOINT: Final[str] = "MARKET_ROTATION_MVP"
+CURRENT_PHASE_SUBSTRING: Final[str] = "## Controlling status — `MARKET_ROTATION_MVP_ACTIVE`"
+MVP_PARKED_PHASE3_ANCHOR: Final[str] = (
+    "**Legacy Phase 3 reproduction track:** `PARKED / HISTORICAL / NOT_A_PREREQUISITE`"
 )
 
-CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR: Final[str] = (
+RULE76_PREDECESSOR_LIFECYCLE_ANCHOR: Final[str] = (
+    f"**Rule 76 no-alternate integration lifecycle:** `{RULE76_PREDECESSOR_PHASE_STATUS}`."
+)
+CURRENT_PHASE3D_LIFECYCLE_ANCHOR: Final[str] = (
+    f"**Rule 82 runtime-supply design lifecycle:** `{CURRENT_PHASE_STATUS}`."
+)
+RULE81_ACCEPTED_LIFECYCLE_ANCHOR: Final[str] = (
+    f"**Rule 81 accepted gate static-integration lifecycle:** `{RULE81_ACCEPTED_PHASE_STATUS}`."
+)
+RULE80_ACCEPTED_PHASE_STATUS: Final[str] = (
+    "TRUSTED_SYNTHETIC_REHEARSAL_STATIC_INTEGRATION_ACCEPTED / "
+    "INDEPENDENT_REVIEW_APPROVED / STATIC_ONLY / RULE79_ACCEPTANCE_RECORD_ACCEPTED / "
+    "RULE78_ASSURANCE_REVISION_ACCEPTED / REDUCED_ASSURANCE_PROFILE_STATICALLY_BOUND / "
+    "PASS_SYNTHETIC_NONSECURITY_ONLY / EXACT_CONTAINMENT_RETAINED_FOR_DATA_BEARING_RUNS / "
+    "FILESYSTEM_CONTAINMENT_NOT_PROVIDED / FILESYSTEM_ACCESS_EVIDENCE_INCOMPLETE / "
+    "ATOMIC_FILESYSTEM_CAPACITY_ENFORCEMENT_FALSE / NETWORK_EGRESS_PROTECTION_FALSE / "
+    "RUNTIME_INPUT_UNSET / POWERSHELL7_UNAVAILABLE / EXTERNAL_GIT_CLOSURE_UNSET / "
+    "RULE71_ENTRYPOINT_NOT_EXECUTABLE / RUNTIME_EVIDENCE_NOT_PRODUCED / "
+    "EXECUTION_UNAUTHORIZED / AUTHORIZED_REPRODUCTION_DORMANT / NO_TIER_1_AUTHORITY"
+)
+RULE80_ACCEPTED_LIFECYCLE_ANCHOR: Final[str] = (
+    f"**Rule 80 accepted static-integration lifecycle:** `{RULE80_ACCEPTED_PHASE_STATUS}`."
+)
+TRUSTED_SYNTHETIC_ASSURANCE_PROFILE: Final[str] = "TRUSTED_SYNTHETIC_DRIFT_DETECTION_V1"
+TRUSTED_SYNTHETIC_ALLOWED_MODE: Final[str] = "REHEARSAL"
+TRUSTED_SYNTHETIC_SUCCESS_RESULT: Final[str] = "PASS_SYNTHETIC_NONSECURITY"
+TRUSTED_SYNTHETIC_DATA_BEARING_PROFILE: Final[str] = "EXACT_DATA_BEARING_CONTAINMENT_V1"
+TRUSTED_SYNTHETIC_REQUIRED_DISCLOSURES: Final[tuple[str, ...]] = (
+    "assurance_profile=TRUSTED_SYNTHETIC_DRIFT_DETECTION_V1",
+    "identity_assurance=NOT_SEALED__DRIFT_DETECTION_ONLY",
+    "same_account_concurrent_mutation_assumption=ABSENT_DURING_GOVERNED_RUN",
+    "same_account_concurrent_mutation_protection=false",
+    "filesystem_containment=NOT_PROVIDED",
+    "filesystem_access_evidence=INCOMPLETE__APPLICATION_DECLARED_ONLY",
+    "atomic_filesystem_capacity_enforcement=false",
+    "outside_root_filesystem_effects=NOT_VERIFIED",
+    "network_egress_protection=false",
+    "native_egress=NOT_VERIFIED",
+    "clean_environment_proof=false",
+    "hermeticity=false",
+    "accepted_data_access=PROHIBITED",
+)
+TRUSTED_SYNTHETIC_PROCESS_TREE_DISCLOSURES: Final[tuple[str, str]] = (
+    "process_tree_containment=WINDOWS_JOB_OBJECT_ENFORCED",
+    "process_tree_containment=UNPROVABLE",
+)
+TRUSTED_SYNTHETIC_STATIC_RESULT: Final[str] = "RUNTIME_EVIDENCE_NOT_PRODUCED"
+TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS: Final[tuple[tuple[str, str | bool], ...]] = (
+    ("assurance_profile", "TRUSTED_SYNTHETIC_DRIFT_DETECTION_V1"),
+    ("identity_assurance", "NOT_SEALED__DRIFT_DETECTION_ONLY"),
+    (
+        "same_account_concurrent_mutation_assumption",
+        "ABSENT_DURING_GOVERNED_RUN",
+    ),
+    ("same_account_concurrent_mutation_protection", False),
+    ("filesystem_containment", "NOT_PROVIDED"),
+    (
+        "filesystem_access_evidence",
+        "INCOMPLETE__APPLICATION_DECLARED_ONLY",
+    ),
+    ("atomic_filesystem_capacity_enforcement", False),
+    ("outside_root_filesystem_effects", "NOT_VERIFIED"),
+    ("network_egress_protection", False),
+    ("native_egress", "NOT_VERIFIED"),
+    ("clean_environment_proof", False),
+    ("hermeticity", False),
+    ("accepted_data_access", "PROHIBITED"),
+    ("process_tree_containment", "UNPROVABLE"),
+    ("runtime_result", TRUSTED_SYNTHETIC_STATIC_RESULT),
+)
+TRUSTED_SYNTHETIC_STATIC_BLOCKERS: Final[tuple[str, ...]] = (
+    "STATIC_ONLY",
+    "GATE_UNEXECUTED",
+    "EXECUTION_UNAUTHORIZED",
+    "RUNTIME_INPUT_UNSET",
+    "POWERSHELL7_UNAVAILABLE",
+    "EXTERNAL_GIT_CLOSURE_UNSET",
+)
+TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_PATH: Final[str] = (
+    "docs/PHASE_3D_TRUSTED_SYNTHETIC_REHEARSAL_ASSURANCE_REVISION.md"
+)
+TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_BYTES: Final[int] = 25_715
+TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_SHA256: Final[str] = (
+    "538CA94350C6ECF1218A990856452DBDF2E5F6CC04DB6C42DCD528CB694E0154"
+)
+CURRENT_PHASE3D_ASSURANCE_ANCHOR: Final[str] = (
+    "**Rule 78 accepted assurance split:** The accepted "
+    "`TRUSTED_SYNTHETIC_DRIFT_DETECTION_V1` profile is limited to future deterministic "
+    "synthetic fixtures, separately gated project-local runtime probing and reversible "
+    "transactional activation, and exact public-wrapper `REHEARSAL`. Every evidence form "
+    "and terminal requires the exact disclosures "
+    "`assurance_profile=TRUSTED_SYNTHETIC_DRIFT_DETECTION_V1`, "
+    "`identity_assurance=NOT_SEALED__DRIFT_DETECTION_ONLY`, "
+    "`same_account_concurrent_mutation_assumption=ABSENT_DURING_GOVERNED_RUN`, "
+    "`same_account_concurrent_mutation_protection=false`, "
+    "`filesystem_containment=NOT_PROVIDED`, "
+    "`filesystem_access_evidence=INCOMPLETE__APPLICATION_DECLARED_ONLY`, "
+    "`atomic_filesystem_capacity_enforcement=false`, "
+    "`outside_root_filesystem_effects=NOT_VERIFIED`, "
+    "`network_egress_protection=false`, `native_egress=NOT_VERIFIED`, "
+    "`clean_environment_proof=false`, `hermeticity=false`, and "
+    "`accepted_data_access=PROHIBITED`. It may state "
+    "`process_tree_containment=WINDOWS_JOB_OBJECT_ENFORCED` only when exact runtime "
+    "evidence proves atomic Job assignment, membership, limits, and proved-empty "
+    "termination; otherwise it must state `process_tree_containment=UNPROVABLE` and cannot "
+    "pass. Its only permissible success label is `PASS_SYNTHETIC_NONSECURITY`. It cannot "
+    "access accepted or protected data, activate `AUTHORIZED_REPRODUCTION`, prove a clean "
+    "environment, complete Checkpoint 3D, or supply evidence for a data-bearing run. Every "
+    "accepted/protected-data, canonical reproduction, and live action retains the complete "
+    "Rule 74 provider requirement."
+)
+RULE76_PREDECESSOR_AUTHORIZATION_ANCHOR: Final[str] = (
+    "**Rule 76 no-alternate static integration authorization:** On `2026-10-22`, after the assistant "
+    "presented exactly one bounded Tier 3 replacement Rule 76 static reconciliation from `main` HEAD "
+    "`f67f24d4e8f5feb11f6972d428e8ed30fbf9d349`, the accepted 921,870-byte Rule 75 timeline prefix "
+    "SHA-256 `EA52CAFF9E985FBAF6BB77C405EA059252409BBCFE40A9A95AB11409AD55F048`, the accepted "
+    "34,628-byte Rule 74 design SHA-256 "
+    "`3C8E1E006A56174437418346D7ADEB8EA073EE3BE937EB84ACAC5D7053930AC2`, and the exact 17-path dirty "
+    "ceiling, and named the exact 13 paths, material effects, and exclusions, the user replied "
+    "exactly `continue`. Operating Model Rule 8 authorizes only replacement reconciliation and fresh "
+    "exact-byte review across `scripts/phase3_silver_reproduction.py`, "
+    "`scripts/reproduce_phase3_silver.ps1`, `tests/test_phase3_silver_reproduction_entry.py`, "
+    "`src/mrie/doctor.py`, `scripts/check.ps1`, `tests/test_doctor.py`, `tests/test_cli.py`, "
+    "`docs/PHASE_3D_SILVER_REPRODUCTION_ENTRYPOINT.md`, `README.md`, "
+    "`tests/test_ir_s1_synthetic_gate.py`, `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, and "
+    "append-only `docs/timeline/PROJECT_TIMELINE.md`. It permits recording the rejected prior draft "
+    "and reviews; retaining and reconciling the no-alternate implementation; refusing before "
+    "private-worker plan access; strengthening exact-environment contracts; refreshing induced pins "
+    "and bindings; project-local static lint, format, parser, Git, identity, and scope checks; and "
+    "fresh independent exact-byte review. A fourteenth Rule 76 path, an eighteenth dirty path, any "
+    "change to the accepted Rule 74 design, or any excluded action stops the action."
+)
+RULE80_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR: Final[str] = (
+    "**Rule 80 static-integration authorization:** After valid Rule 79 acceptance, "
+    "read-only governance and technical analysis found that another acceptance-record-only "
+    "loop or a nineteenth-path design document was unnecessary. The assistant presented "
+    "exactly one bounded Tier 3 action from `main` HEAD "
+    "`f67f24d4e8f5feb11f6972d428e8ed30fbf9d349`, the accepted Rule 79 identities above, "
+    "the accepted 25,715-byte Rule 78 design SHA-256 "
+    "`538CA94350C6ECF1218A990856452DBDF2E5F6CC04DB6C42DCD528CB694E0154`, the accepted "
+    "34,628-byte Rule 74 design SHA-256 "
+    "`3C8E1E006A56174437418346D7ADEB8EA073EE3BE937EB84ACAC5D7053930AC2`, and the exact "
+    "18-path dirty scope. The user replied `ok, no more asking me to continue. Just keep "
+    "going until phase 3 is complete or I ran out of tokens` on `2026-10-22`. Under "
+    "Operating Model Rule 8, that response authorizes only the immediately presented Rule "
+    "80 action; it is not reusable authority for Rule 80 acceptance, runtime, or any later "
+    "materially different action."
+)
+RULE80_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR: Final[str] = (
+    "**Rule 80 exact static-integration acceptance:** The externally accepted Rule 80 "
+    "snapshot is 26,353-byte `README.md` at SHA-256 "
+    "`B3D00D0B77407C4B3EBB93AF7FE05049750D1712208BE99ADC1412E388271284`; 337,888-byte "
+    "`docs/CURRENT_PHASE.md` at "
+    "`ED03CCF0B95F90BD67548C9BB54C31BF0FE1915B391DDB202CE2CB42755F3D9B`; 462,345-byte "
+    "`docs/PROJECT_MEMORY.md` at "
+    "`FCBE90D0940853AE04CEC79CF1B1A4D670BE4D85215D88D5C202E37A1E577394`; 31,245-byte "
+    "`scripts/check.ps1` at "
+    "`2051091A29DCFF8D1FFA3D6057490FE2D8A7C6731DECF393F55598CCB9E8FC4C`; 123,916-byte "
+    "`src/mrie/doctor.py` at "
+    "`4F20C654F0CAFDDA52A705CD6735C17584A49B6EB29372806B0B46BD7FC08A2F`; 14,068-byte "
+    "`tests/test_cli.py` at "
+    "`38E10487BC0BF2CB4350129275119A41321D54C7B89BFBCD85DC30D519C657C1`; 58,676-byte "
+    "`tests/test_doctor.py` at "
+    "`9171C47DCDF104A5283AF5254DE1C81CFCDC2776A1F010A1D3C70D87C6F6E9F3`; 761,439-byte "
+    "`tests/test_ir_s1_synthetic_gate.py` at "
+    "`664FB22CD17A642A94BD38EF58ECB27B02FC3FA01E2B3A3A84E30441C757BE21`; 151,211-byte "
+    "`docs/PHASE_3D_SILVER_REPRODUCTION_ENTRYPOINT.md` at "
+    "`E8F8FBF19EFD325033BB9048377490B6DE7E83C940D66BB146E8CEECFEA7B091`; 864,414-byte "
+    "`scripts/phase3_silver_reproduction.py` at "
+    "`EFC016C687FCF5C1F7B0A612CCDBF03059B95FE0023A11C70D1FA45DE083F589`; 632,204-byte "
+    "`scripts/reproduce_phase3_silver.ps1` at "
+    "`7C53DE0FEDDF0D154ED24EFE4EB32827A8F8256B8F966A1065D4F786C00E8A8D`; 208,241-byte "
+    "`tests/test_phase3_silver_reproduction_entry.py` at "
+    "`1D26B58B122D705CC614626B8E8DACD4D4DEF0554DCC3A9BFD8753234A098B4F`; and 984,747-byte "
+    "`docs/timeline/PROJECT_TIMELINE.md` at "
+    "`A2D4DCFBFF01667964C744715EB0D30644441981704B5391A2C5F1CF3C4665AB`. Three entirely "
+    "fresh governance/precedence, atomicity/security, and evidence/schema reviews each "
+    "returned `APPROVE / ZERO_P1 / ZERO_P2 / ZERO_P3`, and root final readback reconfirmed "
+    "every identity and static gate. After the assistant presented one exact context-bound "
+    "acceptance-only decision, the user replied exactly `continue` on `2026-10-25`. That "
+    "response accepts only the exact Rule 80 bytes and review evidence; it authorizes no file "
+    "mutation, runtime, protected-data access, staging, commit, Rule 2 claim, Rule 71 "
+    "acceptance, Phase 3 acceptance, or Tier 1 action."
+)
+RULE81_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR: Final[str] = (
+    "**Rule 81 trusted-synthetic no-protected-data gate authorization:** After Rule 80 "
+    "acceptance, read-only analysis found the missing eligible gate could be structurally "
+    "integrated without adding a path or executing the candidate. The assistant presented "
+    "one bounded Tier 3 Rule 81 static action from `main` HEAD "
+    "`f67f24d4e8f5feb11f6972d428e8ed30fbf9d349`, the exact accepted Rule 80 identities "
+    "above, the accepted 25,715-byte Rule 78 design SHA-256 "
+    "`538CA94350C6ECF1218A990856452DBDF2E5F6CC04DB6C42DCD528CB694E0154`, the accepted "
+    "34,628-byte Rule 74 design SHA-256 "
+    "`3C8E1E006A56174437418346D7ADEB8EA073EE3BE937EB84ACAC5D7053930AC2`, the immutable "
+    "984,747-byte timeline prefix SHA-256 "
+    "`A2D4DCFBFF01667964C744715EB0D30644441981704B5391A2C5F1CF3C4665AB`, and the exact "
+    "18-path dirty scope. The user replied exactly `continue` on `2026-10-25`. Operating "
+    "Model Rule 8 authorizes only the immediately presented Rule 81 action; it is not "
+    "reusable authority for gate execution, runtime intake, Rule 81 acceptance, or any later "
+    "materially different action."
+)
+RULE81_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR: Final[str] = (
+    "**Rule 81 exact gate static-integration acceptance:** The externally accepted Rule 81 "
+    "snapshot is 162,837-byte `scripts/check.ps1` at SHA-256 "
+    "`95F550A58F847A49D7ADDD3DD45F997586E20868C14504353E6FDE66F3411887`; 924,454-byte "
+    "`scripts/phase3_silver_reproduction.py` at "
+    "`FBFA3ACA9312E4AF98464989A9E0F011383AE23F3C3CE54AB71AEF7E4A08EE19`; 675,943-byte "
+    "`scripts/reproduce_phase3_silver.ps1` at "
+    "`DD4AA3FB78EDF19B17814C249670971FF9A04D833004D4837A03345E1C5592DF`; 131,904-byte "
+    "`src/mrie/doctor.py` at "
+    "`17FED9E2FEED2B0B2E825F20AA99DB7EA1E876D0BE83E01BECAD6BA491FB7EC9`; 783,848-byte "
+    "`tests/test_ir_s1_synthetic_gate.py` at "
+    "`085BCCDCB25324559814B0C31E3A3B1125518D272208E164DA9CE323D0E9EB51`; 243,450-byte "
+    "`tests/test_phase3_silver_reproduction_entry.py` at "
+    "`6117900356A3CC73FA0789925DCD315CCB4D33313206B94FC817C480F4B21390`; 63,368-byte "
+    "`tests/test_doctor.py` at "
+    "`00723937CF0E673369BCE971CB1D68E369CE07BDCF4315418FF9E411F417D961`; 14,282-byte "
+    "`tests/test_cli.py` at "
+    "`AEEBFBBD4E3F3BBE7D2713E4CE0D20D5096BD6A28A92914A828443F177208D6D`; 177,626-byte "
+    "`docs/PHASE_3D_SILVER_REPRODUCTION_ENTRYPOINT.md` at "
+    "`7FF42CC0CE72BEBB20C182C06F448AA4ED8C511C586F472EEF930B2166F0D67B`; 30,203-byte "
+    "`README.md` at "
+    "`C0F862D7FAC1DDDF28EDC996B38DFF11B19D4A2B207308124FEA69D86D9AADA5`; 352,058-byte "
+    "`docs/CURRENT_PHASE.md` at "
+    "`E85604F6112EB0675536CC97C6C7C5BC5E397743A466DEDD458029702BD3BD01`; 476,219-byte "
+    "`docs/PROJECT_MEMORY.md` at "
+    "`9C04D942B0FA6D918F5CC45A17B105E4CA2A73C007C14A402FF395420C1C94EE`; and "
+    "1,022,310-byte `docs/timeline/PROJECT_TIMELINE.md` at "
+    "`DAF1C32E50AF36BB837708AB581711EC3C89EF4A83576A8DD3B18EF932C8357E`. Three fresh "
+    "governance, schema, and native/security reviews each returned `APPROVE / ZERO_P1 / "
+    "ZERO_P2 / ZERO_P3`; root final readback reconfirmed exact identities, scope, baseline, "
+    "empty staging, immutable prefixes, Ruff lint and format, both PowerShell parser-only "
+    "checks, and `git diff --check`. After the assistant presented one exact context-bound "
+    "acceptance-only decision, the user replied `continue` on `2026-10-25`. That response "
+    "accepts only those exact Rule 81 bytes and review evidence. The accepted snapshot's "
+    "embedded pending-review language remains truthful freeze-time evidence; this external "
+    "record does not retroactively alter it. No runtime, gate, protected-data, staging, "
+    "commit, Rule 2 claim, Rule 71 acceptance, Phase 3 acceptance, or Tier 1 authority was "
+    "created."
+)
+CURRENT_PHASE3D_AUTHORIZATION_ANCHOR: Final[str] = (
+    "**Rule 82 project-local runtime-supply design authorization:** After Rule 81 acceptance, "
+    "a root-only filename scan confirmed that the only Python launcher was "
+    "`.venv/Scripts/python.exe`, its configured project-local base was absent, project-standard "
+    "PowerShell 7 was absent, the required project-local Git closure was absent, and no relevant "
+    "in-root runtime archive existed. The assistant presented exactly one bounded Tier 3 Rule 82 "
+    "documentation-and-status-only action from `main` HEAD "
+    "`f67f24d4e8f5feb11f6972d428e8ed30fbf9d349`, tree "
+    "`8168820e6295a2561d8ad18110b685b365b891c0`, the accepted Rule 81 identities above, the "
+    "immutable 1,022,310-byte timeline prefix SHA-256 "
+    "`DAF1C32E50AF36BB837708AB581711EC3C89EF4A83576A8DD3B18EF932C8357E`, the accepted "
+    "34,628-byte Rule 74 design SHA-256 "
+    "`3C8E1E006A56174437418346D7ADEB8EA073EE3BE937EB84ACAC5D7053930AC2`, the accepted "
+    "25,715-byte Rule 78 design SHA-256 "
+    "`538CA94350C6ECF1218A990856452DBDF2E5F6CC04DB6C42DCD528CB694E0154`, and the exact "
+    "18-path dirty scope. The user replied exactly `continue` on `2026-10-26`. Operating Model "
+    "Rule 8 authorizes only this immediately presented Rule 82 action; it is not reusable "
+    "authority for artifact placement, intake, hashing, implementation, provisioning, execution, "
+    "acceptance, or any later materially different action."
+)
+CURRENT_PHASE3D_DESTINATION_BOUNDARY_ANCHOR: Final[str] = (
+    "**Phase 3D reproduction destination boundary:** accepted raw/silver/gold/report directories "
+    "remain immutable; any later separately authorized canonical silver reproduction may write "
+    "only below new project-local `data/silver/reproductions/`."
+)
+CURRENT_CANDIDATE_79_LIFECYCLE_ANCHOR: Final[str] = (
+    "**Candidate 79 dispatcher lifecycle:** `REJECTED / FOUR_P1 / THREE_P2 / ZERO_P3 / "
+    "SAME_ENTRY_REHEARSAL_VALID / CANDIDATE_PAYLOAD_UNEXECUTED / NOT_ACCEPTED / NOT_EXECUTABLE / "
+    "RETIRED / NO_TIER_1_AUTHORITY`."
+)
+CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR: Final[str] = (
+    "**Candidate 78 lifecycle:** `EXECUTION_FAILED / NOT_RUNTIME_APPROVED / "
+    "RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED / "
+    "NO_TIER_1_AUTHORITY`."
+)
+CURRENT_CANDIDATE_78_AUTHORIZATION_HISTORY_ANCHOR: Final[str] = (
     "**Candidate 78 bounded offline correction authorization:** On October 16, 2026, after Candidate 77's immutable failed-execution outcome was committed at exact clean `main` commit `8984245b6e47c431634faf5881617ea97487c4db`, parent `09f434167a95b7c832dba77374408b23972921d3`, and tree `05ca90824daccae96d3996b7644d59f7550267d4`, the assistant presented one exact reversible Tier 2/3 Candidate 78 transport-diagnostic correction, focused-selector verification, freeze, one evidence commit, and fresh-review action, and the user stated exactly: \"continue\". Under Operating Model Rule 8, this authorizes only preserving Candidate 77's permanent retirement and immutable outcome; hardening `Invoke-PythonInvocationEnvelope` with 65,536-byte confirmed writes, best-effort stdin closure, transport-failure-only bounded child wait/kill/reap and output drain, and a deterministic Base64-safe JSON diagnostic while preserving the ordinary `ExitCode / StandardOutput / StandardError` contract; extending only the existing `test_ir_s1_security_transports_quoted_multiline_python_via_stdin` selector with production-scale and early-child-close coverage without adding or renaming a top-level test; invoking only that selector plus root-confined static Git, hash, and whitespace verification; rotating and repinning the governed lifecycle; freezing Candidate 78; recording governance and append-only timeline evidence; creating exactly one project-local evidence commit; and obtaining three fresh independent read-only exact-byte reviews plus root reconciliation before stopping at the verdict. The established nine-file candidate bundle remains in force; semantic production/test writes are limited to `scripts/security_check.ps1` and `tests/test_ir_s1_synthetic_gate.py`, with induced lifecycle/identity writes limited to `src/mrie/doctor.py`, `tests/test_cli.py`, and `tests/test_doctor.py`. Governance writes are limited to `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, `docs/manifests/ir_s1_replacement_full_candidate_78_static_freeze.md`, and append-only `docs/timeline/PROJECT_TIMELINE.md`. It creates no Candidate 77 retry, Candidate 78 acceptance or execution, full gate, Doctor, `scripts/check.ps1` execution, coordinator, broker, rehearsal, network/source access, protected data, `M:` access, outside-root query, dependency/environment change, elevation, host-security operation, irreversible action, later checkpoint, Tier 1 authority, or successor-candidate authority."
 )
 
 CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR: Final[str] = (
     "**Candidate 77 bounded offline correction authorization:** On October 15, 2026, after Candidate 76's terminal outcome was committed at exact clean `main` commit `c93043c12a2e254d3c68bf3f7511fbc897eaf262`, parent `41bb41f0a185562c06f27ada9d2f894e80ff36c3`, and tree `e1f6b50c0e61bb99eca89d0846f0caeffbef09f6`, the assistant presented one exact reversible Tier 3 Candidate 77 correction, freeze, single evidence commit, and fresh-review action, and the user stated exactly: \"continue\". Under Operating Model Rule 8, this authorizes only preserving Candidate 76's permanent retirement and immutable 25,053-byte outcome record at SHA-256 `C5A2BA3DDB4B30579DCF3C40851D8242733F731C37D9580EF23C66EA82593A30`; admitting and read-only verifying its exact twentieth aggregate and the combined 922-root / 20,363-file / 72,865,298-byte totals in every established preservation representation; moving the terminal-to-cleanup receipt correlation until after complete cleanup-ready load and validation; strengthening the existing selected structural oracle with a counterfactual old-order rejection without adding or renaming a top-level test; preserving 16 synthetic plus 53 adversarial selectors, 69 total, and the 37/81 command inventories; rotating the governed lifecycle to Candidate 77; repinning all induced identities; performing parser, AST, byte, diff, whitespace, cache-disabled Ruff, and read-only evidence-manifest verification only; freezing Candidate 77; recording governance and append-only timeline evidence; creating exactly one project-local evidence commit; and obtaining three fresh independent read-only exact-byte reviews plus root reconciliation before stopping at the verdict. Production and test writes are limited to `scripts/security_check.ps1`, `src/mrie/doctor.py`, `tests/test_cli.py`, `tests/test_doctor.py`, `tests/test_ir_s1_boundary_adversarial.py`, and `tests/test_ir_s1_synthetic_gate.py`; governance writes are limited to `docs/CURRENT_PHASE.md`, `docs/PROJECT_MEMORY.md`, `docs/manifests/ir_s1_replacement_full_candidate_77_static_freeze.md`, and append-only `docs/timeline/PROJECT_TIMELINE.md`. It creates no Candidate 76 or Candidate 77 execution, acceptance, retry, diagnostic invocation, test, gate, Doctor, project script, compiler or embedded-C# compilation, entry path, harness, coordinator, broker, child, rehearsal, review-result commit, Candidate 78, network/source, `data`, live raw/private or `M:` access, outside-root access, dependency/environment change, elevation, host-security/process inspection, irreversible action, later-checkpoint, or Tier 1 authority."
-)
-
-CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR: Final[str] = (
-    "**Latest offline freeze:** Candidate 78 preserves Candidate 77's functional cleanup-order correction and all twenty exact evidence aggregates while correcting only the confirmed Python-invocation diagnostic-loss path and its existing selected regression. The helper now transfers stdin in confirmed 65,536-byte chunks; distinguishes write, flush, and close failures; always attempts stdin closure; bounds transport-failure-only child wait, kill, reap, and asynchronous output drainage; preserves child exit and Base64-safe stdout/stderr evidence when available; and emits schema `mrie.security_python_transport_failure.v1` without changing the ordinary success/nonzero-child return contract. The existing selected transport test adds a payload larger than Candidate 77's approximately 1.616 MB invocation and deliberate early-reader closure without adding or renaming a top-level test. The authorized focused selector was attempted through the project-local virtual-environment launcher but pytest did not start: the Node fallback observed launcher exit 103 with `No Python at` the configured base-interpreter path, and the ordinary sandbox runner separately failed before command start with `CreateProcessAsUserW error 5`. These runner observations are recorded as verification limitations and are not represented as Candidate 78 runtime proof. The exact inventory remains 16 synthetic plus 53 adversarial selectors, 69 total; the 37/81 command inventories, coordinator, broker, entry path, publication path, schemas, timing, coverage policy, twenty aggregates at 922 roots / 20,363 files / 72,865,298 bytes, and every unrelated invariant remain unchanged. All exact Candidate 78 identities and static verification evidence are preserved in [`manifests/ir_s1_replacement_full_candidate_78_static_freeze.md`](manifests/ir_s1_replacement_full_candidate_78_static_freeze.md). Candidate 78 is frozen in the evidence commit carrying this handoff and is pending three fresh independent read-only exact-byte review tracks plus root reconciliation. No additional Candidate 78 evidence commit is a remaining action. Even unanimous approval creates no acceptance or execution authority. Current state is governed exclusively by the sole lifecycle line above."
 )
 
 CURRENT_CANDIDATE_77_OUTCOME_ANCHOR: Final[str] = (
@@ -726,61 +992,58 @@ CURRENT_CANDIDATE_41_OUTCOME_ANCHOR: Final[str] = (
     "replacement_full_candidate_41_execution_outcome.md). No Tier 1 authority was created or "
     "consumed."
 )
-CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS: Final[tuple[str, ...]] = (
+CURRENT_PHASE_FORBIDDEN_DYNAMIC_LABELS: Final[tuple[str, ...]] = (
     "**Latest reviewed candidate:**",
     "**Latest static-review outcome:**",
     "**Latest execution outcome:**",
     "**Status date:**",
 )
-CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER: Final[str] = (
-    "**Candidate 78 lifecycle:** `<GOVERNED_CANDIDATE_78_LIFECYCLE_PLACEHOLDER>`."
+CURRENT_PHASE_DOCUMENT_BYTES: Final[int] = 358_856
+CURRENT_PHASE_DOCUMENT_SHA256: Final[str] = (
+    "4379083A94915D7EC02B387DA10A71EB4FE303B92E06674ACF1C715AB03E1812"
 )
-CURRENT_PHASE_TEMPLATE_BYTES: Final[int] = 262_170
-CURRENT_PHASE_TEMPLATE_SHA256: Final[str] = (
-    "F84E4E38B09FABB2171DA81AE027F70FE345ABF3547AB5BA21CD9F554E71C153"
-)
-CURRENT_CANDIDATE_LIFECYCLE_ANCHORS: Final[tuple[tuple[str, str], ...]] = (
-    (
-        "PENDING_FRESH_INDEPENDENT_REVIEW",
-        "**Candidate 78 lifecycle:** `PENDING_FRESH_INDEPENDENT_REVIEW / UNEXECUTED / "
-        "NOT_ACCEPTED / NOT_EXECUTABLE / STATIC_ONLY / NO_TIER_1_AUTHORITY`.",
-    ),
-    (
-        "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
-        "**Candidate 78 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
-        "UNEXECUTED / EXECUTION_NOT_AUTHORIZED / NOT_EXECUTABLE / STATIC_ONLY / "
-        "NO_TIER_1_AUTHORITY`.",
-    ),
-    (
-        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
-        "**Candidate 78 lifecycle:** `INDEPENDENTLY_APPROVED / EXPLICITLY_ACCEPTED / "
-        "SEPARATELY_AUTHORIZED / ONE_EXACT_BOUNDED_OFFLINE_EXECUTION / UNEXECUTED / "
-        "EXECUTABLE_ONCE / NO_TIER_1_AUTHORITY`.",
-    ),
-    (
-        "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
-        "**Candidate 78 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_PENDING_FRESH_"
-        "INDEPENDENT_REVIEW / ONE_ATTEMPT_EXERCISED_AND_CLOSED / NOT_EXECUTABLE / "
-        "NO_TIER_1_AUTHORITY`.",
-    ),
-    (
-        "EXECUTION_FAILED_RETIRED",
-        "**Candidate 78 lifecycle:** `EXECUTION_FAILED / NOT_RUNTIME_APPROVED / "
-        "RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / ONE_ATTEMPT_EXERCISED_AND_CLOSED / "
-        "NO_TIER_1_AUTHORITY`.",
-    ),
-    (
-        "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
-        "**Candidate 78 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_REJECTED / "
-        "NOT_RUNTIME_APPROVED / RETIRED_FROM_EXECUTION / MUST_NOT_BE_RERUN / "
-        "ONE_ATTEMPT_EXERCISED_AND_CLOSED / NO_TIER_1_AUTHORITY`.",
-    ),
-    (
-        "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
-        "**Candidate 78 lifecycle:** `EXECUTION_SUCCEEDED / RUNTIME_PROOF_INDEPENDENTLY_"
-        "APPROVED / EXPLICITLY_ACCEPTED / OFFLINE_PROOF_COMPLETE / "
-        "ONE_ATTEMPT_EXERCISED_AND_CLOSED / NOT_EXECUTABLE / NO_TIER_1_AUTHORITY`.",
-    ),
+CURRENT_PHASE3D_STATE: Final[str] = "MARKET_ROTATION_MVP_ACTIVE"
+CURRENT_PHASE_HISTORICAL_CANDIDATE_ANCHORS: Final[tuple[str, ...]] = (
+    CURRENT_CANDIDATE_78_AUTHORIZATION_HISTORY_ANCHOR,
+    CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR,
+    CURRENT_CANDIDATE_77_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_76_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_75_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_74_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_73_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_72_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_71_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_70_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_69_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_68_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_67_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_66_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_65_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_64_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_63_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_62_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_61_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_60_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_59_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_58_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_57_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_56_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_55_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_54_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_49_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_48_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_47_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_46_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_45_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_44_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_43_OUTCOME_ANCHOR,
+    CURRENT_CANDIDATE_42_REJECTION_ANCHOR,
+    CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR,
+    CURRENT_CANDIDATE_41_OUTCOME_ANCHOR,
 )
 DEFAULT_SILVER_PATH: Final[Path] = Path("data/silver")
 DEFAULT_GOLD_PATH: Final[Path] = Path("data/gold")
@@ -795,6 +1058,13 @@ SKIPPED_DIRECTORIES: Final[set[str]] = {
     ".ruff_cache",
     ".hypothesis",
 }
+OFFLINE_PROTECTED_DIRECTORY_PATHS: Final[tuple[str, ...]] = (
+    "data",
+    "private",
+    "logs",
+    "models",
+    "reports",
+)
 GOVERNED_DOCTOR_FILES: Final[tuple[str, ...]] = (
     "AGENTS.md",
     "pyproject.toml",
@@ -813,6 +1083,25 @@ class DoctorAccessMode(StrEnum):
 
     FULL = "FULL"
     OFFLINE_NO_PROTECTED_DATA = "OFFLINE_NO_PROTECTED_DATA"
+
+
+class DoctorGitBinding(StrEnum):
+    """How Doctor selected the Git executable used by its read-only checks."""
+
+    AMBIENT_PATH_UNBOUND = "AMBIENT_PATH_UNBOUND"
+    EXPLICIT_ABSOLUTE_PATH = "EXPLICIT_ABSOLUTE_PATH"
+
+
+DOCTOR_EXACT_READ_ONLY_GIT_ARGUMENTS: Final[frozenset[tuple[str, ...]]] = frozenset(
+    {
+        ("branch", "--show-current"),
+        ("ls-files", "--stage"),
+        ("remote",),
+        ("rev-parse", "--show-toplevel"),
+        ("status", "--porcelain=v1"),
+        ("worktree", "list", "--porcelain"),
+    }
+)
 
 
 class CheckStatus(StrEnum):
@@ -875,9 +1164,23 @@ class DoctorReport:
 
     tool_version: str
     current_checkpoint: str
+    access_mode: DoctorAccessMode
+    git_executable_binding: DoctorGitBinding
     overall_status: str
     counts: dict[str, int]
     checks: tuple[DoctorCheck, ...]
+
+    @property
+    def runtime_evidence_eligibility(self) -> str:
+        """Report whether the parked legacy runtime-evidence path is relevant."""
+        if self.current_checkpoint == "MARKET_ROTATION_MVP":
+            return "NOT_APPLICABLE__MARKET_ROTATION_MVP"
+        if (
+            self.access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
+            and self.git_executable_binding is DoctorGitBinding.EXPLICIT_ABSOLUTE_PATH
+        ):
+            return "ELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"
+        return "INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"
 
     @property
     def exit_code(self) -> int:
@@ -889,7 +1192,11 @@ class DoctorReport:
         return {
             "tool_version": self.tool_version,
             "current_checkpoint": self.current_checkpoint,
+            "access_mode": self.access_mode.value,
+            "git_executable_binding": self.git_executable_binding.value,
+            "runtime_evidence_eligibility": self.runtime_evidence_eligibility,
             "overall_status": self.overall_status,
+            "trusted_synthetic_static_contract": dict(TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS),
             "counts": self.counts,
             "checks": [asdict(check) for check in self.checks],
         }
@@ -907,107 +1214,110 @@ def _result(identifier: str, condition: bool, passed: str, failed: str) -> Docto
     )
 
 
-def _current_candidate_semantics_are_consistent(
-    current_phase_text: str,
-    lifecycle_anchor: str,
-) -> bool:
-    """Require the complete Candidate 78 document to express one coherent current state."""
+def _current_phase_semantics_are_consistent(current_phase_text: str) -> bool:
+    """Require one coherent active state while preserving legacy history."""
     lines = current_phase_text.splitlines()
-    required_non_lifecycle_lines = (
-        CURRENT_CANDIDATE_CONTROL_ANCHOR,
-        CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-        CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
-        CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR,
-        CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
-        CURRENT_CANDIDATE_77_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_76_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_75_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_74_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_73_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_72_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_71_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_70_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_69_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_68_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_67_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_66_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_65_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_64_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_63_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_62_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_61_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_60_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_59_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_58_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_57_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_56_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_55_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_54_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_49_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_48_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_47_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_46_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_45_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_44_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_43_OUTCOME_ANCHOR,
-        CURRENT_CANDIDATE_42_REJECTION_ANCHOR,
-        CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR,
-        CURRENT_CANDIDATE_41_OUTCOME_ANCHOR,
+    if CURRENT_PHASE_SUBSTRING in lines:
+        required_mvp_lines = (
+            CURRENT_PHASE_SUBSTRING,
+            MVP_PARKED_PHASE3_ANCHOR,
+        )
+        if any(lines.count(anchor) != 1 for anchor in required_mvp_lines):
+            return False
+        if current_phase_text.count("No additional MRIE acceptance is required") != 1:
+            return False
+        legacy_anchor = "**Canonical phase:** Phase 3 — Minimal Market-Data Pipeline"
+        if current_phase_text.count(legacy_anchor) != 1:
+            return False
+        return current_phase_text.index(CURRENT_PHASE_SUBSTRING) < current_phase_text.index(
+            legacy_anchor
+        )
+
+    required_current_lines = (
+        CURRENT_PHASE_SUBSTRING,
+        RULE76_PREDECESSOR_LIFECYCLE_ANCHOR,
+        CURRENT_PHASE3D_LIFECYCLE_ANCHOR,
+        RULE81_ACCEPTED_LIFECYCLE_ANCHOR,
+        RULE80_ACCEPTED_LIFECYCLE_ANCHOR,
+        CURRENT_PHASE3D_ASSURANCE_ANCHOR,
+        RULE80_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+        RULE80_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+        RULE81_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+        RULE81_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+        CURRENT_PHASE3D_AUTHORIZATION_ANCHOR,
+        CURRENT_PHASE3D_DESTINATION_BOUNDARY_ANCHOR,
+        CURRENT_CANDIDATE_79_LIFECYCLE_ANCHOR,
+        CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR,
     )
-    if any(lines.count(anchor) != 1 for anchor in required_non_lifecycle_lines):
+    if any(lines.count(anchor) != 1 for anchor in required_current_lines):
         return False
-    if any(label in current_phase_text for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS):
+    if any(lines.count(anchor) != 1 for anchor in CURRENT_PHASE_HISTORICAL_CANDIDATE_ANCHORS):
         return False
-    candidate_78_line = re.compile(r"candidate(?:[\t ]|\u00a0)+78", re.IGNORECASE)
-    actual_candidate_lines = [
-        line
-        for line in lines
-        if candidate_78_line.search(line)
-        and line != CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR
-    ]
-    expected_candidate_lines = [
-        CURRENT_CANDIDATE_CONTROL_ANCHOR,
-        CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-        lifecycle_anchor,
-        CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
-        CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
-    ]
-    return Counter(actual_candidate_lines) == Counter(expected_candidate_lines)
+    if any(label in current_phase_text for label in CURRENT_PHASE_FORBIDDEN_DYNAMIC_LABELS):
+        return False
+    if sum(line.startswith("**Active checkpoint:**") for line in lines) != 1:
+        return False
+    return "CANDIDATE_78_GOVERNED_LIFECYCLE" not in current_phase_text
 
 
-def _current_candidate_lifecycle_state(current_phase_text: str) -> str | None:
-    """Return the Candidate 78 state only for exact bytes and coherent whole-document facts."""
-    matched = [
-        (state, anchor)
-        for state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
-        if current_phase_text.count(anchor) == 1
-    ]
-    if len(matched) != 1:
+def _current_phase_state(current_phase_text: str) -> str | None:
+    """Return the active state only for a coherent current-phase document."""
+    if CURRENT_PHASE_SUBSTRING in current_phase_text:
+        if not _current_phase_semantics_are_consistent(current_phase_text):
+            return None
+        return CURRENT_PHASE3D_STATE
+
+    current_phase_bytes = current_phase_text.encode("utf-8")
+    if len(current_phase_bytes) != CURRENT_PHASE_DOCUMENT_BYTES:
         return None
-    state, lifecycle_anchor = matched[0]
-    normalized_phase = current_phase_text.replace(
-        lifecycle_anchor,
-        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
-        1,
+    if hashlib.sha256(current_phase_bytes).hexdigest().upper() != CURRENT_PHASE_DOCUMENT_SHA256:
+        return None
+    if not _current_phase_semantics_are_consistent(current_phase_text):
+        return None
+    return CURRENT_PHASE3D_STATE
+
+
+def _normalize_git_executable(
+    git_executable: Path | None,
+) -> tuple[str, DoctorGitBinding]:
+    """Return one explicit absolute Git binding or the legacy ambient fallback."""
+    if git_executable is None:
+        return "git", DoctorGitBinding.AMBIENT_PATH_UNBOUND
+    if not isinstance(git_executable, Path):
+        raise DoctorError("Doctor Git executable binding must be a pathlib.Path.")
+    raw_path = os.fspath(git_executable)
+    windows_path = PureWindowsPath(raw_path)
+    if (
+        not raw_path
+        or "\x00" in raw_path
+        or "\r" in raw_path
+        or "\n" in raw_path
+        or not windows_path.is_absolute()
+        or windows_path.anchor.startswith("\\\\")
+        or windows_path.name.casefold() != "git.exe"
+    ):
+        raise DoctorError("Doctor Git executable binding must be an absolute local git.exe path.")
+    return raw_path, DoctorGitBinding.EXPLICIT_ABSOLUTE_PATH
+
+
+def _git(
+    root: Path,
+    *arguments: str,
+    git_executable: Path | None = None,
+) -> subprocess.CompletedProcess[str]:
+    executable, _ = _normalize_git_executable(git_executable)
+    check_ignore = (
+        len(arguments) == 5
+        and arguments[:4] == ("check-ignore", "--quiet", "--no-index", "--")
+        and bool(arguments[4])
     )
-    normalized_bytes = normalized_phase.encode("utf-8")
-    if len(normalized_bytes) != CURRENT_PHASE_TEMPLATE_BYTES:
-        return None
-    if hashlib.sha256(normalized_bytes).hexdigest().upper() != CURRENT_PHASE_TEMPLATE_SHA256:
-        return None
-    if not _current_candidate_semantics_are_consistent(current_phase_text, lifecycle_anchor):
-        return None
-    return state
-
-
-def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    if arguments not in DOCTOR_EXACT_READ_ONLY_GIT_ARGUMENTS and not check_ignore:
+        raise DoctorError("Doctor Git command is not in the closed read-only inventory.")
+    if any("\x00" in argument or "\r" in argument or "\n" in argument for argument in arguments):
+        raise DoctorError("Doctor Git arguments must be single-line, null-free strings.")
     try:
         return subprocess.run(
-            ["git", *arguments],
+            [executable, *arguments],
             cwd=root,
             check=False,
             capture_output=True,
@@ -1018,13 +1328,37 @@ def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         raise DoctorError("Git could not be invoked for a read-only doctor check.") from exc
 
 
-def _git_output(root: Path, *arguments: str) -> tuple[bool, str]:
-    completed = _git(root, *arguments)
+def _git_output(
+    root: Path,
+    *arguments: str,
+    git_executable: Path | None = None,
+) -> tuple[bool, str]:
+    completed = _git(root, *arguments, git_executable=git_executable)
     return completed.returncode == 0, completed.stdout.strip()
 
 
 def _is_root_reparse(root: Path) -> bool:
     return is_reparse_stat(os.lstat(root))
+
+
+def _direct_entry_is_absent(path: Path) -> bool:
+    """Check direct-path absence without following a final reparse entry."""
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def _direct_entry_is_nonreparse_directory(path: Path) -> bool:
+    """Require one direct directory entry without following a final reparse entry."""
+    try:
+        details = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(details.st_mode) and not is_reparse_stat(details)
 
 
 DEFAULT_RAW_PATH: Final[Path] = Path("data/raw/yahoo")
@@ -1079,18 +1413,32 @@ def _manifest_lock_hash(root: Path) -> str:
     return match.group(1).upper()
 
 
-def _governed_file_failures(root: Path) -> tuple[str, ...]:
+def _governed_file_failures(
+    root: Path,
+    *,
+    access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
+) -> tuple[str, ...]:
     """Return governed inputs that cannot cross the centralized safe-read boundary."""
     failures: list[str] = []
-    for relative in GOVERNED_DOCTOR_FILES:
+    governed_files = (
+        tuple(
+            relative
+            for relative in GOVERNED_DOCTOR_FILES
+            if relative != "config/sources/yfinance.v1.yaml"
+        )
+        if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
+        else GOVERNED_DOCTOR_FILES
+    )
+    for relative in governed_files:
         try:
             safe_read_bytes(root / relative, root)
         except GovernedFileError:
             failures.append(relative)
-    try:
-        safe_read_bytes(root / ".env", root, required=False)
-    except GovernedFileError:
-        failures.append(".env")
+    if access_mode is DoctorAccessMode.FULL:
+        try:
+            safe_read_bytes(root / ".env", root, required=False)
+        except GovernedFileError:
+            failures.append(".env")
     return tuple(failures)
 
 
@@ -1114,7 +1462,7 @@ def scan_project_tree(
 
     try:
         protected_exclusions = (
-            ("data/raw", "data/private")
+            OFFLINE_PROTECTED_DIRECTORY_PATHS
             if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
             else ()
         )
@@ -1217,6 +1565,37 @@ def _build_project_scope_checks(
             "full data-scope verification was not performed.",
         )
     )
+    warehouse_checks = (
+        (
+            DoctorCheck(
+                "warehouse.file",
+                CheckStatus.INFO,
+                "The governed warehouse was deliberately not opened in offline "
+                "no-protected-data mode.",
+            ),
+            DoctorCheck(
+                "warehouse.migrations",
+                CheckStatus.INFO,
+                "Warehouse migration history was deliberately not opened in offline "
+                "no-protected-data mode.",
+            ),
+        )
+        if not complete_data_scope
+        else (
+            _result(
+                "warehouse.file",
+                warehouse is not None,
+                "The governed project-local DuckDB warehouse is a unique regular file.",
+                f"The governed warehouse could not be opened safely: {warehouse_failure}",
+            ),
+            _result(
+                "warehouse.migrations",
+                warehouse is not None and warehouse.is_current,
+                "Warehouse migration history is checksum-valid and current.",
+                "Warehouse migration history is unavailable, invalid, or not current.",
+            ),
+        )
+    )
     return (
         _result(
             "root.runtime_reparse",
@@ -1230,18 +1609,7 @@ def _build_project_scope_checks(
             "Project scan completed without an inspection error.",
             f"Project scan failed closed with {len(project_scan.errors)} error or errors.",
         ),
-        _result(
-            "warehouse.file",
-            warehouse is not None,
-            "The governed project-local DuckDB warehouse is a unique regular file.",
-            f"The governed warehouse could not be opened safely: {warehouse_failure}",
-        ),
-        _result(
-            "warehouse.migrations",
-            warehouse is not None and warehouse.is_current,
-            "Warehouse migration history is checksum-valid and current.",
-            "Warehouse migration history is unavailable, invalid, or not current.",
-        ),
+        *warehouse_checks,
         data_scope_check,
     )
 
@@ -1258,7 +1626,7 @@ def _collect_project_scope_checks(
     """Retain project-tree provenance through warehouse and data-scope evaluation."""
     try:
         protected_exclusions = (
-            ("data/raw", "data/private")
+            OFFLINE_PROTECTED_DIRECTORY_PATHS
             if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
             else ()
         )
@@ -1273,25 +1641,31 @@ def _collect_project_scope_checks(
                 initial_scan,
                 _project_scan_from_entries(entries),
             )
-            try:
-                warehouse = read_database_status(intended_database, root)
-            except MrieError as exc:
+            if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
                 warehouse = None
-                warehouse_failure = str(exc)
+                warehouse_failure = "deliberately not opened"
+                authorized_artifacts: frozenset[str] = frozenset()
             else:
-                warehouse_failure = ""
-            checks = _build_project_scope_checks(
-                project_scan,
-                warehouse,
-                warehouse_failure,
-                intended_database,
-                _authorized_manifested_artifacts(
+                try:
+                    warehouse = read_database_status(intended_database, root)
+                except MrieError as exc:
+                    warehouse = None
+                    warehouse_failure = str(exc)
+                else:
+                    warehouse_failure = ""
+                authorized_artifacts = _authorized_manifested_artifacts(
                     root,
                     (
                         (root / silver_root, SNAPSHOT_MANIFEST_NAME),
                         (root / gold_root, GOLD_MANIFEST_NAME),
                     ),
-                ),
+                )
+            checks = _build_project_scope_checks(
+                project_scan,
+                warehouse,
+                warehouse_failure,
+                intended_database,
+                authorized_artifacts,
                 complete_data_scope=access_mode is DoctorAccessMode.FULL,
             )
     except (GovernedFileError, OSError) as exc:
@@ -1329,7 +1703,12 @@ def _scan_import_tree_for_reparse(
     return tuple(sorted(reparse_entries)), tuple(sorted(errors))
 
 
-def _assess_python_environment(root: Path) -> tuple[bool, bool, str | None]:
+def _assess_python_environment(
+    root: Path,
+    *,
+    inspect_provider_metadata: bool = True,
+    excluded_relative_directory_paths: tuple[str, ...] = (),
+) -> tuple[bool, bool, str | None]:
     """Bind import-path safety and package metadata to one retained venv snapshot."""
     expected_venv = root / ".venv"
     python_inside = os.path.commonpath(
@@ -1341,39 +1720,62 @@ def _assess_python_environment(root: Path) -> tuple[bool, bool, str | None]:
     if not python_inside:
         return False, False, None
 
+    excluded_paths = tuple(
+        os.path.normcase(os.path.abspath(root / relative))
+        for relative in excluded_relative_directory_paths
+    )
+
     try:
         inspect_existing_components(Path(sys.executable), root)
         for raw_path in sys.path:
             candidate = Path(os.path.abspath(raw_path or root))
             if is_path_within(candidate, root):
+                normalized_candidate = os.path.normcase(os.path.abspath(candidate))
+                if any(
+                    normalized_candidate == excluded
+                    or normalized_candidate.startswith(excluded + os.sep)
+                    for excluded in excluded_paths
+                ):
+                    return True, False, None
                 inspect_existing_components(candidate, root)
 
         client_version: str | None = None
-        with hold_governed_directory_inventory(
-            expected_venv,
-            root,
-            recursive=True,
-        ) as entries:
-            if any(is_reparse_stat(entry.stat_result) for entry in entries):
-                return True, False, None
-            try:
-                client_version = installed_yfinance_version(root)
-            except (
-                MrieError,
-                OSError,
-                UnicodeError,
-                ValueError,
-                AttributeError,
-                TypeError,
-            ):
-                client_version = None
+        if inspect_provider_metadata:
+            with hold_governed_directory_inventory(
+                expected_venv,
+                root,
+                recursive=True,
+            ) as entries:
+                if any(is_reparse_stat(entry.stat_result) for entry in entries):
+                    return True, False, None
+                from mrie.sources.adapter import installed_yfinance_version
+
+                try:
+                    client_version = installed_yfinance_version(root)
+                except (
+                    MrieError,
+                    OSError,
+                    UnicodeError,
+                    ValueError,
+                    AttributeError,
+                    TypeError,
+                ):
+                    client_version = None
     except (GovernedFileError, PathContainmentError, OSError):
         return True, False, None
     return True, True, client_version
 
 
-def _ignored(root: Path, probe: str) -> bool:
-    completed = _git(root, "check-ignore", "--quiet", "--no-index", "--", probe)
+def _ignored(root: Path, probe: str, *, git_executable: Path | None = None) -> bool:
+    completed = _git(
+        root,
+        "check-ignore",
+        "--quiet",
+        "--no-index",
+        "--",
+        probe,
+        git_executable=git_executable,
+    )
     return completed.returncode == 0
 
 
@@ -1405,10 +1807,12 @@ def collect_checks(
     root: Path = AUTHORIZED_ROOT,
     *,
     access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
+    git_executable: Path | None = None,
 ) -> tuple[DoctorCheck, ...]:
     """Collect the governed read-only checks in their stable order."""
     if not isinstance(access_mode, DoctorAccessMode):
         raise DoctorError("Doctor access mode is invalid.")
+    _normalize_git_executable(git_executable)
     checks: list[DoctorCheck] = []
     try:
         root_stat = os.lstat(root)
@@ -1440,16 +1844,30 @@ def collect_checks(
             marker_explanation,
         )
     )
-    governed_failures = _governed_file_failures(root)
+    governed_failures = _governed_file_failures(root, access_mode=access_mode)
     governed_failure_text = ", ".join(governed_failures)
-    checks.append(
-        _result(
-            "files.governed_safe",
-            not governed_failures,
-            "Every governed runtime and doctor input passed safe-read inspection.",
-            f"Governed safe-read inspection failed for: {governed_failure_text}",
+    if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
+        checks.append(
+            DoctorCheck(
+                "files.governed_safe",
+                CheckStatus.INFO if not governed_failures else CheckStatus.FAIL,
+                (
+                    "Permitted control inputs passed safe-read inspection; the optional local "
+                    ".env and governed provider mapping were deliberately not evaluated."
+                    if not governed_failures
+                    else f"Governed safe-read inspection failed for: {governed_failure_text}"
+                ),
+            )
         )
-    )
+    else:
+        checks.append(
+            _result(
+                "files.governed_safe",
+                not governed_failures,
+                "Every governed runtime and doctor input passed safe-read inspection.",
+                f"Governed safe-read inspection failed for: {governed_failure_text}",
+            )
+        )
     checks.append(
         _result(
             "root.reparse",
@@ -1459,7 +1877,15 @@ def collect_checks(
         )
     )
 
-    python_inside, python_paths_safe, client_version = _assess_python_environment(root)
+    python_inside, python_paths_safe, client_version = _assess_python_environment(
+        root,
+        inspect_provider_metadata=access_mode is DoctorAccessMode.FULL,
+        excluded_relative_directory_paths=(
+            OFFLINE_PROTECTED_DIRECTORY_PATHS
+            if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
+            else ()
+        ),
+    )
     checks.append(
         _result(
             "python.executable",
@@ -1477,7 +1903,9 @@ def collect_checks(
         )
     )
 
-    git_root_ok, git_root = _git_output(root, "rev-parse", "--show-toplevel")
+    git_root_ok, git_root = _git_output(
+        root, "rev-parse", "--show-toplevel", git_executable=git_executable
+    )
     checks.append(
         _result(
             "git.root",
@@ -1487,7 +1915,7 @@ def collect_checks(
             "Git root does not match the MRIE root.",
         )
     )
-    branch_ok, branch = _git_output(root, "branch", "--show-current")
+    branch_ok, branch = _git_output(root, "branch", "--show-current", git_executable=git_executable)
     checks.append(
         _result(
             "git.branch",
@@ -1496,16 +1924,16 @@ def collect_checks(
             f"Branch is {branch!r}.",
         )
     )
-    remote_ok, remotes = _git_output(root, "remote")
+    remote_ok, remotes = _git_output(root, "remote", git_executable=git_executable)
     checks.append(
         _result(
             "git.remote", remote_ok and not remotes, "No Git remote exists.", "A Git remote exists."
         )
     )
 
-    stage_ok, staged = _git_output(root, "ls-files", "--stage")
+    stage_ok, staged = _git_output(root, "ls-files", "--stage", git_executable=git_executable)
     no_gitlink = stage_ok and not any(line.startswith("160000 ") for line in staged.splitlines())
-    no_gitlink = no_gitlink and not (root / ".gitmodules").exists()
+    no_gitlink = no_gitlink and _direct_entry_is_absent(root / ".gitmodules")
     checks.append(
         _result(
             "git.gitlink",
@@ -1515,7 +1943,9 @@ def collect_checks(
         )
     )
 
-    worktree_ok, worktrees = _git_output(root, "worktree", "list", "--porcelain")
+    worktree_ok, worktrees = _git_output(
+        root, "worktree", "list", "--porcelain", git_executable=git_executable
+    )
     worktree_paths = [line[9:] for line in worktrees.splitlines() if line.startswith("worktree ")]
     one_worktree = (
         worktree_ok
@@ -1531,17 +1961,29 @@ def collect_checks(
         )
     )
 
-    status_ok, status = _git_output(root, "status", "--porcelain=v1")
-    status_message = (
-        "Working tree is clean." if not status else "Working tree has development changes."
-    )
-    checks.append(
-        DoctorCheck(
-            "git.status",
-            CheckStatus.INFO if status_ok else CheckStatus.FAIL,
-            status_message if status_ok else "Git status could not be read.",
+    if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
+        checks.append(
+            DoctorCheck(
+                "git.status",
+                CheckStatus.INFO,
+                "Whole-worktree Git status was deliberately not invoked because it may inspect "
+                "tracked entries beneath protected directories.",
+            )
         )
-    )
+    else:
+        status_ok, status = _git_output(
+            root, "status", "--porcelain=v1", git_executable=git_executable
+        )
+        status_message = (
+            "Working tree is clean." if not status else "Working tree has development changes."
+        )
+        checks.append(
+            DoctorCheck(
+                "git.status",
+                CheckStatus.INFO if status_ok else CheckStatus.FAIL,
+                status_message if status_ok else "Git status could not be read.",
+            )
+        )
 
     checks.append(
         _result(
@@ -1575,105 +2017,155 @@ def collect_checks(
         )
     )
 
-    try:
-        settings = load_settings(
-            root=root,
-            inspect_source_storage=access_mode is DoctorAccessMode.FULL,
-        )
-    except MrieError as exc:
+    settings: Settings | None
+    if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
         settings = None
-        checks.append(DoctorCheck("config.valid", CheckStatus.FAIL, str(exc)))
+        try:
+            base_configuration = safe_read_text(root / "config/base.yaml", root)
+        except GovernedFileError as exc:
+            network_default_off = False
+            checks.append(DoctorCheck("config.valid", CheckStatus.FAIL, str(exc)))
+        else:
+            network_default_off = bool(
+                re.search(
+                    r"(?m)^\s*network_enabled:\s*false\s*(?:#.*)?$",
+                    base_configuration,
+                )
+            )
+            checks.append(
+                DoctorCheck(
+                    "config.valid",
+                    CheckStatus.INFO,
+                    "Governed base-configuration bytes were safe-read; the optional local .env, "
+                    "provider mapping, and full settings resolution were deliberately skipped "
+                    "to avoid secrets, provider, or protected-path inspection.",
+                )
+            )
     else:
-        checks.append(
-            DoctorCheck("config.valid", CheckStatus.PASS, "Configuration loads and validates.")
-        )
+        try:
+            settings = load_settings(root=root)
+        except MrieError as exc:
+            settings = None
+            network_default_off = False
+            checks.append(DoctorCheck("config.valid", CheckStatus.FAIL, str(exc)))
+        else:
+            network_default_off = settings.source.network_enabled is False
+            checks.append(
+                DoctorCheck("config.valid", CheckStatus.PASS, "Configuration loads and validates.")
+            )
 
     checks.append(
         _result(
             "source.network_default_off",
-            settings is not None and settings.source.network_enabled is False,
+            network_default_off,
             "Committed source configuration remains network-disabled by default.",
             "Committed source configuration does not fail closed on network access.",
         )
     )
 
     source_mapping: YFinanceMapping | None
-    try:
-        source_mapping = load_yfinance_mapping(root)
-    except MrieError:
+    if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
         source_mapping = None
         checks.append(
             DoctorCheck(
                 "source.mapping",
-                CheckStatus.FAIL,
-                "The governed yfinance source mapping is missing, unsafe, or invalid.",
+                CheckStatus.INFO,
+                "The provider mapping was deliberately not opened in offline "
+                "no-protected-data mode.",
+            )
+        )
+        checks.append(
+            DoctorCheck(
+                "source.client_version",
+                CheckStatus.INFO,
+                "Provider-client metadata was deliberately not inspected in offline "
+                "no-protected-data mode.",
             )
         )
     else:
+        try:
+            source_mapping = load_yfinance_mapping(root)
+        except MrieError:
+            source_mapping = None
+            checks.append(
+                DoctorCheck(
+                    "source.mapping",
+                    CheckStatus.FAIL,
+                    "The governed yfinance source mapping is missing, unsafe, or invalid.",
+                )
+            )
+        else:
+            checks.append(
+                DoctorCheck(
+                    "source.mapping",
+                    CheckStatus.PASS,
+                    "The governed yfinance source mapping is valid.",
+                )
+            )
+
+        client_compatible = source_mapping is not None and client_version is not None
         checks.append(
-            DoctorCheck(
-                "source.mapping",
-                CheckStatus.PASS,
-                "The governed yfinance source mapping is valid.",
+            _result(
+                "source.client_version",
+                client_compatible,
+                f"Installed yfinance {client_version} is compatible with the governed mapping.",
+                "Installed yfinance is missing or incompatible with the governed mapping.",
             )
         )
 
-    client_compatible = source_mapping is not None and client_version is not None
-    checks.append(
-        _result(
-            "source.client_version",
-            client_compatible,
-            f"Installed yfinance {client_version} is compatible with the governed mapping.",
-            "Installed yfinance is missing or incompatible with the governed mapping.",
+    if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
+        checks.append(
+            DoctorCheck(
+                "config.paths",
+                CheckStatus.INFO,
+                "Configured path resolution was deliberately skipped in offline "
+                "no-protected-data mode.",
+            )
         )
-    )
-
-    configured_paths: list[tuple[Path, bool]] = (
-        []
-        if settings is None
-        else [
-            *(
-                (
-                    path,
-                    access_mode is DoctorAccessMode.FULL or name != "raw",
-                )
-                for name, path in settings.paths.model_dump().items()
-            ),
-            (settings.logging.jsonl_path, True),
-            (settings.source.raw_path, access_mode is DoctorAccessMode.FULL),
-            (settings.source.cache_path, access_mode is DoctorAccessMode.FULL),
-        ]
-    )
-    paths_inside = settings is not None
-    paths_reparse_safe = settings is not None
-    for configured_path, inspect_components in configured_paths:
-        try:
-            if inspect_components:
-                resolve_project_path(configured_path, root)
-                inspect_existing_components(configured_path, root)
-            else:
-                resolve_project_path_lexically(configured_path, root)
-        except MrieError:
-            paths_inside = False
-            paths_reparse_safe = False
-    checks.append(
-        _result(
-            "config.paths",
-            paths_inside,
-            "All configured paths are inside MRIE.",
-            "A configured path escapes MRIE.",
-        )
-    )
-    if paths_reparse_safe and access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
         checks.append(
             DoctorCheck(
                 "config.reparse",
                 CheckStatus.INFO,
-                "Protected source-storage leaves were deliberately not inspected; other "
-                "configured paths contain no observed reparse escape.",
+                "Configured data-bearing and artifact-storage paths were deliberately not "
+                "inspected in offline no-protected-data mode.",
+            )
+        )
+        checks.append(
+            DoctorCheck(
+                "config.database",
+                CheckStatus.INFO,
+                "The configured warehouse path was deliberately not resolved or inspected in "
+                "offline no-protected-data mode.",
             )
         )
     else:
+        configured_paths: list[Path] = (
+            []
+            if settings is None
+            else [
+                *settings.paths.model_dump().values(),
+                settings.logging.jsonl_path,
+                settings.source.raw_path,
+                settings.source.cache_path,
+            ]
+        )
+        paths_inside = settings is not None
+        paths_reparse_safe = settings is not None
+        for configured_path in configured_paths:
+            try:
+                resolve_project_path(configured_path, root)
+                inspect_existing_components(configured_path, root)
+            except MrieError:
+                paths_inside = False
+                paths_reparse_safe = False
+        checks.append(
+            _result(
+                "config.paths",
+                paths_inside,
+                "All configured paths are inside MRIE.",
+                "A configured path escapes MRIE.",
+            )
+        )
         checks.append(
             _result(
                 "config.reparse",
@@ -1682,24 +2174,24 @@ def collect_checks(
                 "A governed path contains a reparse escape.",
             )
         )
-    intended_database = root / "data/warehouse/mrie.duckdb"
-    configured_database = None if settings is None else settings.paths.database
-    database_configured_exactly = configured_database is not None and os.path.normcase(
-        os.path.abspath(configured_database)
-    ) == os.path.normcase(os.path.abspath(intended_database))
-    checks.append(
-        _result(
-            "config.database",
-            database_configured_exactly,
-            "Configured database is exactly the governed warehouse path.",
-            "Configured database is not the governed warehouse path.",
+        configured_database = None if settings is None else settings.paths.database
+        database_configured_exactly = configured_database is not None and os.path.normcase(
+            os.path.abspath(configured_database)
+        ) == os.path.normcase(os.path.abspath(root / "data/warehouse/mrie.duckdb"))
+        checks.append(
+            _result(
+                "config.database",
+                database_configured_exactly,
+                "Configured database is exactly the governed warehouse path.",
+                "Configured database is not the governed warehouse path.",
+            )
         )
-    )
+    intended_database = root / "data/warehouse/mrie.duckdb"
 
     checks.append(
         _result(
             "ignore.env",
-            _ignored(root, ".env"),
+            _ignored(root, ".env", git_executable=git_executable),
             ".env is ignored by Git.",
             ".env is not ignored by Git.",
         )
@@ -1707,31 +2199,41 @@ def collect_checks(
     checks.append(
         _result(
             "ignore.venv",
-            _ignored(root, ".venv/probe"),
+            _ignored(root, ".venv/probe", git_executable=git_executable),
             ".venv is ignored by Git.",
             ".venv is not ignored by Git.",
         )
     )
-    artifact_ignores = all(
-        _ignored(root, probe)
-        for probe in (
-            "data/warehouse/probe.duckdb",
-            "data/warehouse/probe.duckdb.wal",
-            "data/raw/probe.parquet",
-            "data/raw/probe.arrow",
-            "data/raw/probe.feather",
-            "data/raw/yahoo/probe.json",
-            "data/cache/yfinance/probe.sqlite",
+    if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA:
+        checks.append(
+            DoctorCheck(
+                "ignore.data",
+                CheckStatus.INFO,
+                "Protected data paths were not passed to Git or inspected in offline "
+                "no-protected-data mode; artifact ignore verification was not performed.",
+            )
         )
-    )
-    checks.append(
-        _result(
-            "ignore.data",
-            artifact_ignores,
-            "Database, acquired-data, and client-cache artifacts are ignored.",
-            "A governed data artifact is not ignored.",
+    else:
+        artifact_ignores = all(
+            _ignored(root, probe, git_executable=git_executable)
+            for probe in (
+                "data/warehouse/probe.duckdb",
+                "data/warehouse/probe.duckdb.wal",
+                "data/raw/probe.parquet",
+                "data/raw/probe.arrow",
+                "data/raw/probe.feather",
+                "data/raw/yahoo/probe.json",
+                "data/cache/yfinance/probe.sqlite",
+            )
         )
-    )
+        checks.append(
+            _result(
+                "ignore.data",
+                artifact_ignores,
+                "Database, acquired-data, and client-cache artifacts are ignored.",
+                "A governed data artifact is not ignored.",
+            )
+        )
 
     checks.extend(
         _collect_project_scope_checks(
@@ -1754,26 +2256,44 @@ def collect_checks(
             )
         )
     required_directories = (
-        "config",
-        "data",
-        "docs",
-        "logs",
-        "models",
-        "reports",
-        "scripts",
-        "src",
-        "tasks",
-        "tests",
-    )
-    missing_directories = [name for name in required_directories if not (root / name).is_dir()]
-    checks.append(
-        _result(
-            "directories.required",
-            not missing_directories,
-            "Required directories exist.",
-            f"Missing directories: {', '.join(missing_directories)}",
+        ("config", "docs", "scripts", "src", "tasks", "tests")
+        if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA
+        else (
+            "config",
+            "data",
+            "docs",
+            "logs",
+            "models",
+            "reports",
+            "scripts",
+            "src",
+            "tasks",
+            "tests",
         )
     )
+    missing_directories = [
+        name
+        for name in required_directories
+        if not _direct_entry_is_nonreparse_directory(root / name)
+    ]
+    if access_mode is DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA and not missing_directories:
+        checks.append(
+            DoctorCheck(
+                "directories.required",
+                CheckStatus.INFO,
+                "Required control-code directories exist; protected data-bearing and artifact "
+                "directories were deliberately not inspected.",
+            )
+        )
+    else:
+        checks.append(
+            _result(
+                "directories.required",
+                not missing_directories,
+                "Required directories exist.",
+                f"Missing directories: {', '.join(missing_directories)}",
+            )
+        )
     try:
         examples_safe = not _contains_obvious_secret(root)
         examples_failure = "An obvious secret value appears in approved configuration."
@@ -1791,33 +2311,16 @@ def collect_checks(
 
     try:
         current_phase_text = safe_read_text(root / "docs/CURRENT_PHASE.md", root)
-        candidate_lifecycle_state = _current_candidate_lifecycle_state(current_phase_text)
-        phase_current = candidate_lifecycle_state is not None
+        current_phase_state = _current_phase_state(current_phase_text)
+        phase_current = current_phase_state is not None
         phase_failure = (
-            "CURRENT_PHASE.md does not match the exact Candidate 78 whole-document lifecycle-"
-            "normalized template with fixed Candidate 77 and Candidate 76 execution-outcome anchors, "
-            "Candidate 75 rejection, "
-            "Candidate 74 execution-outcome, Candidate 73, "
-            "Candidate 72, and Candidate 71 rejections, Candidate "
-            "70, Candidate 69, "
-            "Candidate 68, Candidate "
-            "67, Candidate 66, Candidate 65, and Candidate 64 execution-outcome anchors, Candidate "
-            "63 rejection, "
-            "Candidate 62 "
-            "execution-outcome, Candidate 61 rejection, Candidate 60 and Candidate 59 execution-"
-            "outcomes, Candidate 58 rejection, Candidate 57, Candidate 56, and Candidate 55 "
-            "execution-outcome anchors, Candidate 54 rejection, Candidate 53 execution-outcome, "
-            "fixed Candidate 52, Candidate 51, and Candidate 50 rejections, Candidate 49 and "
-            "Candidate 48 outcomes, Candidate 47, Candidate 46, Candidate 45, Candidate 44, and "
-            "Candidate 42 rejection anchors, fixed Candidate 43 and Candidate 41 execution-outcome "
-            "anchors, the fixed Candidate 42 freeze-preparation date, exactly one coherent pending-"
-            "review, accepted, separately-authorized, execution-failed, execution-succeeded-pending-"
-            "review, execution-succeeded-review-rejected, or execution-succeeded-review-accepted "
-            "state, and no obsolete dynamic review, execution, or status-date labels."
+            "CURRENT_PHASE.md does not identify one coherent MARKET_ROTATION_MVP_ACTIVE "
+            "header, the parked legacy Phase 3 track, the no-additional-acceptance rule, "
+            "and the retained historical phase body in the required order."
         )
     except GovernedFileError:
         phase_current = False
-        candidate_lifecycle_state = None
+        current_phase_state = None
         phase_failure = "CURRENT_PHASE.md could not be read safely."
     checks.append(
         _result(
@@ -1825,13 +2328,13 @@ def collect_checks(
             phase_current,
             (
                 f"CURRENT_PHASE.md identifies {CURRENT_PHASE_SUBSTRING}; "
-                f"candidate status: {CURRENT_CANDIDATE_STATUS}; "
-                f"lifecycle state: {candidate_lifecycle_state}."
+                f"phase status: {CURRENT_PHASE_STATUS}; "
+                f"lifecycle state: {current_phase_state}."
             ),
             phase_failure,
         )
     )
-    remote_recheck_ok, remote_recheck = _git_output(root, "remote")
+    remote_recheck_ok, remote_recheck = _git_output(root, "remote", git_executable=git_executable)
     checks.append(
         _result(
             "git.remote_confirmed",
@@ -1857,21 +2360,44 @@ def collect_checks(
     return tuple(checks)
 
 
-def build_report(checks: tuple[DoctorCheck, ...]) -> DoctorReport:
+def build_report(
+    checks: tuple[DoctorCheck, ...],
+    *,
+    access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
+    git_executable_binding: DoctorGitBinding = DoctorGitBinding.AMBIENT_PATH_UNBOUND,
+) -> DoctorReport:
     """Summarize checks without changing their evidence."""
+    if not isinstance(access_mode, DoctorAccessMode):
+        raise DoctorError("Doctor access mode is invalid.")
+    if not isinstance(git_executable_binding, DoctorGitBinding):
+        raise DoctorError("Doctor Git executable binding is invalid.")
     counted = Counter(check.status.value for check in checks)
     counts = {status.value: counted[status.value] for status in CheckStatus}
     overall = "FAIL" if counts[CheckStatus.FAIL] else "PASS"
-    return DoctorReport(__version__, CURRENT_CHECKPOINT, overall, counts, checks)
+    return DoctorReport(
+        __version__,
+        CURRENT_CHECKPOINT,
+        access_mode,
+        git_executable_binding,
+        overall,
+        counts,
+        checks,
+    )
 
 
 def run_doctor(
     root: Path = AUTHORIZED_ROOT,
     *,
     access_mode: DoctorAccessMode = DoctorAccessMode.FULL,
+    git_executable: Path | None = None,
 ) -> DoctorReport:
     """Run the read-only diagnostics and return a report."""
-    return build_report(collect_checks(root, access_mode=access_mode))
+    _, git_executable_binding = _normalize_git_executable(git_executable)
+    return build_report(
+        collect_checks(root, access_mode=access_mode, git_executable=git_executable),
+        access_mode=access_mode,
+        git_executable_binding=git_executable_binding,
+    )
 
 
 def render_human(report: DoctorReport) -> str:
@@ -1879,8 +2405,29 @@ def render_human(report: DoctorReport) -> str:
     lines = [
         f"MRIE doctor {report.tool_version}",
         f"Current checkpoint: {report.current_checkpoint}",
-        "",
+        f"Access mode: {report.access_mode.value}",
+        f"Git executable binding: {report.git_executable_binding.value}",
+        f"Runtime evidence eligibility: {report.runtime_evidence_eligibility}",
     ]
+    if report.current_checkpoint == "MARKET_ROTATION_MVP":
+        lines.extend(
+            (
+                "Active product: public-EOD market rotation dashboard.",
+                "Legacy Phase 3 reproduction: parked and not an MVP prerequisite.",
+                "",
+            )
+        )
+    else:
+        lines.extend(
+            (
+                "Trusted-synthetic static assurance:",
+                *(
+                    f"{name}={str(value).lower() if isinstance(value, bool) else value}"
+                    for name, value in TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS
+                ),
+                "",
+            )
+        )
     lines.extend(
         f"[{check.status.value}] {check.identifier}: {check.explanation}" for check in report.checks
     )

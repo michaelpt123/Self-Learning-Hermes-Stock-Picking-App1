@@ -16,65 +16,58 @@ from types import SimpleNamespace
 
 import pytest
 
+import mrie.doctor as doctor_module
 from mrie.doctor import (
-    CURRENT_CANDIDATE_41_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR,
-    CURRENT_CANDIDATE_42_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_43_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_44_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_45_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_46_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_47_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_48_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_49_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_50_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_51_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_52_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_53_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_54_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_55_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_56_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_57_OUTCOME_ANCHOR,
     CURRENT_CANDIDATE_58_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_59_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_60_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_61_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_62_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_63_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_64_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_65_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_66_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_67_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_68_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_69_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_70_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_71_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_72_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_73_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_74_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_75_REJECTION_ANCHOR,
-    CURRENT_CANDIDATE_76_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR,
-    CURRENT_CANDIDATE_77_OUTCOME_ANCHOR,
-    CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-    CURRENT_CANDIDATE_ACTIVE_TOKEN,
-    CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
-    CURRENT_CANDIDATE_CONTROL_ANCHOR,
-    CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS,
-    CURRENT_CANDIDATE_LIFECYCLE_ANCHORS,
-    CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
-    CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
-    CURRENT_CANDIDATE_STATUS,
-    CURRENT_PHASE_TEMPLATE_BYTES,
-    CURRENT_PHASE_TEMPLATE_SHA256,
+    CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR,
+    CURRENT_CANDIDATE_79_LIFECYCLE_ANCHOR,
+    CURRENT_CHECKPOINT,
+    CURRENT_PHASE3D_ASSURANCE_ANCHOR,
+    CURRENT_PHASE3D_AUTHORIZATION_ANCHOR,
+    CURRENT_PHASE3D_DESTINATION_BOUNDARY_ANCHOR,
+    CURRENT_PHASE3D_LIFECYCLE_ANCHOR,
+    CURRENT_PHASE3D_STATE,
+    CURRENT_PHASE_DOCUMENT_BYTES,
+    CURRENT_PHASE_DOCUMENT_SHA256,
+    CURRENT_PHASE_FORBIDDEN_DYNAMIC_LABELS,
+    CURRENT_PHASE_HISTORICAL_CANDIDATE_ANCHORS,
+    CURRENT_PHASE_STATUS,
+    CURRENT_PHASE_SUBSTRING,
+    OFFLINE_PROTECTED_DIRECTORY_PATHS,
+    RULE76_PREDECESSOR_LIFECYCLE_ANCHOR,
+    RULE80_ACCEPTED_LIFECYCLE_ANCHOR,
+    RULE80_ACCEPTED_PHASE_STATUS,
+    RULE80_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+    RULE80_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+    RULE81_ACCEPTED_LIFECYCLE_ANCHOR,
+    RULE81_ACCEPTED_PHASE_STATUS,
+    RULE81_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+    RULE81_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+    TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_BYTES,
+    TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_PATH,
+    TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_SHA256,
+    TRUSTED_SYNTHETIC_ALLOWED_MODE,
+    TRUSTED_SYNTHETIC_ASSURANCE_PROFILE,
+    TRUSTED_SYNTHETIC_DATA_BEARING_PROFILE,
+    TRUSTED_SYNTHETIC_PROCESS_TREE_DISCLOSURES,
+    TRUSTED_SYNTHETIC_REQUIRED_DISCLOSURES,
+    TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS,
+    TRUSTED_SYNTHETIC_STATIC_BLOCKERS,
+    TRUSTED_SYNTHETIC_STATIC_RESULT,
+    TRUSTED_SYNTHETIC_SUCCESS_RESULT,
     CheckStatus,
     DoctorAccessMode,
     DoctorCheck,
+    DoctorGitBinding,
     ProjectScan,
     _configuration_has_external_path,
-    _current_candidate_lifecycle_state,
-    _current_candidate_semantics_are_consistent,
+    _current_phase_semantics_are_consistent,
+    _current_phase_state,
     _manifest_lock_hash,
+    _normalize_git_executable,
     _scan_import_tree_for_reparse,
     build_report,
     collect_checks,
@@ -82,7 +75,7 @@ from mrie.doctor import (
     run_doctor,
     scan_project_tree,
 )
-from mrie.errors import GovernedFileError, ReparsePointError, SourceConfigurationError
+from mrie.errors import DoctorError, GovernedFileError, ReparsePointError, SourceConfigurationError
 from mrie.paths import (
     GovernedDirectoryEntry,
     hold_governed_directory_inventory,
@@ -92,6 +85,13 @@ from mrie.warehouse import migrate_database, read_database_status
 from tests.support import create_governed_root
 
 ROOT = Path(__file__).resolve().parents[1]
+EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS = (
+    "data",
+    "private",
+    "logs",
+    "models",
+    "reports",
+)
 
 
 def _tracked_hashes() -> dict[str, str]:
@@ -125,25 +125,18 @@ def _create_synthetic_doctor_root(root: Path) -> Path:
     mapping_path.parent.mkdir(parents=True)
     mapping_path.write_bytes((ROOT / "config/sources/yfinance.v1.yaml").read_bytes())
     (root / ".env.example").write_text("MRIE_ENVIRONMENT=development\n", encoding="utf-8")
-    for name in ("data", "logs", "models", "reports", "scripts", "src", "tasks", "tests"):
+    for name in (
+        *EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS,
+        "scripts",
+        "src",
+        "tasks",
+        "tests",
+    ):
         (root / name).mkdir(exist_ok=True)
     database = root / "data/warehouse/mrie.duckdb"
     database.parent.mkdir()
     migrate_database(database, root)
     return root
-
-
-def _replace_current_candidate_lifecycle_state(
-    current_phase: str,
-    target_anchor: str,
-) -> str:
-    lifecycle_anchors = {anchor for _state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS}
-    current_anchors = [
-        anchor for anchor in lifecycle_anchors if current_phase.splitlines().count(anchor) == 1
-    ]
-    assert len(current_anchors) == 1
-    assert target_anchor in lifecycle_anchors
-    return current_phase.replace(current_anchors[0], target_anchor, 1)
 
 
 def test_doctor_success_and_json_schema() -> None:
@@ -152,18 +145,40 @@ def test_doctor_success_and_json_schema() -> None:
     assert report.exit_code == 0
     assert len(report.checks) == 36
     assert payload["tool_version"] == "0.1.0a0"
-    assert payload["current_checkpoint"] == (
-        "IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof"
+    assert payload["current_checkpoint"] == CURRENT_CHECKPOINT
+    assert payload["access_mode"] == "OFFLINE_NO_PROTECTED_DATA"
+    assert payload["git_executable_binding"] == "AMBIENT_PATH_UNBOUND"
+    assert payload["runtime_evidence_eligibility"] == (
+        "INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"
     )
     assert payload["overall_status"] == "PASS"
+    assert payload["trusted_synthetic_static_contract"] == dict(
+        TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS
+    )
+    assert payload["trusted_synthetic_static_contract"]["runtime_result"] == (
+        TRUSTED_SYNTHETIC_STATIC_RESULT
+    )
     assert payload["counts"]["FAIL"] == 0
     assert set(payload) == {
         "tool_version",
         "current_checkpoint",
+        "access_mode",
+        "git_executable_binding",
+        "runtime_evidence_eligibility",
         "overall_status",
+        "trusted_synthetic_static_contract",
         "counts",
         "checks",
     }
+    rendered = render_human(report)
+    assert "Access mode: OFFLINE_NO_PROTECTED_DATA" in rendered
+    assert "Git executable binding: AMBIENT_PATH_UNBOUND" in rendered
+    assert (
+        "Runtime evidence eligibility: INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"
+    ) in rendered
+    for name, value in TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS:
+        expected_value = str(value).lower() if isinstance(value, bool) else value
+        assert f"{name}={expected_value}" in rendered
     assert set(payload["checks"][0]) == {"identifier", "status", "explanation"}
     identifiers = {check["identifier"] for check in payload["checks"]}
     assert {
@@ -179,112 +194,154 @@ def test_doctor_success_and_json_schema() -> None:
         "raw.inventory",
     } <= identifiers
     checks = {check["identifier"]: check for check in payload["checks"]}
+    assert checks["source.mapping"]["status"] == "INFO"
+    assert checks["source.client_version"]["status"] == "INFO"
     assert checks["phase.current"]["status"] == "PASS"
-    assert CURRENT_CANDIDATE_STATUS in checks["phase.current"]["explanation"]
+    assert CURRENT_PHASE_STATUS in checks["phase.current"]["explanation"]
+    assert f"lifecycle state: {CURRENT_PHASE3D_STATE}." in checks["phase.current"]["explanation"]
 
 
-def test_doctor_rejects_phase_without_current_candidate_governance_anchors(
+def test_trusted_synthetic_static_contract_is_exact_and_nonsecurity_only() -> None:
+    assert CURRENT_CHECKPOINT == "PHASE_3D_PROJECT_LOCAL_RUNTIME_SUPPLY_DESIGN"
+    assert CURRENT_PHASE_STATUS == (
+        "PROJECT_LOCAL_RUNTIME_SUPPLY_DESIGN_CANDIDATE / "
+        "PENDING_FRESH_INDEPENDENT_REVIEW / DOCUMENTATION_ONLY / STATIC_ONLY / "
+        "RULE81_GATE_STATIC_INTEGRATION_ACCEPTED / RULE81_INDEPENDENT_REVIEW_APPROVED / "
+        "GATE_REPIN_REQUIRED / GATE_UNEXECUTED / "
+        "RUNTIME_INPUT_UNSET / POWERSHELL7_UNAVAILABLE / EXTERNAL_GIT_CLOSURE_UNSET / "
+        "RUNTIME_SUPPLY_INTAKE_UNAUTHORIZED / PROVISIONING_UNAUTHORIZED / "
+        "RULE71_ENTRYPOINT_NOT_EXECUTABLE / RUNTIME_EVIDENCE_NOT_PRODUCED / "
+        "EXECUTION_UNAUTHORIZED / AUTHORIZED_REPRODUCTION_DORMANT / NO_TIER_1_AUTHORITY"
+    )
+    assert RULE81_ACCEPTED_PHASE_STATUS.startswith(
+        "TRUSTED_SYNTHETIC_NO_PROTECTED_DATA_GATE_STATIC_INTEGRATION_ACCEPTED / "
+    )
+    assert RULE80_ACCEPTED_PHASE_STATUS.startswith(
+        "TRUSTED_SYNTHETIC_REHEARSAL_STATIC_INTEGRATION_ACCEPTED / "
+    )
+    assert TRUSTED_SYNTHETIC_ASSURANCE_PROFILE == "TRUSTED_SYNTHETIC_DRIFT_DETECTION_V1"
+    assert TRUSTED_SYNTHETIC_ALLOWED_MODE == "REHEARSAL"
+    assert TRUSTED_SYNTHETIC_SUCCESS_RESULT == "PASS_SYNTHETIC_NONSECURITY"
+    assert TRUSTED_SYNTHETIC_DATA_BEARING_PROFILE == "EXACT_DATA_BEARING_CONTAINMENT_V1"
+    assert OFFLINE_PROTECTED_DIRECTORY_PATHS == EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS
+    assert TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_PATH == (
+        "docs/PHASE_3D_TRUSTED_SYNTHETIC_REHEARSAL_ASSURANCE_REVISION.md"
+    )
+    assert TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_BYTES == 25_715
+    assert TRUSTED_SYNTHETIC_ACCEPTED_DESIGN_SHA256 == (
+        "538CA94350C6ECF1218A990856452DBDF2E5F6CC04DB6C42DCD528CB694E0154"
+    )
+    assert TRUSTED_SYNTHETIC_PROCESS_TREE_DISCLOSURES == (
+        "process_tree_containment=WINDOWS_JOB_OBJECT_ENFORCED",
+        "process_tree_containment=UNPROVABLE",
+    )
+    static_assurance = dict(TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS)
+    assert static_assurance["process_tree_containment"] == "UNPROVABLE"
+    assert static_assurance["runtime_result"] == "RUNTIME_EVIDENCE_NOT_PRODUCED"
+    assert (
+        tuple(
+            f"{name}={str(value).lower() if isinstance(value, bool) else value}"
+            for name, value in TRUSTED_SYNTHETIC_STATIC_ASSURANCE_FIELDS
+            if name not in {"process_tree_containment", "runtime_result"}
+        )
+        == TRUSTED_SYNTHETIC_REQUIRED_DISCLOSURES
+    )
+    assert all(
+        f"`{disclosure}`" in CURRENT_PHASE3D_ASSURANCE_ANCHOR
+        for disclosure in TRUSTED_SYNTHETIC_REQUIRED_DISCLOSURES
+    )
+    assert all(blocker in CURRENT_PHASE_STATUS for blocker in TRUSTED_SYNTHETIC_STATIC_BLOCKERS)
+    assert "process_tree_containment=WINDOWS_JOB_OBJECT_ENFORCED" not in CURRENT_PHASE_STATUS
+    assert "complete Rule 74 provider requirement" in CURRENT_PHASE3D_ASSURANCE_ANCHOR
+
+
+def test_doctor_rejects_phase_without_current_phase3d_governance_anchors(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     (root / "docs/CURRENT_PHASE.md").write_text(
-        "**Active checkpoint:** "
-        "`IR-S1 — Safe Rehearsal Boundary Offline Design and Synthetic Proof`.\n",
+        "**Active checkpoint:** `PHASE_3D_PROJECT_LOCAL_RUNTIME_SUPPLY_DESIGN`.\n",
         encoding="utf-8",
     )
 
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 78" in checks["phase.current"].explanation
-    assert (
-        "Candidate 77 and Candidate 76 execution-outcome"
-        in checks["phase.current"].explanation
+    assert "Phase 3D project-local runtime-supply design" in (checks["phase.current"].explanation)
+    assert "Rule 82 authorization" in checks["phase.current"].explanation
+    assert "accepted Rule 81 lifecycle, authorization, and acceptance" in (
+        checks["phase.current"].explanation
     )
-    assert "Candidate 76 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 75 rejection" in checks["phase.current"].explanation
-    assert "Candidate 74 execution-outcome" in checks["phase.current"].explanation
-    assert (
-        "Candidate 73, Candidate 72, and Candidate 71 rejections"
-        in checks["phase.current"].explanation
+    assert "accepted Rule 80 lifecycle and acceptance" in checks["phase.current"].explanation
+    assert "Rule 79 acceptance" in checks["phase.current"].explanation
+    assert "Candidate 79 rejection" in checks["phase.current"].explanation
+    assert "Candidate 78 retirement" in checks["phase.current"].explanation
+    assert "Candidate 78-and-earlier historical evidence anchors" in (
+        checks["phase.current"].explanation
     )
-    assert (
-        "Candidate 70, Candidate 69, Candidate 68, Candidate 67, Candidate 66, Candidate 65, and Candidate 64 "
-        "execution-outcome"
-    ) in (checks["phase.current"].explanation)
-    assert "Candidate 63 rejection" in checks["phase.current"].explanation
-    assert "Candidate 62 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 61 rejection" in checks["phase.current"].explanation
-    assert "Candidate 60" in checks["phase.current"].explanation
-    assert "Candidate 59 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 58 rejection" in checks["phase.current"].explanation
-    assert "Candidate 57" in checks["phase.current"].explanation
-    assert "Candidate 56 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 55 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 54 rejection" in checks["phase.current"].explanation
-    assert "Candidate 53 execution-outcome" in checks["phase.current"].explanation
 
 
-def test_doctor_current_candidate_template_matches_committed_current_phase() -> None:
-    current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_CONTROL_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_ACTIVE_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_73_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_72_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_71_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_70_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_69_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_68_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_67_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_66_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_65_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_64_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_63_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_62_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_43_OUTCOME_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_42_REJECTION_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR) == 1
-    assert current_phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
-    assert all(label not in current_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS)
-    assert current_phase.count(CURRENT_CANDIDATE_ACTIVE_TOKEN) == 1
-    lifecycle_state = _current_candidate_lifecycle_state(current_phase)
-    assert lifecycle_state is not None
-    lifecycle_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
-    normalized_bytes = current_phase.replace(
-        lifecycle_anchor,
-        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
-        1,
-    ).encode("utf-8")
-    assert len(normalized_bytes) == CURRENT_PHASE_TEMPLATE_BYTES
-    assert hashlib.sha256(normalized_bytes).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
+def test_doctor_phase3d_template_matches_committed_current_phase() -> None:
+    current_phase_bytes = (ROOT / "docs/CURRENT_PHASE.md").read_bytes()
+    current_phase = current_phase_bytes.decode("utf-8")
+    lines = current_phase.splitlines()
+
+    for anchor in (
+        CURRENT_PHASE_SUBSTRING,
+        RULE76_PREDECESSOR_LIFECYCLE_ANCHOR,
+        CURRENT_PHASE3D_LIFECYCLE_ANCHOR,
+        RULE81_ACCEPTED_LIFECYCLE_ANCHOR,
+        RULE80_ACCEPTED_LIFECYCLE_ANCHOR,
+        CURRENT_PHASE3D_ASSURANCE_ANCHOR,
+        RULE80_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+        RULE80_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+        RULE81_STATIC_INTEGRATION_AUTHORIZATION_ANCHOR,
+        RULE81_STATIC_INTEGRATION_ACCEPTANCE_ANCHOR,
+        CURRENT_PHASE3D_AUTHORIZATION_ANCHOR,
+        CURRENT_PHASE3D_DESTINATION_BOUNDARY_ANCHOR,
+        CURRENT_CANDIDATE_79_LIFECYCLE_ANCHOR,
+        CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR,
+        *CURRENT_PHASE_HISTORICAL_CANDIDATE_ANCHORS,
+    ):
+        assert lines.count(anchor) == 1
+    assert all(label not in current_phase for label in CURRENT_PHASE_FORBIDDEN_DYNAMIC_LABELS)
+    assert current_phase.count("CANDIDATE_78_GOVERNED_LIFECYCLE") == 0
+    assert sum(line.startswith("**Active checkpoint:**") for line in lines) == 1
+    assert _current_phase_semantics_are_consistent(current_phase)
+    assert _current_phase_state(current_phase) == CURRENT_PHASE3D_STATE
+    assert CURRENT_PHASE_DOCUMENT_BYTES == 358_856
+    assert CURRENT_PHASE_DOCUMENT_SHA256 == (
+        "4379083A94915D7EC02B387DA10A71EB4FE303B92E06674ACF1C715AB03E1812"
+    )
+    assert CURRENT_PHASE_DOCUMENT_BYTES != 352_058
+    assert CURRENT_PHASE_DOCUMENT_SHA256 != (
+        "E85604F6112EB0675536CC97C6C7C5BC5E397743A466DEDD458029702BD3BD01"
+    )
+    assert CURRENT_PHASE_DOCUMENT_BYTES != 350_791
+    assert CURRENT_PHASE_DOCUMENT_SHA256 != (
+        "61CEEE0532E5A5DAC09B850509F8F0A83C36375D1A82EC2C0C6F5D5F6588B818"
+    )
+    assert CURRENT_PHASE_DOCUMENT_BYTES != 349_723
+    assert CURRENT_PHASE_DOCUMENT_SHA256 != (
+        "722437512F245D883353C6DA2C2A530DE6C77C18A83A9B9C62E19ED12FDCB673"
+    )
+    assert CURRENT_PHASE_DOCUMENT_BYTES != 349_125
+    assert CURRENT_PHASE_DOCUMENT_SHA256 != (
+        "F53A8240E86F63F396086D64BFD4410286128BFE26818FA71B9C467A0BD3E30F"
+    )
+    assert CURRENT_PHASE_DOCUMENT_BYTES != 348_145
+    assert CURRENT_PHASE_DOCUMENT_SHA256 != (
+        "FA25E26F5467791BD8BB13E78DCCFAC78390435047F6643BF9D0B0C52156142B"
+    )
+    assert CURRENT_PHASE_DOCUMENT_BYTES != 345_340
+    assert CURRENT_PHASE_DOCUMENT_SHA256 != (
+        "1A2DE8FC2BF665CCB5E2160C43BDEA84F4D82517225CE7368963913A27739679"
+    )
+    assert len(current_phase_bytes) == CURRENT_PHASE_DOCUMENT_BYTES
+    assert hashlib.sha256(current_phase_bytes).hexdigest().upper() == CURRENT_PHASE_DOCUMENT_SHA256
 
 
-def test_doctor_current_candidate_failure_names_preserved_predecessor_outcomes(
+def test_doctor_phase3d_failure_preserves_historical_candidate_outcomes(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
@@ -299,292 +356,87 @@ def test_doctor_current_candidate_failure_names_preserved_predecessor_outcomes(
         encoding="utf-8",
     )
 
+    mutated_phase = current_phase_path.read_text(encoding="utf-8")
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert "Candidate 75 rejection" in checks["phase.current"].explanation
-    assert "Candidate 74 execution-outcome" in checks["phase.current"].explanation
-    assert (
-        "Candidate 70, Candidate 69, Candidate 68, Candidate 67, Candidate 66, Candidate 65, and Candidate 64 "
-        "execution-outcome"
-    ) in (checks["phase.current"].explanation)
-    assert "Candidate 60 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 59 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 58 rejection" in checks["phase.current"].explanation
-    assert "Candidate 57 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 56 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 55 execution-outcome" in checks["phase.current"].explanation
-    assert "Candidate 54 rejection" in checks["phase.current"].explanation
-    assert "Candidate 53 execution-outcome" in checks["phase.current"].explanation
-
-
-@pytest.mark.parametrize(
-    "lifecycle_state",
-    (
-        "PENDING_FRESH_INDEPENDENT_REVIEW",
-        "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
-        "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
-        "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
-        "EXECUTION_FAILED_RETIRED",
-        "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
-        "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
-    ),
-)
-def test_doctor_accepts_each_governed_current_candidate_lifecycle_state(
-    tmp_path: Path,
-    lifecycle_state: str,
-) -> None:
-    root = _create_synthetic_doctor_root(tmp_path / "project")
-    current_phase_path = root / "docs/CURRENT_PHASE.md"
-    lifecycle_anchors = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)
-    target_anchor = lifecycle_anchors[lifecycle_state]
-    current_phase = current_phase_path.read_bytes().decode("utf-8")
-    assert current_phase == (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
-    transitioned_phase = _replace_current_candidate_lifecycle_state(current_phase, target_anchor)
-    lifecycle_lines = set(lifecycle_anchors.values())
-    assert [line for line in current_phase.splitlines() if line not in lifecycle_lines] == [
-        line for line in transitioned_phase.splitlines() if line not in lifecycle_lines
-    ]
-    normalized_bytes = transitioned_phase.replace(
-        target_anchor,
-        CURRENT_CANDIDATE_LIFECYCLE_PLACEHOLDER,
-        1,
-    ).encode("utf-8")
-    assert len(normalized_bytes) == CURRENT_PHASE_TEMPLATE_BYTES
-    assert hashlib.sha256(normalized_bytes).hexdigest().upper() == CURRENT_PHASE_TEMPLATE_SHA256
-    assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
-    assert all(
-        label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
+    assert "Candidate 78-and-earlier historical evidence anchors" in (
+        checks["phase.current"].explanation
     )
-    candidate_78_lines = [
-        line
-        for line in transitioned_phase.splitlines()
-        if "Candidate 78" in line
-        and line != CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR
-    ]
-    assert candidate_78_lines == [
-        CURRENT_CANDIDATE_CONTROL_ANCHOR,
-        CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-        target_anchor,
-        CURRENT_CANDIDATE_OFFLINE_FREEZE_ANCHOR,
-        CURRENT_CANDIDATE_AUTHORIZATION_RECORD_ANCHOR,
-    ]
-    current_phase_path.write_bytes(transitioned_phase.encode("utf-8"))
+    assert _current_phase_state(mutated_phase) is None
+    assert mutated_phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 0
+    assert mutated_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
+    assert mutated_phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
+
+
+def test_doctor_accepts_only_exact_phase3d_preparation_state(tmp_path: Path) -> None:
+    root = _create_synthetic_doctor_root(tmp_path / "project")
+    current_phase = (root / "docs/CURRENT_PHASE.md").read_text(encoding="utf-8")
+
+    assert _current_phase_semantics_are_consistent(current_phase)
+    assert _current_phase_state(current_phase) == CURRENT_PHASE3D_STATE
 
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.PASS
-    assert f"lifecycle state: {lifecycle_state}." in checks["phase.current"].explanation
+    assert f"lifecycle state: {CURRENT_PHASE3D_STATE}." in (checks["phase.current"].explanation)
 
 
-@pytest.mark.parametrize(
-    ("lifecycle_state", "required_tokens", "forbidden_tokens"),
-    (
-        (
-            "INDEPENDENTLY_APPROVED_AND_ACCEPTED",
-            ("EXPLICITLY_ACCEPTED", "EXECUTION_NOT_AUTHORIZED", "NOT_EXECUTABLE"),
-            (
-                "PENDING_FRESH_INDEPENDENT_REVIEW",
-                "SEPARATELY_AUTHORIZED",
-                "EXECUTABLE_ONCE",
-                "EXECUTION_SUCCEEDED",
-                "EXECUTION_FAILED",
-            ),
-        ),
-        (
-            "SEPARATELY_AUTHORIZED_FOR_ONE_EXACT_EXECUTION",
-            ("EXPLICITLY_ACCEPTED", "SEPARATELY_AUTHORIZED", "EXECUTABLE_ONCE"),
-            (
-                "PENDING_FRESH_INDEPENDENT_REVIEW",
-                "EXECUTION_NOT_AUTHORIZED",
-                "EXECUTION_SUCCEEDED",
-                "EXECUTION_FAILED",
-            ),
-        ),
-        (
-            "EXECUTION_SUCCEEDED_PENDING_FRESH_INDEPENDENT_REVIEW",
-            (
-                "EXECUTION_SUCCEEDED",
-                "RUNTIME_PROOF_PENDING_FRESH_INDEPENDENT_REVIEW",
-                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
-                "NOT_EXECUTABLE",
-            ),
-            ("EXECUTABLE_ONCE", "EXECUTION_FAILED", "RUNTIME_PROOF_REJECTED"),
-        ),
-        (
-            "EXECUTION_FAILED_RETIRED",
-            (
-                "EXECUTION_FAILED",
-                "NOT_RUNTIME_APPROVED",
-                "RETIRED_FROM_EXECUTION",
-                "MUST_NOT_BE_RERUN",
-                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
-            ),
-            ("EXECUTABLE_ONCE", "EXECUTION_SUCCEEDED", "OFFLINE_PROOF_COMPLETE"),
-        ),
-        (
-            "EXECUTION_SUCCEEDED_REVIEW_REJECTED",
-            (
-                "EXECUTION_SUCCEEDED",
-                "RUNTIME_PROOF_REJECTED",
-                "NOT_RUNTIME_APPROVED",
-                "RETIRED_FROM_EXECUTION",
-                "MUST_NOT_BE_RERUN",
-                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
-            ),
-            (
-                "EXECUTABLE_ONCE",
-                "RUNTIME_PROOF_PENDING_FRESH_INDEPENDENT_REVIEW",
-                "OFFLINE_PROOF_COMPLETE",
-            ),
-        ),
-        (
-            "EXECUTION_SUCCEEDED_REVIEW_ACCEPTED",
-            (
-                "EXECUTION_SUCCEEDED",
-                "RUNTIME_PROOF_INDEPENDENTLY_APPROVED",
-                "EXPLICITLY_ACCEPTED",
-                "OFFLINE_PROOF_COMPLETE",
-                "ONE_ATTEMPT_EXERCISED_AND_CLOSED",
-                "NOT_EXECUTABLE",
-            ),
-            ("EXECUTABLE_ONCE", "NOT_RUNTIME_APPROVED", "RUNTIME_PROOF_REJECTED"),
-        ),
-    ),
-)
-def test_doctor_current_candidate_complete_document_transition_semantics(
-    lifecycle_state: str,
-    required_tokens: tuple[str, ...],
-    forbidden_tokens: tuple[str, ...],
-) -> None:
-    current_phase = (ROOT / "docs/CURRENT_PHASE.md").read_bytes().decode("utf-8")
-    target_anchor = dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)[lifecycle_state]
-    transitioned_phase = _replace_current_candidate_lifecycle_state(current_phase, target_anchor)
-    candidate_78_lines = [
-        line
-        for line in transitioned_phase.splitlines()
-        if "Candidate 78" in line
-        and line != CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR
-    ]
-    lifecycle_lines = [
-        line for line in candidate_78_lines if line.startswith("**Candidate 78 lifecycle:**")
-    ]
-
-    assert lifecycle_lines == [target_anchor]
-    assert all(token in target_anchor for token in required_tokens)
-    assert all(token not in target_anchor for token in forbidden_tokens)
-    assert _current_candidate_semantics_are_consistent(transitioned_phase, target_anchor)
-    assert _current_candidate_lifecycle_state(transitioned_phase) == lifecycle_state
-    assert all(
-        label not in transitioned_phase for label in CURRENT_CANDIDATE_FORBIDDEN_DYNAMIC_LABELS
-    )
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_41_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_42_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_42_FREEZE_DATE_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_43_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_44_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_45_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_46_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_47_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_48_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_49_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_50_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_51_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_52_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_53_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_54_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_55_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_56_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_57_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_58_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_77_OUTCOME_ANCHOR) == 1
-    assert (
-        transitioned_phase.splitlines().count(CURRENT_CANDIDATE_77_AUTHORIZATION_HISTORY_ANCHOR)
-        == 1
-    )
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_76_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_75_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_74_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_73_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_72_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_71_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_70_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_69_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_68_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_67_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_66_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_65_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_64_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_63_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_62_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_61_REJECTION_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_60_OUTCOME_ANCHOR) == 1
-    assert transitioned_phase.splitlines().count(CURRENT_CANDIDATE_59_OUTCOME_ANCHOR) == 1
-    assert "**Status date:**" not in transitioned_phase
-
-
-def test_doctor_rejects_ambiguous_current_candidate_lifecycle_states(tmp_path: Path) -> None:
+def test_doctor_rejects_duplicate_phase3d_lifecycle_state(tmp_path: Path) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
-    current_phase_path.write_bytes(
-        (
-            current_phase
-            + dict(CURRENT_CANDIDATE_LIFECYCLE_ANCHORS)["INDEPENDENTLY_APPROVED_AND_ACCEPTED"]
-            + "\n"
-        ).encode("utf-8")
+    current_phase_path.write_text(
+        f"{current_phase.rstrip()}\n{CURRENT_PHASE3D_LIFECYCLE_ANCHOR}\n",
+        encoding="utf-8",
     )
 
+    mutated_phase = current_phase_path.read_text(encoding="utf-8")
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert (
-        _current_candidate_lifecycle_state(current_phase_path.read_text(encoding="utf-8")) is None
-    )
+    assert not _current_phase_semantics_are_consistent(mutated_phase)
+    assert _current_phase_state(mutated_phase) is None
 
 
-def test_doctor_rejects_current_candidate_lifecycle_marker_with_trailing_text(
+def test_doctor_rejects_phase3d_lifecycle_marker_with_trailing_text(
     tmp_path: Path,
 ) -> None:
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
-    lifecycle_anchor = next(
-        anchor
-        for _state, anchor in CURRENT_CANDIDATE_LIFECYCLE_ANCHORS
-        if current_phase.splitlines().count(anchor) == 1
-    )
-    current_phase_path.write_bytes(
+    current_phase_path.write_text(
         current_phase.replace(
-            lifecycle_anchor,
-            f"{lifecycle_anchor} Contradictory trailing text.",
+            CURRENT_PHASE3D_LIFECYCLE_ANCHOR,
+            f"{CURRENT_PHASE3D_LIFECYCLE_ANCHOR} Contradictory trailing text.",
             1,
-        ).encode("utf-8")
+        ),
+        encoding="utf-8",
     )
 
+    mutated_phase = current_phase_path.read_text(encoding="utf-8")
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert (
-        _current_candidate_lifecycle_state(current_phase_path.read_text(encoding="utf-8")) is None
-    )
+    assert not _current_phase_semantics_are_consistent(mutated_phase)
+    assert _current_phase_state(mutated_phase) is None
 
 
 @pytest.mark.parametrize(
     ("mutation", "value"),
     (
-        ("append", "candidate 78 remains pending and not executable."),
-        ("append", "**Active Checkpoint:** conflicting Candidate 78 checkpoint."),
-        ("append", "Candidate\u00a078 remains pending and not executable."),
-        ("append", "The current correction candidate remains pending and not executable."),
-        ("append", "**Current correction candidate:** Candidate 78 is pending."),
-        ("control_suffix", " Candidate 78 is pending and not executable."),
-        ("active_suffix", " Candidate 78 remains pending and not executable."),
+        ("append", "Candidate 78 is active and executable."),
+        ("append", "**Active checkpoint:** conflicting Phase 3D checkpoint."),
+        ("active_suffix", " Contradictory active-checkpoint text."),
+        ("lifecycle_suffix", " Contradictory lifecycle text."),
+        ("authorization_suffix", " Contradictory authorization text."),
+        ("destination_suffix", " Contradictory destination text."),
+        ("candidate78_suffix", " Candidate 78 may be rerun."),
         ("heading", "# MRIE Current Operational Authority"),
         ("status_date_revival", "**Status date:** September 30, 2026"),
     ),
 )
-def test_doctor_rejects_current_candidate_non_lifecycle_template_mutations(
+def test_doctor_rejects_phase3d_noncanonical_document_mutations(
     tmp_path: Path,
     mutation: str,
     value: str,
@@ -592,22 +444,19 @@ def test_doctor_rejects_current_candidate_non_lifecycle_template_mutations(
     root = _create_synthetic_doctor_root(tmp_path / "project")
     current_phase_path = root / "docs/CURRENT_PHASE.md"
     current_phase = current_phase_path.read_text(encoding="utf-8")
+    mutation_anchors = {
+        "active_suffix": CURRENT_PHASE_SUBSTRING,
+        "lifecycle_suffix": CURRENT_PHASE3D_LIFECYCLE_ANCHOR,
+        "authorization_suffix": CURRENT_PHASE3D_AUTHORIZATION_ANCHOR,
+        "destination_suffix": CURRENT_PHASE3D_DESTINATION_BOUNDARY_ANCHOR,
+        "candidate78_suffix": CURRENT_CANDIDATE_78_LIFECYCLE_ANCHOR,
+    }
     if mutation == "append":
         current_phase = f"{current_phase.rstrip()}\n{value}\n"
-    elif mutation == "active_suffix":
-        current_phase = current_phase.replace(
-            CURRENT_CANDIDATE_ACTIVE_ANCHOR,
-            f"{CURRENT_CANDIDATE_ACTIVE_ANCHOR}{value}",
-            1,
-        )
-    elif mutation == "control_suffix":
-        current_phase = current_phase.replace(
-            CURRENT_CANDIDATE_CONTROL_ANCHOR,
-            f"{CURRENT_CANDIDATE_CONTROL_ANCHOR}{value}",
-            1,
-        )
+    elif mutation in mutation_anchors:
+        anchor = mutation_anchors[mutation]
+        current_phase = current_phase.replace(anchor, f"{anchor}{value}", 1)
     elif mutation == "heading":
-        assert mutation == "heading"
         current_phase = current_phase.replace(
             "# MRIE Current Operational Authorization",
             value,
@@ -620,14 +469,12 @@ def test_doctor_rejects_current_candidate_non_lifecycle_template_mutations(
             value,
             1,
         )
-    current_phase_path.write_bytes(current_phase.encode("utf-8"))
+    current_phase_path.write_text(current_phase, encoding="utf-8")
 
     checks = {check.identifier: check for check in collect_checks(root)}
 
     assert checks["phase.current"].status is CheckStatus.FAIL
-    assert (
-        _current_candidate_lifecycle_state(current_phase_path.read_text(encoding="utf-8")) is None
-    )
+    assert _current_phase_state(current_phase_path.read_text(encoding="utf-8")) is None
 
 
 def test_doctor_rejects_stale_candidate_22_short_anchor(tmp_path: Path) -> None:
@@ -656,14 +503,29 @@ def test_doctor_rejects_stale_candidate_22_short_anchor(tmp_path: Path) -> None:
 def test_offline_doctor_never_opens_protected_data(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    assert OFFLINE_PROTECTED_DIRECTORY_PATHS == EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS
     protected = tuple(
         os.path.normcase(os.path.abspath(path))
-        for path in (ROOT / "data/raw", ROOT / "data/private")
+        for path in (ROOT / relative for relative in EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS)
     )
+    provider_mapping = os.path.normcase(os.path.abspath(ROOT / "config/sources/yfinance.v1.yaml"))
+    local_environment = os.path.normcase(os.path.abspath(ROOT / ".env"))
+    dependency_environment = os.path.normcase(os.path.abspath(ROOT / ".venv"))
+    control_directories = {
+        os.path.normcase(os.path.abspath(ROOT / relative))
+        for relative in ("config", "docs", "scripts", "src", "tasks", "tests")
+    }
+    gitmodules_path = os.path.normcase(os.path.abspath(ROOT / ".gitmodules"))
     real_listdir = os.listdir
     real_lstat = os.lstat
     real_stat = os.stat
     real_scandir = os.scandir
+    real_path_exists = Path.exists
+    real_path_is_dir = Path.is_dir
+    real_ignored = doctor_module._ignored
+    real_git_output = doctor_module._git_output
+    real_safe_read_bytes = doctor_module.safe_read_bytes
+    real_safe_read_text = doctor_module.safe_read_text
 
     def is_protected(path: str | os.PathLike[str]) -> bool:
         normalized = os.path.normcase(os.path.abspath(path))
@@ -675,7 +537,10 @@ def test_offline_doctor_never_opens_protected_data(
     def guarded_listdir(path: os.PathLike[str] | str) -> list[str]:
         if is_protected(path):
             raise AssertionError(f"protected data was opened: {path}")
-        return real_listdir(path)
+        entries = real_listdir(path)
+        if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(ROOT)):
+            return sorted({*entries, *EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS})
+        return entries
 
     def guarded_lstat(path: str | os.PathLike[str]) -> os.stat_result:
         if is_protected(path):
@@ -697,21 +562,165 @@ def test_offline_doctor_never_opens_protected_data(
     ) -> Iterator[os.DirEntry[str]]:
         if is_protected(path):
             raise AssertionError(f"protected data was scanned: {path}")
+        normalized = os.path.normcase(os.path.abspath(path))
+        if normalized == dependency_environment or normalized.startswith(
+            dependency_environment + os.sep
+        ):
+            raise AssertionError(f"dependency environment was recursively scanned: {path}")
         return real_scandir(path)
+
+    def guarded_path_exists(path: Path) -> bool:
+        if is_protected(path):
+            raise AssertionError(f"protected data existence was inspected: {path}")
+        if os.path.normcase(os.path.abspath(path)) == gitmodules_path:
+            raise AssertionError("offline doctor used a link-following .gitmodules predicate")
+        return real_path_exists(path)
+
+    def guarded_path_is_dir(path: Path) -> bool:
+        if is_protected(path):
+            raise AssertionError(f"protected data directory type was inspected: {path}")
+        if os.path.normcase(os.path.abspath(path)) in control_directories:
+            raise AssertionError("offline doctor used a link-following control-directory predicate")
+        return real_path_is_dir(path)
+
+    def guarded_safe_read_bytes(
+        path: str | os.PathLike[str],
+        *args: object,
+        **kwargs: object,
+    ) -> bytes:
+        if is_protected(path):
+            raise AssertionError(f"protected data bytes were opened: {path}")
+        normalized = os.path.normcase(os.path.abspath(path))
+        if normalized in {provider_mapping, local_environment}:
+            raise AssertionError(f"offline-excluded control file was opened: {path}")
+        return real_safe_read_bytes(path, *args, **kwargs)
+
+    def guarded_safe_read_text(
+        path: str | os.PathLike[str],
+        *args: object,
+        **kwargs: object,
+    ) -> str:
+        if is_protected(path):
+            raise AssertionError(f"protected data text was opened: {path}")
+        normalized = os.path.normcase(os.path.abspath(path))
+        if normalized in {provider_mapping, local_environment}:
+            raise AssertionError(f"offline-excluded control file was opened: {path}")
+        return real_safe_read_text(path, *args, **kwargs)
 
     def deny_raw_verification(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("raw inventory verifier was invoked")
+
+    def deny_warehouse_or_manifest_access(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("accepted warehouse or manifested artifact access was invoked")
+
+    def deny_full_settings_resolution(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("full settings resolution was invoked")
+
+    def deny_provider_inspection(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("provider-specific metadata or mapping was inspected")
+
+    def guarded_ignored(
+        root: Path,
+        candidate: str,
+        *,
+        git_executable: Path | None = None,
+    ) -> bool:
+        candidate_path = os.path.normcase(os.path.abspath(root / candidate))
+        if any(
+            candidate_path == boundary or candidate_path.startswith(boundary + os.sep)
+            for boundary in protected
+        ):
+            raise AssertionError(f"protected path was passed to Git: {candidate}")
+        return real_ignored(root, candidate, git_executable=git_executable)
+
+    def guarded_git_output(
+        root: Path,
+        *arguments: str,
+        git_executable: Path | None = None,
+    ) -> tuple[bool, str]:
+        assert not any(
+            argument.replace("\\", "/").casefold() == relative.casefold()
+            or argument.replace("\\", "/").casefold().startswith(f"{relative.casefold()}/")
+            for argument in arguments
+            for relative in EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS
+        )
+        if arguments and arguments[0] == "status":
+            raise AssertionError("whole-worktree status was invoked in offline mode")
+        return real_git_output(root, *arguments, git_executable=git_executable)
 
     monkeypatch.setattr(os, "listdir", guarded_listdir)
     monkeypatch.setattr(os, "lstat", guarded_lstat)
     monkeypatch.setattr(os, "stat", guarded_stat)
     monkeypatch.setattr(os, "scandir", guarded_scandir)
-    monkeypatch.setattr("mrie.doctor.verify_current_raw_inventory", deny_raw_verification)
+    monkeypatch.setattr(Path, "exists", guarded_path_exists)
+    monkeypatch.setattr(Path, "is_dir", guarded_path_is_dir)
+    monkeypatch.setattr(doctor_module, "_ignored", guarded_ignored)
+    monkeypatch.setattr(doctor_module, "_git_output", guarded_git_output)
+    monkeypatch.setattr(doctor_module, "safe_read_bytes", guarded_safe_read_bytes)
+    monkeypatch.setattr(doctor_module, "safe_read_text", guarded_safe_read_text)
+    monkeypatch.setattr(doctor_module, "load_settings", deny_full_settings_resolution)
+    monkeypatch.setattr(doctor_module, "load_yfinance_mapping", deny_provider_inspection)
+    monkeypatch.setattr(
+        "mrie.sources.adapter.installed_yfinance_version",
+        deny_provider_inspection,
+    )
+    monkeypatch.setattr(doctor_module, "read_database_status", deny_warehouse_or_manifest_access)
+    monkeypatch.setattr(
+        doctor_module,
+        "_authorized_manifested_artifacts",
+        deny_warehouse_or_manifest_access,
+    )
+    monkeypatch.setattr(doctor_module, "verify_current_raw_inventory", deny_raw_verification)
     report = run_doctor(access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA)
     checks = {check.identifier: check for check in report.checks}
     assert report.exit_code == 0
     assert checks["raw.inventory"].status is CheckStatus.INFO
+    assert checks["warehouse.file"].status is CheckStatus.INFO
+    assert checks["warehouse.migrations"].status is CheckStatus.INFO
     assert checks["data.scope"].status is CheckStatus.INFO
+    assert checks["source.mapping"].status is CheckStatus.INFO
+    assert checks["source.client_version"].status is CheckStatus.INFO
+    assert checks["ignore.data"].status is CheckStatus.INFO
+    assert checks["directories.required"].status is CheckStatus.INFO
+    assert checks["files.governed_safe"].status is CheckStatus.INFO
+    assert checks["git.status"].status is CheckStatus.INFO
+
+
+@pytest.mark.parametrize("relative", EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS)
+def test_offline_python_environment_refuses_protected_sys_path_without_inspection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    relative: str,
+) -> None:
+    root = create_governed_root(tmp_path / "project")
+    interpreter = root / ".venv/Scripts/python.exe"
+    interpreter.parent.mkdir(parents=True)
+    interpreter.write_bytes(b"synthetic interpreter")
+    protected_path = root / relative
+    protected_normalized = os.path.normcase(os.path.abspath(protected_path))
+    real_inspect = doctor_module.inspect_existing_components
+
+    def guarded_inspect(path: str | Path, governed_root: Path) -> None:
+        normalized = os.path.normcase(os.path.abspath(path))
+        if normalized == protected_normalized or normalized.startswith(
+            protected_normalized + os.sep
+        ):
+            raise AssertionError(f"protected sys.path was inspected: {path}")
+        real_inspect(path, governed_root)
+
+    monkeypatch.setattr(sys, "executable", str(interpreter))
+    monkeypatch.setattr(sys, "path", [str(protected_path)])
+    monkeypatch.setattr(doctor_module, "inspect_existing_components", guarded_inspect)
+
+    inside, paths_safe, client_version = doctor_module._assess_python_environment(
+        root,
+        inspect_provider_metadata=False,
+        excluded_relative_directory_paths=OFFLINE_PROTECTED_DIRECTORY_PATHS,
+    )
+
+    assert inside is True
+    assert paths_safe is False
+    assert client_version is None
 
 
 def test_doctor_injected_failure_and_exit_code() -> None:
@@ -725,7 +734,62 @@ def test_doctor_injected_failure_and_exit_code() -> None:
     assert report.overall_status == "FAIL"
     assert report.exit_code == 1
     assert report.counts == {"PASS": 1, "WARN": 1, "FAIL": 1, "INFO": 1}
+    assert report.access_mode is DoctorAccessMode.FULL
+    assert report.runtime_evidence_eligibility == (
+        "INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"
+    )
+    assert report.as_dict()["access_mode"] == "FULL"
+    assert report.as_dict()["git_executable_binding"] == "AMBIENT_PATH_UNBOUND"
+    assert report.as_dict()["runtime_evidence_eligibility"] == (
+        "INELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"
+    )
     assert "[FAIL] fail: failed" in render_human(report)
+
+
+def test_doctor_explicit_git_binding_controls_runtime_eligibility() -> None:
+    report = build_report(
+        (),
+        access_mode=DoctorAccessMode.OFFLINE_NO_PROTECTED_DATA,
+        git_executable_binding=DoctorGitBinding.EXPLICIT_ABSOLUTE_PATH,
+    )
+
+    assert report.git_executable_binding is DoctorGitBinding.EXPLICIT_ABSOLUTE_PATH
+    assert report.runtime_evidence_eligibility == (
+        "ELIGIBLE_FOR_TRUSTED_SYNTHETIC_RUNTIME_EVIDENCE"
+    )
+    assert report.as_dict()["git_executable_binding"] == "EXPLICIT_ABSOLUTE_PATH"
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    (
+        Path("git.exe"),
+        Path(r"\\server\share\git.exe"),
+        Path(r"C:\Program Files\Git\cmd\python.exe"),
+    ),
+)
+def test_doctor_refuses_noncanonical_git_executable_binding(candidate: Path) -> None:
+    with pytest.raises(DoctorError, match=r"absolute local git\.exe"):
+        _normalize_git_executable(candidate)
+
+
+def test_doctor_explicit_git_binding_uses_closed_read_only_inventory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(arguments: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(arguments)
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    explicit_git = Path(r"C:\Program Files\Git\cmd\git.exe")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    doctor_module._git(ROOT, "remote", git_executable=explicit_git)
+
+    assert calls == [[str(explicit_git), "remote"]]
+    with pytest.raises(DoctorError, match="closed read-only inventory"):
+        doctor_module._git(ROOT, "remote", "add", "origin", git_executable=explicit_git)
 
 
 def test_doctor_failure_inventory_is_stable(tmp_path: Path) -> None:
@@ -764,11 +828,12 @@ def test_offline_doctor_does_not_change_scanned_control_tree() -> None:
     assert before.artifacts == after.artifacts
     protected = tuple(
         os.path.normcase(os.path.abspath(path))
-        for path in (ROOT / "data/raw", ROOT / "data/private")
+        for path in (ROOT / relative for relative in EXPECTED_OFFLINE_PROTECTED_DIRECTORY_PATHS)
     )
     assert all(
         not any(
-            os.path.normcase(os.path.abspath(artifact)).startswith(boundary + os.sep)
+            os.path.normcase(os.path.abspath(artifact)) == boundary
+            or os.path.normcase(os.path.abspath(artifact)).startswith(boundary + os.sep)
             for boundary in protected
         )
         for artifact in after.artifacts

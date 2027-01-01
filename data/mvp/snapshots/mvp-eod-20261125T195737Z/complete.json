@@ -1,0 +1,14 @@
+{
+  "as_of": "2026-11-24",
+  "report_artifacts": [
+    "dashboard.html",
+    "summary.md"
+  ],
+  "run_id": "mvp-eod-20261125T195737Z",
+  "snapshot_artifacts": [
+    "market.csv",
+    "source.json",
+    "analysis.json"
+  ],
+  "status": "COMPLETE"
+}
