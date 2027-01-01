@@ -56,6 +56,30 @@ completion markers. When transferring new runs, include the matching
 `reports/mvp/<run_id>/complete.json` with the snapshot and ledger files.
 New runs require both completion markers.
 
+### Automatic refresh after market close
+
+The **App1 market close** GitHub Actions workflow runs on `main` at 21:37 UTC
+on weekdays (4:37 p.m. EST or 5:37 p.m. EDT). A second check at 23:37 UTC
+retries a missed or unsuccessful refresh. GitHub may delay scheduled runs.
+The exchange calendar skips holidays and requires at least 30 minutes after
+the official NYSE close, including early closes. A current dashboard skips
+the second download. One workflow runs at a time.
+
+After a successful refresh the workflow commits the
+[latest dashboard](reports/mvp/market-rotation-dashboard.html), the matching
+snapshot and completion markers, and new paper records to `main`. Download
+the HTML and open it locally, or use `git pull --ff-only` in a clean checkout.
+Check the **Market data through** date. Incomplete data, a failed refresh or
+a conflicting update to `main` fails the job without overwriting the remote
+dashboard. See **Actions → App1 market close** for run logs. The workflow
+needs Actions enabled and permission for its token to write repository contents.
+
+Use **Run workflow** on `main` to verify the full job on demand. This and
+changes to the workflow file force a fresh download for the last completed
+session, including on holidays. To exercise the same checks locally, run
+`.venv/bin/python -I -B -m mrie.mvp.schedule --verify-now`. Omit
+`--verify-now` to use the normal trading day, time and freshness checks.
+
 ### Windows
 
 Run the full refresh from the project root.
